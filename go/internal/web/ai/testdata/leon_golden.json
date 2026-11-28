@@ -105,7 +105,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -114,7 +114,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -123,7 +123,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -132,7 +132,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -141,7 +141,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -150,7 +150,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -159,7 +159,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -168,7 +168,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 0,
@@ -177,7 +177,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -186,7 +186,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -195,7 +195,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -204,7 +204,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -213,7 +213,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -222,7 +222,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -231,7 +231,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 0,
@@ -240,7 +240,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -249,7 +249,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -258,7 +258,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -267,7 +267,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -276,7 +276,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -285,7 +285,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -294,7 +294,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -303,7 +303,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -312,7 +312,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "guide"
   },
   {
    "enabled": 1,
@@ -321,7 +321,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -330,7 +330,7 @@
    "checking": 0,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -339,7 +339,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -348,7 +348,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -357,7 +357,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -366,7 +366,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": true,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -375,7 +375,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": false,
-   "out": "switch_on"
+   "out": "terms"
   },
   {
    "enabled": 1,
@@ -384,97 +384,97 @@
    "checking": 2,
    "import_started": true,
    "import_on": true,
+   "out": "terms"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 0,
+   "import_started": false,
+   "import_on": false,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 0,
+   "import_started": false,
+   "import_on": true,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 0,
+   "import_started": true,
+   "import_on": false,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 0,
+   "import_started": true,
+   "import_on": true,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 2,
+   "import_started": false,
+   "import_on": false,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 2,
+   "import_started": false,
+   "import_on": true,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 2,
+   "import_started": true,
+   "import_on": false,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": false,
+   "checking": 2,
+   "import_started": true,
+   "import_on": true,
+   "out": "guide"
+  },
+  {
+   "enabled": 1,
+   "version": "2026-10-25",
+   "live": true,
+   "checking": 0,
+   "import_started": false,
+   "import_on": false,
    "out": "switch_on"
   },
   {
    "enabled": 1,
    "version": "2026-10-25",
-   "live": false,
-   "checking": 0,
-   "import_started": false,
-   "import_on": false,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 0,
-   "import_started": false,
-   "import_on": true,
-   "out": "import"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 0,
-   "import_started": true,
-   "import_on": false,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 0,
-   "import_started": true,
-   "import_on": true,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 2,
-   "import_started": false,
-   "import_on": false,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 2,
-   "import_started": false,
-   "import_on": true,
-   "out": "import"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 2,
-   "import_started": true,
-   "import_on": false,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": false,
-   "checking": 2,
-   "import_started": true,
-   "import_on": true,
-   "out": "cards"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
-   "live": true,
-   "checking": 0,
-   "import_started": false,
-   "import_on": false,
-   "out": "try"
-  },
-  {
-   "enabled": 1,
-   "version": "2026-10-25",
    "live": true,
    "checking": 0,
    "import_started": false,
    "import_on": true,
-   "out": "try"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -483,7 +483,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": false,
-   "out": "try"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -492,7 +492,7 @@
    "checking": 0,
    "import_started": true,
    "import_on": true,
-   "out": "try"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -501,7 +501,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": false,
-   "out": "cards"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -510,7 +510,7 @@
    "checking": 2,
    "import_started": false,
    "import_on": true,
-   "out": "cards"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -519,7 +519,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": false,
-   "out": "cards"
+   "out": "switch_on"
   },
   {
    "enabled": 1,
@@ -528,7 +528,7 @@
    "checking": 2,
    "import_started": true,
    "import_on": true,
-   "out": "cards"
+   "out": "switch_on"
   }
  ],
  "progress": [
@@ -1264,7 +1264,12 @@
  "constants": {
   "terms_version": "2026-10-25",
   "try_max": 5,
-  "try_window": 86400
+  "try_window": 86400,
+  "setup_steps": [
+   "guide",
+   "terms",
+   "switch_on"
+  ]
  },
  "i18n": {
   "en": {

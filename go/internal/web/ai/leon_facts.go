@@ -377,16 +377,16 @@ func LeonHostState(a LeonApartment, live bool) string {
 
 // LeonSetupStep is leon.setup_step: the first step the host still has to do.
 func LeonSetupStep(a LeonApartment, live bool, checking int, importStarted, importOn bool) string {
+	_ = checking
+	_ = importStarted
+	_ = importOn
+	if !live {
+		return "guide"
+	}
 	if st := LeonHostState(a, live); st == "off" || st == "terms" {
-		return "switch_on"
+		return "terms"
 	}
-	if importOn && !importStarted && !live {
-		return "import"
-	}
-	if !live || checking > 0 {
-		return "cards"
-	}
-	return "try"
+	return "switch_on"
 }
 
 // TryLeft is leon.try_left: test messages left today for the property.

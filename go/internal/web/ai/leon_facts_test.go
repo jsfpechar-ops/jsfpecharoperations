@@ -90,7 +90,7 @@ func TestLeonStateMatchesPython(t *testing.T) {
 			t.Errorf("setup_step(%+v) = %q, Python %q", c, got, c.Out)
 		}
 	}
-	if LeonTermsVersion() != g.Constants["terms_version"] || !reflect.DeepEqual(LeonSetupSteps(), []string{"switch_on", "import", "cards", "try"}) ||
+	if LeonTermsVersion() != g.Constants["terms_version"] || !reflect.DeepEqual(LeonSetupSteps(), []string{"guide", "terms", "switch_on"}) ||
 		float64(leonTryMax) != g.Constants["try_max"] || float64(leonTryWindow) != g.Constants["try_window"] {
 		t.Error("constants differ from Python")
 	}

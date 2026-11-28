@@ -368,6 +368,74 @@ def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
         browser.close()
 
 
+
+
+def _leon_live(cur, apt: int) -> None:
+    cur.execute("UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s", (apt,))
+    cur.execute(
+        """UPDATE guide_item SET state = 'done'
+           WHERE apartment_id = %s AND kind IN ('checkin', 'wifi', 'heating', 'checkout', 'emergency')""",
+        (apt,),
+    )
+
+
+def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
+    apt = go_web["apartment_id"]
+    leon = f"/apartments/{apt}/leon"
+    setup = f"/apartments/{apt}/leon/setup"
+    shot_dir = os.environ.get("UBYHOST_SHOTS_DIR")
+    all_findings: list = []
+    with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s",
+            (apt,),
+        )
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-off": leon},
+                go_cookie,
+                shot_labels={"leon-off": "leon-off"},
+                shots_dir=shot_dir,
+            )
+        )
+        _leon_live(cur, apt)
+        cur.execute("UPDATE apartment SET leon_enabled = 1, leon_terms_version = '2026-10-25' WHERE id = %s", (apt,))
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-on": leon},
+                go_cookie,
+                shot_labels={"leon-on": "leon-on"},
+                shots_dir=shot_dir,
+            )
+        )
+        cur.execute("UPDATE apartment SET guide_published = FALSE WHERE id = %s", (apt,))
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-guide-off": leon},
+                go_cookie,
+                shot_labels={"leon-guide-off": "leon-guide-off"},
+                shots_dir=shot_dir,
+            )
+        )
+        cur.execute("UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s", (apt,))
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-setup-guide": setup, "leon-setup-terms": f"{setup}/terms"},
+                go_cookie,
+                shot_labels={"leon-setup-guide": "leon-setup-guide", "leon-setup-terms": "leon-setup-terms"},
+                shots_dir=shot_dir,
+            )
+        )
+    assert_no_layout_findings(all_findings)
+
 from tests.comfy_host_ux_suite import (  # noqa: E402, F401
     comfy_world,
     test_comfy_ux_all_pages_pass_layout_lint_and_capture_shots,

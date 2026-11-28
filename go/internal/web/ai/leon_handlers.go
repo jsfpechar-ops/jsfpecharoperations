@@ -134,6 +134,10 @@ func (d HavelDeps) leonEntry(w http.ResponseWriter, r *http.Request) {
 		havelServerError(w, err)
 		return
 	}
+	if c.apt.Enabled && LeonTermsCurrent(*c.apt) && f.Live {
+		c.back("/apartments/" + strconv.FormatInt(c.id, 10) + "/leon")
+		return
+	}
 	c.back(c.base() + "/" + LeonSetupStep(*c.apt, f.Live, f.Checking, f.ImportStarted, f.ImportOn))
 }
 
@@ -160,27 +164,25 @@ type leonStepItem struct {
 
 // LeonView is the context of the wizard templates.
 type LeonView struct {
-	ApartmentID   int64
-	ApartmentName string
-	Step          string
-	Steps         []leonStepItem
-	Number        int // 0 on the finish page
-	Total         int
-	PrevStep      string
-	State         string
-	NextID        int64
-	Icon, Tone    string
-	TryBlocked    bool
-	Asked         string
-	Answer        *LeonAnswer
-	CountLabel    string
-	ImportColumns [][]string
-	CardColumns   [][]string
-	CardTitles    map[int64]string
+	ApartmentID    int64
+	ApartmentName  string
+	Step           string
+	Steps          []leonStepItem
+	Number         int
+	Total          int
+	PrevStep       string
+	State          string
+	LeonEnabled    bool
+	GuidePublished bool
+	TryBlocked     bool
+	Asked          string
+	Answer         *LeonAnswer
+	CountLabel     string
+	Icon, Tone     string
 	LeonFacts
 }
 
-var leonStepIcons = map[string][2]string{"switch_on": {"message-circle-question", "blue"}, "import": {"download", "teal"}, "cards": {"book-open", "purple"}, "try": {"send", "blue"}}
+var leonStepIcons = map[string][2]string{"guide": {"book-open", "purple"}, "terms": {"file-text", "teal"}, "switch_on": {"toggle-right", "blue"}, "try": {"send", "blue"}}
 
 // stepPage is _step_page: login and _offered ran in leonEnter.
 func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
@@ -192,7 +194,7 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 			index = i
 		}
 	}
-	if index < 0 && step != "done" {
+	if index < 0 && step != "try" {
 		leonNotFound(c.w)
 		return
 	}
@@ -202,59 +204,39 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 		return
 	}
 	state := LeonHostState(*c.apt, f.Live)
-	if (state == "off" || state == "terms") && step != "switch_on" {
-		c.back(c.base() + "/switch_on")
+	want := LeonSetupStep(*c.apt, f.Live, f.Checking, f.ImportStarted, f.ImportOn)
+	if step != "try" && step != want {
+		c.back(c.base() + "/" + want)
 		return
 	}
-	done := map[string]bool{}
-	if state == "on" || state == "waiting" {
-		done["switch_on"] = true
+	pub, err := GuidePublished(ctx, c.ls.Pool, c.id)
+	if err != nil {
+		havelServerError(c.w, err)
+		return
 	}
-	if f.ImportStarted || !f.ImportOn {
-		done["import"] = true
-	}
-	if f.Live && f.Checking == 0 {
-		done["cards"] = true
-	}
-	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonFacts: f, Asked: asked, Answer: answer}
-	if step == "done" {
-		v.PrevStep = "try"
+	done := map[string]bool{"guide": f.Live, "terms": LeonTermsCurrent(*c.apt), "switch_on": c.apt.Enabled}
+	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, LeonFacts: f, Asked: asked, Answer: answer}
+	if step == "try" {
+		v.PrevStep = "switch_on"
+		v.Number = len(steps) + 1
+		v.Icon, v.Tone = leonStepIcons["try"][0], leonStepIcons["try"][1]
+		v.CountLabel = c.leonT("leon_setup.try.lede")
 	} else {
 		v.Number = index + 1
 		if index > 0 {
 			v.PrevStep = steps[index-1]
 		}
 		v.Icon, v.Tone = leonStepIcons[step][0], leonStepIcons[step][1]
+		v.CountLabel = c.leonT("leon_setup.count", "n", v.Number, "total", v.Total, "step", c.leonT("leon_setup.step."+step))
 	}
 	for i, s := range steps {
 		st := "todo"
-		switch {
-		case step == "done":
-			st = "done"
-		case s == step:
+		if s == step {
 			st = "current"
-		case done[s]:
+		} else if done[s] {
 			st = "done"
 		}
 		v.Steps = append(v.Steps, leonStepItem{Key: s, State: st, N: i + 1, Label: c.leonT("leon_setup.step." + s), Short: c.leonT("leon_setup.short." + s)})
-	}
-	if len(f.OpenCards) > 0 {
-		v.NextID = f.OpenCards[0].ID
-	}
-	if v.Number > 0 {
-		v.CountLabel = c.leonT("leon_setup.count", "n", v.Number, "total", v.Total, "step", c.leonT("leon_setup.step."+step))
-	} else {
-		v.CountLabel = c.leonT("leon_setup.done.title")
-	}
-	v.ImportColumns = [][]string{{c.leonT("guest_guide.import.col.source"), ""}, {c.leonT("guest_guide.import.col.state"), "r"}}
-	v.CardColumns = [][]string{{c.leonT("guest_guide.col.card"), ""}, {c.leonT("guest_guide.col.state"), "r"}}
-	v.CardTitles = map[int64]string{}
-	for _, card := range f.OpenCards {
-		if card.Kind == "custom" {
-			v.CardTitles[card.ID] = card.Title
-		} else {
-			v.CardTitles[card.ID] = c.leonT("guest_guide.kind." + card.Kind + ".title")
-		}
 	}
 	if step == "try" {
 		left, err := c.ls.TryLeft(ctx, c.id, c.at)
