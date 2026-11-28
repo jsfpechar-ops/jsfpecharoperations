@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
@@ -51,63 +51,163 @@ type apartmentListRow struct {
 func (r apartmentListRow) Base() string { return "/apartments/" + strconv.FormatInt(r.Apt.ID, 10) }
 
 const (
-	apartmentsListSQL = `SELECT id, owner_user_id, COALESCE(legal_entity_id, 0), COALESCE(data_controller_entity_id, 0),
-  internal_name, COALESCE(city_en, ''), COALESCE(addr_okres, ''), COALESCE(addr_obec, ''), COALESCE(addr_obec_cast, ''),
-  COALESCE(addr_street, ''), COALESCE(addr_house_no, ''), COALESCE(addr_orient_no, ''), COALESCE(addr_zip, ''),
-  COALESCE(uby_idub, ''), COALESCE(uby_mark, ''), COALESCE(uby_name, ''), COALESCE(uby_contact, ''), COALESCE(uby_ws_user, ''),
-  COALESCE(uby_ws_password_enc, ''), automation_mode, submit_after_hours, COALESCE(permalink_token, ''), COALESCE(permalink_pin, ''),
-  permalink_window_days, permalink_reachback_days, default_purpose, COALESCE(guest_message, ''), COALESCE(notes, ''),
-  passport_photo_policy, ocr_scan, stay_fee_rate_czk, stay_fee_cadence, COALESCE(stay_fee_council_account, ''),
-  COALESCE(stay_fee_council_iban, ''), COALESCE(stay_fee_vs, ''), COALESCE(stay_fee_authority_name, ''),
-  COALESCE(stay_fee_authority_address, ''), COALESCE(stay_fee_authority_contact, ''), COALESCE(stay_fee_authority_databox, ''),
-  COALESCE(stay_fee_payee, ''), COALESCE(stay_fee_instruction, ''), stay_fee_collect, stay_fee_guest_rails,
-  COALESCE(stay_fee_guest_revolut_link, ''), COALESCE(stay_fee_guest_cash_note, ''), stay_fee_guest_default_rail,
-  active, created_at, COALESCE(archived_at, ''), COALESCE(lock_provider, ''), COALESCE(lock_id, ''), checkin_hour, checkout_hour,
-  leon_enabled, COALESCE(leon_terms_version, ''),
-  (SELECT COUNT(*) FROM ical_feed f WHERE f.apartment_id = a.id AND f.active = 1),
-  (SELECT COUNT(*) FROM ical_feed f WHERE f.apartment_id = a.id AND f.active = 1 AND f.last_status = 'error'),
-  (SELECT COUNT(*) FROM reservation r WHERE r.apartment_id = a.id AND r.status = 'active' AND r.source = 'manual')
-FROM apartment a WHERE a.archived_at IS NULL AND a.owner_user_id IS NOT DISTINCT FROM $1 ORDER BY a.internal_name`
+	apartmentsListSQL = `WITH owned AS (
+  SELECT id FROM apartment WHERE archived_at IS NULL AND owner_user_id IS NOT DISTINCT FROM $1
+),
+feed_counts AS (
+  SELECT apartment_id,
+    COUNT(*) AS feeds,
+    COUNT(*) FILTER (WHERE last_status = 'error') AS feed_errors
+  FROM ical_feed
+  WHERE active = 1 AND apartment_id IN (SELECT id FROM owned)
+  GROUP BY apartment_id
+),
+manual_counts AS (
+  SELECT apartment_id, COUNT(*) AS manual_stays
+  FROM reservation
+  WHERE status = 'active' AND source = 'manual' AND apartment_id IN (SELECT id FROM owned)
+  GROUP BY apartment_id
+)
+SELECT a.id, a.owner_user_id, COALESCE(a.legal_entity_id, 0), COALESCE(a.data_controller_entity_id, 0),
+  a.internal_name, COALESCE(a.city_en, ''), COALESCE(a.addr_okres, ''), COALESCE(a.addr_obec, ''), COALESCE(a.addr_obec_cast, ''),
+  COALESCE(a.addr_street, ''), COALESCE(a.addr_house_no, ''), COALESCE(a.addr_orient_no, ''), COALESCE(a.addr_zip, ''),
+  COALESCE(a.uby_idub, ''), COALESCE(a.uby_mark, ''), COALESCE(a.uby_name, ''), COALESCE(a.uby_contact, ''), COALESCE(a.uby_ws_user, ''),
+  COALESCE(a.uby_ws_password_enc, ''), a.automation_mode, a.submit_after_hours, COALESCE(a.permalink_token, ''), COALESCE(a.permalink_pin, ''),
+  a.permalink_window_days, a.permalink_reachback_days, a.default_purpose, COALESCE(a.guest_message, ''), COALESCE(a.notes, ''),
+  a.passport_photo_policy, a.ocr_scan, a.stay_fee_rate_czk, a.stay_fee_cadence, COALESCE(a.stay_fee_council_account, ''),
+  COALESCE(a.stay_fee_council_iban, ''), COALESCE(a.stay_fee_vs, ''), COALESCE(a.stay_fee_authority_name, ''),
+  COALESCE(a.stay_fee_authority_address, ''), COALESCE(a.stay_fee_authority_contact, ''), COALESCE(a.stay_fee_authority_databox, ''),
+  COALESCE(a.stay_fee_payee, ''), COALESCE(a.stay_fee_instruction, ''), a.stay_fee_collect, a.stay_fee_guest_rails,
+  COALESCE(a.stay_fee_guest_revolut_link, ''), COALESCE(a.stay_fee_guest_cash_note, ''), a.stay_fee_guest_default_rail,
+  a.active, a.created_at, COALESCE(a.archived_at, ''), COALESCE(a.lock_provider, ''), COALESCE(a.lock_id, ''), a.checkin_hour, a.checkout_hour,
+  a.leon_enabled, COALESCE(a.leon_terms_version, ''),
+  COALESCE(fc.feeds, 0),
+  COALESCE(fc.feed_errors, 0),
+  COALESCE(mc.manual_stays, 0)
+FROM apartment a
+LEFT JOIN feed_counts fc ON fc.apartment_id = a.id
+LEFT JOIN manual_counts mc ON mc.apartment_id = a.id
+WHERE a.archived_at IS NULL AND a.owner_user_id IS NOT DISTINCT FROM $1
+ORDER BY a.internal_name`
 	ubyportAuthFailedSQL = `SELECT apartment_id FROM alert WHERE owner_user_id = $1 AND kind = 'ubyport_auth_failed' AND resolved_at IS NULL AND apartment_id IS NOT NULL`
 )
 
+type rawListApt struct {
+	apt         detailApt
+	feeds       int64
+	feedErrors  int64
+	manualStays int64
+}
+
+func runBounded(ctx context.Context, limit int, fns ...func(context.Context) error) error {
+	if len(fns) == 0 {
+		return nil
+	}
+	if limit <= 0 || limit > len(fns) {
+		limit = len(fns)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sem := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var firstErr error
+	for _, fn := range fns {
+		fn := fn
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if err := fn(ctx); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel()
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return firstErr
+}
+
 func (s *Pages) apartmentListRows(ctx context.Context, owner int64, lang string, at time.Time) ([]apartmentListRow, error) {
-	authFailed, err := s.ubyportAuthFailed(ctx, owner)
+	var (
+		authFailed map[int64]bool
+		raws       []rawListApt
+	)
+	err := runBounded(ctx, 4,
+		func(ctx context.Context) error {
+			var err error
+			authFailed, err = s.ubyportAuthFailed(ctx, owner)
+			return err
+		},
+		func(ctx context.Context) error {
+			rows, err := s.pool.Query(ctx, apartmentsListSQL, owner)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				a, feeds, feedErrors, manualStays, err := scanListApt(rows)
+				if err != nil {
+					return err
+				}
+				raws = append(raws, rawListApt{
+					apt: a, feeds: feeds, feedErrors: feedErrors, manualStays: manualStays,
+				})
+			}
+			return rows.Err()
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, apartmentsListSQL, owner)
+	if len(raws) == 0 {
+		return nil, nil
+	}
+	ids := make([]int64, len(raws))
+	for i := range raws {
+		ids[i] = raws[i].apt.ID
+	}
+	slugs, err := guestSlugsCurrent(ctx, s.pool, ids)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []apartmentListRow
-	for rows.Next() {
-		a, feeds, feedErrors, manualStays, err := scanListApt(rows)
+	publicBase := hostweb.PublicBase(s.getenv)
+	out := make([]apartmentListRow, 0, len(raws))
+	for i := range raws {
+		r := &raws[i]
+		issues, err := s.detailIssues(&r.apt, at)
 		if err != nil {
 			return nil, err
 		}
-		issues, err := s.detailIssues(&a, at)
-		if err != nil {
-			return nil, err
-		}
-		linkKey, err := listLinkKey(ctx, s.pool, a.ID, a.PermalinkToken)
-		if err != nil {
-			return nil, err
+		linkKey := slugs[r.apt.ID]
+		if linkKey == "" {
+			linkKey = r.apt.PermalinkToken
 		}
 		linkURL := ""
 		if linkKey != "" {
-			linkURL = hostweb.PublicBase(s.getenv) + "/l/" + linkKey
+			linkURL = publicBase + "/l/" + linkKey
 		}
-		chips := listSetupChips(&a, validation.ErrorsOnly(issues), authFailed[a.ID], feeds, feedErrors, manualStays)
+		chips := listSetupChips(&r.apt, validation.ErrorsOnly(issues), authFailed[r.apt.ID], r.feeds, r.feedErrors, r.manualStays)
 		missing := missingChipLabels(lang, chips)
 		out = append(out, apartmentListRow{
-			Apt: a, Feeds: feeds, FeedErrors: feedErrors, ManualStays: manualStays, Chips: chips,
-			LinkKey: linkKey, LinkURL: linkURL, Address: listAddress(&a),
-			PhoneInitials: listPhoneInitials(a.InternalName), PhoneMissing: missing, PhoneReady: missing == "",
+			Apt: r.apt, Feeds: r.feeds, FeedErrors: r.feedErrors, ManualStays: r.manualStays, Chips: chips,
+			LinkKey: linkKey, LinkURL: linkURL, Address: listAddress(&r.apt),
+			PhoneInitials: listPhoneInitials(r.apt.InternalName), PhoneMissing: missing, PhoneReady: missing == "",
 		})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (s *Pages) ubyportAuthFailed(ctx context.Context, owner int64) (map[int64]bool, error) {
@@ -140,17 +240,6 @@ func scanListApt(row pgx.Row) (detailApt, int64, int64, int64, error) {
 		&a.StayFeeGuestCashNote, &a.StayFeeGuestDefaultRail, &a.Active, &a.CreatedAt, &a.ArchivedAt, &a.LockProvider, &a.LockID,
 		&a.CheckinHour, &a.CheckoutHour, &a.LeonEnabled, &a.LeonTermsVersion, &feeds, &feedErrors, &manualStays)
 	return a, feeds, feedErrors, manualStays, err
-}
-
-func listLinkKey(ctx context.Context, pool *pgxpool.Pool, id int64, permalinkToken string) (string, error) {
-	slug, err := guestSlugCurrent(ctx, pool, id)
-	if err != nil {
-		return "", err
-	}
-	if slug != "" {
-		return slug, nil
-	}
-	return permalinkToken, nil
 }
 
 func listAddress(a *detailApt) string {

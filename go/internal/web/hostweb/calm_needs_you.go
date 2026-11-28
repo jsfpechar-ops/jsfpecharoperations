@@ -76,15 +76,28 @@ func isNudgeSnoozed(raw string, today time.Time) bool {
 func loadAptNudgeMeta(ctx context.Context, pool *pgxpool.Pool, owner int64) (map[int64]aptNudgeMeta, error) {
 	out := map[int64]aptNudgeMeta{}
 	rows, err := pool.Query(ctx,
-		`SELECT a.id,
-		   COALESCE((SELECT MIN(f.created_at) FROM ical_feed f WHERE f.apartment_id = a.id), '') AS earliest_feed,
-		   EXISTS (
-		     SELECT 1 FROM reservation_claim rc
-		     JOIN reservation r ON r.id = rc.reservation_id
-		     WHERE r.apartment_id = a.id AND rc.state = 'claimed'
-		   ) AS has_claim
-		 FROM apartment a
-		 WHERE a.owner_user_id IS NOT DISTINCT FROM $1 AND a.archived_at IS NULL`, owner)
+		`WITH owned AS (
+		   SELECT id FROM apartment
+		   WHERE owner_user_id IS NOT DISTINCT FROM $1 AND archived_at IS NULL
+		 ),
+		 feed_min AS (
+		   SELECT apartment_id, MIN(created_at) AS earliest_feed
+		   FROM ical_feed
+		   WHERE apartment_id IN (SELECT id FROM owned)
+		   GROUP BY apartment_id
+		 ),
+		 claimed_apts AS (
+		   SELECT DISTINCT r.apartment_id
+		   FROM reservation_claim rc
+		   JOIN reservation r ON r.id = rc.reservation_id
+		   WHERE r.apartment_id IN (SELECT id FROM owned) AND rc.state = 'claimed'
+		 )
+		 SELECT o.id,
+		   COALESCE(fm.earliest_feed, '') AS earliest_feed,
+		   (ca.apartment_id IS NOT NULL) AS has_claim
+		 FROM owned o
+		 LEFT JOIN feed_min fm ON fm.apartment_id = o.id
+		 LEFT JOIN claimed_apts ca ON ca.apartment_id = o.id`, owner)
 	if err != nil {
 		return out, err
 	}
