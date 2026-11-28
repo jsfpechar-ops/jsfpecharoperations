@@ -568,4 +568,8 @@ from tests.checkin_autofiling_ux_suite import (  # noqa: E402, F401
 from tests.go_guest_elderly_ux_suite import (  # noqa: E402, F401
     test_go_guest_elderly_ux_flow_geometry_and_a11y,
 )
+from tests.go_guest_claim_passport_suite import (  # noqa: E402, F401
+    go_guest_web,
+    test_go_guest_claim_turnstile_magic_link_and_passport_upload,
+)
 
