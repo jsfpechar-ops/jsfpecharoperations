@@ -74,10 +74,16 @@ func signupSelection(ctx context.Context, q querier, owner int64) (map[string]st
 // starts with, the saved order, else the host's first legal entity. query
 // carries plan and interval from the /cenik buttons.
 func FormValues(ctx context.Context, q querier, owner int64, query map[string]string) (billing.OrderValues, error) {
-	acc, err := billing.Account(ctx, q, owner)
+	v, _, err := formValuesWithAccount(ctx, q, owner, query)
+	return v, err
+}
+
+func formValuesWithAccount(ctx context.Context, q querier, owner int64, query map[string]string) (billing.OrderValues, *billing.BillingAccount, error) {
+	loadedAcc, err := billing.Account(ctx, q, owner)
 	if err != nil {
-		return billing.OrderValues{}, err
+		return billing.OrderValues{}, nil, err
 	}
+	acc := loadedAcc
 	if acc == nil {
 		acc = &billing.BillingAccount{}
 	}
@@ -85,7 +91,7 @@ func FormValues(ctx context.Context, q querier, owner int64, query map[string]st
 	if acc.Plan == "" {
 		// Preferences prefill an unordered account only.
 		if merged, err = signupSelection(ctx, q, owner); err != nil {
-			return billing.OrderValues{}, err
+			return billing.OrderValues{}, nil, err
 		}
 	}
 	for k, v := range query {
@@ -120,7 +126,7 @@ func FormValues(ctx context.Context, q querier, owner int64, query map[string]st
 			`SELECT name, ico, dic, contact_email FROM legal_entity WHERE owner_user_id = $1 ORDER BY id LIMIT 1`, owner,
 		).Scan(&name, &ico, &dic, &email)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return billing.OrderValues{}, err
+			return billing.OrderValues{}, nil, err
 		}
 		if err == nil {
 			v.BuyerName, v.BuyerICO, v.BuyerDIC, v.BuyerEmail = deref(name), deref(ico), deref(dic), deref(email)
@@ -130,11 +136,11 @@ func FormValues(ctx context.Context, q querier, owner int64, query map[string]st
 		var email *string
 		err := q.QueryRow(ctx, `SELECT email FROM user_account WHERE id = $1`, owner).Scan(&email)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return billing.OrderValues{}, err
+			return billing.OrderValues{}, nil, err
 		}
 		v.BuyerEmail = deref(email)
 	}
-	return v, nil
+	return v, loadedAcc, nil
 }
 
 // OwnerInvoice is one row of billing_invoices.for_owner.

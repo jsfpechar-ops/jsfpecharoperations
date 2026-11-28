@@ -2,6 +2,7 @@ package billingweb
 
 import (
 	"context"
+	"sync"
 	"time"
 )
 
@@ -49,50 +50,109 @@ func AdminPageData(ctx context.Context, q DB, month, qstr, state string, today t
 	if billingStates[state] {
 		p.State = state
 	}
-	var err error
-	if p.Invoices, err = Invoices(ctx, q, p.Month); err != nil {
-		return AdminPage{}, err
+	tasks := []func(context.Context) error{
+		func(ctx context.Context) error {
+			var err error
+			p.Invoices, err = Invoices(ctx, q, p.Month)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Unpaid, err = Unpaid(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Payments, err = Unmatched(ctx, q)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Accounts, err = AccountsByStatus(ctx, q)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Cockpit, err = GetPortfolio(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Revenue, err = RevenueTotals(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Watch, err = Watchlists(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Aging, err = Aging(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Forecast, err = GetForecast(ctx, q, day)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.TrendRows, err = Trend(ctx, q, 12)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Movement, err = GetMovement(ctx, q, p.Month)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.FunnelCounts, err = GetFunnel(ctx, q)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			p.Discounts, err = DiscountOverview(ctx, q, day)
+			return err
+		},
 	}
-	if p.Unpaid, err = Unpaid(ctx, q, day); err != nil {
-		return AdminPage{}, err
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	wctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sem := make(chan struct{}, 4)
+	var firstErr error
+	for _, fn := range tasks {
+		fn := fn
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-wctx.Done():
+				return
+			}
+			if err := fn(wctx); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel()
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return AdminPage{}, firstErr
 	}
 	var total int64
 	for _, u := range p.Unpaid {
 		total += u.TotalHaler
 	}
 	p.UnpaidTotal = Kc(total)
-	if p.Payments, err = Unmatched(ctx, q); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Accounts, err = AccountsByStatus(ctx, q); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Cockpit, err = GetPortfolio(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Revenue, err = RevenueTotals(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Watch, err = Watchlists(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Aging, err = Aging(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Forecast, err = GetForecast(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
-	if p.TrendRows, err = Trend(ctx, q, 12); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Movement, err = GetMovement(ctx, q, p.Month); err != nil {
-		return AdminPage{}, err
-	}
-	if p.FunnelCounts, err = GetFunnel(ctx, q); err != nil {
-		return AdminPage{}, err
-	}
-	if p.Discounts, err = DiscountOverview(ctx, q, day); err != nil {
-		return AdminPage{}, err
-	}
 	return p, nil
 }

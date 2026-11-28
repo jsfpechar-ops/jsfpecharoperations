@@ -135,7 +135,7 @@ func (d shellDeps) pickStay(w http.ResponseWriter, r *http.Request) {
 		if _, ok := visible[claimedID]; ok {
 			continue
 		}
-		extra, err := reservationForGuestExtra(r.Context(), d.pool, d.getenv, d.now, papt, claimedID, now)
+		extra, err := reservationForGuestExtra(r.Context(), d.pool, d.getenv, d.now, papt, claimedID, now, reservations)
 		if err != nil || extra == nil {
 			continue
 		}
@@ -152,6 +152,11 @@ func (d shellDeps) pickStay(w http.ResponseWriter, r *http.Request) {
 	for _, id := range ownedList {
 		owned[id] = struct{}{}
 	}
+	resIDs := make([]int64, len(reservations))
+	for i, res := range reservations {
+		resIDs[i] = res.ID
+	}
+	ownedRes := ownedReservationIDs(r.Context(), d.pool, resIDs, owned)
 	today := pragueTodayPick(now)
 	var rows []pickRow
 	for i, res := range reservations {
@@ -159,7 +164,7 @@ func (d shellDeps) pickStay(w http.ResponseWriter, r *http.Request) {
 		end, _ := validation.ParseISODate(res.DateTo)
 		rows = append(rows, pickRow{
 			Reservation:   res,
-			Yours:         stayHasOwnedGuest(r.Context(), d.pool, res.ID, owned),
+			Yours:         ownedRes[res.ID],
 			ArrivingToday: !start.IsZero() && start.Equal(today),
 			Ongoing:       !start.IsZero() && !end.IsZero() && !start.After(today) && end.After(today),
 			LaneIndex:     i,

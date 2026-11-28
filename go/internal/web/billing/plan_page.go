@@ -159,19 +159,25 @@ type planView struct {
 // planPage is the context of _page: the host's account, the form values and
 // what the page may show. Errors holds copy keys; note is already translated.
 type planPage struct {
-	Values  billing.OrderValues
-	Errors  map[string]string
-	Note    string
-	Preview *Preview
-	Status  int
+	Values     billing.OrderValues
+	Account    *billing.BillingAccount
+	HasAccount bool
+	Errors     map[string]string
+	Note       string
+	Preview    *Preview
+	Status     int
 }
 
 func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	ctx := c.r.Context()
 	lang := tr(c.lang)
-	acc, err := billing.Account(ctx, c.pool, owner)
-	if err != nil {
-		return planView{}, err
+	acc := pg.Account
+	if !pg.HasAccount {
+		var err error
+		acc, err = billing.Account(ctx, c.pool, owner)
+		if err != nil {
+			return planView{}, err
+		}
 	}
 	count, err := billing.Apartments(ctx, c.pool, owner)
 	if err != nil {
@@ -331,12 +337,12 @@ func (d deps) hostPlanPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := map[string]string{"plan": lastQuery(r, "plan"), "interval": lastQuery(r, "interval")}
-	values, err := FormValues(r.Context(), d.pool, owner, query)
+	values, acc, err := formValuesWithAccount(r.Context(), d.pool, owner, query)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	c.renderPlan(owner, planPage{Values: values})
+	c.renderPlan(owner, planPage{Values: values, Account: acc, HasAccount: true})
 }
 
 // lastQuery is request.query_params.get: the last value, "" when missing.
