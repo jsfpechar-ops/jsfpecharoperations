@@ -2,7 +2,6 @@ import io
 import json
 import threading
 import time
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
