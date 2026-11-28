@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailjob"
@@ -356,7 +357,11 @@ func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *c
 			contact = ubyport.NormaliseEmail(h.Email)
 		}
 	}
-	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, Host: host})
+	guide, err := guidemail.Load(ctx, d.pool, base, apt.id, st.id)
+	if err != nil {
+		return err
+	}
+	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, Host: host, Guide: guide})
 	kind, key := "claim", fmt.Sprintf("claim:%d:v%d", st.id, version)
 	if resend {
 		kind, key = "claim_resend", fmt.Sprintf("claim_resend:%d:v%d", st.id, version)

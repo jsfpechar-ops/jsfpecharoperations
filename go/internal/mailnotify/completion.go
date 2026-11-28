@@ -51,15 +51,6 @@ type CompletionEntryCode struct {
 	BeforeDoor bool // gate and building_entrance render before the TTLock door line (D5)
 }
 
-// CompletionGuide is the guide block in the completion receipt.
-type CompletionGuide struct {
-	StayURL      string // guest stay page (absolute)
-	GuideURL     string // internal guide (absolute), empty when not live
-	ExternalURL  string
-	ExternalHost string
-	GuideLive    bool
-}
-
 // CompletionInput is build_completion's keyword arguments. Optional values are pointers
 // (Python None); Expected of 0 is falsy in Python, so it gives no stay panel row either.
 type CompletionInput struct {
@@ -69,7 +60,7 @@ type CompletionInput struct {
 	Host         *Host               // nil when the Python call passes none
 	DoorCode     *CompletionDoorCode // nil when no code rides along
 	EntryCodes   []CompletionEntryCode
-	Guide        *CompletionGuide
+	Guide        *GuestGuide
 	Filled       int
 	Expected     *int
 	Checkin      string
@@ -191,24 +182,9 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		blocks = append(blocks, BlockParagraph(noteCodes, false))
 		textLines = append(textLines, noteCodes)
 	}
-	if g := in.Guide; g != nil && (g.GuideURL != "" || g.ExternalURL != "") {
-		blocks = append(blocks, BlockHeading(completionGuestText(lang, "mail_completion_guide_title", nil)))
-		if g.GuideURL != "" {
-			label := completionGuestText(lang, "mail_completion_guide_ours", nil)
-			blocks = append(blocks, BlockQuietLink(g.GuideURL, label))
-			textLines = append(textLines, "", label+": "+g.GuideURL)
-		}
-		if g.ExternalURL != "" {
-			if g.GuideURL != "" {
-				extra := completionGuestText(lang, "mail_completion_guide_host_extra", Args{"domain": g.ExternalHost})
-				blocks = append(blocks, BlockQuietLink(g.ExternalURL, extra))
-				textLines = append(textLines, extra+": "+g.ExternalURL)
-			} else {
-				label := completionGuestText(lang, "mail_completion_guide_host", Args{"domain": g.ExternalHost})
-				blocks = append(blocks, BlockQuietLink(g.ExternalURL, label))
-				textLines = append(textLines, "", label+": "+g.ExternalURL)
-			}
-		}
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary); len(sec.Blocks) > 0 {
+		blocks = append(blocks, sec.Blocks...)
+		textLines = append(textLines, sec.Lines...)
 	}
 
 	// Slot 2: one quiet link, for the copied host only.

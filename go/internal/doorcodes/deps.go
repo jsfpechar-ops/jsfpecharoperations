@@ -51,12 +51,14 @@ type Plans interface {
 
 // DoorCodeMail is the input of mail_notify.build_door_code.
 type DoorCodeMail struct {
-	Lang         string
-	PropertyName string
-	Checkin      string
-	Checkout     string
-	FirstUseBy   string
-	Fee          map[string]any // nil when the fee block does not ride along
+	Lang          string
+	PropertyName  string
+	Checkin       string
+	Checkout      string
+	FirstUseBy    string
+	Fee           map[string]any // nil when the fee block does not ride along
+	ApartmentID   int64
+	ReservationID int64
 }
 
 // DoorCodeContent is what build_door_code returns, as far as the door-code flow reads it.

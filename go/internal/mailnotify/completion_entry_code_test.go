@@ -35,6 +35,9 @@ func TestBuildCompletionEntryCodeMarkers(t *testing.T) {
 	if !strings.Contains(out.HTML, `href="https://www.notion.so/x"`) {
 		t.Fatal("external guide must be clickable link when both guides exist")
 	}
+	if !strings.Contains(out.HTML, BrandAction) {
+		t.Fatal("UbyHost guide must use primary terracotta button")
+	}
 	if strings.Contains(out.HTML, "1111") {
 		t.Fatal("plaintext code in html")
 	}
