@@ -14,9 +14,9 @@ import (
 
 func TestGroupCardsFollowsTopicOrderInPageLanguage(t *testing.T) {
 	cards := []ai.GuideCard{
-		{Card: ai.LeonCard{ID: 3, Kind: "checkout"}, Topic: "checkout"},
-		{Card: ai.LeonCard{ID: 1, Kind: "wifi"}, Topic: "wifi"},
-		{Card: ai.LeonCard{ID: 2, Kind: "checkin"}, Topic: "arrival"},
+		{Card: ai.LeonCard{ID: 3, Kind: "checkout", Steps: "Leave by 10:00."}, Topic: "checkout"},
+		{Card: ai.LeonCard{ID: 1, Kind: "wifi", Steps: "Password: secret"}, Topic: "wifi"},
+		{Card: ai.LeonCard{ID: 2, Kind: "checkin", Steps: "Ring the bell."}, Topic: "arrival"},
 	}
 	var want []string
 	for _, topic := range ai.GuideTopics() {
@@ -54,8 +54,8 @@ func seedGuideApartment(t *testing.T, pool *pgxpool.Pool, leonOn bool) string {
 	mustExecGuest(t, ctx, pool, `INSERT INTO user_account (id, username, password_hash, role, active, created_at)
 		VALUES ($1, $2, 'x', 'host', 1, $3) ON CONFLICT DO NOTHING`, aptID, fmt.Sprintf("g%d@example.test", aptID), stamp)
 	mustExecGuest(t, ctx, pool, `INSERT INTO legal_entity (id, owner_user_id, name, contact_email, created_at) VALUES ($1, $1, 'Host Jana Guide', 'guide@example.test', $2) ON CONFLICT DO NOTHING`, aptID, stamp)
-	mustExecGuest(t, ctx, pool, `INSERT INTO apartment (id, owner_user_id, legal_entity_id, internal_name, city_en, active, created_at, guide_token, leon_enabled, leon_terms_version)
-		VALUES ($1, $1, $1, 'Guide Flat', 'Prague', 1, $2, $3, $4, $5)`, aptID, stamp, tok, leonFlag, terms)
+	mustExecGuest(t, ctx, pool, `INSERT INTO apartment (id, owner_user_id, legal_entity_id, internal_name, city_en, active, created_at, guide_token, guide_published, leon_enabled, leon_terms_version)
+		VALUES ($1, $1, $1, 'Guide Flat', 'Prague', 1, $2, $3, TRUE, $4, $5)`, aptID, stamp, tok, leonFlag, terms)
 	add := func(id int64, kind string) {
 		mustExecGuest(t, ctx, pool, `INSERT INTO guide_item (id, apartment_id, topic, kind, title, steps, visibility, state, source, sort_order, created_at, updated_at)
 			VALUES ($1, $2, 'custom', $3, $3, '[]', 'everyone', 'done', 'host', $1, $4, $4) ON CONFLICT DO NOTHING`, id, aptID, kind, stamp)

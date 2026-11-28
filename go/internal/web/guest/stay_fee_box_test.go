@@ -68,6 +68,7 @@ func renderFeeBox(t *testing.T, declared int, guestPay string) string {
 		doc_number, res_street, res_city, res_country, purpose, is_lead, signature_png)
 		VALUES ($1, $2, $3, $3, 'Fee', 'Guest', '01011990', 'CZE', 'FB123456', 'Street 1', 'City', 'CZE', '03', 0, $4)`,
 		resID*10, resID, stamp, sig)
+	mustExec(t, pool, `UPDATE reservation SET registration_completed_at = $1 WHERE id = $2`, stamp, resID)
 
 	getenv := func(k string) string {
 		switch k {

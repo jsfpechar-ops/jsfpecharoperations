@@ -220,10 +220,43 @@
     });
   }
 
+  function initGuideCopy() {
+    document.querySelectorAll(".g-guide-copy-wrap[hidden]").forEach(function (wrap) {
+      wrap.hidden = false;
+    });
+    document.querySelectorAll("[data-guest-copy]").forEach(function (btn) {
+      btn.hidden = false;
+      var id = btn.getAttribute("data-guest-copy");
+      var el = id ? document.getElementById(id) : null;
+      if (!el) return;
+      btn.addEventListener("click", function () {
+        var text = el.textContent || "";
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = btn.getAttribute("data-copied-label") || btn.textContent;
+          }).catch(function () {});
+        } else {
+          var area = document.createElement("textarea");
+          area.value = text;
+          document.body.appendChild(area);
+          area.select();
+          try {
+            if (document.execCommand("copy")) {
+              btn.textContent = btn.getAttribute("data-copied-label") || btn.textContent;
+            }
+          } catch (e) {}
+          document.body.removeChild(area);
+        }
+      });
+    });
+  }
+
   function start() {
     initSteppers();
     initPinCells();
     initCountryCombos();
+    initGuideCopy();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

@@ -627,6 +627,11 @@
     "name": "door_code_buffer_hours",
     "not_null": false,
     "type": "bigint"
+   },
+   {
+    "name": "guide_published",
+    "not_null": true,
+    "type": "boolean"
    }
   ],
   "apartment_slug": [

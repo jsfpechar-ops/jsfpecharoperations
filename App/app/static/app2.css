@@ -1527,9 +1527,9 @@ body.v2 .onboarding-welcome[data-layout=v2] .onboarding-step-group>*{white-space
 /* 0802 guest guide (v2) */
 body.v2 .guide-page{width:100%;max-width:1080px;min-width:0;margin:0 auto;padding-bottom:96px;box-sizing:border-box;color:var(--ink)}
 body.v2 .guide-form-page{max-width:720px}
-body.v2 .guide-hd{flex-wrap:wrap;align-items:flex-start;gap:12px 16px}
+body.v2 .guide-hd{flex-wrap:wrap;align-items:flex-start;gap:16px 16px}
 body.v2 .guide-hd .sub{font-size:15px;line-height:1.5;margin:4px 0 0}
-body.v2 .guide-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body.v2 .guide-acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 body.v2 .guide-back{display:inline-flex;align-items:center;min-height:24px;font-size:14px;color:var(--ink2);text-decoration:none}
 body.v2 .guide-back:hover{text-decoration:underline}
 body.v2 .guide-links{display:flex;flex-wrap:wrap;gap:0 18px;margin:8px 0 0}
@@ -3955,3 +3955,23 @@ body.v2 #entry-codes .entry-code-card-actions{margin-top:12px}
 body.v2 #entry-codes .entry-codes-add{align-self:flex-start}
 body.v2 #sec-guide .prop-sec-lede{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--ink2)}
 
+
+/* Phase 3 guest guide host editor */
+body.v2 .guide-action-bar{margin:0 0 16px;padding:0}
+body.v2 .guide-publish-bar{margin:0 0 16px;padding:16px}
+body.v2 .guide-publish-bar-inner{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px;justify-content:space-between}
+body.v2 .guide-publish-msg{flex:1 1 200px;margin:0}
+body.v2 .guide-publish-msg p{margin:0;line-height:1.5}
+body.v2 .guide-publish-form{flex:0 0 auto;margin:0}
+body.v2 .guide-import-fold{margin-bottom:16px}
+body.v2 .guide-more-topics{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
+body.v2 .guide-more-topics>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
+body.v2 .guide-more-topics>summary::-webkit-details-marker{display:none}
+body.v2 .guide-more-title{margin:0;font-size:17px;font-weight:700}
+body.v2 .guide-card-extra{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
+body.v2 .guide-card-extra>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}
+body.v2 .guide-card-extra>summary::-webkit-details-marker{display:none}
+
+body.v2 .guide-card-photos,body.v2 .guide-external-fold{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
+body.v2 .guide-card-photos>summary,body.v2 .guide-external-fold>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}
+body.v2 .guide-card-photos>summary::-webkit-details-marker,body.v2 .guide-external-fold>summary::-webkit-details-marker{display:none}

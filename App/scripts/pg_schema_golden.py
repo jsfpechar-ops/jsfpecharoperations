@@ -31,7 +31,7 @@ FINGERPRINT_GOLDEN = SCHEMA_DIR / "testdata" / "fingerprint_golden.json"
 
 # Copied from db.postgres_schema_status; test_go_schema_golden.py proves the
 # snapshot satisfies that function, so a drift here fails the test.
-PG_TYPES = {"INTEGER": "bigint", "REAL": "double precision", "BLOB": "bytea", "TEXT": "text"}
+PG_TYPES = {"INTEGER": "bigint", "REAL": "double precision", "BLOB": "bytea", "TEXT": "text", "BOOLEAN": "boolean"}
 TRIGGERS = [
     "invoice_issued_guard", "invoice_note_guard", "invoice_delete_guard",
     "invoice_item_insert_guard", "invoice_item_update_guard", "invoice_item_delete_guard",

@@ -90,6 +90,7 @@ func TestConfirmClaimRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := isoNow(time.Now().UTC())
+	ensureClaimTestOwner(t, pool, stamp)
 	hash := claimTokenHash(secret)
 	resID := int64(172101)
 	mustExec(t, pool, `INSERT INTO apartment (id, owner_user_id, internal_name, permalink_token, active, created_at)
@@ -147,4 +148,12 @@ func mustExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
 	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// ensureClaimTestOwner inserts user_account id=1 when claim integration tests
+// hard-code owner_user_id=1 on a fresh Postgres VM.
+func ensureClaimTestOwner(t *testing.T, pool *pgxpool.Pool, stamp string) {
+	t.Helper()
+	mustExec(t, pool, `INSERT INTO user_account (id, username, password_hash, role, active, created_at)
+		VALUES (1, 'claim-test-owner', 'x', 'host', 1, $1) ON CONFLICT (id) DO NOTHING`, stamp)
 }

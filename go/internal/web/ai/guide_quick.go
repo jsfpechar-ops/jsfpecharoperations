@@ -240,7 +240,12 @@ func (s *guideServer) quickDone(w http.ResponseWriter, r *http.Request) {
 			open = append(open, row)
 		}
 	}
-	progress := guideProgressOf(rows)
+	pub, err := s.guidePublished(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	progress := guideProgressOfPublished(rows, pub)
 	// 0966: what guests can see comes from progress.live (the same gate as for_guest).
 	state := "live"
 	switch {

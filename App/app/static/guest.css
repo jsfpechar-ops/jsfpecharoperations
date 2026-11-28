@@ -1759,3 +1759,9 @@ details.g-summary[open] > summary.g-summary-fold::after { --g-mask: var(--g-ico-
 .g-guide-host { display: block; font-size: 14px; font-weight: 500; margin-top: 4px; opacity: .85; }
 .g-guide-host-extra { margin-top: 12px; }
 .g-guide-host-extra a { min-height: 44px; display: inline-block; padding: 8px 0; }
+/* Phase 3 guest guide view */
+.g-guide-jumps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.g-guide-jump-pill{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1.5px solid var(--g-line);border-radius:999px;font-weight:700;font-size:15px;color:var(--g-ink);text-decoration:none;background:var(--g-surface);white-space:nowrap}
+.g-guide-copy-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
+.g-guide-copy-text{font-family:ui-monospace,monospace;font-size:15px;word-break:break-all}
+.g-guide-copy-btn{min-height:44px;padding:0 14px;border:2px solid var(--g-ink);border-radius:10px;font-weight:800;font-size:15px;background:var(--g-surface)}

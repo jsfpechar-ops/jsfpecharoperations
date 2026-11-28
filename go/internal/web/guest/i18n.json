@@ -371,7 +371,10 @@
     "guide.block.title": "Váš průvodce",
     "guide.block.open_ours": "Otevřít průvodce",
     "guide.block.open_host": "Otevřít průvodce hostitele",
-    "guide.block.host_link": "Také: vlastní průvodce hostitele (%(domain)s)"
+    "guide.block.host_link": "Také: vlastní průvodce hostitele (%(domain)s)",
+    "guide_jump_topics": "Přejít na téma",
+    "guide_copy_wifi": "Zkopírovat",
+    "guide_copied": "Zkopírováno"
   },
   "de": {
     "add_another": "Weitere Person hinzufügen",
@@ -743,7 +746,10 @@
     "guide.block.title": "Ihr Guide",
     "guide.block.open_ours": "Guide öffnen",
     "guide.block.open_host": "Gastgeber-Guide öffnen",
-    "guide.block.host_link": "Auch: eigener Guide des Gastgebers (%(domain)s)"
+    "guide.block.host_link": "Auch: eigener Guide des Gastgebers (%(domain)s)",
+    "guide_jump_topics": "Zum Thema",
+    "guide_copy_wifi": "Kopieren",
+    "guide_copied": "Kopiert"
   },
   "en": {
     "add_another": "Add another person",
@@ -1117,7 +1123,10 @@
     "guide.block.title": "Your guide",
     "guide.block.open_ours": "Open the guide",
     "guide.block.open_host": "Open the host's guide",
-    "guide.block.host_link": "Also: the host's own guide (%(domain)s)"
+    "guide.block.host_link": "Also: the host's own guide (%(domain)s)",
+    "guide_jump_topics": "Jump to topic",
+    "guide_copy_wifi": "Copy",
+    "guide_copied": "Copied"
   },
   "es": {
     "add_another": "Añadir otra persona",
@@ -1489,7 +1498,10 @@
     "guide.block.title": "Su guía",
     "guide.block.open_ours": "Abrir la guía",
     "guide.block.open_host": "Abrir la guía del anfitrión",
-    "guide.block.host_link": "También: la guía del anfitrión (%(domain)s)"
+    "guide.block.host_link": "También: la guía del anfitrión (%(domain)s)",
+    "guide_jump_topics": "Ir al tema",
+    "guide_copy_wifi": "Copiar",
+    "guide_copied": "Copiado"
   },
   "fr": {
     "add_another": "Ajouter une autre personne",
@@ -1861,7 +1873,10 @@
     "guide.block.title": "Votre guide",
     "guide.block.open_ours": "Ouvrir le guide",
     "guide.block.open_host": "Ouvrir le guide de l'hôte",
-    "guide.block.host_link": "Aussi : le guide de l'hôte (%(domain)s)"
+    "guide.block.host_link": "Aussi : le guide de l'hôte (%(domain)s)",
+    "guide_jump_topics": "Aller au sujet",
+    "guide_copy_wifi": "Copier",
+    "guide_copied": "Copié"
   },
   "uk": {
     "add_another": "Додати ще одну особу",
@@ -2233,6 +2248,9 @@
     "guide.block.title": "Ваш путівник",
     "guide.block.open_ours": "Відкрити путівник",
     "guide.block.open_host": "Відкрити путівник господаря",
-    "guide.block.host_link": "Також: власний путівник господаря (%(domain)s)"
+    "guide.block.host_link": "Також: власний путівник господаря (%(domain)s)",
+    "guide_jump_topics": "До теми",
+    "guide_copy_wifi": "Копіювати",
+    "guide_copied": "Скопійовано"
   }
 }

@@ -380,6 +380,12 @@
     "0d2db20d1c90a8b16abda709edad073b4681a00454d122c033c86abaaeaea3d0",
     "82972e72c0188d3e199c274b99dd51bfacb3bfbab391335c4a32e5bb86b0b54d"
    ]
+  },
+  "00027_apartment_guide_published.sql": {
+   "ok": [
+    "a7ba655147745576ca9145897fc505baf25023fed6e950ec5acbeb1dd96c8389",
+    "4b563540ffc693a6ca52d2460a9f6300a476b8e64622422a02f372fde93f1949"
+   ]
   }
  },
  "goose": [

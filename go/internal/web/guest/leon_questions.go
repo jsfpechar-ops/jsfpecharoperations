@@ -686,7 +686,11 @@ func (s *lqServer) guideLive(ctx context.Context, apt int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return ai.LeonProgressOf(items).Live, nil
+	pub, err := ai.GuidePublished(ctx, s.pool, apt)
+	if err != nil {
+		return false, err
+	}
+	return ai.LeonGuestLive(pub, items), nil
 }
 
 func (s *lqServer) leonOn(a leonApt) bool {

@@ -10,9 +10,6 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
-// mustHaveKinds mirrors ai/leon_catalog.json must_have (guest guide "live" gate).
-var mustHaveKinds = []string{"checkin", "wifi", "heating", "checkout", "emergency"}
-
 // Load resolves guide links for guest mail without importing the web/ai package (avoids import cycles).
 func Load(ctx context.Context, pool *pgxpool.Pool, publicBase string, aptID, reservationID int64) (*mailnotify.GuestGuide, error) {
 	if pool == nil || aptID == 0 {
@@ -30,29 +27,19 @@ func Load(ctx context.Context, pool *pgxpool.Pool, publicBase string, aptID, res
 	return mailnotify.ResolveGuestGuide(publicBase, strings.TrimSpace(token), reservationID, extRaw, live), nil
 }
 
+// guideLive matches Phase 3 guest visibility: apartment.guide_published and at least one Done card.
 func guideLive(ctx context.Context, pool *pgxpool.Pool, aptID int64) (bool, error) {
-	rows, err := pool.Query(ctx, `SELECT kind, state FROM guide_item WHERE apartment_id = $1`, aptID)
+	var published bool
+	if err := pool.QueryRow(ctx, `SELECT guide_published FROM apartment WHERE id = $1`, aptID).Scan(&published); err != nil {
+		return false, fmt.Errorf("guidemail apartment %d publish flag: %w", aptID, err)
+	}
+	if !published {
+		return false, nil
+	}
+	var done int
+	err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM guide_item WHERE apartment_id = $1 AND state = 'done'`, aptID).Scan(&done)
 	if err != nil {
 		return false, err
 	}
-	defer rows.Close()
-	stateByKind := map[string]string{}
-	for rows.Next() {
-		var kind, state string
-		if err := rows.Scan(&kind, &state); err != nil {
-			return false, err
-		}
-		stateByKind[kind] = state
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	done := 0
-	for _, kind := range mustHaveKinds {
-		switch stateByKind[kind] {
-		case "done", "skipped":
-			done++
-		}
-	}
-	return done == len(mustHaveKinds), nil
+	return done >= 1, nil
 }
