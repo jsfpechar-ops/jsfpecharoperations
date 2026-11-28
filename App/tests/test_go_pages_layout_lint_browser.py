@@ -50,6 +50,7 @@ def _resolved_paths(go_web: dict, item_id: int | None = None) -> dict[str, str]:
 
 
 def _wifi_item_id(go_web: dict, cookie: str) -> int:
+    base = go_web["base_url"]
     apt = go_web["apartment_id"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
@@ -85,6 +86,7 @@ def test_go_host_pages_pass_the_layout_lint(go_web, go_cookie):
 
 def test_go_harness_signs_in_and_loads_css(go_web, go_cookie):
     apt = go_web["apartment_id"]
+    base = go_web["base_url"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
         context = browser.new_context(viewport={"width": 390, "height": 900})
@@ -159,6 +161,7 @@ def test_go_guide_import_public_url_states_pass_the_lint(go_web, go_cookie):
 
 def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
     apt = go_web["apartment_id"]
+    base = go_web["base_url"]
     guide = f"/apartments/{apt}/guide"
     guide_hash = guide + "#external"
     findings: list[dict] = []
@@ -215,6 +218,7 @@ def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
 
 def test_go_harness_rejects_a_signed_out_request(go_web):
     apt = go_web["apartment_id"]
+    base = go_web["base_url"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
         context = browser.new_context()
@@ -336,6 +340,7 @@ def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
             )
     assert_no_layout_findings(all_findings)
 
+    base = go_web["base_url"]
     with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
         _access_clear(cur, apt)
         conn.commit()
