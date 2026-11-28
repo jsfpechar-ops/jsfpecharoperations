@@ -54,4 +54,7 @@
     <button class="g-btn" type="submit">{{.T "claim_submit"}}</button>
   </form>
 {{if .ClaimSent}}</details>{{else}}</div>{{end}}
+{{if and .RequireTurnstile .TurnstileSiteKey}}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{{end}}
 {{end}}

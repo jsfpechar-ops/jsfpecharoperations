@@ -481,7 +481,8 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 			return
 		}
 		resend := r.FormValue("resend") != ""
-		if email != "" || claimRow.state != claimStateClaimed {
+		hostOwned := (guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}).hostOwns(r.Context(), r, apartment.OwnerUserID)
+		if email != "" || (claimRow.state != claimStateClaimed && !hostOwned) {
 			if turnstile.Required(d.getenv) {
 				tsToken := r.PostFormValue("cf-turnstile-response")
 				ok, verr := turnstile.Verifier{Pool: d.pool, Getenv: d.getenv, Now: d.now}.Verify(r.Context(), r, tsToken, "guest_claim")
