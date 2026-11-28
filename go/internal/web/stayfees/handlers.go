@@ -6,6 +6,7 @@
 package stayfees
 
 import (
+	"bufio"
 	"context"
 	_ "embed"
 	"errors"
@@ -814,7 +815,18 @@ func CSVHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.
 		w.Header().Set("Content-Disposition", `attachment; filename="evidencni-kniha-`+row.PeriodKey+"-"+aptText+`.csv"`)
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(data)
+		bw := bufio.NewWriter(w)
+		if _, err := bw.Write(data); err != nil {
+			log.Printf("stayfees csv write failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("stayfees csv flush failed: %v", err)
+			return
+		}
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
 	}
 }
 

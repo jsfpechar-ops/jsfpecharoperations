@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"bufio"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -303,7 +305,7 @@ func (d deps) adsConversionsCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	again := formStr(r, "again", "") == "1"
 	ctx := signup.WithAuditActor(r.Context(), h.Account.ID, h.Account.Username, h.Impersonating)
-	body, count, err := signup.ExportConversions(ctx, d.pool, d.getenv, at, again)
+	rows, err := signup.PrepareConversionsExport(ctx, d.pool, at, again)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -312,7 +314,7 @@ func (d deps) adsConversionsCSV(w http.ResponseWriter, r *http.Request) {
 	if again {
 		yes = "yes"
 	}
-	if err := d.audit(ctx, &gated{h}, at, "ads_conversions_exported", "rows="+strconv.Itoa(count)+"; again="+yes, h.Account.Username, nil); err != nil {
+	if err := d.audit(ctx, &gated{h}, at, "ads_conversions_exported", "rows="+strconv.Itoa(len(rows))+"; again="+yes, h.Account.Username, nil); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -320,7 +322,18 @@ func (d deps) adsConversionsCSV(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="ubyhost-ads-conversions.csv"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.WriteString(w, body)
+	bw := bufio.NewWriter(w)
+	if err := signup.WriteConversionsCSV(d.getenv, rows, bw); err != nil {
+		log.Printf("auth ads conversions csv write failed: %v", err)
+		return
+	}
+	if err := bw.Flush(); err != nil {
+		log.Printf("auth ads conversions csv flush failed: %v", err)
+		return
+	}
+	if fl, ok := w.(http.Flusher); ok {
+		fl.Flush()
+	}
 }
 
 // adsConsentWithdraw is ads_consent_withdraw: an admin withdraws for a host.

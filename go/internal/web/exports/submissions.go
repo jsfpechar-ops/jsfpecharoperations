@@ -2,10 +2,12 @@ package exports
 
 import (
 	"archive/zip"
-	"bytes"
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -263,12 +265,7 @@ func ReceiptsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func
 				map[string]any{"count": len(list), "limit": maxReceiptDownloads})
 			return
 		}
-		body, written, err := buildZip(list, receiptZipName, at)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		if written == 0 {
+		if !hasDecodableReceipt(list) {
 			backErr(w, r, "/submissions", "flash.error.no_receipts", nil)
 			return
 		}
@@ -276,7 +273,17 @@ func ReceiptsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func
 			serverError(w, err)
 			return
 		}
-		attachment(w, "application/zip", "dorucenky-"+dayStamp(at)+".zip", body)
+		startAttachment(w, "application/zip", "dorucenky-"+dayStamp(at)+".zip")
+		bw := bufio.NewWriter(w)
+		if err := writeReceiptsZip(bw, list, receiptZipName, at); err != nil {
+			log.Printf("exports receipts zip write failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports receipts zip flush failed: %v", err)
+			return
+		}
+		flushResponse(w)
 	}
 }
 
@@ -335,27 +342,40 @@ func StayReceiptsHandler(pool *pgxpool.Pool, getenv func(string) string, now fun
 			pdfResponse(w, list[0].receiptPDF, fmt.Sprintf("dorucenka-%d.pdf", list[0].id))
 			return
 		}
-		if len(list) > 0 {
-			body, written, err := buildZip(list, stayReceiptName, at)
-			if err != nil {
-				serverError(w, err)
+		if len(list) > 0 && hasDecodableReceipt(list) {
+			startAttachment(w, "application/zip", fmt.Sprintf("dorucenky-%d-%s.zip", id, dayStamp(at)))
+			bw := bufio.NewWriter(w)
+			if err := writeReceiptsZip(bw, list, stayReceiptName, at); err != nil {
+				log.Printf("exports stay receipts zip write failed: %v", err)
 				return
 			}
-			if written > 0 {
-				attachment(w, "application/zip", fmt.Sprintf("dorucenky-%d-%s.zip", id, dayStamp(at)), body)
+			if err := bw.Flush(); err != nil {
+				log.Printf("exports stay receipts zip flush failed: %v", err)
 				return
 			}
+			flushResponse(w)
+			return
 		}
 		pdfResponse(w, nil, fmt.Sprintf("dorucenka-%d.pdf", id))
 	}
 }
 
-// buildZip is reporting.build_receipts_zip and exports._build_stay_receipts_zip:
+func hasDecodableReceipt(list []receiptRow) bool {
+	for _, row := range list {
+		if row.receiptPDF == nil || *row.receiptPDF == "" {
+			continue
+		}
+		if _, ok := b64decode(*row.receiptPDF); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// writeReceiptsZip is reporting.build_receipts_zip and exports._build_stay_receipts_zip:
 // one deflated entry per row whose receipt decodes, in row order.
-func buildZip(list []receiptRow, name func(receiptRow) string, at time.Time) ([]byte, int, error) {
-	var buf bytes.Buffer
-	archive := zip.NewWriter(&buf)
-	count := 0
+func writeReceiptsZip(out io.Writer, list []receiptRow, name func(receiptRow) string, at time.Time) error {
+	archive := zip.NewWriter(out)
 	for _, row := range list {
 		if row.receiptPDF == nil || *row.receiptPDF == "" {
 			continue
@@ -366,17 +386,13 @@ func buildZip(list []receiptRow, name func(receiptRow) string, at time.Time) ([]
 		}
 		f, err := archive.CreateHeader(&zip.FileHeader{Name: name(row), Method: zip.Deflate, Modified: at.Local()})
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		if _, err := f.Write(raw); err != nil {
-			return nil, 0, err
+			return err
 		}
-		count++
 	}
-	if err := archive.Close(); err != nil {
-		return nil, 0, err
-	}
-	return buf.Bytes(), count, nil
+	return archive.Close()
 }
 
 // datePart is (row["created_at"] or "")[:10] or "report".

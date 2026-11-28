@@ -7,8 +7,9 @@ package stayfees
 
 import (
 	"archive/zip"
-	"bytes"
+	"bufio"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -167,10 +168,12 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 			c.fail(err)
 			return
 		}
-		var buffer bytes.Buffer
-		archive := zip.NewWriter(&buffer)
+		type pdfEntry struct {
+			rowID int64
+			name  string
+		}
+		var entries []pdfEntry
 		names := map[string]bool{}
-		count := 0
 		for _, id := range ids {
 			row, err := stayfee.Covering(ctx, pool, id, month)
 			if err != nil {
@@ -190,31 +193,13 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 				continue
 			}
 			names[name] = true
-			data, err := c.pdfBytes(row.ID)
-			if err != nil {
-				c.fail(err)
-				return
-			}
-			entry, err := archive.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: c.at})
-			if err != nil {
-				c.fail(err)
-				return
-			}
-			if _, err := entry.Write(data); err != nil {
-				c.fail(err)
-				return
-			}
-			count++
+			entries = append(entries, pdfEntry{rowID: row.ID, name: name})
 		}
-		if err := archive.Close(); err != nil {
-			c.fail(err)
-			return
-		}
-		if count == 0 {
+		if len(entries) == 0 {
 			c.back("/stay-fees?month="+monthKey(month), hostweb.Flash{}, c.flash("flash.stay_fees.not_saved", nil))
 			return
 		}
-		if err := c.audit("stay_fee_pdf_zip", "month="+monthKey(month)+" files="+strconv.Itoa(count)); err != nil {
+		if err := c.audit("stay_fee_pdf_zip", "month="+monthKey(month)+" files="+strconv.Itoa(len(entries))); err != nil {
 			c.fail(err)
 			return
 		}
@@ -222,7 +207,35 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 		w.Header().Set("Content-Disposition", `attachment; filename="poplatek-z-pobytu-`+monthKey(month)+`.zip"`)
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(buffer.Bytes())
+		bw := bufio.NewWriter(w)
+		archive := zip.NewWriter(bw)
+		for _, e := range entries {
+			data, err := c.pdfBytes(e.rowID)
+			if err != nil {
+				log.Printf("stayfees pdfs zip read failed: %v", err)
+				return
+			}
+			entry, err := archive.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Deflate, Modified: c.at})
+			if err != nil {
+				log.Printf("stayfees pdfs zip header failed: %v", err)
+				return
+			}
+			if _, err := entry.Write(data); err != nil {
+				log.Printf("stayfees pdfs zip write failed: %v", err)
+				return
+			}
+		}
+		if err := archive.Close(); err != nil {
+			log.Printf("stayfees pdfs zip close failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("stayfees pdfs zip flush failed: %v", err)
+			return
+		}
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
 	}
 }
 
