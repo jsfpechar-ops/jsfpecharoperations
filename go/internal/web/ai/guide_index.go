@@ -225,7 +225,6 @@ type guideGroup struct {
 type guideIndexData struct {
 	Apartment        *guideApartment
 	Base             string
-	Groups           []guideGroup
 	TopicOptions     [][]string
 	Progress         guideProgress
 	NextID           int64
@@ -235,7 +234,6 @@ type guideIndexData struct {
 	ImportOn         bool
 	ImportLeft       int
 	ImportBusy       bool
-	ImportFirst      bool
 	ImportDrafts     int64
 	WantBooking      bool
 	WantAirbnb       bool
@@ -254,7 +252,6 @@ type guideIndexData struct {
 	GuestPreviewURL  string
 	Essentials       []guideRow
 	MoreGroups       []guideGroup
-	ModeUbyHost      bool
 }
 
 // index is GET /apartments/{id}/guide.
@@ -290,7 +287,7 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 	}
 	d := guideIndexData{
 		Apartment: a, Base: q.base(), Progress: guideProgressOfPublished(rows, pub),
-		NextID: guideNextOpen(rows, 0), GuidePublished: pub, ModeUbyHost: true,
+		NextID: guideNextOpen(rows, 0), GuidePublished: pub,
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, a.ID).Scan(&d.ExternalURL); err != nil {
 		return err
@@ -358,7 +355,6 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 		return err
 	}
 	d.ImportOn = s.importEnabled()
-	d.ImportFirst = d.ImportOn && (d.ImportLeft > 0 || d.ImportBusy || d.ImportDrafts > 0)
 	if d.QuickNext, err = s.nextStep(ctx, a.ID); err != nil {
 		return err
 	}
@@ -373,8 +369,10 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 		return err
 	}
 	d.UsageLangs = strings.ToUpper(strings.Join(d.Usage.Languages, ", "))
-	if url, err := s.guestURL(q); err == nil {
-		d.GuestPreviewURL = url
+	if d.Progress.Live {
+		if url, err := s.guestURL(q); err == nil {
+			d.GuestPreviewURL = url
+		}
 	}
 	d.AccessLink = true
 	page := layout.Page{

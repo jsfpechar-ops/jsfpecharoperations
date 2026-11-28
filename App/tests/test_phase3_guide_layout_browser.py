@@ -48,6 +48,53 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
     media = _shots_dir(tmp_path)
     paths: dict[str, str] = {}
     item_id: int | None = None
+    findings: list = []
+    guide = f"/apartments/{apt}/guide"
+
+    with psycopg.connect(db) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE apartment SET guide_published = FALSE, guide_external_url = NULL WHERE id = %s",
+            (apt,),
+        )
+        conn.commit()
+    paths["guide-draft"] = guide
+    findings.extend(lint_go_paths(go_web, {"guide-draft": guide}, go_cookie))
+
+    with psycopg.connect(db) as conn, conn.cursor() as cur:
+        cur.execute("UPDATE apartment SET guide_published = TRUE WHERE id = %s", (apt,))
+        for kind, steps in _PHASE3_DONE_STEPS.items():
+            cur.execute(
+                "UPDATE guide_item SET state = 'done', steps = %s WHERE apartment_id = %s AND kind = %s",
+                (steps, apt, kind),
+            )
+        conn.commit()
+    paths["guide-on"] = guide
+    findings.extend(lint_go_paths(go_web, {"guide-on": guide}, go_cookie))
+
+    with psycopg.connect(db) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE apartment SET guide_external_url = %s WHERE id = %s",
+            ("https://www.notion.so/page", apt),
+        )
+        conn.commit()
+    paths["guide-ext"] = guide
+    findings.extend(lint_go_paths(go_web, {"guide-ext": guide}, go_cookie))
+
+    with psycopg.connect(db) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM guide_item WHERE apartment_id = %s AND kind = 'wifi' ORDER BY id LIMIT 1",
+            (apt,),
+        )
+        row = cur.fetchone()
+        if not row:
+            cur.execute("SELECT id FROM guide_item WHERE apartment_id = %s ORDER BY id LIMIT 1", (apt,))
+            row = cur.fetchone()
+        if row:
+            item_id = row[0]
+            paths["guide-card"] = f"/apartments/{apt}/guide/{item_id}"
+            findings.extend(lint_go_paths(go_web, {"guide-card": paths["guide-card"]}, go_cookie))
+
+    assert_no_layout_findings(findings)
 
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
@@ -87,7 +134,6 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
                     if row:
                         item_id = row[0]
             _shot(page, media, "guide-draft-off")
-            paths["guide-draft"] = f"/apartments/{apt}/guide"
 
             with psycopg.connect(db) as conn, conn.cursor() as cur:
                 cur.execute("UPDATE apartment SET guide_published = TRUE WHERE id = %s", (apt,))
@@ -100,7 +146,6 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
             _shot(page, media, "guide-turned-on")
-            paths["guide-on"] = f"/apartments/{apt}/guide"
 
             with psycopg.connect(db) as conn, conn.cursor() as cur:
                 cur.execute(
@@ -111,19 +156,14 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
             _shot(page, media, "guide-external")
-            paths["guide-ext"] = f"/apartments/{apt}/guide"
 
             if item_id:
                 page.goto(f"{base}/apartments/{apt}/guide/{item_id}")
                 page.wait_for_load_state("networkidle")
                 _shot(page, media, "guide-card")
-                paths["guide-card"] = f"/apartments/{apt}/guide/{item_id}"
 
             context.close()
         browser.close()
-
-    findings = lint_go_paths(go_web, paths, go_cookie)
-    assert_no_layout_findings(findings)
 
 
 def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie, tmp_path):
@@ -151,6 +191,8 @@ def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie, tmp_path):
             page.goto(f"{base}/g/{token}?lang=en")
             page.wait_for_load_state("networkidle")
             settle_motion(page)
+            assert page.locator(".g-guide-jump-pill").count() >= 3
+            assert page.locator("[data-guest-copy]").count() >= 1
             overflow = page.evaluate(
                 "() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
             )

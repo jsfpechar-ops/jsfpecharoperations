@@ -42,7 +42,7 @@
 <div class="guide-page">
 <div class="head guide-hd"><div><a class="guide-back" href="/apartments/{{.Apartment.ID}}">{{.Apartment.InternalName}}</a><h1 class="big">{{t "guest_guide.title"}}</h1><p class="sub">{{if .Progress.Live}}{{t "guest_guide.progress_live" "answered" .Progress.Answered "total" .Progress.Cards}}{{else}}{{t "guest_guide.progress" "answered" .Progress.Answered "total" .Progress.Cards}}{{end}}</p><p class="guide-links"><a href="{{.Base}}/quick">{{t "guest_guide.quick.link"}}</a><a href="{{.Base}}/questions">{{t "guest_questions.link" "n" .QuestionsOpen}}</a><a class="ph-hide" href="{{.Base}}/qr">{{t "guest_guide.qr.link"}}</a>{{if .AccessLink}} <a href="/apartments/{{.Apartment.ID}}/access">{{t "access_page.index_link"}}</a>{{end}}</p></div>
 <div class="guide-acts">
-{{if .GuestPreviewURL}}<a class="btn line" href="{{.GuestPreviewURL}}" target="_blank" rel="noopener noreferrer">{{t "guest_guide.preview_guest"}}</a>{{end}}
+{{if and .GuestPreviewURL .Progress.Live}}<a class="btn line" href="{{.GuestPreviewURL}}" target="_blank" rel="noopener noreferrer">{{t "guest_guide.preview_guest"}}</a>{{end}}
 {{if .NextID}}<a class="btn{{if not .GuidePublished}} line{{end}}" href="{{.Base}}/{{.NextID}}">{{t "guest_guide.continue"}}</a>{{end}}
 </div></div>
 
@@ -54,7 +54,7 @@
 {{else if .GuidePublished}}
 <p>{{t "guest_guide.published_waiting_card"}}</p>
 {{else}}
-<p>{{t "guest_guide.not_published" "done" .Progress.MustHaveDone "total" .Progress.MustHaveTotal}}</p>
+<p>{{t "guest_guide.not_published"}}</p>
 {{end}}
 </div>
 <form class="guide-publish-form" method="post" action="{{.Base}}/publish">
@@ -70,7 +70,7 @@
 </div>
 </section>
 
-{{if and (gt .Progress.MustHaveDone 0) (lt .Progress.MustHaveDone .Progress.MustHaveTotal)}}{{ui_banner "neutral" (t "guest_guide.essentials_hint" "done" .Progress.MustHaveDone "total" .Progress.MustHaveTotal)}}{{end}}
+{{if and .GuidePublished (gt .Progress.MustHaveDone 0) (lt .Progress.MustHaveDone .Progress.MustHaveTotal)}}{{ui_banner "neutral" (t "guest_guide.essentials_hint" "done" .Progress.MustHaveDone "total" .Progress.MustHaveTotal)}}{{end}}
 {{if .Progress.Check}}{{ui_banner "attention" (t "guest_guide.check_waiting")}}{{end}}
 {{if .QuickNext}}{{ui_banner "neutral" (t "guest_guide.quick.banner") (t "guest_guide.quick.start") (printf "%s/quick" .Base)}}{{end}}
 {{if or .Usage.Leon .Usage.Languages}}<p class="ui-sub" data-guide-usage>{{if .Usage.Leon}}{{t "guest_guide.usage.leon" "n" .Usage.Leon}}{{end}}{{if and .Usage.Leon .Usage.Languages}} · {{end}}{{if .Usage.Languages}}{{t "guest_guide.usage.languages" "langs" .UsageLangs}}{{end}}</p>{{end}}

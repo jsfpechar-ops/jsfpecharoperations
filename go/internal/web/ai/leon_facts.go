@@ -338,6 +338,7 @@ func (s LeonStore) Facts(ctx context.Context, apartmentID int64) (LeonFacts, err
 	}
 	f := LeonFacts{Progress: LeonProgressOf(items), OpenCards: LeonOpenCards(items), ImportOn: LeonImportOn(s.Env)}
 	f.Live, f.Checking = LeonGuestLive(pub, items), f.Progress.Check
+	f.Progress.Live = f.Live
 	if f.Imports, err = s.Imports(ctx, apartmentID); err != nil {
 		return f, err
 	}

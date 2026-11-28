@@ -195,38 +195,52 @@ func leonCardHasGuestBody(c ai.LeonCard) bool {
 	return false
 }
 
-// guideWifiCopyText returns the Wi‑Fi password when steps label it, without matching network names.
+var guideWifiPasswordLabels = []string{
+	"password", "passwort", "heslo", "pwd", "contraseña", "mot de passe", "пароль", "mật khẩu",
+}
+
+// guideWifiCopyText returns the Wi‑Fi password when steps label it with ":" or "=".
 func guideWifiCopyText(steps []string) string {
-	markers := []string{"password", "heslo", "pass", "pwd", "mật khẩu"}
-	for _, line := range steps {
-		low := strings.ToLower(line)
-		matched := false
-		for _, m := range markers {
-			if strings.Contains(low, m) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
+	for i, line := range steps {
+		v, ok := guideWifiPasswordValue(line)
+		if !ok {
 			continue
 		}
-		if idx := strings.Index(line, ":"); idx >= 0 {
-			return strings.TrimSpace(line[idx+1:])
+		if v != "" {
+			return v
 		}
-		return strings.TrimSpace(line)
-	}
-	if len(steps) == 1 {
-		line := strings.TrimSpace(steps[0])
-		low := strings.ToLower(line)
-		for _, m := range markers {
-			if !strings.Contains(low, m) {
-				continue
+		if i+1 < len(steps) {
+			if next := strings.TrimSpace(steps[i+1]); next != "" {
+				return next
 			}
-			if idx := strings.Index(line, ":"); idx >= 0 {
-				return strings.TrimSpace(line[idx+1:])
-			}
-			return line
 		}
 	}
 	return ""
+}
+
+func guideWifiPasswordValue(line string) (string, bool) {
+	trim := strings.TrimSpace(line)
+	low := strings.ToLower(trim)
+	for _, label := range guideWifiPasswordLabels {
+		i := strings.Index(low, label)
+		if i < 0 {
+			continue
+		}
+		if i > 0 {
+			before := low[i-1]
+			if (before >= 'a' && before <= 'z') || before == '-' {
+				continue
+			}
+		}
+		rest := strings.TrimSpace(trim[i+len(label):])
+		if rest == "" {
+			continue
+		}
+		if rest[0] != ':' && rest[0] != '=' {
+			continue
+		}
+		val := strings.TrimSpace(rest[1:])
+		return val, true
+	}
+	return "", false
 }

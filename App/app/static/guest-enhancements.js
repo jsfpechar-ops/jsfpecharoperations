@@ -221,6 +221,9 @@
   }
 
   function initGuideCopy() {
+    document.querySelectorAll(".g-guide-copy-wrap[hidden]").forEach(function (wrap) {
+      wrap.hidden = false;
+    });
     document.querySelectorAll("[data-guest-copy]").forEach(function (btn) {
       btn.hidden = false;
       var id = btn.getAttribute("data-guest-copy");
@@ -239,7 +242,9 @@
           document.body.appendChild(area);
           area.select();
           try {
-            document.execCommand("copy");
+            if (document.execCommand("copy")) {
+              btn.textContent = btn.getAttribute("data-copied-label") || btn.textContent;
+            }
           } catch (e) {}
           document.body.removeChild(area);
         }

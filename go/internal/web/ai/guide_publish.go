@@ -63,7 +63,16 @@ func (s *guideServer) publishPost(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	action, _ := guideFormValue(r, "action")
-	on := action == "on"
+	var on bool
+	switch action {
+	case "on":
+		on = true
+	case "off":
+		on = false
+	default:
+		q.back(w, q.base(), hostweb.Flash{}, hostweb.Flash{})
+		return
+	}
 	if _, err := s.pool.Exec(ctx, `UPDATE apartment SET guide_published = $1 WHERE id = $2`, on, q.apt); err != nil {
 		guideFail(w, err)
 		return
@@ -73,7 +82,16 @@ func (s *guideServer) publishPost(w http.ResponseWriter, r *http.Request) {
 	msg := "flash.guest_guide.publish_off"
 	if on {
 		auditAction = "guide_publish_on"
-		msg = "flash.guest_guide.publish_on"
+		var done int
+		if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM guide_item WHERE apartment_id = $1 AND state = 'done'`, q.apt).Scan(&done); err != nil {
+			guideFail(w, err)
+			return
+		}
+		if done < 1 {
+			msg = "flash.guest_guide.publish_on_waiting"
+		} else {
+			msg = "flash.guest_guide.publish_on"
+		}
 	}
 	if err := s.audit(ctx, q, auditAction, "apartment="+idText); err != nil {
 		guideFail(w, err)
