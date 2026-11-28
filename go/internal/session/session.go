@@ -39,6 +39,16 @@ type Account struct {
 	SessionVersion int64
 }
 
+// BillingInfo caches the workspace's billing_account row when loaded by gate.Login
+// so layout.loadShell can skip re-querying billing_account on the same request.
+type BillingInfo struct {
+	Loaded      bool
+	Status      string
+	Plan        string
+	TrialEndsAt string
+	PeriodEnd   string
+}
+
 // Host is the signed-in account and the workspace it acts in (current_user and
 // workspace_user, auth.py lines 311-339).
 type Host struct {
@@ -47,6 +57,7 @@ type Host struct {
 	Impersonating        bool
 	ImpersonationExpired bool
 	Payload              map[string]any
+	WorkspaceBilling     *BillingInfo
 }
 
 // orderedPayload marshals a payload with the Python key order, then the rest sorted.

@@ -28,7 +28,7 @@ services:
       - -c
       - max_connections=50
       - -c
-      - log_min_duration_statement=1000
+      - log_min_duration_statement=100
       # 1022: WAL archiving, on only when .env sets UBYHOST_PG_ARCHIVE=on
       # (production). No network here: archive_command only copies each WAL file
       # durably into the spool (tmp, sync, rename, sync dir; identical re-copy is

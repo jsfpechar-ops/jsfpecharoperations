@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -45,12 +46,108 @@ type metrics struct {
 
 type statusRecorder struct {
 	http.ResponseWriter
-	code int
+	code        int
+	wroteHeader bool
+	onWrite     func()
+}
+
+func (r *statusRecorder) writeHeaderOnce() {
+	if r.wroteHeader {
+		return
+	}
+	r.wroteHeader = true
+	if r.onWrite != nil {
+		r.onWrite()
+	}
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
+	r.writeHeaderOnce()
 	r.code = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	r.writeHeaderOnce()
+	return r.ResponseWriter.Write(b)
+}
+
+func (r *statusRecorder) Flush() {
+	r.writeHeaderOnce()
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
+const slowRequestThreshold = 200 * time.Millisecond
+
+const (
+	defaultWebDBMaxConns int32 = 14
+	defaultWebDBMinConns int32 = 2
+	defaultBGDBMaxConns  int32 = 4
+	defaultBGDBMinConns  int32 = 0
+	defaultDBMaxIdle           = 15 * time.Minute
+	defaultDBMaxLifetime       = 1 * time.Hour
+)
+
+type poolSizing struct {
+	maxConns        int32
+	minConns        int32
+	maxConnIdleTime time.Duration
+	maxConnLifetime time.Duration
+}
+
+func envInt32(getenv func(string) string, key string, def, minVal, maxVal int32) int32 {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return def
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < int(minVal) {
+		return def
+	}
+	if n > int(maxVal) {
+		return maxVal
+	}
+	return int32(n)
+}
+
+func webPoolSizing(getenv func(string) string) poolSizing {
+	maxConns := envInt32(getenv, "GO_DB_MAX_CONNS", defaultWebDBMaxConns, 1, 40)
+	minConns := min(defaultWebDBMinConns, maxConns)
+	return poolSizing{
+		maxConns:        maxConns,
+		minConns:        minConns,
+		maxConnIdleTime: defaultDBMaxIdle,
+		maxConnLifetime: defaultDBMaxLifetime,
+	}
+}
+
+func bgPoolSizing(getenv func(string) string) poolSizing {
+	maxConns := envInt32(getenv, "GO_BG_DB_MAX_CONNS", defaultBGDBMaxConns, 1, 20)
+	minConns := min(defaultBGDBMinConns, maxConns)
+	return poolSizing{
+		maxConns:        maxConns,
+		minConns:        minConns,
+		maxConnIdleTime: defaultDBMaxIdle,
+		maxConnLifetime: defaultDBMaxLifetime,
+	}
+}
+
+func newPoolConfig(dbURL string, s poolSizing) (*pgxpool.Config, error) {
+	cfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = s.maxConns
+	cfg.MinConns = s.minConns
+	cfg.MaxConnIdleTime = s.maxConnIdleTime
+	cfg.MaxConnLifetime = s.maxConnLifetime
+	return cfg, nil
 }
 
 // hardenHeaders are Python's _harden defaults plus the middleware's
@@ -65,19 +162,50 @@ var hardenHeaders = [][2]string{
 }
 
 func (m *metrics) wrap(route string, h http.HandlerFunc) http.Handler {
+	return m.wrapWith(route, h, slog.Default())
+}
+
+func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if appconfig.PaymentsHostPathBlocked(r.URL.Path, os.Getenv) {
 			hostweb.BlockedPage(w, r)
 			return
 		}
+		start := time.Now()
+		ctx, rt := hostweb.WithRequestTiming(r.Context())
+		r = r.WithContext(ctx)
 		for _, hv := range hardenHeaders {
 			w.Header().Set(hv[0], hv[1])
 		}
-		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
+		rec := &statusRecorder{
+			ResponseWriter: w,
+			code:           http.StatusOK,
+			onWrite: func() {
+				w.Header().Set("Server-Timing", rt.HeaderValue(time.Since(start)))
+			},
+		}
 		h(rec, r)
+		dur := time.Since(start)
+		rec.writeHeaderOnce()
 		m.mu.Lock()
 		m.counts[key{route, rec.code}]++
 		m.mu.Unlock()
+		if dur >= slowRequestThreshold && logger != nil {
+			shellMs, renderMs := rt.Breakdown()
+			attrs := []any{
+				"method", r.Method,
+				"route", route,
+				"status", rec.code,
+				"dur_ms", float64(dur.Microseconds()) / 1000.0,
+			}
+			if shellMs > 0 {
+				attrs = append(attrs, "shell_ms", shellMs)
+			}
+			if renderMs > 0 {
+				attrs = append(attrs, "render_ms", renderMs)
+			}
+			logger.Warn("slow_request", attrs...)
+		}
 	})
 }
 
@@ -253,12 +381,30 @@ func run() int {
 		return 1
 	}
 
-	pool, err := pgxpool.New(ctx, dbURL)
+	webCfg, err := newPoolConfig(dbURL, webPoolSizing(os.Getenv))
 	if err != nil {
-		slog.Error("database pool failed", "error", redact(err))
+		slog.Error("web database pool config failed", "error", redact(err))
 		return 1
 	}
-	defer pool.Close()
+	webPool, err := pgxpool.NewWithConfig(ctx, webCfg)
+	if err != nil {
+		slog.Error("web database pool failed", "error", redact(err))
+		return 1
+	}
+	defer webPool.Close()
+
+	bgCfg, err := newPoolConfig(dbURL, bgPoolSizing(os.Getenv))
+	if err != nil {
+		slog.Error("background database pool config failed", "error", redact(err))
+		return 1
+	}
+	bgPool, err := pgxpool.NewWithConfig(ctx, bgCfg)
+	if err != nil {
+		slog.Error("background database pool failed", "error", redact(err))
+		return 1
+	}
+	defer bgPool.Close()
+
 	jobCtx, cancelJobs := context.WithCancel(ctx)
 	var jobsDone sync.WaitGroup
 	defer func() { cancelJobs(); jobsDone.Wait() }()
@@ -266,19 +412,19 @@ func run() int {
 		jobsDone.Add(1)
 		go func() {
 			defer jobsDone.Done()
-			jobs.Run(jobCtx, pool, goKinds, goHandlers(pool), goIntervals)
+			jobs.Run(jobCtx, bgPool, goKinds, goHandlers(bgPool), goIntervals)
 		}()
 	}
 	// Brief 1452: tasks from registerBackground; joined with the jobs above.
-	startBackground(jobCtx, pool, &jobsDone)
+	startBackground(jobCtx, bgPool, &jobsDone)
 
 	m := &metrics{counts: map[key]int64{}}
-	mux := newMux(m, pool)
+	mux := newMux(m, webPool)
 
 	// Python's exception handler renders error.html for a failed HTML request;
 	// this gives every Go route the same page (brief 2012).
 	handler := authpage.ErrorPage(os.Getenv, time.Now, func(r *http.Request) *session.Host {
-		h, err := session.Load(r.Context(), pool, hostweb.Cookie(r, session.CookieName), time.Now(), os.Getenv)
+		h, err := session.Load(r.Context(), webPool, hostweb.Cookie(r, session.CookieName), time.Now(), os.Getenv)
 		if err != nil {
 			return nil
 		}
