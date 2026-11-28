@@ -397,8 +397,8 @@
       var complete = from !== '' && until !== '' &&
         Number.isInteger(Number(from)) && Number.isInteger(Number(until)) &&
         Number(from) >= 0 && Number(from) <= 23 && Number(until) >= 0 && Number(until) <= 23;
-      var bufSelect = document.querySelector('select[name="door_code_buffer_hours"]');
-      var buffer = bufSelect && (bufSelect.value === '0' || bufSelect.value === '1') ? Number(bufSelect.value) : Number(preview.dataset.buffer);
+      var bufInput = document.querySelector('input[name="door_code_buffer_hours"]:checked') || document.querySelector('select[name="door_code_buffer_hours"]');
+      var buffer = bufInput && (bufInput.value === '0' || bufInput.value === '1') ? Number(bufInput.value) : Number(preview.dataset.buffer);
       var marginEl = preview.querySelector('[data-window-margin]');
       if (marginEl) {
         var marginText = buffer === 0 ? preview.dataset.marginExact : preview.dataset.marginOne;
@@ -424,7 +424,7 @@
         if (other !== event.target) other.value = event.target.value;
       });
     }
-    if (twin || event.target.matches('select[name="checkin_hour"], select[name="checkout_hour"], select[name="door_code_buffer_hours"]')) updateDoorCodeWindows();
+    if (twin || event.target.matches('select[name="checkin_hour"], select[name="checkout_hour"], select[name="door_code_buffer_hours"], input[name="door_code_buffer_hours"]')) updateDoorCodeWindows();
     // 0414: door codes need both times, so the Door lock tab's pickers are required while the switch is on.
     if (event.target.id === 'door_codes') {
       document.querySelectorAll('[data-lock-times] select').forEach(function (select) {

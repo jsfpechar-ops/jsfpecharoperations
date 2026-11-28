@@ -1,8 +1,10 @@
 {
  "cs": {
-  "apartment.form.door_code.buffer_0h": "Přesný čas příjezdu a odjezdu",
-  "apartment.form.door_code.buffer_1h": "1 h před a po pobytu (doporučeno)",
-  "apartment.form.door_code.buffer_label": "Platnost kódu kolem pobytu",
+  "apartment.form.door_code.buffer_0h": "Přesně jen od času příjezdu do času odjezdu",
+  "apartment.form.door_code.buffer_0h_help": "Příklad: příjezd v 15:00 a odjezd v 10:00 -> kód funguje od 15:00 do 10:00. Žádná hodina navíc před příjezdem ani po odjezdu.",
+  "apartment.form.door_code.buffer_1h": "1 hodinu před příjezdem až 1 hodinu po odjezdu (doporučeno)",
+  "apartment.form.door_code.buffer_1h_help": "Příklad: příjezd v 15:00 a odjezd v 10:00 -> kód funguje od 14:00 do 11:00. Ochrání hosta při dřívějším příjezdu nebo mírně nepřesných hodinách zámku.",
+  "apartment.form.door_code.buffer_label": "Kdy funguje vstupní kód hosta",
   "apartment.form.door_code.checkin": "Čas příjezdu",
   "apartment.form.door_code.checkout": "Čas odjezdu",
   "apartment.form.times_fallback_hint": "Dokud neuložíte čas příjezdu, automatické hlášení počítá s příjezdem v 15:00.",
@@ -36,9 +38,11 @@
   "wizard.rehearsal.police_scheduled": "U skutečného pobytu se formuláře odešlou automaticky %(hours)s hodin po příjezdu (nikdy před příjezdem)."
  },
  "en": {
-  "apartment.form.door_code.buffer_0h": "Exact check-in and check-out",
-  "apartment.form.door_code.buffer_1h": "1 h before and after (recommended)",
-  "apartment.form.door_code.buffer_label": "Code validity margin",
+  "apartment.form.door_code.buffer_0h": "Only between exact check-in and check-out times",
+  "apartment.form.door_code.buffer_0h_help": "Example: check-in 15:00 and check-out 10:00 -> code works 15:00 to 10:00. No extra hour before check-in or after check-out.",
+  "apartment.form.door_code.buffer_1h": "1 hour before check-in until 1 hour after check-out (recommended)",
+  "apartment.form.door_code.buffer_1h_help": "Example: check-in 15:00 and check-out 10:00 -> code works 14:00 to 11:00. Protects guests if they arrive slightly early or the lock clock is slightly off.",
+  "apartment.form.door_code.buffer_label": "When the guest's door code works",
   "apartment.form.door_code.checkin": "Check-in time",
   "apartment.form.door_code.checkout": "Check-out time",
   "apartment.form.times_fallback_hint": "Until you save a check-in time, automatic filing assumes 15:00 check-in.",
@@ -74,9 +78,11 @@
   "wizard.rehearsal.police_scheduled": "With a real stay it goes out automatically %(hours)s hours after check-in (never before)."
  },
  "vi": {
-  "apartment.form.door_code.buffer_0h": "Đúng giờ nhận và trả phòng",
-  "apartment.form.door_code.buffer_1h": "Sớm và muộn 1 giờ (khuyên dùng)",
-  "apartment.form.door_code.buffer_label": "Thời gian dự phòng cho mã cửa",
+  "apartment.form.door_code.buffer_0h": "Chỉ đúng từ giờ nhận phòng đến giờ trả phòng",
+  "apartment.form.door_code.buffer_0h_help": "Ví dụ: nhận phòng 15:00 và trả phòng 10:00 -> mã hoạt động từ 15:00 đến 10:00. Không thêm giờ trước khi nhận phòng hay sau khi trả phòng.",
+  "apartment.form.door_code.buffer_1h": "Từ 1 giờ trước giờ nhận phòng đến 1 giờ sau giờ trả phòng (khuyên dùng)",
+  "apartment.form.door_code.buffer_1h_help": "Ví dụ: nhận phòng 15:00 và trả phòng 10:00 -> mã hoạt động từ 14:00 đến 11:00. Tránh việc khách bị khóa ngoài nếu đến sớm một chút hoặc đồng hồ khóa hơi lệch.",
+  "apartment.form.door_code.buffer_label": "Thời gian mã cửa của khách hoạt động",
   "apartment.form.door_code.checkin": "Giờ nhận phòng",
   "apartment.form.door_code.checkout": "Giờ trả phòng",
   "apartment.form.times_fallback_hint": "Cho đến khi bạn lưu giờ nhận phòng, hệ thống khai báo tự động sẽ tính theo mốc 15:00.",

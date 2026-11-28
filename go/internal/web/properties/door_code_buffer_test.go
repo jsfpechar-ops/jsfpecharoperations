@@ -31,15 +31,17 @@ func TestDoorCodeBufferChoiceRenderSaveAndRefusal(t *testing.T) {
 	RegisterApartmentDetail(mux, noWrap, pool, apartmentUpdateGetenv, testClock)
 	RegisterApartmentUpdate(mux, noWrap, pool, apartmentUpdateGetenv, testClock)
 
-	// Apartment 201 has checkin=14, checkout=10, TTLock account + locks, and default buffer=1.
+	// Apartment 201 has checkin=15, checkout=10, TTLock account + locks, and default buffer=1.
 	rec := bufferTestGet(mux, "/apartments/201?view=settings&section=lock", 2, "en")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET default status = %d, want 200 (loc=%q)", rec.Code, rec.Header().Get("Location"))
 	}
 	adCheck(t, "default 1h buffer", rec.Body.String(), []string{
-		`id="door_code_buffer_hours" name="door_code_buffer_hours"`,
-		`<option value="1" selected>1 h before and after (recommended)</option>`,
-		`<option value="0">Exact check-in and check-out</option>`,
+		`id="door_code_buffer_hours"`,
+		`<input form="property-settings-form" type="radio" name="door_code_buffer_hours" value="1" checked>`,
+		`1 hour before check-in until 1 hour after check-out (recommended)`,
+		`<input form="property-settings-form" type="radio" name="door_code_buffer_hours" value="0">`,
+		`Only between exact check-in and check-out times`,
 		`data-door-code-window data-buffer="1"`,
 		`Door codes allow entry 1 hour before check-in and 1 hour after checkout.`,
 		`<dd data-window-start>14:00 · arrival day</dd>`,
@@ -71,7 +73,7 @@ func TestDoorCodeBufferChoiceRenderSaveAndRefusal(t *testing.T) {
 		t.Fatalf("GET buffer=0 status = %d, want 200", rec.Code)
 	}
 	adCheck(t, "exact 0h buffer", rec.Body.String(), []string{
-		`<option value="0" selected>Exact check-in and check-out</option>`,
+		`<input form="property-settings-form" type="radio" name="door_code_buffer_hours" value="0" checked>`,
 		`data-door-code-window data-buffer="0"`,
 		`Door codes work from exact check-in time until exact check-out time.`,
 		`<dd data-window-start>12:00 · arrival day</dd>`,
@@ -114,7 +116,7 @@ func TestDoorCodeBufferChoiceRenderSaveAndRefusal(t *testing.T) {
 		t.Fatalf("refused save status = %d, want 400", rec.Code)
 	}
 	adCheck(t, "refused save keeps posted buffer=1", rec.Body.String(), []string{
-		`<option value="1" selected>1 h before and after (recommended)</option>`,
+		`<input form="property-settings-form" type="radio" name="door_code_buffer_hours" value="1" checked>`,
 		`data-door-code-window data-buffer="1"`,
 	}, nil)
 
@@ -132,7 +134,7 @@ func TestDoorCodeBufferChoiceRenderSaveAndRefusal(t *testing.T) {
 	}
 	rec = bufferTestGet(mux, "/apartments/201?view=settings&section=lock", 2, "en")
 	adCheck(t, "1h buffer overlap warning", rec.Body.String(), []string{
-		`<option value="1" selected>1 h before and after (recommended)</option>`,
+		`<input form="property-settings-form" type="radio" name="door_code_buffer_hours" value="1" checked>`,
 		`the leaving guest&#39;s code still works when the next guest arrives`,
 	}, nil)
 }
