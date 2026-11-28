@@ -277,7 +277,7 @@ func (s *guideServer) importPost(w http.ResponseWriter, r *http.Request) {
 		links = append(links, link)
 	}
 	if next, _ := guideFormValue(r, "next"); next == "leon" {
-		target = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/leon/setup/import"
+		target = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/leon/setup"
 	}
 	if err := s.requestImports(r.Context(), a.ID, links, q.at); err != nil {
 		if key := guideErrKey(err); key != "" {

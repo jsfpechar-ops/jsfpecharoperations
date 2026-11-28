@@ -107,7 +107,7 @@ func TestGuideImportRoute(t *testing.T) {
 		t.Errorf("budget: %q %d", loc, count())
 	}
 	guideTestExec(t, pool, `UPDATE lock_api_usage SET calls = 2`)
-	if loc := post(owner, url.Values{"airbnb_url": {airbnb}, "next": {"leon"}}); !strings.HasPrefix(loc, "/apartments/"+itoa64(apt)+"/leon/setup/import?msg=") || count() != 3 {
+	if loc := post(owner, url.Values{"airbnb_url": {airbnb}, "next": {"leon"}}); !strings.HasPrefix(loc, "/apartments/"+itoa64(apt)+"/leon/setup?msg=") || count() != 3 {
 		t.Errorf("leon target: %q %d", loc, count())
 	}
 	// access
