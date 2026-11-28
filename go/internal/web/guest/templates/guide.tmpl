@@ -44,7 +44,7 @@
         {{if .CopyText}}
         <p class="g-guide-copy-wrap">
           <span class="g-guide-copy-text" id="guide-copy-{{.ID}}">{{.CopyText}}</span>
-          <button type="button" class="g-guide-copy-btn" data-guest-copy="guide-copy-{{.ID}}" hidden>{{$.T "guide_copy_wifi"}}</button>
+          <button type="button" class="g-guide-copy-btn" data-guest-copy="guide-copy-{{.ID}}" data-copied-label="{{$.T "guide_copied"}}" hidden>{{$.T "guide_copy_wifi"}}</button>
         </p>
         {{end}}
         {{if .WatchOut}}

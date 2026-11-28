@@ -140,6 +140,9 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 	byTopic := map[string][]guideCardView{}
 	for _, g := range cards {
 		c := g.Card
+		if !leonCardHasGuestBody(c) {
+			continue
+		}
 		var steps []string
 		for _, line := range strings.Split(c.Steps, "\n") {
 			if trimmed := strings.TrimSpace(line); trimmed != "" {
@@ -171,16 +174,59 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 	return groups
 }
 
-// guideWifiCopyText picks a single line guests may want to copy (password or network name).
-func guideWifiCopyText(steps []string) string {
-	for _, line := range steps {
-		low := strings.ToLower(line)
-		if strings.Contains(low, "password") || strings.Contains(low, "heslo") || strings.Contains(low, "pass") || strings.Contains(low, "wifi") {
-			return strings.TrimSpace(line)
+// leonCardHasGuestBody is true when a guide card would show anything on the guest page.
+func leonCardHasGuestBody(c ai.LeonCard) bool {
+	if strings.TrimSpace(c.Location) != "" || strings.TrimSpace(c.WatchOut) != "" || strings.TrimSpace(c.VideoURL) != "" {
+		return true
+	}
+	if c.Photos > 0 {
+		return true
+	}
+	for _, f := range c.Facts {
+		if strings.TrimSpace(f) != "" {
+			return true
 		}
 	}
+	for _, line := range strings.Split(c.Steps, "\n") {
+		if strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// guideWifiCopyText returns the Wi‑Fi password when steps label it, without matching network names.
+func guideWifiCopyText(steps []string) string {
+	markers := []string{"password", "heslo", "pass", "pwd", "mật khẩu"}
+	for _, line := range steps {
+		low := strings.ToLower(line)
+		matched := false
+		for _, m := range markers {
+			if strings.Contains(low, m) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if idx := strings.Index(line, ":"); idx >= 0 {
+			return strings.TrimSpace(line[idx+1:])
+		}
+		return strings.TrimSpace(line)
+	}
 	if len(steps) == 1 {
-		return strings.TrimSpace(steps[0])
+		line := strings.TrimSpace(steps[0])
+		low := strings.ToLower(line)
+		for _, m := range markers {
+			if !strings.Contains(low, m) {
+				continue
+			}
+			if idx := strings.Index(line, ":"); idx >= 0 {
+				return strings.TrimSpace(line[idx+1:])
+			}
+			return line
+		}
 	}
 	return ""
 }

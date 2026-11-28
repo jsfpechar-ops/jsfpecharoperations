@@ -16,6 +16,15 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests.browser_support import chromium_launch_kwargs
 from tests.go_web_harness import SHOT_WIDTHS, assert_no_layout_findings, lint_go_paths, register_static_routes, settle_motion
 
+_PHASE3_DONE_STEPS: dict[str, str] = {
+    "checkin": "Arrive from 15:00.\nRing on the intercom at the main door.",
+    "wifi": "Network: HomeWiFi\nPassword: guest-pass-123",
+    "keys": "Key in the lockbox; code 4821.",
+    "heating": "Thermostat in the hall; set to 21 °C.",
+    "emergency": "112 for emergencies.\nHost: +420 777 000 111.",
+    "checkout": "Leave by 10:00.\nReturn keys to the lockbox.",
+}
+
 
 def _shots_dir(tmp_path: Path) -> Path:
     raw = os.environ.get("UBYHOST_SHOTS_DIR")
@@ -38,10 +47,7 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
     base = go_web["base_url"]
     media = _shots_dir(tmp_path)
     paths: dict[str, str] = {}
-    with psycopg.connect(db) as conn, conn.cursor() as cur:
-        cur.execute("SELECT id FROM guide_item WHERE apartment_id = %s AND kind = 'wifi'", (apt,))
-        row = cur.fetchone()
-    item_id = row[0] if row else None
+    item_id: int | None = None
 
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
@@ -65,15 +71,31 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
 
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
+            if item_id is None:
+                with psycopg.connect(db) as conn, conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT id FROM guide_item WHERE apartment_id = %s AND kind = 'wifi' ORDER BY id LIMIT 1",
+                        (apt,),
+                    )
+                    row = cur.fetchone()
+                    if not row:
+                        cur.execute(
+                            "SELECT id FROM guide_item WHERE apartment_id = %s ORDER BY id LIMIT 1",
+                            (apt,),
+                        )
+                        row = cur.fetchone()
+                    if row:
+                        item_id = row[0]
             _shot(page, media, "guide-draft-off")
             paths["guide-draft"] = f"/apartments/{apt}/guide"
 
             with psycopg.connect(db) as conn, conn.cursor() as cur:
                 cur.execute("UPDATE apartment SET guide_published = TRUE WHERE id = %s", (apt,))
-                cur.execute(
-                    "UPDATE guide_item SET state = 'done', steps = %s WHERE apartment_id = %s AND kind IN ('checkin','wifi','keys','heating','emergency','checkout')",
-                    ("Network: HomeWiFi\nPassword: guest-pass-123", apt),
-                )
+                for kind, steps in _PHASE3_DONE_STEPS.items():
+                    cur.execute(
+                        "UPDATE guide_item SET state = 'done', steps = %s WHERE apartment_id = %s AND kind = %s",
+                        (steps, apt, kind),
+                    )
                 conn.commit()
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
@@ -94,7 +116,7 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
             if item_id:
                 page.goto(f"{base}/apartments/{apt}/guide/{item_id}")
                 page.wait_for_load_state("networkidle")
-                _shot(page, media, "guide-card-wifi")
+                _shot(page, media, "guide-card")
                 paths["guide-card"] = f"/apartments/{apt}/guide/{item_id}"
 
             context.close()
@@ -111,7 +133,11 @@ def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie, tmp_path):
     media = _shots_dir(tmp_path)
     with psycopg.connect(db) as conn, conn.cursor() as cur:
         cur.execute("UPDATE apartment SET guide_published = TRUE WHERE id = %s", (apt,))
-        cur.execute("UPDATE guide_item SET state = 'done' WHERE apartment_id = %s", (apt,))
+        for kind, steps in _PHASE3_DONE_STEPS.items():
+            cur.execute(
+                "UPDATE guide_item SET state = 'done', steps = %s WHERE apartment_id = %s AND kind = %s",
+                (steps, apt, kind),
+            )
         cur.execute("SELECT guide_token FROM apartment WHERE id = %s", (apt,))
         row = cur.fetchone()
     assert row, "guide_token missing"

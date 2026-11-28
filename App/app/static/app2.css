@@ -3958,6 +3958,12 @@ body.v2 #sec-guide .prop-sec-lede{margin:0 0 12px;font-size:14px;line-height:1.4
 
 /* Phase 3 guest guide host editor */
 body.v2 .guide-action-bar{margin:0 0 16px;padding:0}
+body.v2 .guide-publish-bar{margin:0 0 16px;padding:16px}
+body.v2 .guide-publish-bar-inner{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px;justify-content:space-between}
+body.v2 .guide-publish-msg{flex:1 1 200px;margin:0}
+body.v2 .guide-publish-msg p{margin:0;line-height:1.5}
+body.v2 .guide-publish-form{flex:0 0 auto;margin:0}
+body.v2 .guide-import-fold{margin-bottom:16px}
 body.v2 .guide-more-topics{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
 body.v2 .guide-more-topics>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 body.v2 .guide-more-topics>summary::-webkit-details-marker{display:none}

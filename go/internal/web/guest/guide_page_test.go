@@ -14,9 +14,9 @@ import (
 
 func TestGroupCardsFollowsTopicOrderInPageLanguage(t *testing.T) {
 	cards := []ai.GuideCard{
-		{Card: ai.LeonCard{ID: 3, Kind: "checkout"}, Topic: "checkout"},
-		{Card: ai.LeonCard{ID: 1, Kind: "wifi"}, Topic: "wifi"},
-		{Card: ai.LeonCard{ID: 2, Kind: "checkin"}, Topic: "arrival"},
+		{Card: ai.LeonCard{ID: 3, Kind: "checkout", Steps: "Leave by 10:00."}, Topic: "checkout"},
+		{Card: ai.LeonCard{ID: 1, Kind: "wifi", Steps: "Password: secret"}, Topic: "wifi"},
+		{Card: ai.LeonCard{ID: 2, Kind: "checkin", Steps: "Ring the bell."}, Topic: "arrival"},
 	}
 	var want []string
 	for _, topic := range ai.GuideTopics() {
