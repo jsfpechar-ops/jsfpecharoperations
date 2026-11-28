@@ -95,23 +95,24 @@ type formResRow struct {
 }
 
 type formGuestRow struct {
-	id           int64
-	submitState  string
-	restrictedAt string
-	stayFrom     string
-	stayTo       string
-	firstName    string
-	surname      string
-	signaturePNG string
-	nationality  string
-	birthDate    string
-	docNumber    string
-	visaNumber   string
-	resStreet    string
-	resCity      string
-	resCountry   string
-	purpose      string
-	note         string
+	id              int64
+	submitState     string
+	restrictedAt    string
+	stayFrom        string
+	stayTo          string
+	firstName       string
+	surname         string
+	signaturePNG    string
+	nationality     string
+	birthDate       string
+	docNumber       string
+	visaNumber      string
+	resStreet       string
+	resCity         string
+	resCountry      string
+	purpose         string
+	note            string
+	passportPhotoAt string
 }
 
 type formCountryOption struct {
@@ -699,6 +700,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 	if guest != nil {
 		view.GuestFields = formGuestFieldMap(guest)
 		view.SignatureValue = guest.signaturePNG
+		view.HasExistingPassportPhoto = strings.TrimSpace(guest.passportPhotoAt) != ""
 		if p := strings.TrimSpace(guest.purpose); p != "" {
 			view.SelectedPurpose = p
 		}
@@ -765,13 +767,14 @@ func loadFormGuest(ctx context.Context, pool *pgxpool.Pool, id, resID int64, get
 		COALESCE(visa_number,''), COALESCE(visa_number_enc,''),
 		COALESCE(res_street,''), COALESCE(res_street_enc,''),
 		COALESCE(res_city,''), COALESCE(res_city_enc,''),
-		COALESCE(res_country,''), COALESCE(purpose,''), COALESCE(note,'')
+		COALESCE(res_country,''), COALESCE(purpose,''), COALESCE(note,''),
+		COALESCE(passport_photo_at::text,'')
 		FROM guest WHERE id = $1 AND reservation_id = $2 AND archived_at IS NULL`, id, resID).
 		Scan(&g.id, &g.submitState, &g.restrictedAt, &g.stayFrom, &g.stayTo, &g.firstName, &g.surname,
 			&g.signaturePNG, &sigEnc, &g.nationality,
 			&birthPlain, &birthEnc, &docPlain, &docEnc, &visaPlain, &visaEnc,
 			&streetPlain, &streetEnc, &cityPlain, &cityEnc,
-			&g.resCountry, &g.purpose, &g.note)
+			&g.resCountry, &g.purpose, &g.note, &g.passportPhotoAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

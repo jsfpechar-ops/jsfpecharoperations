@@ -315,3 +315,49 @@ func TestPartySizeHostOwnedUnclaimedSkipsTurnstile(t *testing.T) {
 		t.Fatalf("declared_guests = %d, want 2", declared)
 	}
 }
+
+func TestSafeReturnToPreservesClaimFragment(t *testing.T) {
+	cases := []struct {
+		name      string
+		requested string
+		token     string
+		lang      string
+		want      string
+	}{
+		{
+			name:      "claim path with secret fragment",
+			requested: "/l/tok/42/claim#c=AbCdEfGhIjKlMnOpQrStUvWx",
+			token:     "tok",
+			lang:      "en",
+			want:      "/l/tok/42/claim#c=AbCdEfGhIjKlMnOpQrStUvWx",
+		},
+		{
+			name:      "claim path with query and secret fragment",
+			requested: "/l/tok/42/claim?lang=cs#c=AbCdEfGhIjKlMnOpQrStUvWx",
+			token:     "tok",
+			lang:      "en",
+			want:      "/l/tok/42/claim?lang=cs#c=AbCdEfGhIjKlMnOpQrStUvWx",
+		},
+		{
+			name:      "non-claim fragment dropped",
+			requested: "/l/tok/42/claim#evil",
+			token:     "tok",
+			lang:      "en",
+			want:      "/l/tok/42/claim",
+		},
+		{
+			name:      "external redirect falls back without fragment",
+			requested: "https://evil.test/#c=AbCdEfGhIjKlMnOpQrStUvWx",
+			token:     "tok",
+			lang:      "en",
+			want:      "/l/tok?lang=en",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := safeReturnTo(tc.requested, tc.token, tc.lang); got != tc.want {
+				t.Errorf("safeReturnTo(%q, %q, %q) = %q, want %q", tc.requested, tc.token, tc.lang, got, tc.want)
+			}
+		})
+	}
+}

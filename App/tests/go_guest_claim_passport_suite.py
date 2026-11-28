@@ -46,6 +46,69 @@ def _make_jpeg_bytes() -> bytes:
     return buf.getvalue()
 
 
+def _new_guest_context(browser):
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    register_static_routes(context)
+    context.route(
+        "https://challenges.cloudflare.com/turnstile/v0/api.js*",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body="window.__turnstileStub = true;",
+        ),
+    )
+    return context
+
+
+def _unlock_pin(page, pin: str) -> None:
+    page.locator("#pin").fill(pin)
+    with page.expect_navigation():
+        page.locator('form[action*="/pin"] button[type="submit"]').click()
+    page.wait_for_load_state("networkidle")
+
+
+def _fill_birth_date(page, day: str, month: str, year: str, iso_date: str) -> None:
+    if page.locator("#birth_day").count() > 0:
+        page.locator("#birth_day").fill(day)
+        page.locator("#birth_month").fill(month)
+        page.locator("#birth_year").fill(year)
+    else:
+        page.locator("#birth_date").fill(iso_date)
+
+
+def _select_nationality(page, code: str, label: str) -> None:
+    if page.locator("#nationality_search").is_visible():
+        page.locator("#nationality_search").fill(label)
+        page.locator(f'[role="option"]:has-text("{label}")').first.click()
+    else:
+        page.locator("#nationality").select_option(code, force=True)
+
+
+def _advance_wizard_to(
+    page,
+    selector: str,
+    *,
+    fill_address: tuple[str, str] | None = None,
+    expected_res_country: str | None = None,
+    max_steps: int = 8,
+) -> None:
+    for _ in range(max_steps):
+        if fill_address and page.locator("#res_street").is_visible():
+            street, city = fill_address
+            page.locator("#res_street").fill(street)
+            page.locator("#res_city").fill(city)
+            if expected_res_country is not None:
+                assert page.locator("#res_country").input_value() == expected_res_country
+            if page.locator("#purpose").is_visible() and not page.locator("#purpose").input_value():
+                page.locator("#purpose").select_option("10")
+        if page.locator(selector).is_visible():
+            break
+        next_btn = page.locator('.g-wizard-nav button[type="button"].g-btn:not(.secondary):visible')
+        if next_btn.count() == 0:
+            break
+        next_btn.first.click()
+
+
 @pytest.fixture(scope="module")
 def go_guest_web(tmp_path_factory):
     if shutil.which("go") is None:
@@ -96,6 +159,7 @@ def go_guest_web(tmp_path_factory):
     date_from = today.isoformat()
     date_to = (today + datetime.timedelta(days=3)).isoformat()
     tok = f"e2eguest{secrets.token_hex(4)}"
+    pin = "123456"
     stamp = "2026-01-01T00:00:00+00:00"
 
     conn = psycopg.connect(test_db_url)
@@ -111,11 +175,11 @@ def go_guest_web(tmp_path_factory):
             cur.execute(
                 """INSERT INTO apartment (
                        owner_user_id, internal_name, city_en, active,
-                       permalink_token, passport_photo_policy, created_at
+                       permalink_token, permalink_pin, passport_photo_policy, created_at
                    )
-                   VALUES (%s, 'E2E Guest Flat', 'Prague', 1, %s, 'required_foreign', %s)
+                   VALUES (%s, 'E2E Guest Flat', 'Prague', 1, %s, %s, 'required_foreign', %s)
                    RETURNING id""",
-                (host_id, tok, stamp),
+                (host_id, tok, pin, stamp),
             )
             apt_id = cur.fetchone()[0]
             cur.execute(
@@ -144,7 +208,7 @@ def go_guest_web(tmp_path_factory):
         "UBYHOST_DATA_DIR": str(data_dir),
         "UBYHOST_DATA_KEYS": data_key,
         "UBYHOST_DATA_KEY_LEGACY": "0",
-        "UBYHOST_GUEST_PIN": "0",
+        "UBYHOST_GUEST_PIN": "1",
         "UBYHOST_MAIL_BACKEND": "console",
         "UBYHOST_DEPLOYMENT": "production",
         "TURNSTILE_SITE_KEY": "0x4AAAAAAAtestSiteKey",
@@ -188,6 +252,7 @@ def go_guest_web(tmp_path_factory):
             "database_url": test_db_url,
             "data_dir": data_dir,
             "token": tok,
+            "pin": pin,
             "res_id": res_id,
         }
     finally:
@@ -209,6 +274,7 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
     db_url = go_guest_web["database_url"]
     data_dir: Path = go_guest_web["data_dir"]
     tok = go_guest_web["token"]
+    pin = go_guest_web["pin"]
     res_id = go_guest_web["res_id"]
 
     jpg_path = tmp_path / "passport-sample.jpg"
@@ -217,25 +283,23 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            register_static_routes(context)
-            context.route(
-                "https://challenges.cloudflare.com/turnstile/v0/api.js*",
-                lambda route: route.fulfill(status=200, content_type="application/javascript", body="window.__turnstileStub = true;"),
-            )
-            page = context.new_page()
-
-            # 1. Unclaimed stay renders Turnstile widget AND api.js script tag.
-            resp = page.goto(f"{base_url}/l/{tok}/{res_id}?lang=en")
+            # 1. Production Turnstile ON on unclaimed stay (behind PIN gate).
+            ctx_unclaimed = _new_guest_context(browser)
+            page_unclaimed = ctx_unclaimed.new_page()
+            resp = page_unclaimed.goto(f"{base_url}/l/{tok}/{res_id}?lang=en")
             assert resp is not None and resp.status == 200
-            page.wait_for_load_state("networkidle")
+            page_unclaimed.wait_for_load_state("networkidle")
+            assert page_unclaimed.locator("#pin").is_visible()
+            _unlock_pin(page_unclaimed, pin)
 
-            widget = page.locator('.cf-turnstile[data-sitekey="0x4AAAAAAAtestSiteKey"][data-action="guest_claim"]')
+            widget = page_unclaimed.locator('.cf-turnstile[data-sitekey="0x4AAAAAAAtestSiteKey"][data-action="guest_claim"]')
             assert widget.count() == 1
-            ts_script = page.locator('script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]')
+            ts_script = page_unclaimed.locator('script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]')
             assert ts_script.count() == 1
+            ctx_unclaimed.close()
 
-            # 2. Seed a provisional claim with a known magic-link secret and confirm via /claim#c=<secret>.
+            # 2. Seed provisional claim with a known magic-link secret and open from a FRESH context
+            #    with NO cookies at all (in-app mail browser clicking the magic link behind PIN gate).
             claim_secret = "magic-secret-" + secrets.token_urlsafe(16)
             secret_hash = hashlib.sha256(claim_secret.encode("utf-8")).hexdigest()
             future_iso = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)).isoformat()
@@ -247,7 +311,7 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
                            SET state = 'provisional',
                                token_hash = %s,
                                token_version = 1,
-                               declared_guests = 1,
+                               declared_guests = 2,
                                provisional_until = %s,
                                updated_at = %s
                            WHERE reservation_id = %s""",
@@ -255,11 +319,21 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
                     )
                 conn.commit()
 
+            context = _new_guest_context(browser)
+            page = context.new_page()
+
             resp = page.goto(f"{base_url}/l/{tok}/{res_id}/claim?lang=en#c={claim_secret}")
             assert resp is not None and resp.status == 200
             page.wait_for_load_state("networkidle")
 
-            # claim.js should have populated #claim-secret from #c=...
+            # Redirected to PIN page; signature.js copies #c=<secret> onto input[name="return_to"].
+            assert page.locator("#pin").is_visible()
+            return_to_val = page.locator('form[action*="/pin"] input[name="return_to"]').input_value()
+            assert return_to_val.endswith(f"#c={claim_secret}"), f"return_to missing claim fragment: {return_to_val!r}"
+
+            # Submit PIN -> Go redirects to /claim#c=<secret> (Bug #7), claim.js populates #claim-secret.
+            _unlock_pin(page, pin)
+            assert f"/l/{tok}/{res_id}/claim" in page.url
             assert page.locator("#claim-secret").input_value() == claim_secret
             assert "#c=" not in page.url
 
@@ -276,45 +350,21 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
                     cur.execute("SELECT state FROM reservation_claim WHERE reservation_id = %s", (res_id,))
                     assert cur.fetchone()[0] == "claimed"
 
-            # 3. On /new with passport_photo_policy='required_foreign', select nationality DEU:
-            #    - res_country auto-syncs to DEU
-            #    - #passport-photo-upload becomes visible
-            #    - #passport_photo accepts a JPEG and displays #passport-file-name
-            #    - submitting saves guest + encrypted passport photo in PG & data_dir/passport_photos/
+            # 3. Guest 1: foreign adult (DEU) with passport photo + canvas signature + legal ack.
             page.locator("#first_name").fill("Erika")
             page.locator("#surname").fill("Mustermann")
-            if page.locator("#birth_day").count() > 0:
-                page.locator("#birth_day").fill("15")
-                page.locator("#birth_month").fill("5")
-                page.locator("#birth_year").fill("1990")
-            else:
-                page.locator("#birth_date").fill("1990-05-15")
-
-            if page.locator("#nationality_search").is_visible():
-                page.locator("#nationality_search").fill("Germany")
-                page.locator('[role="option"]:has-text("Germany")').first.click()
-            else:
-                page.locator("#nationality").select_option("DEU", force=True)
+            _fill_birth_date(page, "15", "5", "1990", "1990-05-15")
+            _select_nationality(page, "DEU", "Germany")
             assert page.locator("#nationality").input_value() == "DEU"
             assert page.locator("#res_country").input_value() == "DEU"
-
             page.locator("#doc_number").fill("C01X00T47")
 
-            # Advance through wizard steps until we reach the passport photo step, filling address along the way.
-            for _ in range(6):
-                if page.locator("#res_street").is_visible():
-                    page.locator("#res_street").fill("Hauptstrasse 5")
-                    page.locator("#res_city").fill("Berlin")
-                    assert page.locator("#res_country").input_value() == "DEU"
-                    if page.locator("#purpose").is_visible() and not page.locator("#purpose").input_value():
-                        page.locator("#purpose").select_option("10")
-                if page.locator("#passport-photo-upload").is_visible():
-                    break
-                next_btn = page.locator('.g-wizard-nav button[type="button"].g-btn:not(.secondary):visible')
-                if next_btn.count() == 0:
-                    break
-                next_btn.first.click()
-
+            _advance_wizard_to(
+                page,
+                "#passport-photo-upload",
+                fill_address=("Hauptstrasse 5", "Berlin"),
+                expected_res_country="DEU",
+            )
             assert page.locator("#passport-photo-upload").is_visible()
             assert not page.locator("#passport-photo-upload").get_attribute("hidden")
 
@@ -322,16 +372,8 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
             assert page.locator("#passport-file-name").is_visible()
             assert "passport-sample.jpg" in page.locator("#passport-file-name").inner_text()
 
-            # Advance to signature & submit step.
-            for _ in range(4):
-                if page.locator("[data-guest-save]").is_visible():
-                    break
-                next_btn = page.locator('.g-wizard-nav button[type="button"].g-btn:not(.secondary):visible')
-                if next_btn.count() == 0:
-                    break
-                next_btn.first.click()
+            _advance_wizard_to(page, "[data-guest-save]", max_steps=4)
 
-            # Draw a signature stroke on #sig-canvas so signature validation passes.
             canvas = page.locator("#sig-canvas")
             canvas.scroll_into_view_if_needed()
             page.wait_for_timeout(100)
@@ -352,8 +394,7 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
             with page.expect_navigation():
                 page.locator("[data-guest-save]").click()
             page.wait_for_load_state("networkidle")
-
-            assert "/new" not in page.url, f"form submission stayed on /new: {page.url}"
+            assert "saved=1" in page.url, f"guest 1 submission did not save: {page.url}"
 
             with psycopg.connect(db_url) as conn:
                 with conn.cursor() as cur:
@@ -362,13 +403,123 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
                         (res_id,),
                     )
                     row = cur.fetchone()
-                    assert row is not None, "guest row not saved"
-                    guest_id, nat, res_c, photo_at = row
+                    assert row is not None, "guest 1 row not saved"
+                    guest1_id, nat, res_c, photo_at = row
                     assert nat == "DEU"
                     assert res_c == "DEU"
                     assert photo_at is not None and photo_at != ""
 
-            enc_file = data_dir / "passport_photos" / f"{guest_id}.jpg.enc"
+            enc_file = data_dir / "passport_photos" / f"{guest1_id}.jpg.enc"
             assert enc_file.is_file() and enc_file.stat().st_size > 0
+            orig_photo_bytes = enc_file.read_bytes()
+
+            # 4. Guest 2: under-15 child (CZE) linked to adult Guest 1.
+            resp = page.goto(f"{base_url}/l/{tok}/{res_id}/new?lang=en")
+            assert resp is not None and resp.status == 200
+            page.wait_for_load_state("networkidle")
+
+            page.locator("#first_name").fill("Lukas")
+            page.locator("#surname").fill("Mustermann")
+            _fill_birth_date(page, "10", "5", "2016", "2016-05-10")
+            _select_nationality(page, "CZE", "Czechia")
+            assert page.locator("#nationality").input_value() == "CZE"
+            page.locator("#doc_number").fill("987654321")
+
+            _advance_wizard_to(
+                page,
+                "[data-guest-save]",
+                fill_address=("Vodickova 10", "Praha"),
+                max_steps=8,
+            )
+            assert page.locator("#u15-block").is_visible()
+            page.locator('input[name="child_sign_role"][value="parent"]').check()
+            if page.locator("#legal_ack").count() > 0 and page.locator("#legal_ack").is_visible():
+                page.locator("#legal_ack").scroll_into_view_if_needed()
+                page.locator("#legal_ack").check()
+
+            invalid = page.evaluate("""() => Array.from(document.querySelectorAll('#guest-form :invalid')).map(el => ({id: el.id, name: el.name, msg: el.validationMessage}))""")
+            assert invalid == [], f"child form has invalid fields before submit: {invalid}"
+
+            with page.expect_navigation():
+                page.locator("[data-guest-save]").click()
+            page.wait_for_load_state("networkidle")
+            assert "/new" not in page.url, f"child submission stayed on /new: {page.url}"
+
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """SELECT id, nationality, signed_for_guest_id, signed_for_role
+                           FROM guest WHERE reservation_id = %s AND id <> %s""",
+                        (res_id, guest1_id),
+                    )
+                    child_row = cur.fetchone()
+                    assert child_row is not None, "guest 2 row not saved"
+                    guest2_id, child_nat, signed_for_id, signed_for_role = child_row
+                    assert child_nat == "CZE"
+                    assert signed_for_id == guest1_id
+                    assert signed_for_role == "parent"
+
+            # 5. Edit Guest 1: change res_city WITHOUT re-uploading passport photo -> photo kept.
+            resp = page.goto(f"{base_url}/l/{tok}/{res_id}/edit/{guest1_id}?lang=en")
+            assert resp is not None and resp.status == 200
+            page.wait_for_load_state("networkidle")
+
+            _advance_wizard_to(page, "#res_city", max_steps=6)
+            page.locator("#res_city").fill("Munich")
+            _advance_wizard_to(page, "[data-guest-save]", max_steps=6)
+
+            if page.locator("#legal_ack").count() > 0 and page.locator("#legal_ack").is_visible():
+                if not page.locator("#legal_ack").is_checked():
+                    page.locator("#legal_ack").check()
+
+            invalid = page.evaluate("""() => Array.from(document.querySelectorAll('#guest-form :invalid')).map(el => ({id: el.id, name: el.name, msg: el.validationMessage}))""")
+            assert invalid == [], f"edit form has invalid fields before submit: {invalid}"
+
+            with page.expect_navigation():
+                page.locator("[data-guest-save]").click()
+            page.wait_for_load_state("networkidle")
+            assert f"/edit/{guest1_id}" not in page.url, f"edit submission stayed on /edit: {page.url}"
+
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT passport_photo_at FROM guest WHERE id = %s", (guest1_id,))
+                    row = cur.fetchone()
+                    assert row is not None and row[0] is not None and row[0] != ""
+            assert enc_file.is_file() and enc_file.read_bytes() == orig_photo_bytes
+
+            # 6. Remove Guest 2 via /remove/{guest2_id}.
+            resp = page.goto(f"{base_url}/l/{tok}/{res_id}/remove/{guest2_id}?lang=en")
+            assert resp is not None and resp.status == 200
+            page.wait_for_load_state("networkidle")
+            with page.expect_navigation():
+                page.locator("[data-confirm-remove]").click()
+            page.wait_for_load_state("networkidle")
+
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT COUNT(*) FROM guest WHERE id = %s", (guest2_id,))
+                    assert cur.fetchone()[0] == 0
+                    cur.execute("SELECT COUNT(*) FROM guest WHERE id = %s", (guest1_id,))
+                    assert cur.fetchone()[0] == 1
+
+            # 7. Stay overview complete in claimed context + assigned.tmpl Turnstile ON in fresh context.
+            resp = page.goto(f"{base_url}/l/{tok}/{res_id}?lang=en")
+            assert resp is not None and resp.status == 200
+            page.wait_for_load_state("networkidle")
+            assert "/new" not in page.url
+            context.close()
+
+            ctx_assigned = _new_guest_context(browser)
+            page_assigned = ctx_assigned.new_page()
+            resp = page_assigned.goto(f"{base_url}/l/{tok}/{res_id}?lang=en")
+            assert resp is not None and resp.status == 200
+            page_assigned.wait_for_load_state("networkidle")
+            assert page_assigned.locator("#pin").is_visible()
+            _unlock_pin(page_assigned, pin)
+
+            assert page_assigned.locator("#guest_email_resend").count() == 1
+            assert page_assigned.locator('.cf-turnstile[data-sitekey="0x4AAAAAAAtestSiteKey"][data-action="guest_claim"]').count() == 1
+            assert page_assigned.locator('script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]').count() == 1
+            ctx_assigned.close()
         finally:
             browser.close()
