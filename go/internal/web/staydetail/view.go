@@ -3,12 +3,14 @@ package staydetail
 import (
 	"context"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/palette"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validation"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
@@ -68,6 +70,47 @@ func loadSubmissions(ctx context.Context, pool *pgxpool.Pool, reservationID, apa
 	return out, rows.Err()
 }
 
+func runBounded(ctx context.Context, limit int, fns ...func(context.Context) error) error {
+	if len(fns) == 0 {
+		return nil
+	}
+	if limit <= 0 || limit > len(fns) {
+		limit = len(fns)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sem := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var firstErr error
+	for _, fn := range fns {
+		fn := fn
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if err := fn(ctx); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel()
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return firstErr
+}
+
 // Build is the read model for reservation_detail.html.
 func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, at time.Time) (View, bool, error) {
 	s, ok, err := LoadStay(ctx, d.Pool, ownerID, id)
@@ -75,13 +118,62 @@ func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, a
 		return View{}, ok, err
 	}
 
-	det, err := stays.StayProgress(ctx, d.Pool, d.Getenv, s.Reservation, at)
-	if err != nil {
-		return View{}, false, err
+	var (
+		det         stays.StayDetail
+		extras      map[int64]guestExtra
+		subs        []Submission
+		key         string
+		stayClaim   StayClaim
+		stayInvoice *invoices.StayInvoice
+		doorCode    *doorcodes.Shown
+		sigs        map[int64]stays.JourneySignal
+	)
+	todayPrague := pragueToday(at)
+	tasks := []func(context.Context) error{
+		func(ctx context.Context) error {
+			var err error
+			det, err = stays.StayProgress(ctx, d.Pool, d.Getenv, s.Reservation, at)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			extras, err = loadGuestExtras(ctx, d.Pool, id)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			subs, err = loadSubmissions(ctx, d.Pool, id, s.ApartmentID)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			key, err = palette.LinkKey(ctx, d.Pool, s.ApartmentID, s.InternalName, s.PermalinkToken)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			stayClaim, err = loadClaimRow(ctx, d.Pool, id)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			stayInvoice, err = invoices.ActiveInvoiceForStay(ctx, d.Pool, id)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			sigs, err = stays.LoadJourneySignals(ctx, d.Pool, []int64{id}, todayPrague)
+			return err
+		},
 	}
-
-	extras, err := loadGuestExtras(ctx, d.Pool, id)
-	if err != nil {
+	if d.DoorCodes != nil {
+		tasks = append(tasks, func(ctx context.Context) error {
+			var err error
+			doorCode, err = d.DoorCodes.ViewForStay(ctx, id, s.ApartmentID)
+			return err
+		})
+	}
+	if err := runBounded(ctx, 4, tasks...); err != nil {
 		return View{}, false, err
 	}
 
@@ -115,23 +207,8 @@ func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, a
 		deadline = &dl
 	}
 
-	subs, err := loadSubmissions(ctx, d.Pool, id, s.ApartmentID)
-	if err != nil {
-		return View{}, false, err
-	}
-
 	returnTo := ai.HavelSafeLocalPath(rawReturnTo, "/reservations")
-
-	key, err := palette.LinkKey(ctx, d.Pool, s.ApartmentID, s.InternalName, s.PermalinkToken)
-	if err != nil {
-		return View{}, false, err
-	}
 	guestLink := billingjob.PublicBaseURL() + "/l/" + key + "/" + strconv.FormatInt(id, 10)
-
-	stayClaim, err := ensureClaimRow(ctx, d.Pool, id)
-	if err != nil {
-		return View{}, false, err
-	}
 
 	isDemo := isDemoStay(s.Source)
 	claimResend := billingjob.MailEnabled() && !isDemo && stayClaim.State == "claimed" && stayClaim.GuestAccessLockedAt == ""
@@ -141,11 +218,6 @@ func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, a
 		handFiling = HandFiling{}
 	} else {
 		handFiling = handFilingView(guestRows, at)
-	}
-
-	stayInvoice, err := invoices.ActiveInvoiceForStay(ctx, d.Pool, id)
-	if err != nil {
-		return View{}, false, err
 	}
 
 	v := View{
@@ -168,16 +240,7 @@ func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, a
 		IsDemoStay:      isDemo,
 		HandFiling:      handFiling,
 		StayInvoice:     stayInvoice,
-	}
-	if d.DoorCodes != nil {
-		v.DoorCode, err = d.DoorCodes.ViewForStay(ctx, id, s.ApartmentID)
-		if err != nil {
-			return View{}, false, err
-		}
-	}
-	sigs, err := stays.LoadJourneySignals(ctx, d.Pool, []int64{id}, pragueToday(at))
-	if err != nil {
-		return View{}, false, err
+		DoorCode:        doorCode,
 	}
 	progForJourney := det.Progress
 	if v.ScheduledSendAt != "" {
@@ -188,6 +251,6 @@ func Build(ctx context.Context, d Deps, ownerID, id int64, rawReturnTo string, a
 			progForJourney.ScheduledSendLabel = v.ScheduledSendAt
 		}
 	}
-	v.Journey = stays.BuildJourney(s.Reservation, progForJourney, sigs[id], pragueToday(at))
+	v.Journey = stays.BuildJourney(s.Reservation, progForJourney, sigs[id], todayPrague)
 	return v, true, nil
 }

@@ -175,13 +175,29 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			public.ServeLanding(w, r, deps)
 			return
 		}
-		host, err := hw.Login(w, r, pool, getenv, at)
-		if err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
-		if host == nil {
-			return
+		var host *session.Host
+		if r.Method != http.MethodGet || h.ImpersonationExpired {
+			host, err = hw.Login(w, r, pool, getenv, at)
+			if err != nil {
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+			if host == nil {
+				return
+			}
+		} else {
+			if !h.Impersonating {
+				pending, err := session.AcceptancePending(r.Context(), pool, h.Account.ID, getenv)
+				if err != nil {
+					http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+					return
+				}
+				if pending {
+					http.Redirect(w, r, "/account/accept?next="+hw.QuotePath(r.URL.Path), http.StatusSeeOther)
+					return
+				}
+			}
+			host = h
 		}
 		today := stays.PragueToday(at)
 		if err := welcomeback.Check(r.Context(), pool, host.Account.ID, host.Workspace.ID, today); err != nil {
@@ -189,15 +205,12 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			return
 		}
 		calView := r.URL.Query().Get("cal_view") != "" || strings.HasPrefix(r.URL.RawQuery, "cal_")
-		data, err := loadDashboard(r.Context(), pool, getenv, host.Workspace.ID, at, calView, hw.Lang(r))
+		data, aptMeta, nudgeSnoozed, err := loadDashboardParallel(r.Context(), pool, getenv, host.Workspace.ID, at, calView, hw.Lang(r))
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		if err := applyCalmNeedsYou(r.Context(), pool, host.Workspace.ID, today, &data); err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
+		data.NyLines, data.NyCount = calmNeedsYouLines(data.Rows, today, data.Lang, data.SetupBanner, data.filesByStay, aptMeta, nudgeSnoozed)
 		page := layout.Page{
 			Title:    dashStrings.T(hw.Lang(r), "dashboard.title", nil),
 			Nav:      "dashboard",
