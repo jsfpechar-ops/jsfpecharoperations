@@ -48,7 +48,7 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	if in.StayComplete {
 		guideStyle = GuideBlockPrimary
 	}
-	if sec := GuestGuideBlocks(lang, in.Guide, guideStyle); len(sec.Blocks) > 0 {
+	if sec := GuestGuideBlocks(lang, in.Guide, guideStyle, !in.StayComplete); len(sec.Blocks) > 0 {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}

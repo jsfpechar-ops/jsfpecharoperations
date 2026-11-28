@@ -108,7 +108,7 @@ func BuildDoorCode(publicBaseURL string, in DoorCodeInput) DoorCodeOutput {
 		textLines = append(textLines, feeText...)
 		spayd = s
 	}
-	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary); len(sec.Blocks) > 0 {
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary, false); len(sec.Blocks) > 0 {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}

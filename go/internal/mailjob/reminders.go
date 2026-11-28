@@ -22,6 +22,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -176,6 +177,10 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 				if err != nil {
 					return nil, err
 				}
+				guide, gerr := guidemail.Load(ctx, pool, publicBase(getenv), r.ApartmentID, r.ID)
+				if gerr != nil {
+					return nil, gerr
+				}
 				content := mailnotify.BuildReminderGuest(publicBase(getenv), mailnotify.ReminderGuestInput{
 					Lang:         lang,
 					PropertyName: propertyLabel(r, lang),
@@ -185,6 +190,7 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 					Expected:     p.Expected,
 					Stage:        plan.Stage,
 					CheckInHour:  plan.CheckInHour,
+					Guide:        guide,
 				})
 				replyTo, err := entityContactEmail(ctx, pool, r.LegalEntityID)
 				if err != nil {

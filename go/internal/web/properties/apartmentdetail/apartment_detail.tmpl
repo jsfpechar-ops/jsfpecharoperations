@@ -1014,7 +1014,7 @@
 <div class="field"><label for="entry-code-type-{{.Position}}">{{t "property_page.entry_codes.field.type"}}</label>
 <select id="entry-code-type-{{.Position}}" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
 <div class="field"><label for="entry-custom-label-{{.Position}}">{{t "property_page.entry_codes.field.name"}}</label>
-<input id="entry-custom-label-{{.Position}}" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}"></div>
+<input id="entry-custom-label-{{.Position}}" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-{{.Position}}"><p class="hint" id="entry-custom-label-help-{{.Position}}">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-code-value-{{.Position}}">{{t "property_page.entry_codes.field.code"}}</label>
 <input id="entry-code-value-{{.Position}}" name="code" maxlength="32" autocomplete="off" required class="mono"></div>
 <div class="field"><label for="entry-valid-until-{{.Position}}">{{t "property_page.entry_codes.field.valid_until"}}</label>
@@ -1024,7 +1024,7 @@
 </form>
 {{else}}
 <div class="ui-kv">
-<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.type"}}</span><span class="ui-kv-value">{{if eq .Type "other"}}{{.Label}}{{else}}{{t (printf "property_page.entry_codes.type.%s" .Type)}}{{end}}</span></div>
+<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.type"}}</span><span class="ui-kv-value">{{if eq .Type "other"}}{{t "property_page.entry_codes.type.other"}}{{else}}{{t (printf "property_page.entry_codes.type.%s" .Type)}}{{end}}</span></div>
 {{if eq .Type "other"}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.name"}}</span><span class="ui-kv-value">{{.Label}}</span></div>{{end}}
 <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.code"}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>
 {{if .Until}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.valid_until_label"}}</span><span class="ui-kv-value">{{.Until}}</span></div>{{end}}
@@ -1049,7 +1049,7 @@
 <div class="field"><label for="entry-code-type-new">{{t "property_page.entry_codes.field.type"}}</label>
 <select id="entry-code-type-new" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
 <div class="field"><label for="entry-custom-label-new">{{t "property_page.entry_codes.field.name"}}</label>
-<input id="entry-custom-label-new" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}"></div>
+<input id="entry-custom-label-new" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-new"><p class="hint" id="entry-custom-label-help-new">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-code-value-new">{{t "property_page.entry_codes.field.code"}}</label>
 <input id="entry-code-value-new" name="code" maxlength="32" autocomplete="off" required class="mono"></div>
 <div class="field"><label for="entry-valid-until-new">{{t "property_page.entry_codes.field.valid_until"}}</label>

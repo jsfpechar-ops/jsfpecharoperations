@@ -26,6 +26,9 @@ func DisplayDate(iso string, loc *time.Location) string {
 	if iso == "" {
 		return ""
 	}
+	if len(iso) < 10 {
+		return ""
+	}
 	d, err := time.ParseInLocation("2006-01-02", iso[:10], loc)
 	if err != nil {
 		return ""
@@ -72,6 +75,7 @@ func ValidateSave(form *SaveForm, code string, at time.Time, loc *time.Location)
 	}
 	label := strings.TrimSpace(form.CustomLabel)
 	if typ == "other" {
+		form.CustomLabel = label
 		if label == "" {
 			form.Errors["custom_label"] = "flash.error.access_page.other_label"
 		} else if len([]rune(label)) > 60 {

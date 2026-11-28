@@ -180,9 +180,9 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	if len(in.EntryCodes) > 0 {
 		noteCodes := completionGuestText(lang, "mail_completion_entry_codes_note", nil)
 		blocks = append(blocks, BlockParagraph(noteCodes, false))
-		textLines = append(textLines, noteCodes)
+		textLines = append(textLines, "", noteCodes)
 	}
-	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary); len(sec.Blocks) > 0 {
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary, false); len(sec.Blocks) > 0 {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}
