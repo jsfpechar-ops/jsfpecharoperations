@@ -12,7 +12,6 @@ package stayfees
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"math/big"
@@ -22,8 +21,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/skip2/go-qrcode"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/payments"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 )
 
@@ -75,23 +74,9 @@ func guestpayResolve(e *guestpayEntity, draft string) (string, string) {
 	return stored, stored
 }
 
-// guestpayPNG is payments.qr_png_bytes: medium error correction, 6 px modules,
-// 4-module border.
-func guestpayPNG(payload string) ([]byte, error) {
-	code, err := qrcode.New(payload, qrcode.Medium)
-	if err != nil {
-		return nil, err
-	}
-	return code.PNG(-6)
-}
-
 // guestpayQRDataURI is payments.qr_data_uri.
 func guestpayQRDataURI(payload string) (string, error) {
-	png, err := guestpayPNG(payload)
-	if err != nil {
-		return "", err
-	}
-	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), nil
+	return payments.QRDataURI(payload)
 }
 
 // guestpaySampleAmount is min(max(int(rate or 50), 1), 50) where rate is the

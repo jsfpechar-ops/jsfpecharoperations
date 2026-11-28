@@ -393,6 +393,31 @@ func RenderPinnedCSRF(w http.ResponseWriter, r *http.Request, env Env, host *ses
 	return render(w, r, env, sh, "GOLDEN-CSRF", p, tpl, name, data)
 }
 
+const (
+	defaultRenderBufCap   = 4 << 10
+	maxPooledRenderBufCap = 256 << 10
+)
+
+var renderBufPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, defaultRenderBufCap))
+	},
+}
+
+func getRenderBuf() *bytes.Buffer {
+	b := renderBufPool.Get().(*bytes.Buffer)
+	b.Reset()
+	return b
+}
+
+func putRenderBuf(b *bytes.Buffer) {
+	if b == nil || b.Cap() > maxPooledRenderBufCap {
+		return
+	}
+	b.Reset()
+	renderBufPool.Put(b)
+}
+
 // render is Render after the reads: everything it needs is given, so the
 // golden test runs it without a database.
 func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token string, p Page, tpl *Templates, name string, data any) error {
@@ -403,15 +428,16 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 	if err != nil {
 		return err
 	}
-	clone.Funcs(c.funcs())
+	clone.Funcs(c.reqFuncs())
 	v := buildView(r, env, sh, c, p)
 	if p.BodyAlerts && v.ShowNav {
 		// The same stack base.html would show, written where the page body
 		// includes _host_alerts.html. For a v2 page base.html shows none.
 		stack := bodyAlertStack(r, env, sh, c, p)
 		c.bodyAlerts = func() (template.HTML, error) {
-			var b bytes.Buffer
-			err := clone.ExecuteTemplate(&b, "layout.host_alerts", struct{ Alerts alertStack }{stack})
+			b := getRenderBuf()
+			defer putRenderBuf(b)
+			err := clone.ExecuteTemplate(b, "layout.host_alerts", struct{ Alerts alertStack }{stack})
 			return template.HTML(b.String()), err
 		}
 	}
@@ -420,8 +446,9 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 		if t == nil {
 			return "", false, nil
 		}
-		var b bytes.Buffer
-		if err := t.Execute(&b, data); err != nil {
+		b := getRenderBuf()
+		defer putRenderBuf(b)
+		if err := t.Execute(b, data); err != nil {
 			return "", true, err
 		}
 		return template.HTML(b.String()), true, nil
@@ -463,8 +490,9 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 	if v.BackLabel == "" {
 		v.BackLabel = template.HTML(escText(c.t("common.back")))
 	}
-	var out bytes.Buffer
-	if err := clone.ExecuteTemplate(&out, "layout.base", v); err != nil {
+	out := getRenderBuf()
+	defer putRenderBuf(out)
+	if err := clone.ExecuteTemplate(out, "layout.base", v); err != nil {
 		return err
 	}
 	if asked := supportedLang(lastQuery(r, "lang")); asked != "" && hostweb.Cookie(r, langCookie) != asked {
