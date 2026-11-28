@@ -55,6 +55,7 @@ type detailApt struct {
 	CreatedAt, ArchivedAt                                      string
 	LockProvider, LockID                                       string
 	CheckinHour, CheckoutHour                                  *int64
+	DoorCodeBufferHours                                        int64
 	LeonEnabled                                                int64
 	LeonTermsVersion                                           string
 }
@@ -71,7 +72,7 @@ const detailAptSQL = `SELECT id, owner_user_id, COALESCE(legal_entity_id, 0), CO
   COALESCE(stay_fee_payee, ''), COALESCE(stay_fee_instruction, ''), stay_fee_collect, stay_fee_guest_rails,
   COALESCE(stay_fee_guest_revolut_link, ''), COALESCE(stay_fee_guest_cash_note, ''), stay_fee_guest_default_rail,
   active, created_at, COALESCE(archived_at, ''), COALESCE(lock_provider, ''), COALESCE(lock_id, ''), checkin_hour, checkout_hour,
-  leon_enabled, COALESCE(leon_terms_version, '')
+  COALESCE(door_code_buffer_hours, 1), leon_enabled, COALESCE(leon_terms_version, '')
 FROM apartment WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`
 
 // detailLoad is access.apartment(request, id): nil when it is not the workspace's.
@@ -85,7 +86,7 @@ func (s *Pages) detailLoad(ctx context.Context, owner, id int64) (*detailApt, er
 		&a.StayFeeVS, &a.StayFeeAuthorityName, &a.StayFeeAuthorityAddress, &a.StayFeeAuthorityContact, &a.StayFeeAuthorityDatabox,
 		&a.StayFeePayee, &a.StayFeeInstruction, &a.StayFeeCollect, &a.StayFeeGuestRails, &a.StayFeeGuestRevolutLink,
 		&a.StayFeeGuestCashNote, &a.StayFeeGuestDefaultRail, &a.Active, &a.CreatedAt, &a.ArchivedAt, &a.LockProvider, &a.LockID,
-		&a.CheckinHour, &a.CheckoutHour, &a.LeonEnabled, &a.LeonTermsVersion)
+		&a.CheckinHour, &a.CheckoutHour, &a.DoorCodeBufferHours, &a.LeonEnabled, &a.LeonTermsVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -689,7 +690,11 @@ func (s *Pages) detailDoorContext(ctx context.Context, a *detailApt) (*detailDoo
 	if err != nil || !allowed {
 		return nil, err
 	}
-	d := &detailDoor{Buffer: 1, CheckinHour: a.CheckinHour, CheckoutHour: a.CheckoutHour, LockID: a.LockID}
+	buf := 1
+	if a.DoorCodeBufferHours == 0 {
+		buf = 0
+	}
+	d := &detailDoor{Buffer: buf, CheckinHour: a.CheckinHour, CheckoutHour: a.CheckoutHour, LockID: a.LockID}
 	switch s.getenv("UBYHOST_DOOR_CODES_LIVE") {
 	case "1", "true", "yes":
 	default:

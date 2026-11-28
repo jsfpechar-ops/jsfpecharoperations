@@ -1,5 +1,8 @@
 {
  "cs": {
+  "apartment.form.door_code.buffer_0h": "Přesný čas příjezdu a odjezdu",
+  "apartment.form.door_code.buffer_1h": "1 h před a po pobytu (doporučeno)",
+  "apartment.form.door_code.buffer_label": "Platnost kódu kolem pobytu",
   "apartment.form.door_code.checkin": "Čas příjezdu",
   "apartment.form.door_code.checkout": "Čas odjezdu",
   "apartment.form.times_fallback_hint": "Dokud neuložíte čas příjezdu, automatické hlášení počítá s příjezdem v 15:00.",
@@ -11,6 +14,7 @@
   "automation.mode_hint.scheduled": "Odešle každého dokončeného hosta automaticky po nastavené prodlevě od času příjezdu, případně po vyplnění formuláře, pokud je později, a vždy nejpozději 6 hodin před zákonnou lhůtou 3 pracovních dnů. Příklad (příjezd Po 15:00, prodleva 24 h): formulář v pátek -> odešle v Út 15:00; formulář v Út 10:00 -> odešle ve St 10:00; formulář ve St 14:00 -> odešle ve St 17:59. Nikdy neodesílá před příjezdem.",
   "automation.mode_short.immediate": "Ihned po příjezdu",
   "automation.mode_short.scheduled": "Automaticky po příjezdu (doporučeno)",
+  "door_code.window.margin_exact": "Vstupní kódy fungují přesně od času příjezdu do času odjezdu.",
   "flash.error.times_required": "Vyberte čas příjezdu a odjezdu.",
   "flash.properties.timing_hours": "Zadejte prodlevu v celých hodinách, od 1 do 24. Nic se neuložilo.",
   "guide.reporting.immediate": "Ihned po příjezdu",
@@ -32,6 +36,9 @@
   "wizard.rehearsal.police_scheduled": "U skutečného pobytu se formuláře odešlou automaticky %(hours)s hodin po příjezdu (nikdy před příjezdem)."
  },
  "en": {
+  "apartment.form.door_code.buffer_0h": "Exact check-in and check-out",
+  "apartment.form.door_code.buffer_1h": "1 h before and after (recommended)",
+  "apartment.form.door_code.buffer_label": "Code validity margin",
   "apartment.form.door_code.checkin": "Check-in time",
   "apartment.form.door_code.checkout": "Check-out time",
   "apartment.form.times_fallback_hint": "Until you save a check-in time, automatic filing assumes 15:00 check-in.",
@@ -45,6 +52,7 @@
   "automation.mode_short.immediate": "Right after check-in",
   "automation.mode_short.manual": "Only when I press Send",
   "automation.mode_short.scheduled": "Automatically after check-in (recommended)",
+  "door_code.window.margin_exact": "Door codes work from exact check-in time until exact check-out time.",
   "flash.error.times_required": "Choose the check-in and check-out time.",
   "flash.properties.timing_hours": "Enter the delay in whole hours, from 1 to 24. Nothing was saved.",
   "guide.reporting.immediate": "Right after check-in",
@@ -66,6 +74,9 @@
   "wizard.rehearsal.police_scheduled": "With a real stay it goes out automatically %(hours)s hours after check-in (never before)."
  },
  "vi": {
+  "apartment.form.door_code.buffer_0h": "Đúng giờ nhận và trả phòng",
+  "apartment.form.door_code.buffer_1h": "Sớm và muộn 1 giờ (khuyên dùng)",
+  "apartment.form.door_code.buffer_label": "Thời gian dự phòng cho mã cửa",
   "apartment.form.door_code.checkin": "Giờ nhận phòng",
   "apartment.form.door_code.checkout": "Giờ trả phòng",
   "apartment.form.times_fallback_hint": "Cho đến khi bạn lưu giờ nhận phòng, hệ thống khai báo tự động sẽ tính theo mốc 15:00.",
@@ -79,6 +90,7 @@
   "automation.mode_short.immediate": "Ngay sau giờ nhận phòng",
   "automation.mode_short.manual": "Chỉ khi tôi nhấn Gửi",
   "automation.mode_short.scheduled": "Tự động sau giờ nhận phòng (khuyên dùng)",
+  "door_code.window.margin_exact": "Mã cửa có hiệu lực đúng từ giờ nhận phòng đến giờ trả phòng.",
   "flash.error.times_required": "Hãy chọn giờ nhận phòng và trả phòng.",
   "flash.properties.timing_hours": "Nhập độ trễ theo số giờ nguyên, từ 1 đến 24. Chưa có gì được lưu.",
   "guide.reporting.immediate": "Ngay sau giờ nhận phòng",
