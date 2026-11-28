@@ -2,6 +2,7 @@ package doorwire
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
@@ -34,12 +35,14 @@ func TestCompletionEntryPayloadUsesEncryptedMarkers(t *testing.T) {
 	if contains(payload, "GATE01") {
 		t.Fatalf("outbox must not contain cleartext code")
 	}
-	var body string
-	if err := pool.QueryRow(ctx, `SELECT payload->>'html' FROM email_outbox WHERE idempotency_key = 'completion:501:1'`).Scan(&body); err != nil {
+	var doc struct {
+		HTML string `json:"html"`
+	}
+	if err := json.Unmarshal([]byte(payload), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if !contains(body, "{{entry_code_1}}") {
-		t.Fatalf("marker in html body %s", body)
+	if !contains(doc.HTML, "{{entry_code_1}}") {
+		t.Fatalf("marker in html body %s", doc.HTML)
 	}
 }
 
