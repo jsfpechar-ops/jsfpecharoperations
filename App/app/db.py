@@ -1352,10 +1352,22 @@ def goose_only_columns() -> Tuple[Tuple[str, str, str], ...]:
 def postgres_expected_columns() -> Dict[str, List[tuple[str, str, int, int]]]:
     """Columns PostgreSQL must have: SCHEMA and ADDED_COLUMNS, plus the goose-only ones."""
     expected = _expected_sqlite_columns()
-    for table, column, decl, notnull, _pg in _goose_only_add_column_specs():
+    for table, column, decl, notnull, pg_type in _goose_only_add_column_specs():
         if column in {c[0] for c in expected.get(table, [])}:
             continue
+        if pg_type.strip().lower().startswith("boolean"):
+            decl = "BOOLEAN"
         expected[table] = [*expected.get(table, []), (column, decl, notnull, 0)]
+    for table, column, _decl, notnull, pg_type in _goose_only_add_column_specs():
+        if not pg_type.strip().lower().startswith("boolean"):
+            continue
+        cols = expected.get(table)
+        if not cols:
+            continue
+        expected[table] = [
+            (name, "BOOLEAN" if name == column else typ, notnull if name == column else nn, pk)
+            for name, typ, nn, pk in cols
+        ]
     return expected
 
 
@@ -1387,7 +1399,11 @@ def postgres_schema_status(conn=None) -> Dict[str, Any]:
                 (row["column_name"], row["data_type"].lower(), row["is_nullable"])
             )
         expected_types = {
-            "INTEGER": "bigint", "REAL": "double precision", "BLOB": "bytea", "TEXT": "text"
+            "INTEGER": "bigint",
+            "REAL": "double precision",
+            "BLOB": "bytea",
+            "TEXT": "text",
+            "BOOLEAN": "boolean",
         }
         column_mismatches = 0
         for table in expected.keys():

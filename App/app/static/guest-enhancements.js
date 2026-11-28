@@ -222,6 +222,7 @@
 
   function initGuideCopy() {
     document.querySelectorAll("[data-guest-copy]").forEach(function (btn) {
+      btn.hidden = false;
       var id = btn.getAttribute("data-guest-copy");
       var el = id ? document.getElementById(id) : null;
       if (!el) return;

@@ -14,25 +14,31 @@ pytest_plugins = ("tests.go_web_harness",)
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.browser_support import chromium_launch_kwargs
-from tests.go_web_harness import LINT, SHOT_WIDTHS, assert_no_layout_findings, lint_go_paths, register_static_routes, settle_motion
-
-MEDIA = Path("/cursor/stores/bc-eb896ed6-3d79-4d49-9708-879bf68d29b0/media/phase-3")
-base = os.environ.get("UBYHOST_BASE_URL", "http://127.0.0.1:8765")
+from tests.go_web_harness import SHOT_WIDTHS, assert_no_layout_findings, lint_go_paths, register_static_routes, settle_motion
 
 
-def _shot(page, name: str) -> None:
-    MEDIA.mkdir(parents=True, exist_ok=True)
+def _shots_dir(tmp_path: Path) -> Path:
+    raw = os.environ.get("UBYHOST_SHOTS_DIR")
+    if raw:
+        out = Path(raw)
+    else:
+        out = tmp_path / "phase-3-shots"
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def _shot(page, media: Path, name: str) -> None:
     w = page.viewport_size["width"]
-    page.screenshot(path=str(MEDIA / f"{name}-{w}.png"), full_page=True)
+    page.screenshot(path=str(media / f"{name}-{w}.png"), full_page=True)
 
 
-def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
+def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie, tmp_path):
     apt = go_web["apartment_id"]
     db = go_web["database_url"]
+    base = go_web["base_url"]
+    media = _shots_dir(tmp_path)
     paths: dict[str, str] = {}
     with psycopg.connect(db) as conn, conn.cursor() as cur:
-        cur.execute("UPDATE apartment SET guide_published = FALSE, guide_external_url = NULL WHERE id = %s", (apt,))
-        conn.commit()
         cur.execute("SELECT id FROM guide_item WHERE apartment_id = %s AND kind = 'wifi'", (apt,))
         row = cur.fetchone()
     item_id = row[0] if row else None
@@ -40,6 +46,13 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
         for width in SHOT_WIDTHS:
+            with psycopg.connect(db) as conn, conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE apartment SET guide_published = FALSE, guide_external_url = NULL WHERE id = %s",
+                    (apt,),
+                )
+                conn.commit()
+
             context = browser.new_context(viewport={"width": width, "height": 900})
             register_static_routes(context)
             context.add_cookies(
@@ -52,7 +65,7 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
 
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
-            _shot(page, "guide-draft-off")
+            _shot(page, media, "guide-draft-off")
             paths["guide-draft"] = f"/apartments/{apt}/guide"
 
             with psycopg.connect(db) as conn, conn.cursor() as cur:
@@ -64,7 +77,7 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
                 conn.commit()
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
-            _shot(page, "guide-turned-on")
+            _shot(page, media, "guide-turned-on")
             paths["guide-on"] = f"/apartments/{apt}/guide"
 
             with psycopg.connect(db) as conn, conn.cursor() as cur:
@@ -75,13 +88,13 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
                 conn.commit()
             page.goto(f"{base}/apartments/{apt}/guide")
             page.wait_for_load_state("networkidle")
-            _shot(page, "guide-external")
+            _shot(page, media, "guide-external")
             paths["guide-ext"] = f"/apartments/{apt}/guide"
 
             if item_id:
                 page.goto(f"{base}/apartments/{apt}/guide/{item_id}")
                 page.wait_for_load_state("networkidle")
-                _shot(page, "guide-card-wifi")
+                _shot(page, media, "guide-card-wifi")
                 paths["guide-card"] = f"/apartments/{apt}/guide/{item_id}"
 
             context.close()
@@ -91,13 +104,15 @@ def test_phase3_guide_pages_layout_and_screenshots(go_web, go_cookie):
     assert_no_layout_findings(findings)
 
 
-def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie):
+def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie, tmp_path):
     apt = go_web["apartment_id"]
     db = go_web["database_url"]
+    base = go_web["base_url"]
+    media = _shots_dir(tmp_path)
     with psycopg.connect(db) as conn, conn.cursor() as cur:
         cur.execute("UPDATE apartment SET guide_published = TRUE WHERE id = %s", (apt,))
         cur.execute("UPDATE guide_item SET state = 'done' WHERE apartment_id = %s", (apt,))
-        cur.execute("SELECT token FROM guide_token WHERE apartment_id = %s", (apt,))
+        cur.execute("SELECT guide_token FROM apartment WHERE id = %s", (apt,))
         row = cur.fetchone()
     assert row, "guide_token missing"
     token = row[0]
@@ -114,7 +129,6 @@ def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie):
                 "() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
             )
             assert not overflow, f"guest guide sideways scroll at {width}px"
-            MEDIA.mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=str(MEDIA / f"guest-guide-pills-{width}.png"), full_page=True)
+            _shot(page, media, "guest-guide-pills")
             context.close()
         browser.close()

@@ -43,6 +43,7 @@ func (g *havelRig) live() {
 		m[k] = "done"
 	}
 	g.cards(m)
+	havelExec(g.t, g.pool, `UPDATE apartment SET guide_published = TRUE WHERE id = 11`)
 }
 
 const leonBase = "/apartments/11/leon/setup"

@@ -75,15 +75,15 @@
 
 {{guide_section_open "guide-mode" (t "guest_guide.mode.title") (help_tip "guide-mode-help" (t "guest_guide.mode.help"))}}
 <p class="ui-sub">{{t "guest_guide.mode.ubyhost_lede"}}</p>
-{{guide_section_open "guide-external-top" (t "guest_guide.external.title") (help_tip "guide-external-help" (t "guest_guide.external.help"))}}
-<span id="external" class="sr-only"></span>
+<details class="guide-external-fold" id="external"{{if .ExternalURL}} open{{end}}>
+<summary><span class="guide-more-title">{{t "guest_guide.mode.link_own"}}</span></summary>
 {{if .ExternalHost}}<p class="ui-sub" data-guide-external>{{t "guest_guide.external.current" "host" .ExternalHost}}</p>{{end}}
 <form method="post" action="{{.Base}}/external">
 <input type="hidden" name="_csrf" value="{{csrf}}">
-{{ui_field "guide-external-url" (t "guest_guide.external.label") (kv "name" "guide_external_url" "type" "url" "value" .ExternalURL "placeholder" "https://" "attrs" (safe `maxlength="2048" inputmode="url"`))}}
+{{ui_field "guide-external-url" (t "guest_guide.external.label") (kv "name" "guide_external_url" "type" "url" "value" .ExternalURL "help" (t "guest_guide.external.help") "placeholder" "https://" "attrs" (safe `maxlength="2048" inputmode="url"`))}}
 <div class="ui-form-actions">{{ui_button (t "guest_guide.external.save") "secondary" (kv "type" "submit")}}{{if .ExternalHost}}{{ui_button (t "guest_guide.external.clear") "quiet" (kv "type" "submit" "attrs" (safe `name="action" value="clear"`))}}{{end}}</div>
 </form>
-{{guide_section_close}}
+</details>
 {{guide_section_close}}
 
 {{if .ImportFirst}}{{template "guide.import_section" .}}{{end}}
@@ -93,7 +93,7 @@
 {{guide_section_close}}
 
 {{if .MoreGroups}}
-<details class="guide-more-topics ui-section" open>
+<details class="guide-more-topics ui-section">
 <summary><h2 class="guide-more-title">{{t "guest_guide.more_topics.title"}}</h2></summary>
 {{range .MoreGroups}}
 {{guide_section_open (printf "topic-%s" .Topic) (t (printf "guest_guide.topic.%s" .Topic)) ""}}

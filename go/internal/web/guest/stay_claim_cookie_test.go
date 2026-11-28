@@ -81,6 +81,7 @@ func TestConfirmClaimAppliesDeclaredGuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := isoNow(time.Now().UTC())
+	ensureClaimTestOwner(t, pool, stamp)
 	hash := claimTokenHash(secret)
 	aptID := int64(172198)
 	resID := int64(172199)
@@ -123,6 +124,7 @@ func TestConfirmClaimClearsLeadReduction(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := isoNow(time.Now().UTC())
+	ensureClaimTestOwner(t, pool, stamp)
 	hash := claimTokenHash(secret)
 	aptID := int64(172298)
 	resID := int64(172299)
@@ -169,6 +171,7 @@ func TestConfirmClaimRespectsHostOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := isoNow(time.Now().UTC())
+	ensureClaimTestOwner(t, pool, stamp)
 	hash := claimTokenHash(secret)
 	aptID := int64(172300)
 	resID := int64(172301)
@@ -226,6 +229,7 @@ func TestStayOverviewMailOnHonorsClaimCookie(t *testing.T) {
 	}
 	now := func() time.Time { return time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC) }
 	stamp := isoNow(now())
+	ensureClaimTestOwner(t, pool, stamp)
 	aptID := int64(172210)
 	resID := int64(172211)
 	tok := "claimtok-cookie"

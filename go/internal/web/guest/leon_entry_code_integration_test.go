@@ -40,8 +40,8 @@ func seedEntryCodeLeon(t *testing.T, pool *pgxpool.Pool) (aptID, resID int64) {
 	aptID, resID = 77, 7701
 	mustExecGuest(t, ctx, pool, `INSERT INTO user_account (id, username, password_hash, role, created_at, email) VALUES (77, 'leontest', 'x', 'host', '2026-01-01', 'owner@example.test') ON CONFLICT DO NOTHING`)
 	mustExecGuest(t, ctx, pool, `INSERT INTO legal_entity (id, owner_user_id, name, contact_email, created_at) VALUES (77, 77, 'Host Co', 'host@example.test', '2026-01-01') ON CONFLICT DO NOTHING`)
-	mustExecGuest(t, ctx, pool, `INSERT INTO apartment (id, owner_user_id, legal_entity_id, internal_name, active, leon_enabled, leon_terms_version, guide_token, entry_code_enc, created_at)
-		VALUES ($1, 77, 77, 'Gate Flat', 1, 1, '2026-10-25', 'qrtoken1234567890', 'SECRET99', '2026-01-01') ON CONFLICT DO NOTHING`, aptID)
+	mustExecGuest(t, ctx, pool, `INSERT INTO apartment (id, owner_user_id, legal_entity_id, internal_name, active, guide_published, leon_enabled, leon_terms_version, guide_token, entry_code_enc, created_at)
+		VALUES ($1, 77, 77, 'Gate Flat', 1, TRUE, 1, '2026-10-25', 'qrtoken1234567890', 'SECRET99', '2026-01-01') ON CONFLICT DO NOTHING`, aptID)
 	mustExecGuest(t, ctx, pool, `INSERT INTO reservation (id, apartment_id, uid, status, date_from, date_to, archived_at, created_at, updated_at) VALUES ($1, $2, 'stay-uid', 'active', '2026-11-20', '2026-11-25', NULL, '2026-01-01', '2026-01-01') ON CONFLICT DO NOTHING`, resID, aptID)
 	rows := []struct {
 		id    int64

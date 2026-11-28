@@ -245,7 +245,7 @@ VALUES ($1, 11, 'custom', $2, $3, $4, $5, $6, $7, $8, $9, 'host', 0, 'x', 'x')`,
 func leonSeedOwner(t *testing.T, pool *pgxpool.Pool) {
 	havelExec(t, pool,
 		`INSERT INTO user_account (id, username, password_hash, role, created_at, email) VALUES (1, 'a', 'x', 'host', '2026-01-01', 'a@example.test')`,
-		`INSERT INTO apartment (id, owner_user_id, internal_name, active, leon_enabled, leon_terms_version, created_at) VALUES (11, 1, 'Flat "A" <b>', 1, 1, '2026-10-25', '2026-01-01')`)
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, guide_published, leon_enabled, leon_terms_version, created_at) VALUES (11, 1, 'Flat "A" <b>', 1, FALSE, 1, '2026-10-25', '2026-01-01')`)
 }
 
 func TestLeonGuestCardsAndPromptMatchPython(t *testing.T) {
@@ -254,6 +254,11 @@ func TestLeonGuestCardsAndPromptMatchPython(t *testing.T) {
 		pool := havelTestPool(t)
 		leonSeedOwner(t, pool)
 		seedLeon(t, pool, sc.Rows, sc.Facts)
+		if strings.HasPrefix(sc.Name, "live") {
+			havelExec(t, pool, `UPDATE apartment SET guide_published = TRUE WHERE id = 11`)
+		} else {
+			havelExec(t, pool, `UPDATE apartment SET guide_published = FALSE WHERE id = 11`)
+		}
 		store := LeonStore{HavelStore{Pool: pool, Env: havelMapEnv(nil)}}
 		cards, err := store.GuestCards(context.Background(), 11, "booked")
 		if err != nil {
@@ -326,6 +331,11 @@ func TestLeonTryReplyMatchesPython(t *testing.T) {
 		leonSeedOwner(t, pool)
 		sc := g.ForGuest[scenarios[c.Scenario]]
 		seedLeon(t, pool, sc.Rows, sc.Facts)
+		if strings.HasPrefix(c.Scenario, "live") {
+			havelExec(t, pool, `UPDATE apartment SET guide_published = TRUE WHERE id = 11`)
+		} else {
+			havelExec(t, pool, `UPDATE apartment SET guide_published = FALSE WHERE id = 11`)
+		}
 		env := map[string]string{}
 		if c.Mult == 0 {
 			env["UBYHOST_BILLING_ENABLED"] = "1"

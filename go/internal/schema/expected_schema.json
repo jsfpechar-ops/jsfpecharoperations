@@ -630,8 +630,8 @@
    },
    {
     "name": "guide_published",
-    "not_null": false,
-    "type": "bigint"
+    "not_null": true,
+    "type": "boolean"
    }
   ],
   "apartment_slug": [

@@ -1527,9 +1527,9 @@ body.v2 .onboarding-welcome[data-layout=v2] .onboarding-step-group>*{white-space
 /* 0802 guest guide (v2) */
 body.v2 .guide-page{width:100%;max-width:1080px;min-width:0;margin:0 auto;padding-bottom:96px;box-sizing:border-box;color:var(--ink)}
 body.v2 .guide-form-page{max-width:720px}
-body.v2 .guide-hd{flex-wrap:wrap;align-items:flex-start;gap:12px 16px}
+body.v2 .guide-hd{flex-wrap:wrap;align-items:flex-start;gap:16px 16px}
 body.v2 .guide-hd .sub{font-size:15px;line-height:1.5;margin:4px 0 0}
-body.v2 .guide-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body.v2 .guide-acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 body.v2 .guide-back{display:inline-flex;align-items:center;min-height:24px;font-size:14px;color:var(--ink2);text-decoration:none}
 body.v2 .guide-back:hover{text-decoration:underline}
 body.v2 .guide-links{display:flex;flex-wrap:wrap;gap:0 18px;margin:8px 0 0}

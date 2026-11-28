@@ -414,7 +414,8 @@
     "guest_guide.card_extra.title": "Fotky, video a viditelnost",
     "guest_guide.save_extra": "Uložit fotky a video",
     "flash.guest_guide.publish_on": "Průvodce je zapnutý pro hosty.",
-    "flash.guest_guide.publish_off": "Průvodce je vypnutý pro hosty."
+    "flash.guest_guide.publish_off": "Průvodce je vypnutý pro hosty.",
+    "guest_guide.mode.link_own": "Odkaz na vlastní průvodce (Notion a jiné)"
   },
   "en": {
     "access_page.add": "Add code",
@@ -831,7 +832,8 @@
     "guest_guide.card_extra.title": "Photos, video and visibility",
     "guest_guide.save_extra": "Save photos and video",
     "flash.guest_guide.publish_on": "The guide is on for guests.",
-    "flash.guest_guide.publish_off": "The guide is off for guests."
+    "flash.guest_guide.publish_off": "The guide is off for guests.",
+    "guest_guide.mode.link_own": "Link my own guide (Notion, etc.)"
   },
   "vi": {
     "common.back": "Quay lại",
@@ -897,6 +899,7 @@
     "guest_guide.card_extra.title": "Ảnh, video và hiển thị",
     "guest_guide.save_extra": "Lưu ảnh và video",
     "flash.guest_guide.publish_on": "Hướng dẫn đã bật cho khách.",
-    "flash.guest_guide.publish_off": "Hướng dẫn đã tắt cho khách."
+    "flash.guest_guide.publish_off": "Hướng dẫn đã tắt cho khách.",
+    "guest_guide.mode.link_own": "Liên kết hướng dẫn riêng (Notion, v.v.)"
   }
 }
