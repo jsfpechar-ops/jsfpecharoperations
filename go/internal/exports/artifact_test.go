@@ -74,10 +74,10 @@ func seedUser(t *testing.T, pool *pgxpool.Pool, username string) int64 {
 	t.Helper()
 	var id int64
 	err := pool.QueryRow(t.Context(), `
-		INSERT INTO user_account (email, name, role, username, active, created_at)
-		VALUES ($1, $2, 'host', $2, 1, '2026-11-01T00:00:00+00:00')
+		INSERT INTO user_account (username, display_name, password_hash, role, active, created_at, email)
+		VALUES ($1, $1, 'x', 'host', 1, '2026-11-01T00:00:00+00:00', $2)
 		RETURNING id`,
-		username+"@example.test", username,
+		username, username+"@example.test",
 	).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
