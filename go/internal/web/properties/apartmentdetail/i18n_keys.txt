@@ -241,6 +241,7 @@ property_page.entry_codes.field.valid_until
 property_page.entry_codes.full_page
 property_page.entry_codes.help
 property_page.entry_codes.preview.door
+property_page.entry_codes.preview.door_value
 property_page.entry_codes.preview.empty
 property_page.entry_codes.preview.title
 property_page.entry_codes.replace

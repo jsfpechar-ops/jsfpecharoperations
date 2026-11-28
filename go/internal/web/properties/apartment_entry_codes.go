@@ -18,24 +18,24 @@ func entryCodeLabel(lang, key, custom string) string {
 		key = "property_page.entry_codes.type." + strings.TrimPrefix(key, "access_page.type.")
 	}
 	if key == "access_page.preview.door" {
-		key = "property_page.entry_codes.preview_door"
+		key = "property_page.entry_codes.preview.door"
 	}
 	return detailT(lang, key)
 }
 
 // detailEntryAccess is inline entry codes on the property page (#sec-lock).
 type detailEntryAccess struct {
-	PostURL       string
-	ReturnTo      string
-	AccessURL     string
-	Codes         []apartmententrycode.RowView
-	Preview       []apartmententrycode.PreviewLine
-	PreviewEmpty  bool
-	CanAdd        bool
-	HasLock       bool
-	Active        int
-	Form          *apartmententrycode.SaveForm
-	TypeOptions   [][]string
+	PostURL      string
+	ReturnTo     string
+	AccessURL    string
+	Codes        []apartmententrycode.RowView
+	Preview      []apartmententrycode.PreviewLine
+	PreviewEmpty bool
+	CanAdd       bool
+	HasLock      bool
+	Active       int
+	Form         *apartmententrycode.SaveForm
+	TypeOptions  [][]string
 }
 
 func (s *Pages) detailEntryCodes(ctx context.Context, lang string, a *detailApt, add, edit string, at time.Time, getenv func(string) string) (*detailEntryAccess, error) {
@@ -52,10 +52,10 @@ func (s *Pages) detailEntryCodes(ctx context.Context, lang string, a *detailApt,
 	base := "/apartments/" + strconv.FormatInt(a.ID, 10)
 	form := apartmententrycode.OpenForm(add, edit, view.Codes)
 	return &detailEntryAccess{
-		PostURL:  base + "/access",
-		ReturnTo: base + "?view=settings&section=lock#sec-lock",
+		PostURL:   base + "/access",
+		ReturnTo:  base + "?view=settings&section=lock#sec-lock",
 		AccessURL: base + "/access",
-		Codes: view.Codes, Preview: view.Preview, PreviewEmpty: view.PreviewEmpty,
+		Codes:     view.Codes, Preview: view.Preview, PreviewEmpty: view.PreviewEmpty,
 		CanAdd: view.CanAdd, HasLock: view.HasLock, Active: view.ActiveCount,
 		Form: form, TypeOptions: view.TypeOptions,
 	}, nil

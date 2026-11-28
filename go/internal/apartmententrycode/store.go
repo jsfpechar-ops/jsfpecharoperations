@@ -34,13 +34,13 @@ type PreviewLine struct {
 
 // HostView is entry codes and preview for a property settings surface.
 type HostView struct {
-	Codes               []RowView
-	Preview             []PreviewLine
-	PreviewEmpty        bool
-	HasLock             bool
-	CanAdd              bool
-	ActiveCount         int
-	TypeOptions         [][]string
+	Codes        []RowView
+	Preview      []PreviewLine
+	PreviewEmpty bool
+	HasLock      bool
+	CanAdd       bool
+	ActiveCount  int
+	TypeOptions  [][]string
 }
 
 // LoadHost reads codes, builds guest-order preview, and counts active rows.

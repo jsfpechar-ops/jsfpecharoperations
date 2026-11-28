@@ -662,7 +662,7 @@ func (v *detailView) derive(lang string) {
 			v.LockState = detailT(lang, "property_page.entry_codes.active_count", "count", v.EntryCodes.Active)
 		}
 	}
-		if len(v.SaveErrors) > 0 {
+	if len(v.SaveErrors) > 0 {
 		v.SaveFailed = detailTP(lang, "property_page.save_failed", len(v.SaveErrors))
 	}
 	if strings.HasPrefix(v.OperatorError, "apartment.form.operator.") {

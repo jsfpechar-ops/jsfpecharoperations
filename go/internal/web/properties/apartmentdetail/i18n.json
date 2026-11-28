@@ -463,7 +463,7 @@
     "property_page.entry_codes.active_count": "Uložené kódy: %(count)s",
     "property_page.entry_codes.preview.title": "Pořadí pro hosta",
     "property_page.entry_codes.preview.empty": "Zatím nic. Přidejte kód nebo zapněte TTLock.",
-    "property_page.entry_codes.preview.door": "Dveře bytu (TTLock)",
+    "property_page.entry_codes.preview.door": "Dveře bytu",
     "property_page.entry_codes.save": "Uložit kód",
     "property_page.entry_codes.cancel": "Zrušit",
     "property_page.entry_codes.add": "Přidat kód",
@@ -484,7 +484,8 @@
     "property_page.entry_codes.type.other": "Jiné",
     "property_page.guide.section.intro": "Krátké odpovědi pro hosty: Wi‑Fi, doprava, domovní řád a další.",
     "property_page.guide.open": "Upravit průvodce",
-    "property_page.strip.door": "Přístup a kódy"
+    "property_page.strip.door": "Přístup a kódy",
+    "property_page.entry_codes.preview.door_value": "Automatický kód (TTLock)"
   },
   "en": {
     "apartment.form.addr.house_no": "House number (č. popisné)",
@@ -950,7 +951,7 @@
     "property_page.entry_codes.active_count": "Saved codes: %(count)s",
     "property_page.entry_codes.preview.title": "Guest arrival order",
     "property_page.entry_codes.preview.empty": "Nothing yet. Add a code or turn on TTLock.",
-    "property_page.entry_codes.preview.door": "Apartment door (TTLock)",
+    "property_page.entry_codes.preview.door": "Apartment door",
     "property_page.entry_codes.save": "Save code",
     "property_page.entry_codes.cancel": "Cancel",
     "property_page.entry_codes.add": "Add code",
@@ -971,7 +972,8 @@
     "property_page.entry_codes.type.other": "Other",
     "property_page.guide.section.intro": "Short answers for guests: Wi‑Fi, transport, house rules and more.",
     "property_page.guide.open": "Edit guest guide",
-    "property_page.strip.door": "Door & codes"
+    "property_page.strip.door": "Door & codes",
+    "property_page.entry_codes.preview.door_value": "Automatic code (TTLock)"
   },
   "vi": {
     "apartment.form.addr.house_no": "Số nhà (č. popisné)",
@@ -1414,7 +1416,7 @@
     "property_page.entry_codes.active_count": "Mã đã lưu: %(count)s",
     "property_page.entry_codes.preview.title": "Thứ tự khách đến",
     "property_page.entry_codes.preview.empty": "Chưa có gì. Thêm mã hoặc bật TTLock.",
-    "property_page.entry_codes.preview.door": "Cửa căn (TTLock)",
+    "property_page.entry_codes.preview.door": "Cửa căn",
     "property_page.entry_codes.save": "Lưu mã",
     "property_page.entry_codes.cancel": "Hủy",
     "property_page.entry_codes.add": "Thêm mã",
@@ -1435,6 +1437,7 @@
     "property_page.entry_codes.type.other": "Khác",
     "property_page.guide.section.intro": "Câu trả lời ngắn cho khách: Wi‑Fi, đi lại, nội quy và hơn thế.",
     "property_page.guide.open": "Sửa hướng dẫn khách",
-    "property_page.strip.door": "Lối vào & mã"
+    "property_page.strip.door": "Lối vào & mã",
+    "property_page.entry_codes.preview.door_value": "Mã tự động (TTLock)"
   }
 }
