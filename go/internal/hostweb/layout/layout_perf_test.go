@@ -71,6 +71,7 @@ func TestLoadShellBillingDedupAndConcurrency(t *testing.T) {
 		`CREATE TABLE alert (id BIGINT PRIMARY KEY, level TEXT NOT NULL, kind TEXT NOT NULL, apartment_id INTEGER, reservation_id INTEGER, owner_user_id INTEGER, dedupe_key TEXT, message TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL, resolved_at TEXT, params TEXT)`,
 		`CREATE TABLE guest (id BIGINT PRIMARY KEY, reservation_id BIGINT, is_lead INTEGER NOT NULL DEFAULT 0, archived_at TEXT, nationality TEXT, submit_state TEXT, manual_filed_at TEXT, submitted_at TEXT, identity_verified_at TEXT, stay_from TEXT, stay_to TEXT, surname TEXT, first_name TEXT, res_country TEXT, purpose TEXT, note TEXT, doc_number TEXT, doc_number_enc TEXT, visa_number TEXT, visa_number_enc TEXT, birth_date TEXT, birth_date_enc TEXT, res_street TEXT, res_street_enc TEXT, res_city TEXT, res_city_enc TEXT, signature_png TEXT, signature_png_enc TEXT)`,
 		`CREATE TABLE rate_limit_event (id BIGSERIAL PRIMARY KEY, scope TEXT NOT NULL, key TEXT NOT NULL, at DOUBLE PRECISION NOT NULL)`,
+		`CREATE TABLE legal_acceptance (id BIGINT PRIMARY KEY, user_account_id BIGINT NOT NULL, document TEXT NOT NULL, version TEXT NOT NULL, accepted_at TEXT, method TEXT)`,
 		`INSERT INTO user_account (id, username, role, active, session_version, display_name, email) VALUES (1, 'host-1', 'host', 1, 1, 'Host One', 'host1@x.cz'), (2, 'paused-2', 'host', 1, 1, 'Paused', 'paused@x.cz')`,
 		`INSERT INTO apartment VALUES (1, 1, NULL, 'Flat A')`,
 		`INSERT INTO billing_account VALUES (1, 'active', 'standard', NULL, '2026-12-31'), (2, 'paused', 'standard', NULL, NULL)`,
@@ -90,6 +91,17 @@ func TestLoadShellBillingDedupAndConcurrency(t *testing.T) {
 		}
 		return os.Getenv(k)
 	}
+	versions := session.CurrentVersions(dbEnv)
+	var accID int64 = 1
+	for _, uid := range []int64{1, 2} {
+		for _, doc := range []string{"terms", "privacy", "dpa"} {
+			if _, err := pool.Exec(ctx, `INSERT INTO legal_acceptance (id, user_account_id, document, version, accepted_at, method) VALUES ($1, $2, $3, $4, '2026-01-01T00:00:00+00:00', 'clickwrap')`,
+				accID, uid, doc, versions[doc]); err != nil {
+				t.Fatal(err)
+			}
+			accID++
+		}
+	}
 	secret, err := secure.LoadSecret(dbEnv)
 	if err != nil {
 		t.Fatal(err)
@@ -101,8 +113,8 @@ func TestLoadShellBillingDedupAndConcurrency(t *testing.T) {
 	pausedReq.AddCookie(&http.Cookie{Name: session.CookieName, Value: pausedCookie})
 	pausedRec := httptest.NewRecorder()
 	gotHost, err := hostweb.Login(pausedRec, pausedReq, pool, dbEnv, now)
-	if err != nil || gotHost != nil || pausedRec.Code != http.StatusSeeOther {
-		t.Fatalf("paused POST gate = host:%v err:%v code:%d, want redirect", gotHost, err, pausedRec.Code)
+	if err != nil || gotHost != nil || pausedRec.Code != http.StatusSeeOther || pausedRec.Header().Get("Location") != "/predplatne?paused=1" {
+		t.Fatalf("paused POST gate = host:%v err:%v code:%d loc:%q, want redirect to /predplatne?paused=1", gotHost, err, pausedRec.Code, pausedRec.Header().Get("Location"))
 	}
 
 	// 2. Verify gate.Login populates WorkspaceBilling on POST and loadShell produces identical shell.
