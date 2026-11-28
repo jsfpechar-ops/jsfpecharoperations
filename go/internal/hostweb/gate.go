@@ -44,7 +44,8 @@ const csrfMaxMultipart = 11 << 20
 // csrfMultipartMemory is how much of a multipart body is kept in memory.
 const csrfMultipartMemory = 1 << 20
 
-const pausedSQL = `SELECT status FROM billing_account WHERE owner_user_id = $1`
+const pausedSQL = `SELECT COALESCE(status, ''), COALESCE(plan, ''), COALESCE(trial_ends_at::text, ''), COALESCE(period_end::text, '')
+	FROM billing_account WHERE owner_user_id = $1`
 
 const auditSQL = `INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id, impersonator_user_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`
@@ -101,12 +102,14 @@ func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv fu
 		}
 	}
 	if r.Method == http.MethodPost && !h.Impersonating && !ReadOnlyOpen(r.URL.Path) && billingOn(getenv) {
-		var status string
-		err := pool.QueryRow(ctx, pausedSQL, h.Workspace.ID).Scan(&status)
+		var bi session.BillingInfo
+		err := pool.QueryRow(ctx, pausedSQL, h.Workspace.ID).Scan(&bi.Status, &bi.Plan, &bi.TrialEndsAt, &bi.PeriodEnd)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if status == "paused" {
+		bi.Loaded = true
+		h.WorkspaceBilling = &bi
+		if bi.Status == "paused" {
 			http.Redirect(w, r, "/predplatne?paused=1", http.StatusSeeOther)
 			return nil, nil
 		}
