@@ -1,12 +1,11 @@
 """Unit tests for stale-lease / missing-guard fixes in mail, guide_import, and door_codes."""
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app import billing, db, door_codes, guest_guide_import, mail, ttlock
+from app import db, door_codes, guest_guide_import, mail, ttlock
 
 
 @pytest.fixture(autouse=True)
