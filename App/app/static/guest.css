@@ -1750,3 +1750,12 @@ details.g-summary[open] > summary.g-summary-fold::after { --g-mask: var(--g-ico-
   margin: 6px 0 0;
   white-space: normal;
 }
+
+/* phase2: stay page entry codes and guide block */
+.g-access-heading { margin: 20px 0 10px; font-size: 20px; font-weight: 600; }
+.g-code-long { font-size: 22px; }
+.g-door-code { user-select: all; }
+.g-guide-block .g-btn { margin-top: 4px; min-height: 44px; }
+.g-guide-host { display: block; font-size: 14px; font-weight: 500; margin-top: 4px; opacity: .85; }
+.g-guide-host-extra { margin-top: 12px; }
+.g-guide-host-extra a { min-height: 44px; display: inline-block; padding: 8px 0; }

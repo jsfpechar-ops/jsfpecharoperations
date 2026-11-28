@@ -138,6 +138,7 @@ func (c LiveConfirmations) MaybeNotifyCompletion(ctx context.Context, reservatio
 	if err != nil {
 		return err
 	}
+	mergePayload(payload, content.EntryPayload)
 	if content.QRSpayd != "" {
 		payload[qrSpaydKey] = content.QRSpayd
 	}
@@ -200,7 +201,8 @@ func (c LiveConfirmations) MaybeNotifyCompletion(ctx context.Context, reservatio
 // the fee the receipt states (nil when none).
 type completionContent struct {
 	mailnotify.CompletionOutput
-	Fee *mailnotify.DoorCodeFee
+	Fee          *mailnotify.DoorCodeFee
+	EntryPayload map[string]any
 }
 
 // buildContent is _guest_mail_content("completion", ...) on its happy path: the property label,
@@ -231,6 +233,14 @@ func (c LiveConfirmations) buildContent(ctx context.Context, res *doorcodes.Rese
 			FirstUseBy: code.Fields.FirstUseBy,
 		}
 	}
+	entryCodes, entryPayload, err := c.completionEntryCodes(ctx, apt.ID, lang)
+	if err != nil {
+		return completionContent{}, err
+	}
+	guide, err := c.completionGuide(ctx, apt, res.ID)
+	if err != nil {
+		return completionContent{}, err
+	}
 	exp := expected
 	out := mailnotify.BuildCompletion(c.Mailer.Env.PublicBaseURL, mailnotify.CompletionInput{
 		Lang:         lang,
@@ -238,6 +248,8 @@ func (c LiveConfirmations) buildContent(ctx context.Context, res *doorcodes.Rese
 		Dates:        mailnotify.CompletionDateRange(res.DateFrom, res.DateTo),
 		Host:         host,
 		DoorCode:     doorCode,
+		EntryCodes:   entryCodes,
+		Guide:        guide,
 		Filled:       filled,
 		Expected:     &exp,
 		Checkin:      checkin,
@@ -246,7 +258,8 @@ func (c LiveConfirmations) buildContent(ctx context.Context, res *doorcodes.Rese
 		Fee:          fee,
 		SentDetails:  true,
 	})
-	return completionContent{CompletionOutput: out, Fee: fee}, nil
+
+	return completionContent{CompletionOutput: out, Fee: fee, EntryPayload: entryPayload}, nil
 }
 
 // loadStay reads the reservation and apartment rows the confirmation needs. Either is nil
