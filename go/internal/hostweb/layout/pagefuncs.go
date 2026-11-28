@@ -26,13 +26,13 @@ func Lang(r *http.Request, host *session.Host) string {
 // Page funcs are not bound to the request; take what they need as arguments.
 func ParseFuncs(cat hostweb.Catalog, funcs template.FuncMap, fsys fs.FS, patterns ...string) (*Templates, error) {
 	base := &reqCtx{lang: hostweb.DefaultLanguage, page: cat, layout: Strings}
-	layoutFuncs := base.funcs()
+	reqLayoutFuncs := base.reqFuncs()
 	for name := range funcs {
-		if _, taken := layoutFuncs[name]; taken || goBuiltins[name] {
+		if _, taken := statelessFuncs[name]; taken || reqLayoutFuncs[name] != nil || goBuiltins[name] {
 			return nil, fmt.Errorf("layout: page func %q overrides a layout func", name)
 		}
 	}
-	master, err := template.New("layout").Funcs(layoutFuncs).Funcs(funcs).ParseFS(shellFS, "shell.html")
+	master, err := template.New("layout").Funcs(statelessFuncs).Funcs(reqLayoutFuncs).Funcs(funcs).ParseFS(shellFS, "shell.html")
 	if err != nil {
 		return nil, err
 	}

@@ -408,11 +408,12 @@ func run() int {
 	jobCtx, cancelJobs := context.WithCancel(ctx)
 	var jobsDone sync.WaitGroup
 	defer func() { cancelJobs(); jobsDone.Wait() }()
-	if len(goKinds) > 0 {
+	runKinds := effectiveJobKinds(goKinds)
+	if len(runKinds) > 0 {
 		jobsDone.Add(1)
 		go func() {
 			defer jobsDone.Done()
-			jobs.Run(jobCtx, bgPool, goKinds, goHandlers(bgPool), goIntervals)
+			jobs.Run(jobCtx, bgPool, runKinds, unifiedJobHandlers(bgPool), unifiedJobIntervals())
 		}()
 	}
 	// Brief 1452: tasks from registerBackground; joined with the jobs above.

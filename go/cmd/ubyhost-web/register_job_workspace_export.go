@@ -22,7 +22,7 @@ import (
 )
 
 func init() {
-	registerBackground("workspace_export", workspaceExportWorkerTask)
+	registerAlwaysJob("workspace_export", 5, workspaceExportJobHandler)
 	registerBackground("export_artifact_cleanup", exportArtifactCleanupTask)
 }
 
@@ -37,17 +37,6 @@ func workspaceExportJobHandler(pool *pgxpool.Pool) jobs.Handler {
 		}
 		return exports.RunWorkspaceExportJob(ctx, pool, store, writeFn, time.Now)
 	}
-}
-
-func workspaceExportWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
-	kinds := []string{"workspace_export"}
-	handlers := map[string]jobs.Handler{"workspace_export": workspaceExportJobHandler(pool)}
-	// jobs.Run polls job via SELECT every 15s (never inserts rows when idle);
-	// intervals["workspace_export"] = 5 only caps retry backoff minutes on Fail.
-	intervals := map[string]int{"workspace_export": 5}
-	return func(ctx context.Context) {
-		jobs.Run(ctx, pool, kinds, handlers, intervals)
-	}, nil
 }
 
 func exportArtifactCleanupTask(pool *pgxpool.Pool) (func(context.Context), error) {

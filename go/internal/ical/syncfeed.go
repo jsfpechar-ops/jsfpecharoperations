@@ -253,41 +253,79 @@ func failFeedSync(ctx context.Context, pool *pgxpool.Pool, feed Feed, cause erro
 	return stats, nil
 }
 
+type preparedFeed struct {
+	fetched     Fetched
+	text        string
+	digest      string
+	platform    string
+	events      []Event
+	notModified bool
+	unchanged   bool
+}
+
+// prepareFeed downloads (when icsText is nil) and parses a feed without touching
+// the database, ensuring no Postgres connection or transaction is held across
+// outbound HTTP fetches.
+func prepareFeed(ctx context.Context, feed Feed, opt FetchOptions, icsText *string) (preparedFeed, error) {
+	var prep preparedFeed
+	if icsText != nil {
+		prep.text = *icsText
+	} else {
+		f, err := downloadFeed(ctx, feed, opt)
+		if err != nil {
+			return prep, err
+		}
+		prep.fetched = f
+		if f.NotModified {
+			prep.notModified = true
+			return prep, nil
+		}
+		prep.text = f.Text
+	}
+	prep.digest = BodyDigest(prep.text)
+	if trustedForSkip(feed) && prep.digest == nz(feed.BodySHA256) {
+		prep.unchanged = true
+		return prep, nil
+	}
+	events, err := ParseEvents(prep.text)
+	if err != nil {
+		return prep, err
+	}
+	prep.events = events
+	prep.platform = PlatformOf(feed.URL, prep.text)
+	return prep, nil
+}
+
 // SyncFeed is sync_feed (icalsync.py 664-953). A non-nil icsText replaces the
 // download, as Python's ics_text does.
 func SyncFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string,
 	feed Feed, opt FetchOptions, icsText *string) (SyncStats, error) {
 	now := ubyport.UTCNow()
-	stats := SyncStats{Outcome: "changed"}
-
-	var fetched Fetched
-	var text string
-	if icsText != nil {
-		text = *icsText
-	} else {
-		f, err := downloadFeed(ctx, feed, opt)
-		if err != nil {
-			return failFeedSync(ctx, pool, feed, err, stats)
-		}
-		fetched = f
-		if f.NotModified {
-			// 304: only the check is recorded; last_sync_at keeps the last read.
-			vals := validatorValues(f)
-			vals["last_checked_at"] = now
-			if err := updateRow(ctx, pool, "ical_feed", feed.ID, vals); err != nil {
-				return stats, err
-			}
-			stats.Outcome = "not_modified"
-			if err := checkDoubleBookings(ctx, pool, getenv, feed.ApartmentID); err != nil {
-				log.Printf("ical_double_booking_check_failed apartment_id=%d: %v", feed.ApartmentID, err)
-			}
-			return stats, nil
-		}
-		text = f.Text
+	prep, err := prepareFeed(ctx, feed, opt, icsText)
+	if err != nil {
+		return failFeedSync(ctx, pool, feed, err, SyncStats{Outcome: "changed"})
 	}
-	digest := BodyDigest(text)
-	if trustedForSkip(feed) && digest == nz(feed.BodySHA256) {
-		vals := validatorValues(fetched)
+	return applyPreparedFeed(ctx, pool, getenv, feed, prep, now)
+}
+
+func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string,
+	feed Feed, prep preparedFeed, now string) (SyncStats, error) {
+	stats := SyncStats{Outcome: "changed"}
+	if prep.notModified {
+		// 304: only the check is recorded; last_sync_at keeps the last read.
+		vals := validatorValues(prep.fetched)
+		vals["last_checked_at"] = now
+		if err := updateRow(ctx, pool, "ical_feed", feed.ID, vals); err != nil {
+			return stats, err
+		}
+		stats.Outcome = "not_modified"
+		if err := checkDoubleBookings(ctx, pool, getenv, feed.ApartmentID); err != nil {
+			log.Printf("ical_double_booking_check_failed apartment_id=%d: %v", feed.ApartmentID, err)
+		}
+		return stats, nil
+	}
+	if prep.unchanged {
+		vals := validatorValues(prep.fetched)
 		vals["last_checked_at"] = now
 		if err := updateRow(ctx, pool, "ical_feed", feed.ID, vals); err != nil {
 			return stats, err
@@ -298,20 +336,17 @@ func SyncFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(string) strin
 		}
 		return stats, nil
 	}
-	events, err := ParseEvents(text)
-	if err != nil {
-		return failFeedSync(ctx, pool, feed, err, stats)
-	}
 	// Written with the status at the end, so a half-finished read is never
 	// mistaken for a good one to skip next time.
-	read := validatorValues(fetched)
+	read := validatorValues(prep.fetched)
 	read["last_checked_at"] = now
-	read["body_sha256"] = digest
+	read["body_sha256"] = prep.digest
 
 	if err := ubyport.ResolveAlert(ctx, pool, fmt.Sprintf("feed_error:%d", feed.ID)); err != nil {
 		return stats, err
 	}
-	platform := PlatformOf(feed.URL, text)
+	events := prep.events
+	platform := prep.platform
 	seen := map[string]bool{}
 	handled := map[string]bool{}
 	var duplicateUIDs, recurringUIDs []string
