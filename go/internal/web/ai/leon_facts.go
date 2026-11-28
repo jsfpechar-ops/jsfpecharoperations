@@ -383,7 +383,7 @@ func LeonSetupStep(a LeonApartment, live bool, checking int, importStarted, impo
 	if !live {
 		return "guide"
 	}
-	if st := LeonHostState(a, live); st == "off" || st == "terms" {
+	if !LeonTermsCurrent(a) {
 		return "terms"
 	}
 	return "switch_on"

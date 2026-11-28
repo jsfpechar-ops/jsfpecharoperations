@@ -73,4 +73,11 @@ func TestGuideLeonRoutes(t *testing.T) {
 	if !strings.HasPrefix(location(rec), page+"?msg=") {
 		t.Errorf("off: %q", location(rec))
 	}
+	guideTestExec(t, pool, `UPDATE apartment SET guide_published = TRUE, leon_terms_version = $2 WHERE id = $1`, apt, guideLeonTermsVersion)
+	guideTestExec(t, pool, `INSERT INTO guide_item (apartment_id, topic, kind, state, created_at, updated_at) VALUES ($1, 'arrival', 'wifi', 'done', 'x', 'x')`, apt)
+	body = guideTestDo(t, mux, "GET", page, owner, nil)
+	html := body.Body.String()
+	if !strings.Contains(html, `name="action" value="on"`) || !strings.Contains(html, `type="submit"`) || strings.Contains(html, `href="`+setup+`"`) {
+		t.Error("one-click turn on form when guide live and terms accepted")
+	}
 }

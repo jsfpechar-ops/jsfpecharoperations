@@ -383,7 +383,6 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
     apt = go_web["apartment_id"]
     leon = f"/apartments/{apt}/leon"
     setup = f"/apartments/{apt}/leon/setup"
-    shot_dir = os.environ.get("UBYHOST_SHOTS_DIR")
     all_findings: list = []
     with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
         cur.execute(
@@ -397,7 +396,6 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-off": leon},
                 go_cookie,
                 shot_labels={"leon-off": "leon-off"},
-                shots_dir=shot_dir,
             )
         )
         _leon_live(cur, apt)
@@ -409,7 +407,6 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-on": leon},
                 go_cookie,
                 shot_labels={"leon-on": "leon-on"},
-                shots_dir=shot_dir,
             )
         )
         cur.execute("UPDATE apartment SET guide_published = FALSE WHERE id = %s", (apt,))
@@ -420,7 +417,6 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-guide-off": leon},
                 go_cookie,
                 shot_labels={"leon-guide-off": "leon-guide-off"},
-                shots_dir=shot_dir,
             )
         )
         cur.execute("UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s", (apt,))
@@ -431,7 +427,6 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-setup-guide": setup, "leon-setup-terms": f"{setup}/terms"},
                 go_cookie,
                 shot_labels={"leon-setup-guide": "leon-setup-guide", "leon-setup-terms": "leon-setup-terms"},
-                shots_dir=shot_dir,
             )
         )
     assert_no_layout_findings(all_findings)

@@ -132,9 +132,9 @@ func TestLeonStepPages(t *testing.T) {
 		return rec.Code, rec.Body.String(), rec.Header()
 	}
 	for _, step := range []string{"import", "cards", "done"} {
-		code, _, h := get(step)
-		if code != 303 || h.Get("Location") != leonBase+"/guide" {
-			t.Errorf("%s obsolete step: %d %q", step, code, h.Get("Location"))
+		code, _, _ := get(step)
+		if code != 404 {
+			t.Errorf("%s obsolete step: %d", step, code)
 		}
 	}
 	code, body, h := get("guide")
@@ -161,13 +161,36 @@ func TestLeonStepPages(t *testing.T) {
 	}
 }
 
+func TestLeonWizardAllowsEarlierSteps(t *testing.T) {
+	g := leonNewRig(t, nil)
+	g.live()
+	if rec := g.do(havelReq{method: "GET", path: leonBase + "/guide"}); rec.Code != 200 {
+		t.Errorf("guide while on terms: %d", rec.Code)
+	}
+	havelExec(t, g.pool, `UPDATE apartment SET leon_terms_version = '2026-10-25', leon_enabled = 0 WHERE id = 11`)
+	for _, step := range []string{"guide", "terms"} {
+		if rec := g.do(havelReq{method: "GET", path: leonBase + "/" + step}); rec.Code != 200 {
+			t.Errorf("%s while on switch_on: %d", step, rec.Code)
+		}
+	}
+	body := g.do(havelReq{method: "GET", path: leonBase + "/terms"}).Body.String()
+	if strings.Contains(body, `id="leon-terms"`) {
+		t.Error("terms already accepted: no checkbox")
+	}
+}
+
 func havelTxtLeon(key string) string {
 	return strings.NewReplacer("&", "&amp;", "'", "&#39;", "\"", "&#34;", "<", "&lt;", ">", "&gt;").Replace(leonStrings.T("en", key, nil))
 }
 
 func TestLeonSaveRedirects(t *testing.T) {
 	g := leonNewRig(t, nil)
-	for action, want := range map[string]string{"other": leonBase, "": leonBase} {
+	for action, want := range map[string]string{
+		"skip_import": "/apartments/11/leon",
+		"finish":      "/apartments/11/leon",
+		"other":       leonBase,
+		"":            leonBase,
+	} {
 		rec := g.do(havelReq{method: "POST", path: leonBase, form: url.Values{"action": {action}}})
 		if rec.Code != 303 || rec.Header().Get("Location") != want {
 			t.Errorf("action %q: %d %q, want %q", action, rec.Code, rec.Header().Get("Location"), want)

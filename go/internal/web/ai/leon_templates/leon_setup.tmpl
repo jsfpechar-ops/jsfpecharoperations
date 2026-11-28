@@ -2,6 +2,7 @@
 {{define "leon_setup.guide.title"}}{{end}}{{define "leon_setup.guide.meta"}}{{end}}
 {{define "leon_setup.terms.title"}}{{end}}{{define "leon_setup.terms.meta"}}{{end}}
 {{define "leon_setup.switch_on.title"}}{{end}}{{define "leon_setup.switch_on.meta"}}{{end}}
+{{define "leon_setup.try.title"}}{{end}}{{define "leon_setup.try.meta"}}{{end}}
 
 {{define "leon.open"}}
 <div class="settings-lane ui-page-narrow">
@@ -72,7 +73,7 @@
   <summary>{{t "leon_setup.terms_more"}}</summary>
   <ul><li>{{t "leon_page.warn1"}}</li><li>{{t "leon_page.warn5"}}</li></ul>
 </details>
-{{if or (eq .State "off") (eq .State "terms")}}
+{{if not .TermsCurrent}}
 <form method="post" action="/apartments/{{.ApartmentID}}/leon" id="leon-setup-terms">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="accept">
@@ -83,7 +84,7 @@
 <p class="setup-wizard-instruction">{{t "leon_setup.terms.accepted"}}</p>
 {{end}}
 {{template "leon.mid" .}}
-{{if or (eq .State "off") (eq .State "terms")}}
+{{if not .TermsCurrent}}
 <button class="ui-btn ui-btn-primary" type="submit" form="leon-setup-terms">{{t "leon_setup.next"}}</button>
 {{else}}
 <a class="ui-btn ui-btn-primary" href="/apartments/{{.ApartmentID}}/leon/setup/switch_on">{{t "leon_setup.next"}}</a>

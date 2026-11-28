@@ -174,6 +174,7 @@ type LeonView struct {
 	State          string
 	LeonEnabled    bool
 	GuidePublished bool
+	TermsCurrent   bool
 	TryBlocked     bool
 	Asked          string
 	Answer         *LeonAnswer
@@ -182,7 +183,7 @@ type LeonView struct {
 	LeonFacts
 }
 
-var leonStepIcons = map[string][2]string{"guide": {"book-open", "purple"}, "terms": {"file-text", "teal"}, "switch_on": {"toggle-right", "blue"}, "try": {"send", "blue"}}
+var leonStepIcons = map[string][2]string{"guide": {"book-open", "purple"}, "terms": {"file-lock", "teal"}, "switch_on": {"check", "blue"}, "try": {"send", "blue"}}
 
 // stepPage is _step_page: login and _offered ran in leonEnter.
 func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
@@ -205,9 +206,22 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 	}
 	state := LeonHostState(*c.apt, f.Live)
 	want := LeonSetupStep(*c.apt, f.Live, f.Checking, f.ImportStarted, f.ImportOn)
-	if step != "try" && step != want {
-		c.back(c.base() + "/" + want)
-		return
+	wantIndex := 0
+	for i, s := range steps {
+		if s == want {
+			wantIndex = i
+			break
+		}
+	}
+	if step != "try" {
+		if index < 0 {
+			leonNotFound(c.w)
+			return
+		}
+		if index > wantIndex {
+			c.back(c.base() + "/" + want)
+			return
+		}
 	}
 	pub, err := GuidePublished(ctx, c.ls.Pool, c.id)
 	if err != nil {
@@ -215,7 +229,8 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 		return
 	}
 	done := map[string]bool{"guide": f.Live, "terms": LeonTermsCurrent(*c.apt), "switch_on": c.apt.Enabled}
-	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, LeonFacts: f, Asked: asked, Answer: answer}
+	termsOK := LeonTermsCurrent(*c.apt)
+	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, TermsCurrent: termsOK, LeonFacts: f, Asked: asked, Answer: answer}
 	if step == "try" {
 		v.PrevStep = "switch_on"
 		v.Number = len(steps) + 1
@@ -272,11 +287,10 @@ func (d HavelDeps) leonSave(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
+	leonPage := "/apartments/" + strconv.FormatInt(c.id, 10) + "/leon"
 	switch c.form("action") {
-	case "skip_import":
-		c.back(c.base() + "/cards")
-	case "finish":
-		c.back(c.base() + "/done")
+	case "skip_import", "finish":
+		c.back(leonPage)
 	default:
 		c.back(c.base())
 	}

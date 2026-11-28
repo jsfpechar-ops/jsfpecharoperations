@@ -120,6 +120,15 @@ func (s *guideServer) leonSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	offered, err := s.leonOffered(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	if !offered {
+		guideNotFound(w)
+		return
+	}
 	idText := strconv.FormatInt(a.ID, 10)
 	page := "/apartments/" + idText + "/leon"
 	setup := "/apartments/" + idText + "/leon/setup"

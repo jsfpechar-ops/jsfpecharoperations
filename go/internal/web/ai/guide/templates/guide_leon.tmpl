@@ -9,7 +9,7 @@
 </div>
 
 <section class="ui-section-card leon-status-card" aria-labelledby="leon-status-h">
-  <div class="ui-section-head"><h2 class="ui-section-h" id="leon-status-h">{{t (printf "leon_page.status.%s" .State)}}</h2></div>
+  <h2 class="ui-section-h" id="leon-status-h">{{t (printf "leon_page.status.%s" .State)}}</h2>
   {{if eq .State "terms"}}{{ui_banner "attention" (t "leon_page.terms_updated")}}{{end}}
   {{if and .LeonOn .Live}}{{ui_banner "neutral" (t "leon_page.on_banner")}}{{else if .LeonOn}}{{ui_banner "neutral" (t "leon_page.waiting_banner")}}{{end}}
   {{if or .NeedGuide .NeedTerms}}
@@ -24,19 +24,22 @@
   <input type="hidden" name="action" value="off">
   <div class="ui-form-actions">{{ui_button (t "leon_page.switch_off") "secondary" (kv "type" "submit")}}</div>
   </form>
+  {{else if and (not .NeedGuide) (not .NeedTerms)}}
+  <form method="post" action="/apartments/{{.Apartment.ID}}/leon">
+  <input type="hidden" name="_csrf" value="{{csrf}}">
+  <input type="hidden" name="action" value="on">
+  <div class="ui-form-actions">{{ui_button (t "leon_page.switch_on") "primary" (kv "type" "submit")}}</div>
+  </form>
   {{else}}
-  <div class="ui-form-actions">
-  {{ui_button (t "leon_page.switch_on") "primary" (kv "href" .SetupHref)}}
-  </div>
+  <div class="ui-form-actions">{{ui_button (t "leon_page.switch_on") "primary" (kv "href" .SetupHref)}}</div>
   {{end}}
-</section>
-
-<section class="ui-section-card" aria-labelledby="leon-activity-h">
-  <div class="ui-section-head"><h2 class="ui-section-h" id="leon-activity-h">{{t "leon_page.activity.title"}}</h2></div>
+  <div class="entity-section">
+  <h2 class="ui-section-h" id="leon-activity-h">{{t "leon_page.activity.title"}}</h2>
   <ul class="ui-kv">
     <li class="ui-kv-row"><span class="ui-kv-k">{{t "leon_page.try.title"}}</span><span class="ui-kv-v">{{if .ShowTry}}<a href="{{.TryHref}}">{{t "leon_page.try.link"}}</a>{{else}}<span class="ui-muted">{{t "leon_page.try.unavailable"}}</span>{{end}}</span></li>
     <li class="ui-kv-row"><span class="ui-kv-k">{{t "guest_questions.link" "n" .QuestionsOpen}}</span><span class="ui-kv-v"><a href="{{.QuestionsHref}}">{{t "leon_page.questions.open"}}</a></span></li>
   </ul>
+  </div>
 </section>
 
 <details class="ui-section-card leon-details">
