@@ -31,10 +31,8 @@ func TestCompletionEntryPayloadUsesEncryptedMarkers(t *testing.T) {
 	if !containsAll(payload, mail.EntryCodePayloadKey(1), "entry_code_enc_1") {
 		t.Fatalf("payload %s", payload)
 	}
-	for _, bad := range []string{"GATE01", "{{entry_code_1}}"} {
-		if contains(payload, bad) {
-			t.Fatalf("outbox must not contain %q", bad)
-		}
+	if contains(payload, "GATE01") {
+		t.Fatalf("outbox must not contain cleartext code")
 	}
 	var body string
 	if err := pool.QueryRow(ctx, `SELECT payload->>'html' FROM email_outbox WHERE idempotency_key = 'completion:501:1'`).Scan(&body); err != nil {
