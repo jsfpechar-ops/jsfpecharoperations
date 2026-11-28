@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
 from . import db
@@ -265,23 +266,40 @@ def _fetch_photo_bytes(url: str):
         response.close()
 
 
+_PHOTO_MAX_WORKERS = 5
+
+
+def _download_one_photo(url: str) -> Optional[str]:
+    try:
+        content = _fetch_photo_bytes(url)
+        if content is None:
+            return None
+        return store_photo(content)
+    except (ValueError, _requests.RequestException):
+        return None
+
+
 def download_listing_photos(apartment_id: int, urls: list) -> int:
     """Download the OTA listing's photos once (the host's own import run),
     re-host up to MAX_PAGE_PHOTOS of them. Returns the stored count."""
-    stored = []
     page = page_for(apartment_id)
     already = _json.loads(page["photos_json"] or "[]")
-    for url in [u for u in urls if isinstance(u, str) and u.startswith("https://")]:
-        if len(already) + len(stored) >= MAX_PAGE_PHOTOS:
-            break
-        try:
-            content = _fetch_photo_bytes(url)
-            if content is None:
-                continue
-            path = store_photo(content)
-        except (ValueError, _requests.RequestException):
-            continue
-        stored.append(path)
+    slots = MAX_PAGE_PHOTOS - len(already)
+    if slots <= 0:
+        return 0
+    candidates = [u for u in urls if isinstance(u, str) and u.startswith("https://")]
+    if not candidates:
+        return 0
+    stored = []
+    idx = 0
+    with ThreadPoolExecutor(max_workers=min(_PHOTO_MAX_WORKERS, len(candidates))) as pool:
+        while len(stored) < slots and idx < len(candidates):
+            needed = slots - len(stored)
+            batch = candidates[idx : idx + needed]
+            idx += len(batch)
+            for path in pool.map(_download_one_photo, batch):
+                if path is not None:
+                    stored.append(path)
     if stored:
         merged = already + stored
         db.execute(

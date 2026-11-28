@@ -37,11 +37,13 @@ one document is imported once.
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
@@ -1182,6 +1184,9 @@ def sync_feed(
     return stats
 
 
+_SYNC_MAX_WORKERS = 6
+
+
 def sync_owner_if_stale(owner_user_id: Optional[int]) -> int:
     """0423: re-read an owner's calendars when they open the app.
 
@@ -1201,7 +1206,7 @@ def sync_owner_if_stale(owner_user_id: Optional[int]) -> int:
         "AND (f.last_checked_at IS NULL OR f.last_checked_at < ?)",
         (owner_user_id, cutoff),
     )
-    read = 0
+    claimed_feeds = []
     paused: Dict[int, bool] = {}
     for feed in feeds:
         if import_paused(int(feed["apartment_id"]), paused):
@@ -1213,12 +1218,25 @@ def sync_owner_if_stale(owner_user_id: Optional[int]) -> int:
         )
         if not claimed:
             continue
-        read += 1
+        claimed_feeds.append(feed)
+
+    def _run_open_sync(feed) -> None:
         try:
             sync_feed(feed)
         except Exception as exc:  # noqa: BLE001 - one feed must not stop the rest
             log.exception("ical open-sync feed %s failed", feed["id"])
             _record_feed_failure(feed, exc, db.utcnow())
+
+    if claimed_feeds:
+        with ThreadPoolExecutor(max_workers=min(_SYNC_MAX_WORKERS, len(claimed_feeds))) as pool:
+            futures = [
+                pool.submit(contextvars.copy_context().run, _run_open_sync, feed)
+                for feed in claimed_feeds
+            ]
+            for future in futures:
+                future.result()
+
+    read = len(claimed_feeds)
     if read:
         log.info("ical_open_sync feeds=%s", read)
     return read
@@ -1260,18 +1278,32 @@ def sync_all(
         "not_modified": 0, "unchanged": 0, "changed": 0,
     }
     paused: Dict[int, bool] = {}
-    for feed in feeds:
-        if import_paused(int(feed["apartment_id"]), paused):
-            continue
-        totals["feeds"] += 1
+    active_feeds = [
+        feed for feed in feeds
+        if not import_paused(int(feed["apartment_id"]), paused)
+    ]
+
+    def _run_sync(feed) -> Dict[str, Any]:
         try:
-            stats = sync_feed(feed)
+            return sync_feed(feed)
         except Exception as exc:  # noqa: BLE001 - one feed must not stop the rest
             log.exception("ical feed %s failed", feed["id"])
             # The reconciliation died, so this feed did not import anything.
             # Saying so is what stops a crashed sync from looking healthy.
             _record_feed_failure(feed, exc, db.utcnow())
-            stats = {"error": str(exc)}
+            return {"error": str(exc)}
+
+    results: List[Dict[str, Any]] = []
+    if active_feeds:
+        with ThreadPoolExecutor(max_workers=min(_SYNC_MAX_WORKERS, len(active_feeds))) as pool:
+            futures = [
+                pool.submit(contextvars.copy_context().run, _run_sync, feed)
+                for feed in active_feeds
+            ]
+            results = [future.result() for future in futures]
+
+    for stats in results:
+        totals["feeds"] += 1
         if stats.get("error"):
             totals["errors"] += 1
             continue
