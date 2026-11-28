@@ -86,7 +86,7 @@ func TestLoadShellBillingDedupAndConcurrency(t *testing.T) {
 		case "UBYHOST_BILLING_ENABLED":
 			return "1"
 		case "UBYHOST_SECRET_KEY":
-			return "test-secret-key-for-layout-perf"
+			return "test-secret-key-for-layout-perf-0123456789"
 		}
 		return os.Getenv(k)
 	}
