@@ -405,10 +405,10 @@ def _assert_leon_on(page) -> None:
 
 
 def _assert_leon_kv_separated(page) -> None:
-    """At 390px, Activity labels and values must not glue on one baseline."""
+    """At 390px, visible Activity labels and values must not glue on one baseline."""
     if page.viewport_size is None or page.viewport_size.get("width") != 390:
         return
-    rows = page.locator("[data-leon-page] .ui-kv-row")
+    rows = page.locator("[data-leon-page] .leon-status-card .ui-kv-row")
     for i in range(rows.count()):
         row = rows.nth(i)
         label = row.locator(".ui-kv-label").first
@@ -425,9 +425,20 @@ def _assert_leon_kv_separated(page) -> None:
         )
 
 
+def _assert_leon_on_terms_details(page) -> None:
+    details = page.locator("details.leon-details")
+    if details.count() == 0:
+        return
+    details.evaluate("el => el.setAttribute('open', 'open')")
+    kv = details.locator(".ui-kv-row")
+    assert kv.count() >= 1, "leon-on: expected accepted-terms rows in details"
+    assert kv.filter(has_text="2026-10-25").count() >= 1
+
+
 def _assert_leon_on_and_kv(page) -> None:
     _assert_leon_on(page)
     _assert_leon_kv_separated(page)
+    _assert_leon_on_terms_details(page)
 
 
 def _assert_setup_terms(page) -> None:
@@ -448,7 +459,7 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
     all_findings: list = []
     with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
         cur.execute(
-            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s",
+            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0, leon_terms_version = NULL, leon_terms_accepted_at = NULL, leon_terms_accepted_by = NULL WHERE id = %s",
             (apt,),
         )
         conn.commit()
@@ -463,10 +474,19 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
         )
         _leon_seed_live_guide(cur, apt)
         cur.execute(
-            "UPDATE apartment SET leon_enabled = 1, leon_terms_version = %s WHERE id = %s",
-            (LEON_TERMS_VERSION, apt),
+            """UPDATE apartment SET leon_enabled = 1, leon_terms_version = %s,
+               leon_terms_accepted_at = '2026-01-01T00:00:00+00:00',
+               leon_terms_accepted_by = (SELECT owner_user_id FROM apartment WHERE id = %s)
+               WHERE id = %s""",
+            (LEON_TERMS_VERSION, apt, apt),
         )
         conn.commit()
+        cur.execute(
+            "SELECT leon_terms_version, leon_terms_accepted_at FROM apartment WHERE id = %s",
+            (apt,),
+        )
+        row = cur.fetchone()
+        assert row and row[0] == LEON_TERMS_VERSION and row[1], "leon-on fixture terms not seeded"
         all_findings.extend(
             lint_go_paths(
                 go_web,

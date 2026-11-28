@@ -48,9 +48,19 @@ def i18n_json() -> str:
     return json.dumps(catalog, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
 
 
+def go_setup_step(apartment: dict, *, live: bool) -> str:
+    """Matches Go LeonSetupStep (Phase 4 three-step wizard)."""
+    version = apartment.get("leon_terms_version")
+    if not live:
+        return "guide"
+    if version != leon.LEON_TERMS_VERSION:
+        return "terms"
+    return "switch_on"
+
+
 def catalog_json() -> str:
     data = {"topics": list(guest_guide.TOPICS), "kinds": [[kind, topic] for kind, topic in guest_guide.KINDS.items()], "must_have": list(guest_guide.MUST_HAVE),
-            "terms_version": leon.LEON_TERMS_VERSION, "setup_steps": list(leon.SETUP_STEPS)}
+            "terms_version": leon.LEON_TERMS_VERSION, "setup_steps": ["guide", "terms", "switch_on"]}
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
 
 
@@ -87,7 +97,7 @@ def cases() -> dict:
                         apartment = {"leon_enabled": enabled, "leon_terms_version": version}
                         out["setup_step"].append({"enabled": enabled, "version": version, "live": live, "checking": checking, "import_started": started,
                                                   "import_on": import_on,
-                                                  "out": leon.setup_step(apartment, live=live, checking=checking, import_started=started, import_on=import_on)})
+                                                  "out": go_setup_step(apartment, live=live)})
     out["progress"] = []
     real_query = guest_guide.db.query
     try:

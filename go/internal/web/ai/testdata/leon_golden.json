@@ -1264,12 +1264,7 @@
  "constants": {
   "terms_version": "2026-10-25",
   "try_max": 5,
-  "try_window": 86400,
-  "setup_steps": [
-   "guide",
-   "terms",
-   "switch_on"
-  ]
+  "try_window": 86400
  },
  "i18n": {
   "en": {
