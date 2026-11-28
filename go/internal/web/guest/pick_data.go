@@ -101,8 +101,8 @@ func visibleReservations(ctx context.Context, pool *pgxpool.Pool, apt pickApartm
 	return out, rows.Err()
 }
 
-func reservationForGuestExtra(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apt pickApartment, resID int64, today time.Time) (*pickReservation, error) {
-	for _, r := range mustVisible(ctx, pool, apt, today) {
+func reservationForGuestExtra(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apt pickApartment, resID int64, today time.Time, visible []pickReservation) (*pickReservation, error) {
+	for _, r := range visible {
 		if r.ID == resID {
 			return &r, nil
 		}
@@ -132,14 +132,6 @@ func reservationForGuestExtra(ctx context.Context, pool *pgxpool.Pool, getenv fu
 		return nil, nil
 	}
 	return &r, nil
-}
-
-func mustVisible(ctx context.Context, pool *pgxpool.Pool, apt pickApartment, today time.Time) []pickReservation {
-	out, err := visibleReservations(ctx, pool, apt, today)
-	if err != nil {
-		return nil
-	}
-	return out
 }
 
 func registrationComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, res pickReservation, today time.Time) bool {
@@ -183,18 +175,30 @@ func registrationComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(s
 	return filled >= int(*expected) && incomplete == 0
 }
 
-func stayHasOwnedGuest(ctx context.Context, pool *pgxpool.Pool, resID int64, owned map[int64]struct{}) bool {
-	if len(owned) == 0 {
-		return false
+func ownedReservationIDs(ctx context.Context, pool *pgxpool.Pool, resIDs []int64, owned map[int64]struct{}) map[int64]bool {
+	if len(resIDs) == 0 || len(owned) == 0 {
+		return nil
 	}
 	ids := make([]int64, 0, len(owned))
 	for id := range owned {
 		ids = append(ids, id)
 	}
-	var one int
-	err := pool.QueryRow(ctx, `SELECT 1 FROM guest WHERE reservation_id = $1 AND id = ANY($2) AND archived_at IS NULL LIMIT 1`,
-		resID, ids).Scan(&one)
-	return err == nil
+	rows, err := pool.Query(ctx,
+		`SELECT DISTINCT reservation_id FROM guest WHERE reservation_id = ANY($1) AND id = ANY($2) AND archived_at IS NULL`,
+		resIDs, ids)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := make(map[int64]bool, len(resIDs))
+	for rows.Next() {
+		var rid int64
+		if err := rows.Scan(&rid); err != nil {
+			return out
+		}
+		out[rid] = true
+	}
+	return out
 }
 
 func guestPinRequired(getenv func(string) string) bool {

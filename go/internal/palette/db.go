@@ -100,6 +100,30 @@ func lockAccountExists(ctx context.Context, pool pgxPool, owner *int64) (bool, e
 	return err == nil, err
 }
 
+// currentSlugs batch-loads the current guest slug for each apartment ID.
+func currentSlugs(ctx context.Context, pool pgxPool, apartmentIDs []int64) (map[int64]string, error) {
+	if len(apartmentIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := pool.Query(ctx,
+		`SELECT apartment_id, slug FROM apartment_slug WHERE apartment_id = ANY($1) AND is_current = 1`,
+		apartmentIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64]string, len(apartmentIDs))
+	for rows.Next() {
+		var id int64
+		var slug string
+		if err := rows.Scan(&id, &slug); err != nil {
+			return nil, err
+		}
+		out[id] = slug
+	}
+	return out, rows.Err()
+}
+
 // linkKey is guest_slug.link_key for an apartment with a permalink token: the
 // current slug (created by ensure if missing), else the permanent token.
 func linkKey(ctx context.Context, pool pgxPool, a apartment) (string, error) {

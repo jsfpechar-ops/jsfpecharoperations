@@ -4,9 +4,11 @@ package stayfees
 // template stay_fees.html. Brief 1581.
 
 import (
+	"context"
 	"html/template"
 	"net/http"
 	"strconv"
+	"sync"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
@@ -158,52 +160,141 @@ func (c *call) pgList() error {
 	}
 	feeReturn := pgListReturn(c.r.URL.RawQuery)
 	monthQ := monthKey(month)
-	var rows []pgListRow
 	configured := map[int64]bool{}
+	entities := map[int64]*stayfee.Entity{}
 	for _, p := range periods {
-		ap := p.Apartment
-		configured[ap.ID] = true
-		group := stayfee.ReportGroup(ap, month, p, "")
-		ic, err := stayfee.LoadIssueContext(ctx, c.pool, dec, group)
-		if err != nil {
-			return err
+		configured[p.Apartment.ID] = true
+		if eid := p.Apartment.LegalEntityID; eid != 0 {
+			entities[eid] = nil
 		}
-		issues := stayfee.ReportIssues(group, today, ic)
-		if !p.Frozen && !p.First.IsZero() {
-			n, err := stayfee.UnsignedStays(ctx, c.pool, dec, ap.ID, p.First, p.Last, p)
-			if err != nil {
-				return err
-			}
-			if n > 0 {
-				issues = append(issues, "stay_fees.issue.unsigned")
-			}
-		}
-		row := pgListRow{
-			ID: ap.ID, Name: ap.InternalName, Obec: ap.AddrObec, Issues: issues,
-			Cadence: p.Cadence, RateCZK: p.RateCZK, Liable: p.LiableNights, Exempt: p.ExemptNights,
-			TotalDisplay: stayfee.FormatCZK(p.TotalCZK), Version: p.Version,
-			PeriodLabel: pgPeriodLabel(c.lang, group.Cadence, month), TableLabel: pgPeriodLabel(c.lang, p.Cadence, month),
-			PayTotalCZK: group.TotalCZK, PayTotalDisplay: stayfee.FormatCZK(group.TotalCZK),
-		}
-		if p.Frozen {
-			if pay := stayfee.PaymentDetails(group); pay != nil {
-				if row.PayQR, err = pgQrOf(pay.SPAYD); err != nil {
-					return err
+	}
+	if len(entities) > 0 {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		wctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		sem := make(chan struct{}, 4)
+		var firstErr error
+		for eid := range entities {
+			eid := eid
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				select {
+				case sem <- struct{}{}:
+					defer func() { <-sem }()
+				case <-wctx.Done():
+					return
 				}
-				row.PayAccount, row.PayVS = pay.Account, pay.VS
-				if row.PayAccount == "" {
-					row.PayAccount = pay.IBANDisplay
+				ent, err := stayfee.LoadEntity(wctx, c.pool, dec, eid, false)
+				mu.Lock()
+				if err != nil {
+					if firstErr == nil {
+						firstErr = err
+						cancel()
+					}
+				} else {
+					entities[eid] = ent
 				}
-			}
-			row.Step = 2
-			if p.PaidAt != "" {
-				row.Step = 3
-			}
-		} else {
-			row.Step = 1
+				mu.Unlock()
+			}()
 		}
-		row.Status = pgRowStatus(false, p.Frozen, issues)
-		rows = append(rows, row)
+		wg.Wait()
+		if firstErr != nil {
+			return firstErr
+		}
+	}
+
+	rows := make([]pgListRow, len(periods))
+	if len(periods) > 0 {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		wctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		sem := make(chan struct{}, 4)
+		var firstErr error
+		for i, p := range periods {
+			i, p := i, p
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				select {
+				case sem <- struct{}{}:
+					defer func() { <-sem }()
+				case <-wctx.Done():
+					return
+				}
+				ap := p.Apartment
+				group := stayfee.ReportGroup(ap, month, p, "")
+				ic := stayfee.IssueContext{Entity: entities[ap.LegalEntityID]}
+				if !group.First.IsZero() {
+					row, err := stayfee.ForeignOverlap(wctx, c.pool, group.Anchor.ID, group.Cadence, group.First)
+					if err != nil {
+						mu.Lock()
+						if firstErr == nil {
+							firstErr = err
+							cancel()
+						}
+						mu.Unlock()
+						return
+					}
+					ic.ForeignOverlap = row != nil
+				}
+				issues := stayfee.ReportIssues(group, today, ic)
+				if !p.Frozen && !p.First.IsZero() {
+					n, err := stayfee.UnsignedStays(wctx, c.pool, dec, ap.ID, p.First, p.Last, p)
+					if err != nil {
+						mu.Lock()
+						if firstErr == nil {
+							firstErr = err
+							cancel()
+						}
+						mu.Unlock()
+						return
+					}
+					if n > 0 {
+						issues = append(issues, "stay_fees.issue.unsigned")
+					}
+				}
+				row := pgListRow{
+					ID: ap.ID, Name: ap.InternalName, Obec: ap.AddrObec, Issues: issues,
+					Cadence: p.Cadence, RateCZK: p.RateCZK, Liable: p.LiableNights, Exempt: p.ExemptNights,
+					TotalDisplay: stayfee.FormatCZK(p.TotalCZK), Version: p.Version,
+					PeriodLabel: pgPeriodLabel(c.lang, group.Cadence, month), TableLabel: pgPeriodLabel(c.lang, p.Cadence, month),
+					PayTotalCZK: group.TotalCZK, PayTotalDisplay: stayfee.FormatCZK(group.TotalCZK),
+				}
+				if p.Frozen {
+					if pay := stayfee.PaymentDetails(group); pay != nil {
+						var err error
+						if row.PayQR, err = pgQrOf(pay.SPAYD); err != nil {
+							mu.Lock()
+							if firstErr == nil {
+								firstErr = err
+								cancel()
+							}
+							mu.Unlock()
+							return
+						}
+						row.PayAccount, row.PayVS = pay.Account, pay.VS
+						if row.PayAccount == "" {
+							row.PayAccount = pay.IBANDisplay
+						}
+					}
+					row.Step = 2
+					if p.PaidAt != "" {
+						row.Step = 3
+					}
+				} else {
+					row.Step = 1
+				}
+				row.Status = pgRowStatus(false, p.Frozen, issues)
+				rows[i] = row
+			}()
+		}
+		wg.Wait()
+		if firstErr != nil {
+			return firstErr
+		}
 	}
 	for _, a := range apartments {
 		if configured[a.ID] {

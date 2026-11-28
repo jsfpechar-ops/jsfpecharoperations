@@ -1,8 +1,14 @@
 package billingweb
 
 import (
+	"context"
+	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Parity: routes/admin_billing.py billing_admin_page (lines 33-69) and the template
@@ -106,5 +112,79 @@ func TestAdminPage(t *testing.T) {
 	}
 	if rec = do(t, mux, "GET", "/admin/fakturace", nil, "", false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=/admin/fakturace" {
 		t.Errorf("visitor: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+type concurrencyMockDB struct {
+	active    atomic.Int32
+	maxActive atomic.Int32
+	calls     atomic.Int32
+	failAt    int32
+}
+
+type emptyRows struct{ pgx.Rows }
+
+func (*emptyRows) Close()      {}
+func (*emptyRows) Err() error  { return nil }
+func (*emptyRows) Next() bool  { return false }
+
+type mockRow struct{ err error }
+
+func (r mockRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	return nil
+}
+
+func (m *concurrencyMockDB) track(ctx context.Context) error {
+	cur := m.active.Add(1)
+	for {
+		prev := m.maxActive.Load()
+		if cur <= prev || m.maxActive.CompareAndSwap(prev, cur) {
+			break
+		}
+	}
+	defer m.active.Add(-1)
+	n := m.calls.Add(1)
+	if m.failAt > 0 && n == m.failAt {
+		return errors.New("boom")
+	}
+	select {
+	case <-time.After(2 * time.Millisecond):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return nil
+}
+
+func (m *concurrencyMockDB) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	if err := m.track(ctx); err != nil {
+		return nil, err
+	}
+	return &emptyRows{}, nil
+}
+
+func (m *concurrencyMockDB) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
+	if err := m.track(ctx); err != nil {
+		return mockRow{err: err}
+	}
+	return mockRow{}
+}
+
+func TestAdminPageDataConcurrencyAndCancel(t *testing.T) {
+	m := &concurrencyMockDB{}
+	_, _ = AdminPageData(context.Background(), m, "", "", "", time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	if got := m.maxActive.Load(); got > 4 {
+		t.Fatalf("maxActive = %d, want <= 4", got)
+	}
+	if m.calls.Load() == 0 {
+		t.Fatal("expected DB calls")
+	}
+
+	mErr := &concurrencyMockDB{failAt: 1}
+	_, err := AdminPageData(context.Background(), mErr, "", "", "", time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	if err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("expected boom error, got %v", err)
 	}
 }
