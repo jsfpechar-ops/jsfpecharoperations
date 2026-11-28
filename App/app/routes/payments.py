@@ -14,6 +14,7 @@ import json
 
 from fastapi import APIRouter, Depends, Request, HTTPException
 from fastapi.responses import RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from .. import access, auth, config, db, host_i18n, i18n, mail, payment_links, payment_request, payment_services, payments_consent, security, stripe_connect
 from ..templating import render
@@ -266,7 +267,7 @@ async def payment_request_link(request: Request, request_id: int):
     if row is None:
         return _back("/payments", err=_flash(request, "payments.err.invalid"))
     try:
-        link = payment_links.send(request_id) or ""
+        link = await run_in_threadpool(payment_links.send, request_id) or ""
     except stripe_connect.StripeOff:
         return _back("/payments", err=_flash(request, "payments.err.stripe_off"))
     if not link:
@@ -336,7 +337,7 @@ async def payment_request_send(request: Request, request_id: int):
     link: str
     if row["rail"] == "card":
         try:
-            link = payment_links.send(request_id) or ""
+            link = await run_in_threadpool(payment_links.send, request_id) or ""
         except stripe_connect.StripeOff:
             return _back("/payments", err=_flash(request, "payments.err.stripe_off"))
         if not link:

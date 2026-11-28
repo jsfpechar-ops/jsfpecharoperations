@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from .. import (
     access,
@@ -831,7 +832,7 @@ async def invoice_issue(request: Request):
         values = _form_state(request, form, entity)
         if values.get("buyer_kind") == "company":
             _drop_guest_suggestion(values, _lead_guest(stay["reservation"]))
-        meta = _buyer_ares_fill(request, form, values)
+        meta = await run_in_threadpool(_buyer_ares_fill, request, form, values)
         context = _form_context(request, entities, entity, values=values, stay=stay)
         context.update(meta)
         return render(request, "invoice_form.html", context)

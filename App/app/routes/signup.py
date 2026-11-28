@@ -10,6 +10,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from .. import access, auth, db, host_i18n, login_link, mail, rate_limit, signup, signup_selection, turnstile
 from ..templating import render
@@ -108,7 +109,7 @@ async def signup_submit(request: Request):
             status_code=status_code,
         )
 
-    if not turnstile.verify(request, form.get("cf-turnstile-response"), "host_signup"):
+    if not await run_in_threadpool(turnstile.verify, request, form.get("cf-turnstile-response"), "host_signup"):
         return again("signup.error.turnstile", 403)
     ip_key = rate_limit.client_key(request)
     if signup.rate_limited(ip_key, email):

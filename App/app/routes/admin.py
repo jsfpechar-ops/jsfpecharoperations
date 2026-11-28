@@ -744,7 +744,7 @@ async def smart_locks_setup(request: Request):
         return _back(setup_page, err=_flash(request, "flash.error.smart_locks_rate_limited"))
     rate_limit.record("ttlock_setup", f"user:{owner_id}")
     try:
-        ttlock.create_account(owner_id)
+        await run_in_threadpool(ttlock.create_account, owner_id)
     except ttlock.TTLockError:
         return _back(setup_page, err=_flash(request, "flash.error.smart_locks_failed"))
     db.audit(
@@ -793,7 +793,7 @@ async def smart_locks_refresh(request: Request):
     # Failures stay on the section the host acted in, with the real error.
     here = _smart_locks_url(request, return_to, _smart_locks_section(form, bool(ttlock.locks_of(account))))
     try:
-        locks, plain_keys = ttlock.check_locks(int(account["id"]))
+        locks, plain_keys = await run_in_threadpool(ttlock.check_locks, int(account["id"]))
     except ttlock.TTLockError as exc:
         if exc.kind == "budget":
             return _back(here, err=_flash(request, "flash.error.smart_locks_budget"))
@@ -842,7 +842,7 @@ async def smart_locks_remove(request: Request):
             (db.utcnow(), owner_id),
         )
     try:
-        ttlock.delete_account(int(account["id"]))
+        await run_in_threadpool(ttlock.delete_account, int(account["id"]))
     except ttlock.TTLockError:
         local_only = True
     db.audit("smart_locks_removed", "")
@@ -1117,7 +1117,9 @@ async def _entities_ares_rerender(
     values = _entity_form_values(form, edit_entity)
     ares_note = None
     ico = (values.get("ico") or "").strip()
-    data, ares_error = invoice_routes.register_lookup(owner_user_id, lang, ico)
+    data, ares_error = await run_in_threadpool(
+        invoice_routes.register_lookup, owner_user_id, lang, ico
+    )
     if data:
         filled = ares.merge_blank(values, data, _ENTITY_ARES_FIELDS)
         ares_note = invoice_routes.register_filled_note(lang, filled)

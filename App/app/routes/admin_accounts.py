@@ -11,6 +11,7 @@ import qrcode
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from starlette.background import BackgroundTask, BackgroundTasks
+from starlette.concurrency import run_in_threadpool
 
 from .. import (
     acceptance,
@@ -132,8 +133,12 @@ async def login_submit(request: Request):
             status_code=status_code,
         )
 
-    staging_result = _try_staging_password_login(
-        request, form, remember=remember, next_path=next_path
+    staging_result = await run_in_threadpool(
+        _try_staging_password_login,
+        request,
+        form,
+        remember=remember,
+        next_path=next_path,
     )
     if staging_result is not None:
         if isinstance(staging_result, tuple):
@@ -146,7 +151,9 @@ async def login_submit(request: Request):
     ip_key = rate_limit.client_key(request)
     # A trusted device (current device cookie for this e-mail, not rate-limited) skips Turnstile.
     trusted = bool(email) and auth.trusted_device(request, email) and not login_link.request_blocked(ip_key, email)
-    if not trusted and not turnstile.verify(request, form.get("cf-turnstile-response"), "host_login"):
+    if not trusted and not await run_in_threadpool(
+        turnstile.verify, request, form.get("cf-turnstile-response"), "host_login"
+    ):
         return again("auth.error.turnstile", 403)
     if not email:
         return again("auth.error.email_invalid", 400)

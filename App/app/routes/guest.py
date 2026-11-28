@@ -1285,8 +1285,8 @@ async def verify_pin(token: str, request: Request):
     link_locked = rate_limit.pin_token_blocked(pin_lock_key)
     if link_locked and not turnstile.required():
         return pin_error(i18n.translator(lang)("pin_locked_out"))
-    if (link_locked or rate_limit.pin_failure_count(pin_key) >= 3) and not turnstile.verify(
-        request, form.get("cf-turnstile-response"), "guest_pin"
+    if (link_locked or rate_limit.pin_failure_count(pin_key) >= 3) and not await run_in_threadpool(
+        turnstile.verify, request, form.get("cf-turnstile-response"), "guest_pin"
     ):
         return pin_error(i18n.translator(lang)("security_check_failed"))
     if rate_limit.pin_blocked(pin_key):
@@ -1739,8 +1739,8 @@ async def set_party_size(token: str, reservation_id: int, request: Request):
     claim_row = claim.ensure_row(reservation["id"])
     resend = bool(form.get("resend"))
     if email or not claim.is_claimed(claim_row):
-        if turnstile.required() and not turnstile.verify(
-            request, form.get("cf-turnstile-response"), "guest_claim"
+        if turnstile.required() and not await run_in_threadpool(
+            turnstile.verify, request, form.get("cf-turnstile-response"), "guest_claim"
         ):
             return _with_lang(
                 RedirectResponse(

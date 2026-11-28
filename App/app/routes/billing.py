@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import access, ares, auth, billing, billing_invoices, billing_order, host_i18n, security, validation
 from ..templating import render
@@ -95,7 +96,7 @@ async def plan_order(request: Request):
     values, errors = billing_order.read_form({k: str(v) for k, v in form.items()})
     lang = host_i18n.lang_from_request(request)
     if form.get("do") == "ares":
-        note = _ares_fill(owner, values, lang)
+        note = await run_in_threadpool(_ares_fill, owner, values, lang)
         return _page(request, owner, values, note=note)
     if errors:
         return _page(request, owner, values, errors=errors, status_code=400)
