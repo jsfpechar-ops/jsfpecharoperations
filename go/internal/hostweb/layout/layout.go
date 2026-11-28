@@ -282,14 +282,15 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 
 	wg.Wait()
 
-	if errShell != nil && !errors.Is(errShell, pgx.ErrNoRows) {
-		return shell{}, errShell
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, context.Canceled) {
+			return shell{}, e
+		}
 	}
-	if errHavel != nil {
-		return shell{}, errHavel
-	}
-	if errAlerts != nil {
-		return shell{}, errAlerts
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return shell{}, e
+		}
 	}
 
 	s.Alerts = alerts

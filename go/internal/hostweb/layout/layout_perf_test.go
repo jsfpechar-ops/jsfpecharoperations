@@ -65,7 +65,7 @@ func TestLoadShellBillingDedupAndConcurrency(t *testing.T) {
 
 	for _, q := range []string{
 		`CREATE TABLE user_account (id BIGINT PRIMARY KEY, username TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'host', active INTEGER NOT NULL DEFAULT 1, session_version INTEGER NOT NULL DEFAULT 1, display_name TEXT, deletion_due_at TEXT, email TEXT, two_factor_prompted_at TEXT, totp_enabled INTEGER, signup_at TEXT)`,
-		`CREATE TABLE apartment (id BIGINT PRIMARY KEY, owner_user_id BIGINT, archived_at TEXT, name TEXT)`,
+		`CREATE TABLE apartment (id BIGINT PRIMARY KEY, owner_user_id BIGINT, archived_at TEXT, internal_name TEXT)`,
 		`CREATE TABLE billing_account (owner_user_id BIGINT PRIMARY KEY, status TEXT NOT NULL, plan TEXT, trial_ends_at TEXT, period_end TEXT)`,
 		`CREATE TABLE reservation (id BIGINT PRIMARY KEY, apartment_id BIGINT, date_from TEXT, date_to TEXT, declared_guests INTEGER, expected_guests_override INTEGER, lead_reduced_guests INTEGER)`,
 		`CREATE TABLE alert (id BIGINT PRIMARY KEY, level TEXT NOT NULL, kind TEXT NOT NULL, apartment_id INTEGER, reservation_id INTEGER, owner_user_id INTEGER, dedupe_key TEXT, message TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL, resolved_at TEXT, params TEXT)`,
