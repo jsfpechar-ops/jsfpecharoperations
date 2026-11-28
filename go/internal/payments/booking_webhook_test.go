@@ -441,8 +441,8 @@ func TestHostCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO guest (reservation_id, first_name, last_name, submit_state, created_at, updated_at)
-		 VALUES ($1, 'Jan', 'Novak', 'pending', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, resID); err != nil {
+		`INSERT INTO guest (reservation_id, created_at, updated_at, submit_state, stay_from, stay_to)
+		 VALUES ($1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pending', '2027-06-01', '2027-06-03')`, resID); err != nil {
 		t.Fatal(err)
 	}
 
