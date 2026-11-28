@@ -124,9 +124,9 @@ type concurrencyMockDB struct {
 
 type emptyRows struct{ pgx.Rows }
 
-func (*emptyRows) Close()      {}
-func (*emptyRows) Err() error  { return nil }
-func (*emptyRows) Next() bool  { return false }
+func (*emptyRows) Close()     {}
+func (*emptyRows) Err() error { return nil }
+func (*emptyRows) Next() bool { return false }
 
 type mockRow struct{ err error }
 
