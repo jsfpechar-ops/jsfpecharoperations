@@ -160,8 +160,7 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 		BlockLink(in.StayURL, fallback),
 		BlockParagraph(oneReminder, true),
 	}
-	beforeClaim := in.Stage != GuestReminderPostClaim
-	sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary, beforeClaim)
+	sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary, false)
 	if len(sec.Blocks) > 0 {
 		extras = append(extras, sec.Blocks...)
 	}

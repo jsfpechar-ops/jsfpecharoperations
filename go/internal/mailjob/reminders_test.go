@@ -435,7 +435,7 @@ func TestSweepRemindersGuestGuideCTA(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE apartment SET guide_token = 'guest-qr' WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
-	remindStay(t, pool, 50, "2026-11-16", "ical", "pending")
+	remindStay(t, pool, 50, "2026-11-16", "ical", "claimed")
 	sum, err := SweepReminders(ctx, pool, remindNow)
 	if err != nil {
 		t.Fatal(err)
@@ -447,13 +447,7 @@ func TestSweepRemindersGuestGuideCTA(t *testing.T) {
 	if len(out) != 1 {
 		t.Fatalf("outbox: %v", out)
 	}
-	if !strings.Contains(out[0], "mail_guest_guide_title") && !strings.Contains(out[0], "Your guide") {
-		// payload JSON stores rendered HTML; check guide CTA url
-		if !strings.Contains(out[0], "/g/guest-qr") && !strings.Contains(out[0], "Your guide") {
-			t.Fatalf("expected guest guide CTA in reminder payload: %s", out[0][:min(500, len(out[0]))])
-		}
-	}
-	if !strings.Contains(out[0], "/g/guest-qr") {
-		t.Fatal("reminder should include public guide URL before claim")
+	if !strings.Contains(out[0], "/l/tok-a/50/guide") {
+		t.Fatalf("claimed guest reminder should link stay guide, not public QR: %s", out[0][:min(500, len(out[0]))])
 	}
 }

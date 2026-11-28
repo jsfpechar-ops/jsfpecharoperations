@@ -109,7 +109,7 @@ func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle, beforeC
 	}
 	lines := []string{"", title, intro, primaryLabel + ": " + primaryURL}
 
-	if g.GuideURL != "" && g.ExternalURL != "" {
+	if g.ExternalURL != "" && primaryURL != g.ExternalURL {
 		extra := GuestText(lang, "mail_guest_guide_host_extra", Args{"domain": g.ExternalHost})
 		blocks = append(blocks, BlockQuietLink(g.ExternalURL, extra))
 		lines = append(lines, extra+": "+g.ExternalURL)

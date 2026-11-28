@@ -221,7 +221,7 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 			}
 			redirect := back(errPath)
 			if _, hasReturn := guideFormValue(r, "return_to"); hasReturn {
-				redirect = accessInlineErrRedirect(r, a.ID, form, back(page))
+				redirect = accessInlineErrRedirect(r, a.ID, form, errPath)
 			}
 			q.back(w, redirect, hostweb.Flash{}, q.flash(errKey, nil))
 			return

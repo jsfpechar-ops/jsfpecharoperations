@@ -111,6 +111,32 @@ func TestBuildClaimWithGuideNoSecrets(t *testing.T) {
 	}
 }
 
+func TestGuestGuideBlocksBeforeClaimExternalOnlyNoDuplicate(t *testing.T) {
+	g := &GuestGuide{ExternalURL: "https://www.notion.so/x", ExternalHost: "www.notion.so", GuideLive: true}
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, true)
+	html := strings.Join(sec.Blocks, "")
+	if strings.Count(html, "www.notion.so/x") != 1 {
+		t.Fatalf("external-only before claim must not duplicate link: %s", html)
+	}
+}
+
+func TestGuestGuideBlocksBeforeClaimQRPlusExternalQuietLink(t *testing.T) {
+	g := &GuestGuide{
+		QRGuideURL:   "https://example.com/g/qrtok",
+		ExternalURL:  "https://www.notion.so/x",
+		ExternalHost: "www.notion.so",
+		GuideLive:    true,
+	}
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, true)
+	html := strings.Join(sec.Blocks, "")
+	if !strings.Contains(html, `href="https://example.com/g/qrtok"`) {
+		t.Fatal("primary QR link")
+	}
+	if !strings.Contains(html, `href="https://www.notion.so/x"`) {
+		t.Fatal("quiet external link expected when primary is QR")
+	}
+}
+
 func TestGuestGuideBlocksBeforeClaimUsesQRGuide(t *testing.T) {
 	g := &GuestGuide{
 		GuideURL:   "https://example.com/l/t/1/guide",
