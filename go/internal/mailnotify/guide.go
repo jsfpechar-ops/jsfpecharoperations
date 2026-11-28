@@ -11,6 +11,7 @@ import (
 type GuestGuide struct {
 	StayURL      string
 	GuideURL     string // internal guide page, empty when not live
+	QRGuideURL   string // public /g/{guide_token} for guests before stay claim
 	ExternalURL  string
 	ExternalHost string
 	GuideLive    bool
@@ -34,17 +35,22 @@ func GuestGuideVisible(g *GuestGuide) bool {
 	if g == nil {
 		return false
 	}
-	return g.GuideURL != "" || g.ExternalURL != ""
+	return g.GuideURL != "" || g.ExternalURL != "" || g.QRGuideURL != ""
 }
 
 // ResolveGuestGuide builds absolute guide URLs from apartment fields (no database).
-func ResolveGuestGuide(publicBase, permalinkToken string, reservationID int64, guideExternalRaw string, guideLive bool) *GuestGuide {
+func ResolveGuestGuide(publicBase, permalinkToken string, reservationID int64, guideExternalRaw, guideToken string, guideLive bool) *GuestGuide {
 	extURL, extHost := apartmententrycode.ExternalGuideHost(guideExternalRaw)
 	if !guideLive && extURL == "" {
 		return nil
 	}
 	base := strings.TrimRight(publicBase, "/")
 	g := &GuestGuide{ExternalURL: extURL, ExternalHost: extHost, GuideLive: guideLive}
+	if guideLive {
+		if qt := strings.TrimSpace(guideToken); qt != "" {
+			g.QRGuideURL = fmt.Sprintf("%s/g/%s", base, qt)
+		}
+	}
 	token := strings.TrimSpace(permalinkToken)
 	if token != "" && reservationID != 0 {
 		g.StayURL = fmt.Sprintf("%s/l/%s/%d", base, token, reservationID)
@@ -52,7 +58,7 @@ func ResolveGuestGuide(publicBase, permalinkToken string, reservationID int64, g
 			g.GuideURL = g.StayURL + "/guide"
 		}
 	}
-	if g.GuideURL == "" && g.ExternalURL == "" {
+	if g.GuideURL == "" && g.ExternalURL == "" && g.QRGuideURL == "" {
 		return nil
 	}
 	return g
@@ -64,7 +70,15 @@ type GuideBlocksResult struct {
 	Lines  []string
 }
 
-func guidePrimaryTarget(g *GuestGuide) (url, labelKey string, args Args) {
+func guidePrimaryTarget(g *GuestGuide, beforeClaim bool) (url, labelKey string, args Args) {
+	if beforeClaim {
+		if g.QRGuideURL != "" && g.GuideLive {
+			return g.QRGuideURL, "mail_guest_guide_action", nil
+		}
+		if g.ExternalURL != "" {
+			return g.ExternalURL, "mail_guest_guide_action_host", Args{"domain": g.ExternalHost}
+		}
+	}
 	if g.GuideURL != "" {
 		return g.GuideURL, "mail_guest_guide_action", nil
 	}
@@ -72,13 +86,14 @@ func guidePrimaryTarget(g *GuestGuide) (url, labelKey string, args Args) {
 }
 
 // GuestGuideBlocks renders the "Your guide" section for guest email shells.
-func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle) GuideBlocksResult {
+// beforeClaim selects the public QR guide when the guest has not yet opened the stay link.
+func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle, beforeClaim bool) GuideBlocksResult {
 	if !GuestGuideVisible(g) {
 		return GuideBlocksResult{}
 	}
 	title := GuestText(lang, "mail_guest_guide_title", nil)
 	intro := GuestText(lang, "mail_guest_guide_intro", nil)
-	primaryURL, labelKey, labelArgs := guidePrimaryTarget(g)
+	primaryURL, labelKey, labelArgs := guidePrimaryTarget(g, beforeClaim)
 	primaryLabel := GuestText(lang, labelKey, labelArgs)
 
 	var blocks []string
@@ -94,7 +109,7 @@ func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle) GuideBl
 	}
 	lines := []string{"", title, intro, primaryLabel + ": " + primaryURL}
 
-	if g.GuideURL != "" && g.ExternalURL != "" {
+	if g.ExternalURL != "" && primaryURL != g.ExternalURL {
 		extra := GuestText(lang, "mail_guest_guide_host_extra", Args{"domain": g.ExternalHost})
 		blocks = append(blocks, BlockQuietLink(g.ExternalURL, extra))
 		lines = append(lines, extra+": "+g.ExternalURL)

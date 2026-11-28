@@ -7,7 +7,7 @@ import (
 
 func TestGuestGuideBlocksPrimaryUbyHost(t *testing.T) {
 	g := &GuestGuide{GuideURL: "https://example.com/l/t/1/guide"}
-	sec := GuestGuideBlocks("en", g, GuideBlockPrimary)
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, false)
 	html := strings.Join(sec.Blocks, "")
 	if !strings.Contains(html, BrandAction) {
 		t.Fatal("expected primary terracotta button")
@@ -22,7 +22,7 @@ func TestGuestGuideBlocksPrimaryUbyHost(t *testing.T) {
 
 func TestGuestGuideBlocksExternalOnly(t *testing.T) {
 	g := &GuestGuide{ExternalURL: "https://www.notion.so/x", ExternalHost: "www.notion.so"}
-	sec := GuestGuideBlocks("en", g, GuideBlockPrimary)
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, false)
 	html := strings.Join(sec.Blocks, "")
 	if !strings.Contains(html, `href="https://www.notion.so/x"`) {
 		t.Fatal("external button href")
@@ -38,7 +38,7 @@ func TestGuestGuideBlocksBothGuides(t *testing.T) {
 		ExternalURL:  "https://www.notion.so/x",
 		ExternalHost: "www.notion.so",
 	}
-	sec := GuestGuideBlocks("en", g, GuideBlockPrimary)
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, false)
 	html := strings.Join(sec.Blocks, "")
 	if strings.Count(html, BrandAction) < 1 {
 		t.Fatal("primary button")
@@ -50,7 +50,7 @@ func TestGuestGuideBlocksBothGuides(t *testing.T) {
 
 func TestGuestGuideBlocksSecondaryCallout(t *testing.T) {
 	g := &GuestGuide{GuideURL: "https://example.com/l/t/1/guide"}
-	sec := GuestGuideBlocks("en", g, GuideBlockSecondary)
+	sec := GuestGuideBlocks("en", g, GuideBlockSecondary, false)
 	html := strings.Join(sec.Blocks, "")
 	if !strings.Contains(html, "border:1px solid") {
 		t.Fatal("bordered callout")
@@ -64,7 +64,7 @@ func TestGuestGuideBlocksSecondaryCallout(t *testing.T) {
 }
 
 func TestResolveGuestGuideRejectsBadExternal(t *testing.T) {
-	if g := ResolveGuestGuide("https://x.test", "tok", 1, "http://bad.example/x", false); g != nil {
+	if g := ResolveGuestGuide("https://x.test", "tok", 1, "http://bad.example/x", "", false); g != nil {
 		t.Fatal("http external rejected")
 	}
 }
@@ -108,6 +108,62 @@ func TestBuildClaimWithGuideNoSecrets(t *testing.T) {
 	}
 	if !strings.Contains(out.HTML, "border:1px solid") {
 		t.Fatal("secondary guide callout expected under claim CTA")
+	}
+}
+
+func TestGuestGuideBlocksBeforeClaimExternalOnlyNoDuplicate(t *testing.T) {
+	g := &GuestGuide{ExternalURL: "https://www.notion.so/x", ExternalHost: "www.notion.so", GuideLive: true}
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, true)
+	html := strings.Join(sec.Blocks, "")
+	if strings.Count(html, "www.notion.so/x") != 1 {
+		t.Fatalf("external-only before claim must not duplicate link: %s", html)
+	}
+}
+
+func TestGuestGuideBlocksBeforeClaimQRPlusExternalQuietLink(t *testing.T) {
+	g := &GuestGuide{
+		QRGuideURL:   "https://example.com/g/qrtok",
+		ExternalURL:  "https://www.notion.so/x",
+		ExternalHost: "www.notion.so",
+		GuideLive:    true,
+	}
+	sec := GuestGuideBlocks("en", g, GuideBlockPrimary, true)
+	html := strings.Join(sec.Blocks, "")
+	if !strings.Contains(html, `href="https://example.com/g/qrtok"`) {
+		t.Fatal("primary QR link")
+	}
+	if !strings.Contains(html, `href="https://www.notion.so/x"`) {
+		t.Fatal("quiet external link expected when primary is QR")
+	}
+}
+
+func TestGuestGuideBlocksBeforeClaimUsesQRGuide(t *testing.T) {
+	g := &GuestGuide{
+		GuideURL:   "https://example.com/l/t/1/guide",
+		QRGuideURL: "https://example.com/g/qrtok",
+		GuideLive:  true,
+	}
+	sec := GuestGuideBlocks("en", g, GuideBlockSecondary, true)
+	html := strings.Join(sec.Blocks, "")
+	if !strings.Contains(html, `href="https://example.com/g/qrtok"`) {
+		t.Fatalf("expected public QR guide link, got %s", html)
+	}
+	secDone := GuestGuideBlocks("en", g, GuideBlockPrimary, false)
+	htmlDone := strings.Join(secDone.Blocks, "")
+	if !strings.Contains(htmlDone, `href="https://example.com/l/t/1/guide"`) {
+		t.Fatalf("completed stay should use stay guide: %s", htmlDone)
+	}
+}
+
+func TestBuildClaimBeforeClaimUsesQRGuide(t *testing.T) {
+	out := BuildClaim("https://example.com", ClaimInput{
+		Lang: "en", PropertyName: "Flat", Dates: "01.06", Link: "https://example.com/l/t/1/claim",
+		Guide: &GuestGuide{
+			GuideURL: "https://example.com/l/t/1/guide", QRGuideURL: "https://example.com/g/qrtok", GuideLive: true,
+		},
+	})
+	if !strings.Contains(out.HTML, "/g/qrtok") {
+		t.Fatal("unclaimed claim should link public guide")
 	}
 }
 

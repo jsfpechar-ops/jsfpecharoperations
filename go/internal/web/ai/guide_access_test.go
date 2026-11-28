@@ -162,6 +162,46 @@ func accessPositions(t *testing.T, w *guideCardWorld) []int {
 	return pos
 }
 
+func TestAccessInlineValidationPreservesEntryAddOnReturnTo(t *testing.T) {
+	w := newGuideCardWorld(t)
+	returnTo := "/apartments/" + itoa64(w.apt) + "?view=settings&section=lock#sec-lock"
+	form := url.Values{
+		"action":    {"save"},
+		"code_type": {"gate"},
+		"code":      {"bad space"},
+		"return_to": {returnTo},
+	}
+	rec := accessPost(t, w, form)
+	if rec.Code != 303 {
+		t.Fatalf("expected redirect, got %d", rec.Code)
+	}
+	loc := location(rec)
+	if !strings.Contains(loc, "entry_add=1") {
+		t.Fatalf("inline validation must keep add form open: %q", loc)
+	}
+	if !strings.Contains(loc, "section=lock") {
+		t.Fatalf("must return to property lock section: %q", loc)
+	}
+}
+
+func TestAccessInlineValidationPreservesEntryEditOnReturnTo(t *testing.T) {
+	w := newGuideCardWorld(t)
+	accessPost(t, w, url.Values{"action": {"save"}, "code_type": {"gate"}, "code": {"OK1"}})
+	returnTo := "/apartments/" + itoa64(w.apt) + "?view=settings&section=lock#sec-lock"
+	form := url.Values{
+		"action":    {"save"},
+		"position":  {"1"},
+		"code_type": {"gate"},
+		"code":      {"bad space"},
+		"return_to": {returnTo},
+	}
+	rec := accessPost(t, w, form)
+	loc := location(rec)
+	if !strings.Contains(loc, "entry_edit=1") {
+		t.Fatalf("inline edit validation must keep edit form open: %q", loc)
+	}
+}
+
 func TestAccessLockPreview(t *testing.T) {
 	w := newGuideCardWorld(t)
 	guideTestExec(t, w.pool, `UPDATE apartment SET lock_id='lock-1' WHERE id=$1`, w.apt)

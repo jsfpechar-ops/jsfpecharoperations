@@ -15,16 +15,16 @@ func Load(ctx context.Context, pool *pgxpool.Pool, publicBase string, aptID, res
 	if pool == nil || aptID == 0 {
 		return nil, nil
 	}
-	var token, extRaw string
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(permalink_token,''), COALESCE(guide_external_url,'') FROM apartment WHERE id = $1`, aptID).
-		Scan(&token, &extRaw); err != nil {
+	var token, extRaw, guideToken string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(permalink_token,''), COALESCE(guide_external_url,''), COALESCE(guide_token,'') FROM apartment WHERE id = $1`, aptID).
+		Scan(&token, &extRaw, &guideToken); err != nil {
 		return nil, fmt.Errorf("guidemail apartment %d: %w", aptID, err)
 	}
 	live, err := guideLive(ctx, pool, aptID)
 	if err != nil {
 		return nil, err
 	}
-	return mailnotify.ResolveGuestGuide(publicBase, strings.TrimSpace(token), reservationID, extRaw, live), nil
+	return mailnotify.ResolveGuestGuide(publicBase, strings.TrimSpace(token), reservationID, extRaw, strings.TrimSpace(guideToken), live), nil
 }
 
 // guideLive matches Phase 3 guest visibility: apartment.guide_published and at least one Done card.

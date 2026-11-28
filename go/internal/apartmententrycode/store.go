@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -93,6 +94,9 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 			continue
 		}
 		c := byPos[slot.Row.Position]
+		if c.Expired {
+			continue
+		}
 		key, custom := TypeLabelKey(c.Type, c.Label)
 		preview = append(preview, PreviewLine{Label: label(key, custom), Masked: c.Masked})
 	}
@@ -136,15 +140,58 @@ func LowestFree(ctx context.Context, pool *pgxpool.Pool, apt int64) (int, error)
 	return 0, rows.Err()
 }
 
+func lowestFreeTx(ctx context.Context, tx pgx.Tx, apt int64) (int, error) {
+	var used [4]bool
+	rows, err := tx.Query(ctx, `SELECT position FROM apartment_entry_code WHERE apartment_id = $1`, apt)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			return 0, err
+		}
+		if p >= 1 && p <= 3 {
+			used[p] = true
+		}
+		n++
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if n >= 3 {
+		return 0, nil
+	}
+	for i := 1; i <= 3; i++ {
+		if !used[i] {
+			return i, nil
+		}
+	}
+	return 0, nil
+}
+
 // Save upserts one code row; existed is true when position was already taken.
 func Save(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64, form *SaveForm, code string, stamp time.Time) (existed bool, err error) {
 	enc, err := crypto.EncryptField(code)
 	if err != nil {
 		return false, err
 	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1::bigint)`, apt); err != nil {
+		return false, err
+	}
+
 	pos := form.Position
-	if pos < 1 || pos > 3 {
-		pos, err = LowestFree(ctx, pool, apt)
+	explicit := pos >= 1 && pos <= 3
+	if !explicit {
+		pos, err = lowestFreeTx(ctx, tx, apt)
 		if err != nil || pos == 0 {
 			return false, fmt.Errorf("limit")
 		}
@@ -152,16 +199,16 @@ func Save(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64
 		form.Position = pos
 	} else {
 		var n int
-		err = pool.QueryRow(ctx, `SELECT COUNT(*) FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2`, apt, pos).Scan(&n)
-		if err != nil {
+		if err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2`, apt, pos).Scan(&n); err != nil {
 			return false, err
 		}
 		existed = n > 0
 	}
 	var label *string
 	if form.CodeType == "other" {
-		l := form.CustomLabel
+		l := strings.TrimSpace(form.CustomLabel)
 		label = &l
+		form.CustomLabel = l
 	}
 	until := form.ValidUntil
 	var untilVal any
@@ -170,11 +217,28 @@ func Save(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64
 	} else {
 		untilVal = until
 	}
-	_, err = pool.Exec(ctx, `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, updated_at = $7`,
-		apt, pos, form.CodeType, label, enc, untilVal, stamp)
-	return existed, err
+	const insertSQL = `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`
+	if form.IsNew && !existed {
+		tag, err := tx.Exec(ctx, insertSQL+` ON CONFLICT (apartment_id, position) DO NOTHING`,
+			apt, pos, form.CodeType, label, enc, untilVal, stamp)
+		if err != nil {
+			return false, err
+		}
+		if tag.RowsAffected() == 0 {
+			return false, fmt.Errorf("limit")
+		}
+	} else {
+		_, err = tx.Exec(ctx, insertSQL+` ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, updated_at = $7`,
+			apt, pos, form.CodeType, label, enc, untilVal, stamp)
+		if err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return existed, nil
 }
 
 // Clear deletes one row and compacts positions.

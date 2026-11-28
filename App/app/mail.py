@@ -189,6 +189,12 @@ CLAIM_SECRET_MARKER = "{{claim_secret}}"
 CLAIM_SECRET_KEY = "claim_secret_enc"
 DOOR_CODE_MARKER = "{{door_code}}"
 DOOR_CODE_KEY = "door_code_enc"
+ENTRY_CODE_MARKER_1 = "{{entry_code_1}}"
+ENTRY_CODE_MARKER_2 = "{{entry_code_2}}"
+ENTRY_CODE_MARKER_3 = "{{entry_code_3}}"
+ENTRY_CODE_KEY_1 = "entry_code_enc_1"
+ENTRY_CODE_KEY_2 = "entry_code_enc_2"
+ENTRY_CODE_KEY_3 = "entry_code_enc_3"
 # 1121: a host mail's guest list. The stored body holds the marker and the
 # payload holds only the stay id; names, birth dates, addresses and the masked
 # document number are read from the database when the mail is sent.
@@ -374,6 +380,28 @@ def _with_door_code(value: str, payload: Dict[str, Any]) -> str:
     )
 
 
+
+def _with_entry_codes(value: str, payload: Dict[str, Any], *, as_html: bool) -> str:
+    """Decrypt entry_code_enc_1..3 at send time (mirrors Go outbox_markers)."""
+    import html as html_module
+
+    for marker, key in (
+        (ENTRY_CODE_MARKER_1, ENTRY_CODE_KEY_1),
+        (ENTRY_CODE_MARKER_2, ENTRY_CODE_KEY_2),
+        (ENTRY_CODE_MARKER_3, ENTRY_CODE_KEY_3),
+    ):
+        if marker not in value:
+            continue
+        token = payload.get(key)
+        if not token:
+            raise db.DecryptionError("outbox payload has an entry code with no secret")
+        code = db.decrypt_field(token)
+        if as_html:
+            code = html_module.escape(code)
+        value = value.replace(marker, code)
+    return value
+
+
 def _with_guest_details(value: str, payload: Dict[str, Any], *, as_html: bool) -> str:
     """Render a host mail's guest list at send time (1121).
 
@@ -426,7 +454,11 @@ def delivery_body(payload: Dict[str, Any]) -> str:
     """
     return _with_receipt_details(
         _with_guest_details(
-            _with_door_code(_with_secret(stored_body(payload), payload), payload),
+            _with_entry_codes(
+                _with_door_code(_with_secret(stored_body(payload), payload), payload),
+                payload,
+                as_html=False,
+            ),
             payload,
             as_html=False,
         ),
@@ -443,7 +475,11 @@ def delivery_html(payload: Dict[str, Any]) -> str:
     """
     return _with_receipt_details(
         _with_guest_details(
-            _with_door_code(_with_secret(stored_html(payload), payload), payload),
+            _with_entry_codes(
+                _with_door_code(_with_secret(stored_html(payload), payload), payload),
+                payload,
+                as_html=True,
+            ),
             payload,
             as_html=True,
         ),

@@ -419,3 +419,35 @@ func TestRemindersGuestCheckInDayQueuedBeforeHostAlarm(t *testing.T) {
 		t.Fatalf("unexpected checkin key: %s", out[1])
 	}
 }
+
+func TestSweepRemindersGuestGuideCTA(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
+	pool := remindTestPool(t)
+	remindFixture(t, pool)
+	ctx := context.Background()
+	must := []string{"checkin", "wifi", "heating", "checkout", "emergency"}
+	for i, kind := range must {
+		if _, err := pool.Exec(ctx, `INSERT INTO guide_item (apartment_id, topic, kind, source, sort_order, state, steps, created_at, updated_at)
+			VALUES (1, $1, $1, 'host', $2, 'done', 'text', '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')`, kind, i+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE apartment SET guide_token = 'guest-qr', guide_published = TRUE WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	remindStay(t, pool, 50, "2026-11-16", "ical", "claimed")
+	sum, err := SweepReminders(ctx, pool, remindNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum["guest"] != 1 {
+		t.Fatalf("guest summary: %v", sum)
+	}
+	out := remindOutbox(t, pool)
+	if len(out) != 1 {
+		t.Fatalf("outbox: %v", out)
+	}
+	if !strings.Contains(out[0], "/l/tok-a/50/guide") {
+		t.Fatalf("claimed guest reminder should link stay guide, not public QR: %s", out[0][:min(500, len(out[0]))])
+	}
+}

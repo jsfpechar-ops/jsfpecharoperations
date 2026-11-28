@@ -361,7 +361,8 @@ func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *c
 	if err != nil {
 		return err
 	}
-	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, Host: host, Guide: guide})
+	stayComplete := claimStayFormsComplete(ctx, d.pool, d.getenv, st, d.now())
+	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, StayComplete: stayComplete, Host: host, Guide: guide})
 	kind, key := "claim", fmt.Sprintf("claim:%d:v%d", st.id, version)
 	if resend {
 		kind, key = "claim_resend", fmt.Sprintf("claim_resend:%d:v%d", st.id, version)
