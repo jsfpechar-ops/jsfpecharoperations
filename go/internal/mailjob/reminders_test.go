@@ -432,7 +432,7 @@ func TestSweepRemindersGuestGuideCTA(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `UPDATE apartment SET guide_token = 'guest-qr' WHERE id = 1`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE apartment SET guide_token = 'guest-qr', guide_published = TRUE WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
 	remindStay(t, pool, 50, "2026-11-16", "ical", "claimed")
