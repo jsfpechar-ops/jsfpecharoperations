@@ -250,6 +250,33 @@ func TestBuildJourney_FiveStepAndManualPaths(t *testing.T) {
 		}
 	})
 
+	t.Run("unconnected property shows Connect UbyPort even when overdue instead of Police filing overdue", func(t *testing.T) {
+		sig := JourneySignal{ClaimState: "claimed", FilesUbyPort: false}
+		overdueProg := Progress{
+			Filled: 1, Expected: ptrInt(1), ReportableCount: 1, Status: "ready",
+			Cell: layout.DeadlineCell{Level: "overdue"},
+		}
+		jOverdue := BuildJourney(baseRes, overdueProg, sig, checkInDay)
+		if jOverdue.Steps[3].Tone != "bad" || jOverdue.Steps[3].StateKey != "not_connected" {
+			t.Fatalf("overdue unconnected police = %+v, want bad/not_connected", jOverdue.Steps[3])
+		}
+		sum, tone := JourneySummary("en", jOverdue)
+		if tone != "bad" || sum != "Connect UbyPort" {
+			t.Fatalf("summary = (%q, %q), want (\"Connect UbyPort\", \"bad\")", sum, tone)
+		}
+
+		// Connected property still shows Police filing overdue when overdue.
+		sigConn := JourneySignal{ClaimState: "claimed", FilesUbyPort: true}
+		jConn := BuildJourney(baseRes, overdueProg, sigConn, checkInDay)
+		if jConn.Steps[3].Tone != "bad" || jConn.Steps[3].StateKey != "overdue" {
+			t.Fatalf("overdue connected police = %+v, want bad/overdue", jConn.Steps[3])
+		}
+		sumConn, toneConn := JourneySummary("en", jConn)
+		if toneConn != "bad" || sumConn != "Police filing overdue" {
+			t.Fatalf("connected summary = (%q, %q), want (\"Police filing overdue\", \"bad\")", sumConn, toneConn)
+		}
+	})
+
 	t.Run("demo stay hides police step", func(t *testing.T) {
 		r := baseRes
 		r.Source = "demo"
