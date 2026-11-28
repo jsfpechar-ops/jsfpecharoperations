@@ -253,6 +253,6 @@ func renderArchived(w http.ResponseWriter, r *http.Request, d deps, h *session.H
 	if data.Type != "all" {
 		data.ReturnTo += "?type=" + data.Type
 	}
-	page := layout.Page{Title: title, Nav: "settings", BodyKind: "list", V2: true, BackURL: "/settings", BodyAlerts: true}
+	page := layout.Page{Title: title, Nav: "settings", BodyKind: "list", V2: true, BackURL: "/settings", BodyAlerts: true, TurboCache: "cache"}
 	return layout.Render(w, r, layout.Env{Pool: d.pool, Getenv: d.getenv, Now: at}, h, page, pages, "archived", data)
 }

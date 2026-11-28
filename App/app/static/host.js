@@ -482,11 +482,15 @@
   function staysPage() {
     return /\/reservations(?:\?|$)/.test(location.pathname + (location.search || ''));
   }
+  function clearTransientUI() {
+    document.querySelectorAll('[data-toast], .flash, .flash-error, [data-skeleton]').forEach(function (n) { n.remove(); });
+  }
   function healStaysUI() {
-    document.querySelectorAll('.flash, .flash-error, [data-skeleton]').forEach(function (n) { n.remove(); });
+    clearTransientUI();
     document.querySelectorAll('[inert]').forEach(function (n) { n.inert = false; n.removeAttribute('inert'); });
   }
   document.addEventListener('turbo:before-cache', function () {
+    clearTransientUI();
     if (!staysPage()) return;
     healStaysUI();
     try { sessionStorage.setItem('stays-scroll-y', String(window.scrollY)); } catch (e) {}

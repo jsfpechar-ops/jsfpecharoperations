@@ -296,7 +296,7 @@ func (p *Pages) menu(w http.ResponseWriter, r *http.Request) {
 		d.Initial = strings.ToUpper(string(c))
 		break
 	}
-	page := layout.Page{Title: catalog.T(hostweb.Lang(r), "nav.menu", nil), Nav: "menu", BodyKind: "list", V2: true}
+	page := layout.Page{Title: catalog.T(hostweb.Lang(r), "nav.menu", nil), Nav: "menu", BodyKind: "list", V2: true, TurboCache: "cache"}
 	if err := layout.Render(w, r, layout.Env{Pool: p.pool, Getenv: p.getenv, Now: now}, host, page, pages, "menu", d); err != nil {
 		fail(w, err)
 	}

@@ -348,7 +348,7 @@ func (c *call) pgList() error {
 	if data.Tabs, err = c.pgInvoiceTabs(); err != nil {
 		return err
 	}
-	page := layout.Page{Title: pageT(c.lang, "stay_fees.title"), Nav: "stay_fees", BodyKind: "list", V2: true, HowKey: "stay_fees"}
+	page := layout.Page{Title: pageT(c.lang, "stay_fees.title"), Nav: "stay_fees", BodyKind: "list", V2: true, HowKey: "stay_fees", TurboCache: "cache"}
 	return c.pgRender(page, "stay_fees", data)
 }
 

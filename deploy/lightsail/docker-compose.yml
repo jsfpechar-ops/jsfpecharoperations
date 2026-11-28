@@ -29,6 +29,16 @@ services:
       - max_connections=50
       - -c
       - log_min_duration_statement=100
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - jit=off
+      - -c
+      - shared_preload_libraries=pg_stat_statements
       # 1022: WAL archiving, on only when .env sets UBYHOST_PG_ARCHIVE=on
       # (production). No network here: archive_command only copies each WAL file
       # durably into the spool (tmp, sync, rename, sync dir; identical re-copy is
@@ -109,6 +119,7 @@ services:
     # do not write NAME: ${NAME:-}, an empty string is not the same as unset.
     # A new variable read in go/ must be added here.
     environment:
+      GOMEMLIMIT: ${UBYHOST_GO_MEMLIMIT:-100MiB}
       UBYHOST_ADMIN_EMAIL:
       UBYHOST_ADMIN_USERNAME:
       UBYHOST_ADS_CONVERSION_NAME:

@@ -46,6 +46,7 @@ func listHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 		page := layout.Page{
 			Title: catalog.T(lang, "reports.title", nil),
 			Nav:   "submissions", BodyKind: "list", V2: true, HowKey: "reports",
+			TurboCache: "cache",
 		}
 		data := listPage{ListPage: *p, Lang: lang}
 		if err := layout.Render(w, r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, host, page, pages, "submissions_list", data); err != nil {
@@ -83,11 +84,12 @@ func detailHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			return
 		}
 		page := layout.Page{
-			Title:    detailTitle(lang, id),
-			Nav:      "submissions",
-			BodyKind: "detail",
-			V2:       true,
-			BackURL:  "/submissions",
+			Title:      detailTitle(lang, id),
+			Nav:        "submissions",
+			BodyKind:   "detail",
+			V2:         true,
+			BackURL:    "/submissions",
+			TurboCache: "cache",
 		}
 		data := detailPage{DetailPage: *p, Lang: lang}
 		if err := layout.Render(w, r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, host, page, pages, "submission_detail", data); err != nil {

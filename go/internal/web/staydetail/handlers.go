@@ -65,6 +65,7 @@ func detailHandler(deps Deps, now func() time.Time) http.HandlerFunc {
 			V2:         true,
 			HowKey:     "stay",
 			BodyAlerts: true,
+			TurboCache: "cache",
 		}
 		data := pageData{
 			View:           v,
