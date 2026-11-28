@@ -21,30 +21,40 @@ os.environ.setdefault("UBYHOST_SECRET_KEY", "leon-golden-secret-0123456789-abcde
 APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
 PKG = APP.parent / "go" / "internal" / "web" / "ai"
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
 
 from app import guest_guide, host_i18n, leon  # noqa: E402
+from go_host_i18n import merged_strings  # noqa: E402
+
+# Phase 4 removed these wizard steps; Python catalogs still carry the keys.
+_LEON_I18N_DROP = frozenset({"leon_setup.step.cards", "leon_setup.step.import"})
 
 
 def read_keys(path: Path) -> list:
     return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
 
 
-def expand(keys: list) -> list:
+def expand(keys: list, all_strings: dict | None = None) -> list:
+    if all_strings is None:
+        all_strings = merged_strings()
     out = []
     for key in keys:
         if key.endswith(".*"):
             prefix = key[:-1]
-            out.extend(sorted({k for table in host_i18n.STRINGS.values() for k in table if k.startswith(prefix)}))
+            out.extend(sorted({k for table in all_strings.values() for k in table if k.startswith(prefix)}))
         elif key == "@kind_titles":
             out.extend(f"guest_guide.kind.{kind}.title" for kind in guest_guide.KINDS)
         else:
             out.append(key)
-    return list(dict.fromkeys(out))
+    out = [k for k in dict.fromkeys(out) if k not in _LEON_I18N_DROP]
+    return out
 
 
 def i18n_json() -> str:
-    keys = expand(read_keys(PKG / "leon_i18n_keys.txt"))
-    catalog = {lang: {k: t[k] for k in keys if k in t} for lang, t in host_i18n.STRINGS.items()}
+    all_strings = merged_strings()
+    keys = expand(read_keys(PKG / "leon_i18n_keys.txt"), all_strings)
+    catalog = {lang: {k: t[k] for k in keys if k in t} for lang, t in all_strings.items()}
     return json.dumps(catalog, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
 
 
