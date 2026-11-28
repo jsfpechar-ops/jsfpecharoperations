@@ -144,7 +144,11 @@ type entityRow struct {
 func (e entityRow) ArchivedCZ() string { return dateCZ(e.ArchivedAt) }
 
 const entityColumns = `SELECT e.id, e.name, COALESCE(e.seat, ''), COALESCE(e.ico, ''), COALESCE(e.contact_email, ''), COALESCE(e.archived_at, ''),
-  (SELECT COUNT(*) FROM apartment a WHERE a.legal_entity_id = e.id OR a.data_controller_entity_id = e.id)
+  (SELECT COUNT(*) FROM (
+    SELECT a.id FROM apartment a WHERE a.legal_entity_id = e.id
+    UNION
+    SELECT a.id FROM apartment a WHERE a.data_controller_entity_id = e.id
+  ) AS entity_apts)
 FROM legal_entity e WHERE e.owner_user_id IS NOT DISTINCT FROM $1 `
 
 const (

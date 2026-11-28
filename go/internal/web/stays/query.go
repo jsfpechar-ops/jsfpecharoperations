@@ -50,45 +50,32 @@ func List(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, a
 			return View{}, err
 		}
 	}
-	sql, args := listSQL(accountID, p, todayISO, overdueIDs)
-	var total int
-	if err := pool.QueryRow(ctx, "SELECT COUNT(*) AS n FROM ("+sql+") AS sub", args...).Scan(&total); err != nil {
-		return View{}, err
-	}
-	pageCount := max(1, (total+PageSize-1)/PageSize)
-	page := p.Page
-	if page < 1 {
-		page = 1
-	}
-	if page > pageCount {
-		page = pageCount
-	}
+	page := max(1, p.Page)
 	offset := (page - 1) * PageSize
-	orderSQL, orderArgs := listOrder(sql, args, todayISO, overdueIDs, offset)
-	rows, err := pool.Query(ctx, orderSQL, orderArgs...)
+	sqlWithCount, args := listSelectSQL(accountID, p, todayISO, overdueIDs, true)
+	orderSQL, orderArgs := listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
+	scannedRows, total, err := scanListPage(ctx, pool, orderSQL, orderArgs)
 	if err != nil {
 		return View{}, err
 	}
-	defer rows.Close()
-	type scanned struct {
-		res    Reservation
-		active int
-	}
-	var scannedRows []scanned
-	for rows.Next() {
-		var r Reservation
-		var active int
-		if err := rows.Scan(
-			&r.ID, &r.ApartmentID, &r.DateFrom, &r.DateTo, &r.Status, &r.Source,
-			&r.Summary, &r.Declared, &r.Override, &r.Reduced,
-			&r.InternalName, &r.PermalinkToken, &r.AutomationMode, &r.SubmitAfterHours, &r.PermalinkSlug, &active,
-		); err != nil {
+	pageCount := max(1, (total+PageSize-1)/PageSize)
+	if len(scannedRows) == 0 && offset > 0 {
+		baseSQL, baseArgs := listSelectSQL(accountID, p, todayISO, overdueIDs, false)
+		if err := pool.QueryRow(ctx, "SELECT COUNT(*) AS n FROM ("+baseSQL+") AS sub", baseArgs...).Scan(&total); err != nil {
 			return View{}, err
 		}
-		scannedRows = append(scannedRows, scanned{res: r, active: active})
-	}
-	if err := rows.Err(); err != nil {
-		return View{}, err
+		pageCount = max(1, (total+PageSize-1)/PageSize)
+		if page > pageCount {
+			page = pageCount
+			offset = (page - 1) * PageSize
+			if total > 0 {
+				orderSQL, orderArgs = listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
+				scannedRows, _, err = scanListPage(ctx, pool, orderSQL, orderArgs)
+				if err != nil {
+					return View{}, err
+				}
+			}
+		}
 	}
 	out := make([]Row, 0, len(scannedRows))
 	for _, s := range scannedRows {
@@ -108,12 +95,54 @@ func List(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, a
 	return BuildView(p, out, total, page, pageCount, readySend, manualSend), nil
 }
 
+type scannedListRow struct {
+	res    Reservation
+	active int
+}
+
+func scanListPage(ctx context.Context, pool *pgxpool.Pool, orderSQL string, orderArgs []any) ([]scannedListRow, int, error) {
+	rows, err := pool.Query(ctx, orderSQL, orderArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var scannedRows []scannedListRow
+	total := 0
+	for rows.Next() {
+		var r Reservation
+		var active int
+		var rowTotal int
+		if err := rows.Scan(
+			&r.ID, &r.ApartmentID, &r.DateFrom, &r.DateTo, &r.Status, &r.Source,
+			&r.Summary, &r.Declared, &r.Override, &r.Reduced,
+			&r.InternalName, &r.PermalinkToken, &r.AutomationMode, &r.SubmitAfterHours, &r.PermalinkSlug, &active,
+			&rowTotal,
+		); err != nil {
+			return nil, 0, err
+		}
+		total = rowTotal
+		scannedRows = append(scannedRows, scannedListRow{res: r, active: active})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return scannedRows, total, nil
+}
+
 func listSQL(owner int64, p Params, today string, overdueIDs []int64) (string, []any) {
+	return listSelectSQL(owner, p, today, overdueIDs, false)
+}
+
+func listSelectSQL(owner int64, p Params, today string, overdueIDs []int64, includeTotalCount bool) (string, []any) {
+	totalCol := ""
+	if includeTotalCount {
+		totalCol = ",\n\tCOUNT(*) OVER() AS total_count"
+	}
 	sql := `SELECT r.id, r.apartment_id, r.date_from, r.date_to, r.status, COALESCE(r.source, ''),
 	COALESCE(r.summary, ''), r.declared_guests, r.expected_guests_override, r.lead_reduced_guests,
 	a.internal_name, COALESCE(a.permalink_token, ''), COALESCE(a.automation_mode, ''), a.submit_after_hours,
 	(SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id AND s.is_current = 1) AS permalink_slug,
-	a.active
+	a.active` + totalCol + `
 	FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 	WHERE a.owner_user_id IS NOT DISTINCT FROM $1`
 	args := []any{owner}
