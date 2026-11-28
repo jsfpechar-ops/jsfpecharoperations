@@ -150,4 +150,7 @@ func TestListHelpers(t *testing.T) {
 			t.Errorf("addressComplete(%q, %q, %q) = %v", tc.house, tc.zip, tc.obec, got)
 		}
 	}
+	if strings.Contains(entityColumns, " OR ") || !strings.Contains(entityColumns, "UNION") {
+		t.Errorf("entityColumns must use UNION instead of OR: %s", entityColumns)
+	}
 }

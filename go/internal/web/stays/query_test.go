@@ -204,8 +204,50 @@ func TestListPaginationAndOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v2.Rows) != 1 {
-		t.Fatalf("page2 rows=%d", len(v2.Rows))
+	if len(v2.Rows) != 1 || v2.Total != 6 || v2.Page != 2 || v2.PageCount != 2 {
+		t.Fatalf("page2: rows=%d total=%d page=%d pageCount=%d", len(v2.Rows), v2.Total, v2.Page, v2.PageCount)
+	}
+
+	// Out-of-range page (offset > total) clamps to last page and returns its row.
+	p.Page = 9
+	p.Raw = url.Values{"range": {"all"}, "page": {"9"}}
+	v9, err := List(ctx, pool, func(string) string { return "" }, ownerID, p, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v9.Rows) != 1 || v9.Total != 6 || v9.Page != 2 || v9.PageCount != 2 {
+		t.Fatalf("page9: rows=%d total=%d page=%d pageCount=%d", len(v9.Rows), v9.Total, v9.Page, v9.PageCount)
+	}
+
+	// Empty dataset (filter with no matches) for both page 1 and page > 1.
+	pEmpty := ParseParams(url.Values{"range": {"all"}, "q": {"nonexistent-xyz"}}, now)
+	ve1, err := List(ctx, pool, func(string) string { return "" }, ownerID, pEmpty, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ve1.Rows) != 0 || ve1.Total != 0 || ve1.Page != 1 || ve1.PageCount != 1 {
+		t.Fatalf("empty page1: rows=%d total=%d page=%d pageCount=%d", len(ve1.Rows), ve1.Total, ve1.Page, ve1.PageCount)
+	}
+	pEmpty.Page = 3
+	ve3, err := List(ctx, pool, func(string) string { return "" }, ownerID, pEmpty, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ve3.Rows) != 0 || ve3.Total != 0 || ve3.Page != 1 || ve3.PageCount != 1 {
+		t.Fatalf("empty page3: rows=%d total=%d page=%d pageCount=%d", len(ve3.Rows), ve3.Total, ve3.Page, ve3.PageCount)
+	}
+}
+
+func TestListSelectSQLTotalCount(t *testing.T) {
+	today := "2026-06-15"
+	p := ParseParams(url.Values{"range": {"all"}}, fixedToday())
+	withCount, _ := listSelectSQL(1, p, today, nil, true)
+	if !strings.Contains(withCount, "COUNT(*) OVER() AS total_count") {
+		t.Fatalf("expected COUNT(*) OVER() AS total_count, got:\n%s", withCount)
+	}
+	withoutCount, _ := listSQL(1, p, today, nil)
+	if strings.Contains(withoutCount, "total_count") {
+		t.Fatalf("did not expect total_count in listSQL, got:\n%s", withoutCount)
 	}
 }
 

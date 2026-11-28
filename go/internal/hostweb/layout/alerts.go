@@ -119,17 +119,23 @@ type alertCard struct {
 // the same statement: the stay of a computed card (reservation JOIN apartment,
 // as _reservation_row) and the property of a feed card. The order is the
 // Python one; id breaks created_at ties so the result is repeatable.
-const openAlertsSQL = `SELECT al.id, al.level, al.kind, al.apartment_id, al.reservation_id,
+const openAlertsSQL = `WITH matched_ids AS (
+  SELECT id FROM alert WHERE resolved_at IS NULL AND owner_user_id = $1
+  UNION
+  SELECT id FROM alert WHERE resolved_at IS NULL AND kind IN (` + systemAlertKinds + `)
+  UNION
+  SELECT id FROM alert WHERE resolved_at IS NULL AND kind = 'job_failed' AND dedupe_key IN (` + hostJobFailedKeys + `)
+)
+SELECT al.id, al.level, al.kind, al.apartment_id, al.reservation_id,
        COALESCE(al.dedupe_key, ''), COALESCE(al.message, ''), COALESCE(al.detail, ''), COALESCE(al.params, ''),
        COALESCE(fa.internal_name, ''),
        ra.id IS NOT NULL, r.id, COALESCE(r.date_from, ''), COALESCE(r.date_to, ''),
        r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, COALESCE(ra.internal_name, '')
-  FROM alert al
+  FROM matched_ids m
+  JOIN alert al ON al.id = m.id
   LEFT JOIN apartment fa ON fa.id = al.apartment_id
   LEFT JOIN reservation r ON r.id = al.reservation_id
   LEFT JOIN apartment ra ON ra.id = r.apartment_id
- WHERE al.resolved_at IS NULL AND (al.owner_user_id = $1 OR al.kind IN (` + systemAlertKinds + `)
-       OR (al.kind = 'job_failed' AND al.dedupe_key IN (` + hostJobFailedKeys + `)))
  ORDER BY al.created_at DESC, al.id DESC`
 
 // loadAlerts is alerts.open_alerts(owner): unresolved rows of the workspace
