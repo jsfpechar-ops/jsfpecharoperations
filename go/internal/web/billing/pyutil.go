@@ -1,6 +1,8 @@
 package billingweb
 
 import (
+	"bytes"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -83,19 +85,39 @@ func csvField(f string) string {
 // csvBytes is the shared writer of the accountant's files: a BOM, semicolons
 // and \r\n, so Czech Excel opens it straight away (billing_admin.export_csv,
 // billing_analytics._csv_bytes).
-func csvBytes(header []string, rows [][]string) []byte {
-	var b strings.Builder
-	b.WriteString(bom)
-	for _, row := range append([][]string{header}, rows...) {
+func writeCSV(w io.Writer, header []string, rows [][]string) error {
+	if _, err := io.WriteString(w, bom); err != nil {
+		return err
+	}
+	writeRow := func(row []string) error {
 		for i, f := range row {
 			if i > 0 {
-				b.WriteString(";")
+				if _, err := io.WriteString(w, ";"); err != nil {
+					return err
+				}
 			}
-			b.WriteString(csvField(f))
+			if _, err := io.WriteString(w, csvField(f)); err != nil {
+				return err
+			}
 		}
-		b.WriteString("\r\n")
+		_, err := io.WriteString(w, "\r\n")
+		return err
 	}
-	return []byte(b.String())
+	if err := writeRow(header); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if err := writeRow(row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func csvBytes(header []string, rows [][]string) []byte {
+	var b bytes.Buffer
+	_ = writeCSV(&b, header, rows)
+	return b.Bytes()
 }
 
 // dayOf keeps only the year, month and day of t (zero means now), in UTC.

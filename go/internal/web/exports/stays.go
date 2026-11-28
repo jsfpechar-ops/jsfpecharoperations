@@ -1,8 +1,10 @@
 package exports
 
 import (
-	"bytes"
+	"bufio"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,24 +36,29 @@ func csvSafe(v string) string {
 // writeCSVRow is csv.writer(delimiter=";", quoting=QUOTE_MINIMAL).writerow:
 // a field holding ";", '"', "\r" or "\n" is quoted with quotes doubled, a
 // row ends in "\r\n".
-func writeCSVRow(b *bytes.Buffer, fields []string) {
+func writeCSVRow(w io.Writer, fields []string) error {
 	if len(fields) == 1 && fields[0] == "" {
-		b.WriteString("\"\"\r\n")
-		return
+		_, err := io.WriteString(w, "\"\"\r\n")
+		return err
 	}
 	for i, f := range fields {
 		if i > 0 {
-			b.WriteByte(';')
+			if _, err := io.WriteString(w, ";"); err != nil {
+				return err
+			}
 		}
 		if strings.ContainsAny(f, ";\"\r\n") {
-			b.WriteByte('"')
-			b.WriteString(strings.ReplaceAll(f, `"`, `""`))
-			b.WriteByte('"')
+			if _, err := io.WriteString(w, `"`+strings.ReplaceAll(f, `"`, `""`)+`"`); err != nil {
+				return err
+			}
 			continue
 		}
-		b.WriteString(f)
+		if _, err := io.WriteString(w, f); err != nil {
+			return err
+		}
 	}
-	b.WriteString("\r\n")
+	_, err := io.WriteString(w, "\r\n")
+	return err
 }
 
 func str(p *string) string {
@@ -112,9 +119,18 @@ func ReservationsCSVHandler(pool *pgxpool.Pool, getenv func(string) string, now 
 			serverError(w, err)
 			return
 		}
-		var out bytes.Buffer
-		out.WriteString(bom)
-		writeCSVRow(&out, stayHeader)
+		startAttachment(w, "text/csv; charset=utf-8", "stays-"+dayStamp(at)+".csv")
+		bw := bufio.NewWriter(w)
+		if _, err := bw.WriteString(bom); err != nil {
+			rows.Close()
+			log.Printf("exports reservations csv write failed: %v", err)
+			return
+		}
+		if err := writeCSVRow(bw, stayHeader); err != nil {
+			rows.Close()
+			log.Printf("exports reservations csv write failed: %v", err)
+			return
+		}
 		n := 0
 		for rows.Next() {
 			var name, dateFrom, dateTo string
@@ -122,26 +138,33 @@ func ReservationsCSVHandler(pool *pgxpool.Pool, getenv func(string) string, now 
 			var summary, email *string
 			if err := rows.Scan(&name, &dateFrom, &dateTo, &override, &declared, &reduced, &summary, &email); err != nil {
 				rows.Close()
-				serverError(w, err)
+				log.Printf("exports reservations csv scan failed: %v", err)
 				return
 			}
 			guests := ""
 			if g := expectedGuestCount(override, declared, reduced); g != nil && *g != 0 {
 				guests = strconv.FormatInt(*g, 10)
 			}
-			writeCSVRow(&out, []string{csvSafe(name), csvSafe(dateFrom), csvSafe(dateTo),
-				csvSafe(guests), csvSafe(str(summary)), csvSafe(str(email))})
+			if err := writeCSVRow(bw, []string{csvSafe(name), csvSafe(dateFrom), csvSafe(dateTo),
+				csvSafe(guests), csvSafe(str(summary)), csvSafe(str(email))}); err != nil {
+				rows.Close()
+				log.Printf("exports reservations csv write failed: %v", err)
+				return
+			}
 			n++
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			serverError(w, err)
+			log.Printf("exports reservations csv rows failed: %v", err)
 			return
 		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports reservations csv flush failed: %v", err)
+			return
+		}
+		flushResponse(w)
 		if err := audit(ctx, pool, h, at, "export_reservations_csv", fmt.Sprintf("rows=%d", n)); err != nil {
-			serverError(w, err)
-			return
+			log.Printf("exports reservations csv audit failed: %v", err)
 		}
-		attachment(w, "text/csv; charset=utf-8", "stays-"+dayStamp(at)+".csv", out.Bytes())
 	}
 }

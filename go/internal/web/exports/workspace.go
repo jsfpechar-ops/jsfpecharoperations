@@ -7,14 +7,15 @@ package exports
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,29 +78,31 @@ type WorkspaceCounts struct {
 // The caller checks the gates itself (Python: a fresh login, identity data
 // visible, and for the host route a scheduled deletion) and writes the
 // workspace_exported audit row after a successful build.
-func BuildWorkspaceZip(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ownerUserID int64, now time.Time) (path string, err error) {
+// WriteWorkspaceExport streams the complete workspace export ZIP for
+// ownerUserID directly to out without buffering the archive on disk or in memory.
+func WriteWorkspaceExport(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ownerUserID int64, now time.Time, out io.Writer) error {
 	d := deps{pool, getenv, func() time.Time { return now }}
 	guests, err := housebookGuests(ctx, d, ownerUserID, 0, "", "")
 	if err != nil {
-		return "", err
-	}
-	housebook, err := housebookCSV(ctx, d, guests)
-	if err != nil {
-		return "", err
+		return err
 	}
 	archived, _, err := queryRows(ctx, pool, archivedHousebookSQL, ownerUserID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	for _, g := range archived {
 		if err := hydrate(getenv, g); err != nil {
-			return "", err
+			return err
 		}
 	}
 	ids, err := int64s(ctx, pool, workspaceGuestIDsSQL, ownerUserID)
 	if err != nil {
-		return "", err
+		return err
 	}
+	return writeWorkspaceZip(ctx, d, out, ownerUserID, guests, archived, ids, now)
+}
+
+func BuildWorkspaceZip(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ownerUserID int64, now time.Time) (path string, err error) {
 	f, err := os.CreateTemp("", "workspace-*.zip")
 	if err != nil {
 		return "", err
@@ -113,7 +116,11 @@ func BuildWorkspaceZip(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 			path = ""
 		}
 	}()
-	if err := writeWorkspaceZip(ctx, d, f, ownerUserID, housebook, len(guests), archived, ids, now); err != nil {
+	bw := bufio.NewWriter(f)
+	if err := WriteWorkspaceExport(ctx, pool, getenv, ownerUserID, now, bw); err != nil {
+		return "", err
+	}
+	if err := bw.Flush(); err != nil {
 		return "", err
 	}
 	return f.Name(), nil
@@ -137,9 +144,9 @@ func int64s(ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) ([
 	return out, rows.Err()
 }
 
-// writeWorkspaceZip writes the entries of build_workspace_zip after the
+// writeWorkspaceZip streams the entries of build_workspace_zip after the
 // house-book reads.
-func writeWorkspaceZip(ctx context.Context, d deps, out io.Writer, owner int64, housebook []byte, housebookRows int,
+func writeWorkspaceZip(ctx context.Context, d deps, out io.Writer, owner int64, guests []row,
 	archived []row, guestIDs []int64, now time.Time) error {
 	counts := WorkspaceCounts{Guests: len(guestIDs)}
 	stayFeeFiles := []string{}
@@ -152,14 +159,23 @@ func writeWorkspaceZip(ctx context.Context, d deps, out io.Writer, owner int64, 
 		_, err = w.Write(body)
 		return err
 	}
-	if err := put("housebook.csv", housebook); err != nil {
+	hbEntry, err := archive.CreateHeader(&zip.FileHeader{Name: "housebook.csv", Method: zip.Deflate, Modified: now.Local()})
+	if err != nil {
+		return err
+	}
+	if err := writeHousebookCSV(ctx, d, hbEntry, guests); err != nil {
 		return err
 	}
 	if len(archived) > 0 {
-		if err := put("archived_housebook.csv", archivedHousebookCSV(archived)); err != nil {
+		archEntry, err := archive.CreateHeader(&zip.FileHeader{Name: "archived_housebook.csv", Method: zip.Deflate, Modified: now.Local()})
+		if err != nil {
+			return err
+		}
+		if err := writeArchivedHousebookCSV(archEntry, archived); err != nil {
 			return err
 		}
 	}
+	housebookRows := len(guests)
 	for _, id := range guestIDs {
 		form, err := registrationFormPDF(ctx, d, id, now)
 		if err != nil {
@@ -313,13 +329,16 @@ func writeStayFees(ctx context.Context, d deps, owner int64, now time.Time, put 
 	return nil
 }
 
-// archivedHousebookCSV is iter_housebook_csv_rows(housebook_archived_rows(...)):
+// writeArchivedHousebookCSV streams iter_housebook_csv_rows(housebook_archived_rows(...)):
 // an archived row only has the apartment, the stay dates and the names, so
 // every other column is empty.
-func archivedHousebookCSV(archived []row) []byte {
-	var out bytes.Buffer
-	out.WriteString(bom)
-	writeCSVRow(&out, housebookHeader)
+func writeArchivedHousebookCSV(out io.Writer, archived []row) error {
+	if _, err := io.WriteString(out, bom); err != nil {
+		return err
+	}
+	if err := writeCSVRow(out, housebookHeader); err != nil {
+		return err
+	}
 	for _, g := range archived {
 		fields := make([]string, len(housebookHeader))
 		fields[0] = g.str("internal_name")
@@ -330,9 +349,11 @@ func archivedHousebookCSV(archived []row) []byte {
 		for i := range fields {
 			fields[i] = csvSafe(fields[i])
 		}
-		writeCSVRow(&out, fields)
+		if err := writeCSVRow(out, fields); err != nil {
+			return err
+		}
 	}
-	return out.Bytes()
+	return nil
 }
 
 // workspaceManifest is the manifest.json of build_workspace_zip:
@@ -428,12 +449,6 @@ func WorkspaceExportHandler(pool *pgxpool.Pool, getenv func(string) string, now 
 			serverError(w, err)
 			return
 		}
-		path, err := BuildWorkspaceZip(ctx, pool, getenv, owner, at)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		defer os.Remove(path)
 		// db.audit("workspace_exported", ..., actor=<workspace username>,
 		// owner_user_id=owner): the signed-in user fills the two user ids.
 		var impersonator any
@@ -445,21 +460,16 @@ func WorkspaceExportHandler(pool *pgxpool.Pool, getenv func(string) string, now 
 			serverError(w, err)
 			return
 		}
-		f, err := os.Open(path)
-		if err != nil {
-			serverError(w, err)
+		startAttachment(w, "application/zip", fmt.Sprintf(`workspace-%d.zip`, owner))
+		bw := bufio.NewWriter(w)
+		if err := WriteWorkspaceExport(ctx, pool, getenv, owner, at, bw); err != nil {
+			log.Printf("exports workspace zip write failed: %v", err)
 			return
 		}
-		defer f.Close()
-		info, err := f.Stat()
-		if err != nil {
-			serverError(w, err)
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports workspace zip flush failed: %v", err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="workspace-%d.zip"`, owner))
-		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
-		w.WriteHeader(http.StatusOK)
-		_, _ = io.Copy(w, f)
+		flushResponse(w)
 	}
 }

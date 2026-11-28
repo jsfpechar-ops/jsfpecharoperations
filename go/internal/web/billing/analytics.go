@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"math"
 	"sort"
 	"time"
@@ -527,15 +528,16 @@ func DiscountOverview(ctx context.Context, q DB, today time.Time) (Discounts, er
 	return d, nil
 }
 
-// exportFile is one CSV of the bulk export.
-type exportFile struct {
-	Name string
-	Data []byte
+// exportCSVTable is one CSV table of the bulk export.
+type exportCSVTable struct {
+	Name   string
+	Header []string
+	Rows   [][]string
 }
 
-// exportAllFiles builds the three CSV files of billing_analytics.export_all_zip
+// exportAllCSVTables builds the three CSV tables of billing_analytics.export_all_zip
 // (lines 199-229): zakaznici.csv, faktury.csv and platby.csv.
-func exportAllFiles(ctx context.Context, q DB, today time.Time) ([]exportFile, error) {
+func exportAllCSVTables(ctx context.Context, q DB, today time.Time) ([]exportCSVTable, error) {
 	data, err := GetPortfolio(ctx, q, today)
 	if err != nil {
 		return nil, err
@@ -614,32 +616,36 @@ func exportAllFiles(ctx context.Context, q DB, today time.Time) ([]exportFile, e
 			deref(p.message), p.status,
 		})
 	}
-	return []exportFile{
-		{"zakaznici.csv", csvBytes(customersCSVHeader, customers)},
-		{"faktury.csv", csvBytes(invoicesCSVHeader, invoices)},
-		{"platby.csv", csvBytes(paymentsCSVHeader, payments)},
+	return []exportCSVTable{
+		{"zakaznici.csv", customersCSVHeader, customers},
+		{"faktury.csv", invoicesCSVHeader, invoices},
+		{"platby.csv", paymentsCSVHeader, payments},
 	}, nil
+}
+
+func writeAllCSVZip(out io.Writer, tables []exportCSVTable) error {
+	zw := zip.NewWriter(out)
+	for _, t := range tables {
+		w, err := zw.Create(t.Name)
+		if err != nil {
+			return err
+		}
+		if err := writeCSV(w, t.Header, t.Rows); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
 }
 
 // ExportAllZip is billing_analytics.export_all_zip: the bulk export, full
 // history, three CSV files and no PDF, Excel-ready.
 func ExportAllZip(ctx context.Context, q DB, today time.Time) ([]byte, error) {
-	files, err := exportAllFiles(ctx, q, today)
+	tables, err := exportAllCSVTables(ctx, q, today)
 	if err != nil {
 		return nil, err
 	}
 	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for _, f := range files {
-		w, err := zw.Create(f.Name)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := w.Write(f.Data); err != nil {
-			return nil, err
-		}
-	}
-	if err := zw.Close(); err != nil {
+	if err := writeAllCSVZip(&buf, tables); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

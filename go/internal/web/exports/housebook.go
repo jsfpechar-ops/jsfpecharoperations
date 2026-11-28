@@ -1,10 +1,12 @@
 package exports
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -370,23 +372,28 @@ func housebookGuests(ctx context.Context, d deps, owner any, apartment int64, fr
 	return guests, nil
 }
 
-// housebookCSV is iter_housebook_csv_rows over housebook_rows: the BOM, the
-// label row and one row per guest.
-func housebookCSV(ctx context.Context, d deps, guests []row) ([]byte, error) {
-	var out bytes.Buffer
-	out.WriteString(bom)
-	writeCSVRow(&out, housebookHeader)
+// writeHousebookCSV streams iter_housebook_csv_rows over housebook_rows: the BOM,
+// the label row and one row per guest.
+func writeHousebookCSV(ctx context.Context, d deps, out io.Writer, guests []row) error {
+	if _, err := io.WriteString(out, bom); err != nil {
+		return err
+	}
+	if err := writeCSVRow(out, housebookHeader); err != nil {
+		return err
+	}
 	for _, g := range guests {
 		fields, err := housebookRow(ctx, d, g)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for i := range fields {
 			fields[i] = csvSafe(fields[i])
 		}
-		writeCSVRow(&out, fields)
+		if err := writeCSVRow(out, fields); err != nil {
+			return err
+		}
 	}
-	return out.Bytes(), nil
+	return nil
 }
 
 // HousebookCSVHandler is exports.housebook_download with housebook.housebook_rows
@@ -412,15 +419,20 @@ func HousebookCSVHandler(pool *pgxpool.Pool, getenv func(string) string, now fun
 			serverError(w, err)
 			return
 		}
-		body, err := housebookCSV(ctx, d, guests)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
 		if err := audit(ctx, pool, h, at, "export_housebook_csv", fmt.Sprintf("rows=%d", len(guests))); err != nil {
 			serverError(w, err)
 			return
 		}
-		attachment(w, "text/csv; charset=utf-8", "domovni-kniha-"+dayStamp(at)+".csv", body)
+		startAttachment(w, "text/csv; charset=utf-8", "domovni-kniha-"+dayStamp(at)+".csv")
+		bw := bufio.NewWriter(w)
+		if err := writeHousebookCSV(ctx, d, bw, guests); err != nil {
+			log.Printf("exports housebook csv write failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports housebook csv flush failed: %v", err)
+			return
+		}
+		flushResponse(w)
 	}
 }
