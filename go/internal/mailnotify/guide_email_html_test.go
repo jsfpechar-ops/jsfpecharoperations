@@ -29,7 +29,7 @@ func TestGuestEmailHTMLWrites(t *testing.T) {
 			{Position: 1, Label: "Gate", BeforeDoor: true},
 		},
 		Guide: &GuestGuide{
-			GuideURL: "https://ubyhost.example/l/demo/501/guide",
+			GuideURL:    "https://ubyhost.example/l/demo/501/guide",
 			ExternalURL: "https://www.notion.so/page", ExternalHost: "www.notion.so",
 		},
 	}).HTML
@@ -49,7 +49,7 @@ func TestGuestEmailHTMLWrites(t *testing.T) {
 
 	claim := BuildClaim(base, ClaimInput{
 		Lang: "en", PropertyName: "Demo Flat", Dates: "01.06 – 05.06",
-		Link: "https://ubyhost.example/l/demo/501/claim",
+		Link:  "https://ubyhost.example/l/demo/501/claim",
 		Guide: &GuestGuide{GuideURL: "https://ubyhost.example/l/demo/501/guide"},
 	}).HTML
 	write("claim-with-guide.html", claim)
