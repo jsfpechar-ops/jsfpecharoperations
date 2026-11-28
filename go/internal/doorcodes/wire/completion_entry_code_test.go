@@ -25,8 +25,9 @@ func TestCompletionEntryPayloadUsesEncryptedMarkers(t *testing.T) {
 	if err := c.MaybeNotifyCompletion(ctx, 501, 21, false); err != nil {
 		t.Fatal(err)
 	}
+	// email_outbox.payload is JSON in a TEXT column (not jsonb); parse in Go.
 	var payload string
-	if err := pool.QueryRow(ctx, `SELECT payload::text FROM email_outbox WHERE idempotency_key = 'completion:501:1'`).Scan(&payload); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT payload FROM email_outbox WHERE idempotency_key = 'completion:501:1'`).Scan(&payload); err != nil {
 		t.Fatal(err)
 	}
 	if !containsAll(payload, mail.EntryCodePayloadKey(1), "entry_code_enc_1") {
