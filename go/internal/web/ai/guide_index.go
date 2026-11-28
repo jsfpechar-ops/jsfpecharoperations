@@ -318,17 +318,12 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 	} else {
 		d.CodesLeftOut = n
 	}
-	v, _ := s.lookupEnv("UBYHOST_GO_ACCESS_PAGE")
-	d.GoAccessPage = v == "1"
+	d.GoAccessPage = true
 	if d.CodesLeftOut > 0 {
 		before := guideCatalog.T(q.lang, "guest_guide.import.codes_left_out", map[string]any{"n": d.CodesLeftOut})
 		label := html.EscapeString(guideCatalog.T(q.lang, "guest_guide.import.entry_codes_link", nil))
 		var entry string
-		if d.GoAccessPage {
-			entry = `<a href="/apartments/` + strconv.FormatInt(a.ID, 10) + `/access#entry-codes">` + label + `</a>`
-		} else {
-			entry = label
-		}
+		entry = `<a href="/apartments/` + strconv.FormatInt(a.ID, 10) + `/access#entry-codes">` + label + `</a>`
 		mid := guideCatalog.T(q.lang, "guest_guide.import.codes_left_out_mid", nil)
 		end := guideCatalog.T(q.lang, "guest_guide.import.codes_left_out_end", nil)
 		d.CodesLeftOutHTML = template.HTML(before + mid + entry + end)
@@ -357,7 +352,7 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 		return err
 	}
 	d.UsageLangs = strings.ToUpper(strings.Join(d.Usage.Languages, ", "))
-	d.AccessLink = guideTruthy(s.getenv("UBYHOST_GO_ACCESS_PAGE"))
+	d.AccessLink = true
 	page := layout.Page{
 		Title:    guideCatalog.T(q.lang, "guest_guide.title", nil) + " · " + a.InternalName + " · UbyHost",
 		BodyKind: "list", V2: true, BackURL: "/apartments/" + strconv.FormatInt(a.ID, 10),

@@ -195,7 +195,7 @@ func TestApartmentDetailPage(t *testing.T) {
 		`data-strip="police" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Foreigner police</b><small>`,
 		`data-strip="business" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Business details</b><small>Alpha Co</small>`,
 		`data-strip="fee" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Stay fee</b><small>50 Kč</small>`,
-		`data-strip="door" data-state="off"><i class="sd" aria-hidden="true"></i><b>Smart lock</b><small>Off</small>`,
+		`data-strip="door" data-state="off"><i class="sd" aria-hidden="true"></i><b>Door &amp; codes</b><small>Off</small>`,
 		// the settings form
 		`<form method="post" action="/apartments/130201" enctype="multipart/form-data" class="property-settings-form" id="property-settings-form" data-property-settings-form data-unsaved-guard>`,
 		`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=property" data-property-return>`,
