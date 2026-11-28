@@ -367,6 +367,11 @@
     "02f8721a16450d08d983482843e352f19c1c357eb7f7e704542f9e8d5ea42c7e",
     "bc3fb390992c518722dfce43ce54dd5cf27029085de11c4256340fb02701b6b2"
    ]
+  },
+  "00025_apartment_door_code_buffer_hours.sql": {
+   "ok": [
+    "a988cefa1659f462248aea8ed856300c900215e7287185565f036eef1efb68e5"
+   ]
   }
  },
  "goose": [

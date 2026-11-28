@@ -622,6 +622,11 @@
     "name": "guide_external_url",
     "not_null": false,
     "type": "text"
+   },
+   {
+    "name": "door_code_buffer_hours",
+    "not_null": false,
+    "type": "bigint"
    }
   ],
   "apartment_slug": [
