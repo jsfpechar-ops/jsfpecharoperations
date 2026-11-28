@@ -231,17 +231,19 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			} else {
 				polStep.StateKey = "filed"
 			}
+		case !sig.FilesUbyPort:
+			// Check before overdue/failed so an unconnected property never mixes
+			// "Connect UbyPort" on current stays with "Police filing overdue" on older ones.
+			polStep.StateKey = "not_connected"
+			if prog.ReportableCount > 0 || prog.Status == "ready" || prog.Status == "awaiting_verification" || prog.Filled > 0 || prog.Cell.Level == "overdue" || prog.Status == "failed" {
+				polStep.Tone = "bad"
+			}
 		case prog.Status == "failed" || prog.Cell.Level == "overdue":
 			polStep.Tone = "bad"
 			if prog.Cell.Level == "overdue" {
 				polStep.StateKey = "overdue"
 			} else {
 				polStep.StateKey = "failed"
-			}
-		case !sig.FilesUbyPort:
-			polStep.StateKey = "not_connected"
-			if prog.ReportableCount > 0 || prog.Status == "ready" || prog.Status == "awaiting_verification" || prog.Filled > 0 {
-				polStep.Tone = "bad"
 			}
 		case prog.Status == "awaiting_verification":
 			polStep.Tone, polStep.StateKey = "progress", "verify_id"
