@@ -1,0 +1,223 @@
+package apartmententrycode
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// FieldCrypto encrypts or decrypts code_enc values.
+type FieldCrypto interface {
+	DecryptField(enc string, at time.Time) (string, error)
+	EncryptField(plain string) (string, error)
+}
+
+// RowView is one saved code on a host page (masked only).
+type RowView struct {
+	Position      int
+	Type, Label   string
+	Masked, Until string
+	ValidUntilISO string
+	Expired       bool
+}
+
+// PreviewLine is one guest arrival-order row for the host preview.
+type PreviewLine struct {
+	Label, Masked string
+	Door          bool
+}
+
+// HostView is entry codes and preview for a property settings surface.
+type HostView struct {
+	Codes        []RowView
+	Preview      []PreviewLine
+	PreviewEmpty bool
+	HasLock      bool
+	CanAdd       bool
+	ActiveCount  int
+	TypeOptions  [][]string
+}
+
+// LoadHost reads codes, builds guest-order preview, and counts active rows.
+// label resolves an i18n key to text; plain custom labels pass through as label.
+func LoadHost(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64, at time.Time, hasLock bool, label func(key, custom string) string) (*HostView, error) {
+	loc := at.Location()
+	today := TodayISO(at, loc)
+	rows, err := pool.Query(ctx, `SELECT position, code_type, COALESCE(custom_label, ''), code_enc, COALESCE(valid_until, '')
+FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var codes []RowView
+	var orderRows []Row
+	for rows.Next() {
+		var c RowView
+		var enc, until string
+		if err := rows.Scan(&c.Position, &c.Type, &c.Label, &enc, &until); err != nil {
+			return nil, err
+		}
+		plain, err := crypto.DecryptField(enc, at)
+		if err != nil {
+			return nil, err
+		}
+		c.Masked = Mask(plain)
+		c.ValidUntilISO = until
+		c.Until = DisplayDate(until, loc)
+		if until != "" && until < today {
+			c.Expired = true
+		}
+		codes = append(codes, c)
+		orderRows = append(orderRows, Row{Position: c.Position, CodeType: c.Type})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	byPos := make(map[int]RowView, len(codes))
+	active := 0
+	for _, c := range codes {
+		byPos[c.Position] = c
+		if IsActive(c.ValidUntilISO, today) {
+			active++
+		}
+	}
+	var preview []PreviewLine
+	for _, slot := range EntryCodeGuestOrder(orderRows, hasLock) {
+		if slot.Door {
+			preview = append(preview, PreviewLine{Label: label("access_page.preview.door", ""), Door: true})
+			continue
+		}
+		c := byPos[slot.Row.Position]
+		key, custom := TypeLabelKey(c.Type, c.Label)
+		preview = append(preview, PreviewLine{Label: label(key, custom), Masked: c.Masked})
+	}
+	typeOpts := make([][]string, 0, len(Types))
+	for _, typ := range Types {
+		typeOpts = append(typeOpts, []string{typ, label("access_page.type."+typ, "")})
+	}
+	return &HostView{
+		Codes: codes, Preview: preview, PreviewEmpty: len(preview) == 0,
+		HasLock: hasLock, CanAdd: len(codes) < 3, ActiveCount: active, TypeOptions: typeOpts,
+	}, nil
+}
+
+// LowestFree returns the next free position 1..3, or 0 when full.
+func LowestFree(ctx context.Context, pool *pgxpool.Pool, apt int64) (int, error) {
+	var used [4]bool
+	rows, err := pool.Query(ctx, `SELECT position FROM apartment_entry_code WHERE apartment_id = $1`, apt)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			return 0, err
+		}
+		if p >= 1 && p <= 3 {
+			used[p] = true
+		}
+		n++
+	}
+	if n >= 3 {
+		return 0, nil
+	}
+	for i := 1; i <= 3; i++ {
+		if !used[i] {
+			return i, rows.Err()
+		}
+	}
+	return 0, rows.Err()
+}
+
+// Save upserts one code row; existed is true when position was already taken.
+func Save(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64, form *SaveForm, code string, stamp time.Time) (existed bool, err error) {
+	enc, err := crypto.EncryptField(code)
+	if err != nil {
+		return false, err
+	}
+	pos := form.Position
+	if pos < 1 || pos > 3 {
+		pos, err = LowestFree(ctx, pool, apt)
+		if err != nil || pos == 0 {
+			return false, fmt.Errorf("limit")
+		}
+		form.IsNew = true
+		form.Position = pos
+	} else {
+		var n int
+		err = pool.QueryRow(ctx, `SELECT COUNT(*) FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2`, apt, pos).Scan(&n)
+		if err != nil {
+			return false, err
+		}
+		existed = n > 0
+	}
+	var label *string
+	if form.CodeType == "other" {
+		l := form.CustomLabel
+		label = &l
+	}
+	until := form.ValidUntil
+	var untilVal any
+	if until == "" {
+		untilVal = nil
+	} else {
+		untilVal = until
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, updated_at = $7`,
+		apt, pos, form.CodeType, label, enc, untilVal, stamp)
+	return existed, err
+}
+
+// Clear deletes one row and compacts positions.
+func Clear(ctx context.Context, pool *pgxpool.Pool, apt int64, pos int) (codeType string, err error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	err = tx.QueryRow(ctx, `DELETE FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2 RETURNING code_type`, apt, pos).Scan(&codeType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if err != nil {
+		return "", err
+	}
+	for next := pos + 1; next <= 3; next++ {
+		if _, err := tx.Exec(ctx, `UPDATE apartment_entry_code SET position = $3 WHERE apartment_id = $1 AND position = $2`, apt, next, next-1); err != nil {
+			return "", err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return codeType, nil
+}
+
+// OpenForm mirrors the access page ?add=1 and ?edit= query handling.
+func OpenForm(add, edit string, codes []RowView) *SaveForm {
+	if add == "1" && len(codes) < 3 {
+		return &SaveForm{Open: true, IsNew: true, Errors: map[string]string{}}
+	}
+	if edit == "" {
+		return nil
+	}
+	pos, err := strconv.Atoi(edit)
+	if err != nil || pos < 1 || pos > 3 {
+		return nil
+	}
+	for _, c := range codes {
+		if c.Position == pos {
+			return &SaveForm{Open: true, Position: pos, CodeType: c.Type, CustomLabel: c.Label, ValidUntil: c.ValidUntilISO, Errors: map[string]string{}}
+		}
+	}
+	return &SaveForm{Open: true, Position: pos, IsNew: true, Errors: map[string]string{}}
+}

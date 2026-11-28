@@ -255,6 +255,44 @@ def _access_seed(cur, apt: int, rows: list[tuple]) -> None:
         )
 
 
+def test_phase1_property_door_and_guide_layout_lint(go_web, go_cookie):
+    apt = go_web["apartment_id"]
+    paths: dict[str, str] = {
+        "prop-lock-no-codes": f"/apartments/{apt}?view=settings&section=lock",
+        "prop-guide": f"/apartments/{apt}/guide",
+    }
+    setups = {
+        "prop-lock-codes": ([(1, "gate", None, "1234", None)], False),
+        "prop-lock-ttlock-codes": ([(1, "gate", None, "1234", None)], True),
+    }
+    all_findings: list = []
+    with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
+        _access_clear(cur, apt)
+        cur.execute("UPDATE apartment SET lock_id = NULL WHERE id = %s", (apt,))
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(go_web, {"prop-lock-no-codes": paths["prop-lock-no-codes"]}, go_cookie)
+        )
+        for name, (rows, with_lock) in setups.items():
+            _access_clear(cur, apt)
+            if with_lock:
+                cur.execute("UPDATE apartment SET lock_provider = 'ttlock', lock_id = 'lint-lock' WHERE id = %s", (apt,))
+            else:
+                cur.execute("UPDATE apartment SET lock_id = NULL WHERE id = %s", (apt,))
+            _access_seed(cur, apt, rows)
+            conn.commit()
+            all_findings.extend(
+                lint_go_paths(
+                    go_web,
+                    {name: f"/apartments/{apt}?view=settings&section=lock"},
+                    go_cookie,
+                    shot_labels={name: name},
+                )
+            )
+        all_findings.extend(lint_go_paths(go_web, {"prop-guide": paths["prop-guide"]}, go_cookie))
+    assert_no_layout_findings(all_findings)
+
+
 def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
     apt = go_web["apartment_id"]
     base_path = f"/apartments/{apt}/access"
