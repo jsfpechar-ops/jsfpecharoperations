@@ -71,4 +71,4 @@ Append-only.
 - 2026-11-25 [workflow] Gemini 4 Neon briefs + medium executor for 2072–2076, 2085; closed superseded #1310, #1260 | owner
 - 2026-11-26 [ux] Comfy Go refresh: 4-step strip, phone prop cal index + per-prop rails, calm alerts (2087–2090) | owner
 - 2026-11-27 [ux] Stay journey upgraded to Option B 5-step funnel (Email SES, Link opened, Form+domovní kniha, TTLock-only Code, Police with calm-blue scheduled + manual-action overrides; zero DB migration) | owner | 2097
-- 2026-11-28 [door-codes] TTLock clock check cadence changed from 7 to 30 days in Go, plus immediate post-DST sweep (March/October `Europe/Prague` switches) with separate 24h retry-after key and alert auto-resolve | owner
+- 2026-11-28 [door-codes] TTLock clock check cadence 30d + immediate March/October `Europe/Prague` DST sweep (24h retry-after, auto-resolve); offline random codes stay whole-hour with per-property `door_code_buffer_hours` choice (`1` default ±1h, or `0` exact check-in/out; goose 00025) | owner
