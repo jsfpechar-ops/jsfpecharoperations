@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 )
 
 // TestPhase2StayHTMLWrites emits stay-page HTML for Playwright layout captures (phase 2).
@@ -28,8 +27,8 @@ func TestPhase2StayHTMLWrites(t *testing.T) {
 					{Label: "Your door code", Door: &doorCodeCard{State: "issued", PIN: "4815", Checkin: "14:00", Checkout: "10:00"}},
 				},
 			},
-			GuideBlock:  &stayGuideBlock{OpenOursURL: "guide", ExternalURL: "https://www.notion.so/page", ExternalHost: "www.notion.so", ShowHostExtra: true},
-			StayFrom:    "2026-06-01", StayTo: "2026-06-05",
+			GuideBlock: &stayGuideBlock{OpenOursURL: "guide", ExternalURL: "https://www.notion.so/page", ExternalHost: "www.notion.so", ShowHostExtra: true},
+			StayFrom:   "2026-06-01", StayTo: "2026-06-05",
 			Base:        "/l/demo/501",
 			HasExpected: true, Expected: 2, Filled: 2, HasRemaining: true, Remaining: 0, Confirmed: true,
 		},
@@ -41,8 +40,8 @@ func TestPhase2StayHTMLWrites(t *testing.T) {
 					{Label: "Garage", Code: "9000"},
 				},
 			},
-			GuideBlock:  &stayGuideBlock{ExternalURL: "https://www.notion.so/page", ExternalHost: "www.notion.so"},
-			StayFrom:    "2026-06-01", StayTo: "2026-06-05",
+			GuideBlock: &stayGuideBlock{ExternalURL: "https://www.notion.so/page", ExternalHost: "www.notion.so"},
+			StayFrom:   "2026-06-01", StayTo: "2026-06-05",
 			Base:        "/l/demo/501",
 			HasExpected: true, Expected: 1, Filled: 1, HasRemaining: true, Remaining: 0, Confirmed: true,
 		},
@@ -55,7 +54,7 @@ func TestPhase2StayHTMLWrites(t *testing.T) {
 				},
 			},
 			StayFrom: "2026-12-01", StayTo: "2026-12-05",
-			Base:     "/l/demo/501",
+			Base:        "/l/demo/501",
 			HasExpected: true, Expected: 1, Filled: 1, HasRemaining: true, Remaining: 0, Confirmed: true,
 		},
 	}

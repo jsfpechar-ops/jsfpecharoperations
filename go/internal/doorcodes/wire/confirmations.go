@@ -201,8 +201,8 @@ func (c LiveConfirmations) MaybeNotifyCompletion(ctx context.Context, reservatio
 // the fee the receipt states (nil when none).
 type completionContent struct {
 	mailnotify.CompletionOutput
-	Fee           *mailnotify.DoorCodeFee
-	EntryPayload  map[string]any
+	Fee          *mailnotify.DoorCodeFee
+	EntryPayload map[string]any
 }
 
 // buildContent is _guest_mail_content("completion", ...) on its happy path: the property label,

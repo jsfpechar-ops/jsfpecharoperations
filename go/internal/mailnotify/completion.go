@@ -52,11 +52,11 @@ type CompletionEntryCode struct {
 
 // CompletionGuide is the guide block in the completion receipt.
 type CompletionGuide struct {
-	StayURL       string // guest stay page (absolute)
-	GuideURL      string // internal guide (absolute), empty when not live
-	ExternalURL   string
-	ExternalHost  string
-	GuideLive     bool
+	StayURL      string // guest stay page (absolute)
+	GuideURL     string // internal guide (absolute), empty when not live
+	ExternalURL  string
+	ExternalHost string
+	GuideLive    bool
 }
 
 // CompletionInput is build_completion's keyword arguments. Optional values are pointers
