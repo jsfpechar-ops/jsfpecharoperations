@@ -370,13 +370,48 @@ def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
 
 
 
-def _leon_live(cur, apt: int) -> None:
-    cur.execute("UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s", (apt,))
+LEON_TERMS_VERSION = "2026-10-25"
+
+
+def _leon_seed_live_guide(cur, apt: int) -> None:
+    """guide_published plus at least one Done card so Leon sees a live guide."""
     cur.execute(
-        """UPDATE guide_item SET state = 'done'
-           WHERE apartment_id = %s AND kind IN ('checkin', 'wifi', 'heating', 'checkout', 'emergency')""",
+        "UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s",
         (apt,),
     )
+    cur.execute("SELECT id FROM guide_item WHERE apartment_id = %s AND state = 'done' LIMIT 1", (apt,))
+    if cur.fetchone() is not None:
+        return
+    cur.execute("SELECT COUNT(*) FROM guide_item WHERE apartment_id = %s", (apt,))
+    if cur.fetchone()[0] == 0:
+        cur.execute(
+            """INSERT INTO guide_item (apartment_id, topic, kind, state, sort_order, created_at, updated_at)
+               VALUES (%s, 'arrival', 'wifi', 'done', 0, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')""",
+            (apt,),
+        )
+        return
+    cur.execute(
+        """UPDATE guide_item SET state = 'done'
+           WHERE apartment_id = %s AND id = (
+             SELECT id FROM guide_item WHERE apartment_id = %s ORDER BY sort_order, id LIMIT 1
+           )""",
+        (apt, apt),
+    )
+
+
+def _assert_leon_on(page) -> None:
+    assert "Leon is on" in page.locator("#leon-status-h").inner_text()
+    assert page.locator('[data-leon-page] a.ui-link[href*="leon/setup/try"]').count() > 0
+
+
+def _assert_setup_terms(page) -> None:
+    assert page.locator('[data-leon-setup-step="terms"]').count() == 1
+    assert page.locator("#leon-terms").count() == 1
+
+
+def _assert_setup_switch_on(page) -> None:
+    assert page.locator('[data-leon-setup-step="switch_on"]').count() == 1
+
 
 
 def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
@@ -398,8 +433,11 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 shot_labels={"leon-off": "leon-off"},
             )
         )
-        _leon_live(cur, apt)
-        cur.execute("UPDATE apartment SET leon_enabled = 1, leon_terms_version = '2026-10-25' WHERE id = %s", (apt,))
+        _leon_seed_live_guide(cur, apt)
+        cur.execute(
+            "UPDATE apartment SET leon_enabled = 1, leon_terms_version = %s WHERE id = %s",
+            (LEON_TERMS_VERSION, apt),
+        )
         conn.commit()
         all_findings.extend(
             lint_go_paths(
@@ -407,9 +445,13 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-on": leon},
                 go_cookie,
                 shot_labels={"leon-on": "leon-on"},
+                after={"leon-on": _assert_leon_on},
             )
         )
-        cur.execute("UPDATE apartment SET guide_published = FALSE WHERE id = %s", (apt,))
+        cur.execute(
+            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0 WHERE id = %s",
+            (apt,),
+        )
         conn.commit()
         all_findings.extend(
             lint_go_paths(
@@ -419,7 +461,7 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 shot_labels={"leon-guide-off": "leon-guide-off"},
             )
         )
-        cur.execute("UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s", (apt,))
+        _leon_seed_live_guide(cur, apt)
         conn.commit()
         all_findings.extend(
             lint_go_paths(
@@ -427,6 +469,21 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-setup-guide": setup, "leon-setup-terms": f"{setup}/terms"},
                 go_cookie,
                 shot_labels={"leon-setup-guide": "leon-setup-guide", "leon-setup-terms": "leon-setup-terms"},
+                after={"leon-setup-terms": _assert_setup_terms},
+            )
+        )
+        cur.execute(
+            "UPDATE apartment SET leon_terms_version = %s WHERE id = %s",
+            (LEON_TERMS_VERSION, apt),
+        )
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-setup-switch_on": f"{setup}/switch_on"},
+                go_cookie,
+                shot_labels={"leon-setup-switch_on": "leon-setup-switch_on"},
+                after={"leon-setup-switch_on": _assert_setup_switch_on},
             )
         )
     assert_no_layout_findings(all_findings)

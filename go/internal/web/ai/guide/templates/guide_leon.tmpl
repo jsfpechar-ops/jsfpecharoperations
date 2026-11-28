@@ -14,8 +14,8 @@
   {{if and .LeonOn .Live}}{{ui_banner "neutral" (t "leon_page.on_banner")}}{{else if .LeonOn}}{{ui_banner "neutral" (t "leon_page.waiting_banner")}}{{end}}
   {{if or .NeedGuide .NeedTerms}}
   <ul class="leon-checklist">
-    {{if .NeedGuide}}<li class="leon-checklist-item"><a href="{{.GuideHref}}">{{t "leon_page.prereq.guide"}}</a></li>{{end}}
-    {{if .NeedTerms}}<li class="leon-checklist-item"><a href="{{.SetupHref}}">{{t "leon_page.prereq.terms"}}</a></li>{{end}}
+    {{if .NeedGuide}}<li class="leon-checklist-item"><a class="ui-link" href="{{.GuideHref}}">{{t "leon_page.prereq.guide"}}</a></li>{{end}}
+    {{if .NeedTerms}}<li class="leon-checklist-item"><a class="ui-link" href="{{.SetupHref}}">{{t "leon_page.prereq.terms"}}</a></li>{{end}}
   </ul>
   {{end}}
   {{if .LeonOn}}
@@ -35,10 +35,10 @@
   {{end}}
   <div class="entity-section">
   <h2 class="ui-section-h" id="leon-activity-h">{{t "leon_page.activity.title"}}</h2>
-  <ul class="ui-kv">
-    <li class="ui-kv-row"><span class="ui-kv-k">{{t "leon_page.try.title"}}</span><span class="ui-kv-v">{{if .ShowTry}}<a href="{{.TryHref}}">{{t "leon_page.try.link"}}</a>{{else}}<span class="ui-muted">{{t "leon_page.try.unavailable"}}</span>{{end}}</span></li>
-    <li class="ui-kv-row"><span class="ui-kv-k">{{t "guest_questions.link" "n" .QuestionsOpen}}</span><span class="ui-kv-v"><a href="{{.QuestionsHref}}">{{t "leon_page.questions.open"}}</a></span></li>
-  </ul>
+  <div class="ui-kv">
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "leon_page.try.title"}}</span><span class="ui-kv-value">{{if .ShowTry}}<a class="ui-link" href="{{.TryHref}}">{{t "leon_page.try.link"}}</a>{{else}}<span class="ui-muted">{{t "leon_page.try.unavailable"}}</span>{{end}}</span></div>
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "guest_questions.link" "n" .QuestionsOpen}}</span><span class="ui-kv-value"><a class="ui-link" href="{{.QuestionsHref}}">{{t "leon_page.questions.open"}}</a></span></div>
+  </div>
   </div>
 </section>
 
