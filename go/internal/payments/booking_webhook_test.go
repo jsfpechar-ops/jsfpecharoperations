@@ -461,7 +461,7 @@ func TestHostCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 	if n := count(t, pool, `SELECT COUNT(*) FROM email_outbox WHERE idempotency_key = 'test:hc1:invite' AND state = 'failed'`); n != 1 {
 		t.Fatalf("queued outbox not failed: %d", n)
 	}
-	if n := count(t, pool, fmt.Sprintf(`SELECT COUNT(*) FROM alert WHERE dedup_key = 'cancelled_with_guests:%d' AND resolved_at IS NULL`, resID)); n != 1 {
+	if n := count(t, pool, fmt.Sprintf(`SELECT COUNT(*) FROM alert WHERE dedupe_key = 'cancelled_with_guests:%d' AND resolved_at IS NULL`, resID)); n != 1 {
 		t.Fatalf("cancelled_with_guests alert count = %d, want 1", n)
 	}
 }

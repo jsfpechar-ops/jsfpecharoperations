@@ -124,7 +124,7 @@ func TestGuestCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 		 RETURNING id`, aptID).Scan(&resID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE site_booking SET reservation_id = $1 WHERE id = 502`, resID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE site_booking SET status = 'paid', pay_method = 'card', date_from = '2027-06-01', date_to = '2027-06-03', reservation_id = $1 WHERE id = 502`, resID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,
@@ -167,7 +167,7 @@ func TestGuestCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 		t.Fatalf("outbox state = %q, want failed", outboxState)
 	}
 	var alertCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM alert WHERE dedup_key = $1 AND resolved_at IS NULL`,
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM alert WHERE dedupe_key = $1 AND resolved_at IS NULL`,
 		fmt.Sprintf("cancelled_with_guests:%d", resID)).Scan(&alertCount); err != nil {
 		t.Fatal(err)
 	}
