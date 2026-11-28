@@ -71,6 +71,7 @@ type ReminderGuestInput struct {
 	Expected     *int   `json:"expected"`
 	Stage        string `json:"stage,omitempty"`
 	CheckInHour  int    `json:"checkin_hour,omitempty"`
+	Guide        *GuestGuide
 }
 
 // BuildReminderGuest is build_reminder_guest: the incomplete-registration
@@ -154,28 +155,38 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 	footerLines := GuestFooterLines(lang, in.PropertyName, in.Host)
 	oneReminder := noteLabel + " \u2014 " + note
 
+	extras := []string{}
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary); len(sec.Blocks) > 0 {
+		extras = append(extras, sec.Blocks...)
+	}
+	extras = append(extras,
+		BlockParagraph(device, true),
+		BlockLink(in.StayURL, fallback),
+		BlockParagraph(oneReminder, true),
+	)
 	blocks := GuestBlocks(
 		GuestText(lang, headingKey, nil),
 		intro,
 		in.StayURL,
 		action,
-		[]string{
-			BlockParagraph(device, true),
-			BlockLink(in.StayURL, fallback),
-			BlockParagraph(oneReminder, true),
-		},
+		extras,
 	)
 	lines := []string{
 		intro,
 		"",
 		action + ": " + in.StayURL,
+	}
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary); len(sec.Lines) > 0 {
+		lines = append(lines, sec.Lines...)
+	}
+	lines = append(lines,
 		"",
 		device,
 		"",
 		oneReminder,
 		"",
 		"--",
-	}
+	)
 	lines = append(lines, FooterText(footerLines)...)
 	return Content{
 		Subject: subject,

@@ -41,7 +41,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Dnes příjezd v %(hour)s (%(property)s): registrace hostů není dokončená",
    "mail_reminder_guest_subject_no_count": "Zítra přijíždíte (%(property)s): registrace hostů není dokončená",
    "mail_reminder_guest_subject_post_claim": "Dokončete registraci (%(property)s): zaregistrováno %(filled)s z %(expected)s hostů",
-   "mail_reminder_guest_subject_post_claim_no_count": "Dokončete registraci hostů (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Dokončete registraci hostů (%(property)s)",
+   "mail_guest_guide_title": "Váš průvodce",
+   "mail_guest_guide_intro": "Wi‑Fi, informace k příjezdu a pokyny k pobytu.",
+   "mail_guest_guide_action": "Otevřít průvodce",
+   "mail_guest_guide_action_host": "Otevřít průvodce (%(domain)s)",
+   "mail_guest_guide_host_extra": "Také: vlastní průvodce hostitele (%(domain)s)"
   },
   "de": {
    "fee_amount": "%(amount)s CZK",
@@ -83,7 +88,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Heute Check-in um %(hour)s (%(property)s): Gästeregistrierung nicht abgeschlossen",
    "mail_reminder_guest_subject_no_count": "Morgen in %(property)s: Die Gästeregistrierung ist nicht abgeschlossen",
    "mail_reminder_guest_subject_post_claim": "Registrierung abschließen (%(property)s): %(filled)s von %(expected)s Gästen registriert",
-   "mail_reminder_guest_subject_post_claim_no_count": "Gästeregistrierung abschließen (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Gästeregistrierung abschließen (%(property)s)",
+   "mail_guest_guide_title": "Ihr Guide",
+   "mail_guest_guide_intro": "WLAN, Check-in-Infos und Hausregeln für Ihren Aufenthalt.",
+   "mail_guest_guide_action": "Guide öffnen",
+   "mail_guest_guide_action_host": "Guide öffnen (%(domain)s)",
+   "mail_guest_guide_host_extra": "Auch: eigener Guide des Gastgebers (%(domain)s)"
   },
   "en": {
    "fee_amount": "%(amount)s CZK",
@@ -125,7 +135,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Check-in today at %(hour)s (%(property)s): guest registration not finished",
    "mail_reminder_guest_subject_no_count": "Tomorrow at %(property)s: the guest registration is not finished",
    "mail_reminder_guest_subject_post_claim": "Finish registration (%(property)s): %(filled)s of %(expected)s guests registered",
-   "mail_reminder_guest_subject_post_claim_no_count": "Finish guest registration (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Finish guest registration (%(property)s)",
+   "mail_guest_guide_title": "Your guide",
+   "mail_guest_guide_intro": "Wi‑Fi, check-in details, and house rules for your stay.",
+   "mail_guest_guide_action": "Open your guide",
+   "mail_guest_guide_action_host": "Open your guide (%(domain)s)",
+   "mail_guest_guide_host_extra": "Also: the host's own guide (%(domain)s)"
   },
   "es": {
    "fee_amount": "%(amount)s CZK",
@@ -167,7 +182,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Check-in hoy a las %(hour)s (%(property)s): registro de huéspedes incompleto",
    "mail_reminder_guest_subject_no_count": "Mañana en %(property)s: el registro de huéspedes no está terminado",
    "mail_reminder_guest_subject_post_claim": "Complete el registro (%(property)s): %(filled)s de %(expected)s huéspedes registrados",
-   "mail_reminder_guest_subject_post_claim_no_count": "Complete el registro de huéspedes (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Complete el registro de huéspedes (%(property)s)",
+   "mail_guest_guide_title": "Su guía",
+   "mail_guest_guide_intro": "Wi‑Fi, datos de llegada y normas de la casa para su estancia.",
+   "mail_guest_guide_action": "Abrir la guía",
+   "mail_guest_guide_action_host": "Abrir la guía (%(domain)s)",
+   "mail_guest_guide_host_extra": "También: la guía del anfitrión (%(domain)s)"
   },
   "fr": {
    "fee_amount": "%(amount)s CZK",
@@ -209,7 +229,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Arrivée aujourd'hui à %(hour)s (%(property)s) : enregistrement non terminé",
    "mail_reminder_guest_subject_no_count": "Demain à %(property)s : l'enregistrement des voyageurs n'est pas terminé",
    "mail_reminder_guest_subject_post_claim": "Terminez l'enregistrement (%(property)s) : %(filled)s voyageurs sur %(expected)s enregistrés",
-   "mail_reminder_guest_subject_post_claim_no_count": "Terminez l'enregistrement des voyageurs (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Terminez l'enregistrement des voyageurs (%(property)s)",
+   "mail_guest_guide_title": "Votre guide",
+   "mail_guest_guide_intro": "Wi‑Fi, infos d'arrivée et règles du logement pour votre séjour.",
+   "mail_guest_guide_action": "Ouvrir le guide",
+   "mail_guest_guide_action_host": "Ouvrir le guide (%(domain)s)",
+   "mail_guest_guide_host_extra": "Aussi : le guide de l'hôte (%(domain)s)"
   },
   "uk": {
    "fee_amount": "%(amount)s CZK",
@@ -251,7 +276,12 @@
    "mail_reminder_guest_subject_checkin_no_count": "Сьогодні заїзд о %(hour)s (%(property)s): реєстрацію гостей не завершено",
    "mail_reminder_guest_subject_no_count": "Завтра в %(property)s: реєстрацію гостей не завершено",
    "mail_reminder_guest_subject_post_claim": "Завершіть реєстрацію (%(property)s): зареєстровано гостей %(filled)s з %(expected)s",
-   "mail_reminder_guest_subject_post_claim_no_count": "Завершіть реєстрацію гостей (%(property)s)"
+   "mail_reminder_guest_subject_post_claim_no_count": "Завершіть реєстрацію гостей (%(property)s)",
+   "mail_guest_guide_title": "Ваш путівник",
+   "mail_guest_guide_intro": "Wi‑Fi, деталі заїзду та правила проживання.",
+   "mail_guest_guide_action": "Відкрити путівник",
+   "mail_guest_guide_action_host": "Відкрити путівник (%(domain)s)",
+   "mail_guest_guide_host_extra": "Також: власний путівник господаря (%(domain)s)"
   }
  },
  "guest_default_language": "en",

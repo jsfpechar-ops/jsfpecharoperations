@@ -121,11 +121,13 @@ func (s *Service) sendCodeMail(ctx context.Context, doorCodeID int64) error {
 		language = "en"
 	}
 	in := DoorCodeMail{
-		Lang:         language,
-		PropertyName: apt.InternalName,
-		Checkin:      shown.Checkin,
-		Checkout:     shown.Checkout,
-		FirstUseBy:   shown.FirstUseBy,
+		Lang:          language,
+		PropertyName:  apt.InternalName,
+		Checkin:       shown.Checkin,
+		Checkout:      shown.Checkout,
+		FirstUseBy:    shown.FirstUseBy,
+		ApartmentID:   apt.ID,
+		ReservationID: res.ID,
 	}
 	// The fee block rides along only when the completion mail (the bill) has gone and the
 	// group is still whole. Any failure drops the fee block, never the code mail.

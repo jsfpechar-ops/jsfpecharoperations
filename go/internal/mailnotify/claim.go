@@ -9,6 +9,7 @@ type ClaimInput struct {
 	Lang, PropertyName, Dates, Link string
 	Resend, StayComplete            bool
 	Host                            *Host
+	Guide                           *GuestGuide
 }
 
 // BuildClaim is the Go port of mail_notify.build_claim_link.
@@ -34,6 +35,15 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
 	textLines := []string{intro, "", action + ": " + in.Link, "", expiry, "", nextLabel + ": " + nextBody, "", "--"}
 	textLines = append(textLines, FooterText(footer)...)
-	blocks := []string{BlockHeading(heading), BlockParagraph(intro, false), BlockButton(in.Link, action), BlockParagraphSized(expiry, true, 15), BlockLink(in.Link, fallback), BlockSection(nextLabel, nextBody)}
+	blocks := []string{BlockHeading(heading), BlockParagraph(intro, false), BlockButton(in.Link, action)}
+	guideStyle := GuideBlockSecondary
+	if in.StayComplete {
+		guideStyle = GuideBlockPrimary
+	}
+	if sec := GuestGuideBlocks(lang, in.Guide, guideStyle); len(sec.Blocks) > 0 {
+		blocks = append(blocks, sec.Blocks...)
+		textLines = append(textLines, sec.Lines...)
+	}
+	blocks = append(blocks, BlockParagraphSized(expiry, true, 15), BlockLink(in.Link, fallback), BlockSection(nextLabel, nextBody))
 	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: Shell(ShellParams{PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), Lang: lang, Title: in.PropertyName, Preheader: preheader, Blocks: blocks, FooterLines: footer})}
 }

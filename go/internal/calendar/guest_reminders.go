@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -277,6 +278,10 @@ func RunGuestReminders(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 		if err != nil {
 			return queued, err
 		}
+		guide, gerr := guidemail.Load(ctx, pool, publicBase, r.ApartmentID, r.ID)
+		if gerr != nil {
+			return queued, gerr
+		}
 		content := mailnotify.BuildReminderGuest(publicBase, mailnotify.ReminderGuestInput{
 			Lang:         lang,
 			PropertyName: propName,
@@ -286,6 +291,7 @@ func RunGuestReminders(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 			Expected:     p.Expected,
 			Stage:        plan.Stage,
 			CheckInHour:  plan.CheckInHour,
+			Guide:        guide,
 		})
 		payloadMap := map[string]string{
 			"text": content.Text,
