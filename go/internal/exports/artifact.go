@@ -188,10 +188,9 @@ func RunWorkspaceExportJob(
 			return processed, err
 		}
 
-		storageKey := art.StorageKey
-		if storageKey == "" {
-			storageKey = fmt.Sprintf("workspace-%d-%d.zip", art.OwnerUserID, art.ID)
-		}
+		// Generate a fresh storageKey per attempt so a slow fenced-out worker
+		// cannot overwrite or delete a newer worker's artifact file.
+		storageKey := fmt.Sprintf("workspace-%d-%d-%d.zip", art.OwnerUserID, art.ID, at.UTC().UnixNano())
 
 		meta, putErr := store.Put(ctx, storageKey, func(w io.Writer) error {
 			return writeExport(ctx, art.OwnerUserID, at, w)
