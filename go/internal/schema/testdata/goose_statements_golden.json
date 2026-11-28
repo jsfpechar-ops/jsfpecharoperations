@@ -372,6 +372,14 @@
    "ok": [
     "a988cefa1659f462248aea8ed856300c900215e7287185565f036eef1efb68e5"
    ]
+  },
+  "00026_export_artifact.sql": {
+   "ok": [
+    "64a10b80991158bec6e35ede86d92220ffc4891f3a8544719e4d9c3ff3a59497",
+    "97b57a4e02181afdc37c213fd291f8340721215984c9fbdc4fb31ce086675700",
+    "0d2db20d1c90a8b16abda709edad073b4681a00454d122c033c86abaaeaea3d0",
+    "82972e72c0188d3e199c274b99dd51bfacb3bfbab391335c4a32e5bb86b0b54d"
+   ]
   }
  },
  "goose": [

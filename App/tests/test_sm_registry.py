@@ -28,6 +28,7 @@ EXEMPT = {
     "billing_month_snapshot.status": "Copy of billing_account.status taken once a month; never updated.",
     "cleaning_event.state": "CHECK of 3 values, written by the calendar sync only.",
     "data_subject_request.status": "CHECK of 5 values, one writer (dsr).",
+    "export_artifact.status": "Go-only async export state machine (go/internal/exports); pinned in Go unit tests.",
     "guest.manual_prev_state": "Stores the submit_state an undo restores; the machine is guest.submit_state.",
     "guest_inbox.status": "CHECK of 3 values, no writer yet (1834); brief 1837 replaces this with a Go TRANSITIONS table and pin test.",
     "guest_question.status": "CHECK of 3 values, one writer.",

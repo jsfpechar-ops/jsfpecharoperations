@@ -56,6 +56,11 @@ _OWNER_SCOPE = "(? IS NULL OR a.owner_user_id = ?)"
 # 0421: stripe_account holds no personal data beyond the owner reference; it
 # mirrors onboarding status (no keys, no documents) and is deleted with the workspace.
 
+# export_artifact (workspace_export): temporary async workspace export ZIP on
+# disk ($UBYHOST_DATA_DIR/exports/) and its metadata row. 24h TTL (expires_at =
+# completed_at + 24h, purged by export_artifact_cleanup); purged immediately
+# on workspace deletion (ON DELETE CASCADE + file removal).
+
 
 def _scalar(sql: str, params: tuple = ()) -> int:
     row = db.query_one(sql, params)
