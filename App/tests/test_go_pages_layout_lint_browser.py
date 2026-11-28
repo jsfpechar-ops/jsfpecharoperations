@@ -404,9 +404,36 @@ def _assert_leon_on(page) -> None:
     assert page.locator('[data-leon-page] a.ui-link[href*="leon/setup/try"]').count() > 0
 
 
+def _assert_leon_kv_separated(page) -> None:
+    """At 390px, Activity labels and values must not glue on one baseline."""
+    if page.viewport_size is None or page.viewport_size.get("width") != 390:
+        return
+    rows = page.locator("[data-leon-page] .ui-kv-row")
+    for i in range(rows.count()):
+        row = rows.nth(i)
+        label = row.locator(".ui-kv-label").first
+        value = row.locator(".ui-kv-value").first
+        if label.count() == 0 or value.count() == 0:
+            continue
+        lb = label.bounding_box()
+        vb = value.bounding_box()
+        assert lb and vb, f"leon kv row {i}: missing box"
+        stacked = vb["y"] >= lb["y"] + lb["height"] - 0.5
+        separated = vb["x"] >= lb["x"] + lb["width"] + 8
+        assert stacked or separated, (
+            f"leon kv row {i}: label/value glued label={lb} value={vb}"
+        )
+
+
+def _assert_leon_on_and_kv(page) -> None:
+    _assert_leon_on(page)
+    _assert_leon_kv_separated(page)
+
+
 def _assert_setup_terms(page) -> None:
     assert page.locator('[data-leon-setup-step="terms"]').count() == 1
     assert page.locator("#leon-terms").count() == 1
+    assert page.locator('#leon-terms ~ label a.ui-link[href*="leon-terms"]').count() == 1
 
 
 def _assert_setup_switch_on(page) -> None:
@@ -431,6 +458,7 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-off": leon},
                 go_cookie,
                 shot_labels={"leon-off": "leon-off"},
+                after={"leon-off": _assert_leon_kv_separated},
             )
         )
         _leon_seed_live_guide(cur, apt)
@@ -445,7 +473,7 @@ def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
                 {"leon-on": leon},
                 go_cookie,
                 shot_labels={"leon-on": "leon-on"},
-                after={"leon-on": _assert_leon_on},
+                after={"leon-on": _assert_leon_on_and_kv},
             )
         )
         cur.execute(

@@ -78,7 +78,7 @@
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="accept">
 <div class="checkline"><input type="checkbox" id="leon-terms" name="terms" value="1" required>
-  <label for="leon-terms">{{t "leon_page.accept"}} <a href="/guide#leon-terms" target="_blank" rel="noopener">{{t "leon_page.terms_link"}}</a></label></div>
+  <label for="leon-terms">{{t "leon_page.accept"}} <a class="ui-link" href="/guide#leon-terms" target="_blank" rel="noopener">{{t "leon_page.terms_link"}}</a></label></div>
 </form>
 {{else}}
 <p class="setup-wizard-instruction">{{t "leon_setup.terms.accepted"}}</p>

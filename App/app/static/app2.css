@@ -3977,8 +3977,14 @@ body.v2 .guide-card-photos>summary,body.v2 .guide-external-fold>summary{cursor:p
 body.v2 .guide-card-photos>summary::-webkit-details-marker,body.v2 .guide-external-fold>summary::-webkit-details-marker{display:none}
 body.v2 [data-leon-page] .leon-checklist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 body.v2 [data-leon-page] .leon-checklist-item{margin:0;padding:0}
-body.v2 [data-leon-page] .ui-link{color:var(--accent-ink,var(--accent));font-weight:600;text-decoration:underline;text-underline-offset:3px}
-body.v2 [data-leon-page] .ui-link:hover{color:var(--accent-ink,var(--accent));opacity:.88}
+body.v2 :is([data-leon-page],[data-leon-setup]) .ui-link{color:var(--accent-ink,var(--accent));font-weight:600;text-decoration:underline;text-underline-offset:3px}
+body.v2 :is([data-leon-page],[data-leon-setup]) .ui-link:hover{color:var(--accent-ink,var(--accent));opacity:.88}
 body.v2 [data-leon-page] .entity-section{margin-top:16px;padding-top:4px}
 body.v2 [data-leon-page] .ui-kv .ui-kv-row{border-top-color:var(--line)}
-@media (max-width:767px){body.v2 [data-leon-page] .ui-kv-row{grid-template-columns:1fr;gap:4px}}
+body.v2 [data-leon-page] .ui-kv-row{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 16px;align-items:baseline}
+body.v2 [data-leon-page] .ui-kv-label,body.v2 [data-leon-page] .ui-kv-value{display:block;min-width:0}
+@media (max-width:767px){
+body.v2 [data-leon-page] .ui-kv-row{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
+body.v2 [data-leon-page] .ui-kv-row:first-child{border-top:0;padding-top:0}
+body.v2 [data-leon-page] .ui-kv-label,body.v2 [data-leon-page] .ui-kv-value{display:block;width:100%}
+}
