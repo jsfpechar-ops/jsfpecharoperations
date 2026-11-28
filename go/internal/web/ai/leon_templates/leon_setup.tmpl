@@ -36,7 +36,9 @@
 {{define "leon.mid"}}
   </div>
   <footer class="setup-wizard-foot">
-    {{if .PrevStep}}
+    {{if .BackHref}}
+    <a class="ui-btn ui-btn-quiet setup-wizard-back" href="{{.BackHref}}">{{t "wizard.back"}}</a>
+    {{else if .PrevStep}}
     <a class="ui-btn ui-btn-quiet setup-wizard-back" href="/apartments/{{.ApartmentID}}/leon/setup/{{.PrevStep}}">{{t "wizard.back"}}</a>
     {{else}}
     <span></span>
@@ -71,7 +73,7 @@
 <p class="ui-sub">{{t "leon_setup.terms.summary"}}</p>
 <details class="setup-wizard-more">
   <summary>{{t "leon_setup.terms_more"}}</summary>
-  <ul><li>{{t "leon_page.warn1"}}</li><li>{{t "leon_page.warn5"}}</li></ul>
+  <ul><li>{{t "leon_page.warn1"}}</li><li>{{t "leon_page.warn2"}}</li><li>{{t "leon_page.warn3"}}</li><li>{{t "leon_page.warn4"}}</li><li>{{t "leon_page.warn5"}}</li><li>{{t "leon_page.warn6"}}</li></ul>
 </details>
 {{if not .TermsCurrent}}
 <form method="post" action="/apartments/{{.ApartmentID}}/leon" id="leon-setup-terms">

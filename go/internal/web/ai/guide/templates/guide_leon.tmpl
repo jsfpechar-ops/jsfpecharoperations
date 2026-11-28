@@ -36,7 +36,7 @@
   <div class="entity-section">
   <h2 class="ui-section-h" id="leon-activity-h">{{t "leon_page.activity.title"}}</h2>
   <div class="ui-kv">
-    <div class="ui-kv-row"><span class="ui-kv-label">{{t "leon_page.try.title"}}</span><span class="ui-kv-value">{{if .ShowTry}}<a class="ui-link" href="{{.TryHref}}">{{t "leon_page.try.link"}}</a>{{else}}<span class="ui-muted">{{t "leon_page.try.unavailable"}}</span>{{end}}</span></div>
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "leon_page.try.title"}}</span><span class="ui-kv-value">{{if .ShowTry}}<a class="ui-link" href="{{.TryHref}}">{{t "leon_page.try.link"}}</a>{{if .TryBlocked}}<p class="ui-sub">{{t "leon_page.try.cap"}}</p>{{end}}{{else}}<span class="ui-muted">{{t "leon_page.try.unavailable"}}</span>{{end}}</span></div>
     <div class="ui-kv-row"><span class="ui-kv-label">{{t "guest_questions.link" "n" .QuestionsOpen}}</span><span class="ui-kv-value"><a class="ui-link" href="{{.QuestionsHref}}">{{t "leon_page.questions.open"}}</a></span></div>
   </div>
   </div>
@@ -46,7 +46,14 @@
   <summary class="ui-section-h">{{t "leon_page.details.title"}}</summary>
   <p class="ui-sub">{{t "leon_page.what"}}</p>
   <p class="ui-sub">{{t "leon_page.details.privacy"}}</p>
+  {{if .TermsAccepted}}
+  <div class="ui-kv">
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "leon_page.accepted_version"}}</span><span class="ui-kv-value">{{.Apartment.LeonTermsVersion}} · <a class="ui-link" href="/guide#leon-terms">{{t "leon_page.terms_link"}}</a></span></div>
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "leon_page.accepted_at"}}</span><span class="ui-kv-value">{{.TermsAcceptedAt}}</span></div>
+  </div>
+  {{else}}
   <a class="ui-link" href="/guide#leon-terms">{{t "leon_page.terms_link"}}</a>
+  {{end}}
 </details>
 </div>
 {{end}}

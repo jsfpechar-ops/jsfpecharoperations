@@ -112,7 +112,7 @@ func TestGuideCardSaveFlow(t *testing.T) {
 		t.Errorf("leon save Location = %q", loc)
 	}
 	rec = guideTestDo(t, w.mux, "POST", w.path("/", intString(w.wifi)), w.host, url.Values{"steps": {"x"}, "from": {"leon"}})
-	if loc := location(rec); loc != "/apartments/"+itoa64(w.apt)+"/leon/setup/cards" {
+	if loc := location(rec); loc != "/apartments/"+itoa64(w.apt)+"/leon/setup" {
 		t.Errorf("leon save without next Location = %q", loc)
 	}
 	// a signed-in POST without a CSRF token is stopped by the gate before anything is read or written

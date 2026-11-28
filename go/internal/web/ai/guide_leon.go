@@ -10,6 +10,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
@@ -20,22 +21,32 @@ func init() {
 	guideAdd("POST", "/apartments/{id}/leon", (*guideServer).leonSave)
 }
 
+// guideLeonUTC is _leon_utc: f"{value[:16].replace('T', ' ')} UTC", "" for none.
+func guideLeonUTC(value string) string {
+	if value == "" {
+		return ""
+	}
+	return strings.ReplaceAll(guideTruncate(value, 16), "T", " ") + " UTC"
+}
+
 // guideLeonData is the context of guide_leon.tmpl.
 type guideLeonData struct {
-	Apartment      *guideApartment
-	State          string
-	Live           bool
-	GuidePublished bool
-	QuestionsOpen  int64
-	SetupHref      string
-	GuideHref      string
-	QuestionsHref  string
-	TryHref        string
-	ShowTry        bool
-	TryBlocked     bool
-	NeedGuide      bool
-	NeedTerms      bool
-	LeonOn         bool
+	Apartment       *guideApartment
+	State           string
+	Live            bool
+	GuidePublished  bool
+	QuestionsOpen   int64
+	SetupHref       string
+	GuideHref       string
+	QuestionsHref   string
+	TryHref         string
+	ShowTry         bool
+	TryBlocked      bool
+	NeedGuide       bool
+	NeedTerms       bool
+	LeonOn          bool
+	TermsAccepted   bool
+	TermsAcceptedAt string
 }
 
 // leonPage is GET /apartments/{id}/leon.
@@ -100,12 +111,13 @@ func (s *guideServer) leonPageData(ctx context.Context, q *guideReq, a *guideApa
 		}
 		tryBlocked = left <= 0
 	}
+	termsAccepted := termsOK && a.LeonTermsAcceptedAt != ""
 	return guideLeonData{
 		Apartment: a, State: state, Live: progress.Live, GuidePublished: pub,
 		QuestionsOpen: open, SetupHref: base + "/leon/setup", GuideHref: base + "/guide",
 		QuestionsHref: base + "/guide/questions", TryHref: base + "/leon/setup/try",
 		ShowTry: showTry, TryBlocked: tryBlocked, NeedGuide: !progress.Live, NeedTerms: needTerms,
-		LeonOn: leonOn,
+		LeonOn: leonOn, TermsAccepted: termsAccepted, TermsAcceptedAt: guideLeonUTC(a.LeonTermsAcceptedAt),
 	}, nil
 }
 
@@ -120,6 +132,18 @@ func (s *guideServer) leonSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	idText := strconv.FormatInt(a.ID, 10)
+	page := "/apartments/" + idText + "/leon"
+	setup := "/apartments/" + idText + "/leon/setup"
+	action, _ := guideFormValue(r, "action")
+	if action == "off" {
+		if err := s.setLeon(ctx, q, false, ""); err != nil {
+			guideFail(w, err)
+			return
+		}
+		q.back(w, page, q.flash("flash.guest_guide.leon_off", nil), hostweb.Flash{})
+		return
+	}
 	offered, err := s.leonOffered(ctx, a.ID)
 	if err != nil {
 		guideFail(w, err)
@@ -129,17 +153,7 @@ func (s *guideServer) leonSave(w http.ResponseWriter, r *http.Request) {
 		guideNotFound(w)
 		return
 	}
-	idText := strconv.FormatInt(a.ID, 10)
-	page := "/apartments/" + idText + "/leon"
-	setup := "/apartments/" + idText + "/leon/setup"
-	action, _ := guideFormValue(r, "action")
 	switch action {
-	case "off":
-		if err := s.setLeon(ctx, q, false, ""); err != nil {
-			guideFail(w, err)
-			return
-		}
-		q.back(w, page, q.flash("flash.guest_guide.leon_off", nil), hostweb.Flash{})
 	case "accept":
 		if terms, _ := guideFormValue(r, "terms"); terms != "1" {
 			q.back(w, setup+"/terms", hostweb.Flash{}, q.flash("flash.error.leon_terms", nil))
@@ -151,15 +165,22 @@ func (s *guideServer) leonSave(w http.ResponseWriter, r *http.Request) {
 		}
 		q.back(w, setup+"/switch_on", hostweb.Flash{}, hostweb.Flash{})
 	case "on":
-		if terms, _ := guideFormValue(r, "terms"); terms == "1" || a.LeonTermsVersion == guideLeonTermsVersion {
+		terms, _ := guideFormValue(r, "terms")
+		if terms == "1" {
 			if err := s.setLeon(ctx, q, true, guideStamp(q.at)); err != nil {
 				guideFail(w, err)
 				return
 			}
-			q.back(w, page, q.flash("flash.guest_guide.leon_on", nil), hostweb.Flash{})
+		} else if a.LeonTermsVersion == guideLeonTermsVersion {
+			if err := s.enableLeon(ctx, q); err != nil {
+				guideFail(w, err)
+				return
+			}
+		} else {
+			q.back(w, setup+"/terms", hostweb.Flash{}, q.flash("flash.error.leon_terms", nil))
 			return
 		}
-		q.back(w, setup+"/terms", hostweb.Flash{}, q.flash("flash.error.leon_terms", nil))
+		q.back(w, page, q.flash("flash.guest_guide.leon_on", nil), hostweb.Flash{})
 	default:
 		q.back(w, page, hostweb.Flash{}, hostweb.Flash{})
 	}
@@ -173,6 +194,14 @@ func (s *guideServer) acceptLeonTerms(ctx context.Context, q *guideReq) error {
 		return err
 	}
 	return s.audit(ctx, q, "leon_terms_accepted", "apartment="+idText+" version="+guideLeonTermsVersion)
+}
+
+func (s *guideServer) enableLeon(ctx context.Context, q *guideReq) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE apartment SET leon_enabled = 1 WHERE id = $1`, q.apt); err != nil {
+		return err
+	}
+	idText := strconv.FormatInt(q.apt, 10)
+	return s.audit(ctx, q, "leon_on", "apartment="+idText)
 }
 
 // setLeon writes the switch and its audit row.

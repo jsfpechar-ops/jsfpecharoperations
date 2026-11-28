@@ -138,7 +138,7 @@ func (d HavelDeps) leonEntry(w http.ResponseWriter, r *http.Request) {
 		c.back("/apartments/" + strconv.FormatInt(c.id, 10) + "/leon")
 		return
 	}
-	c.back(c.base() + "/" + LeonSetupStep(*c.apt, f.Live, f.Checking, f.ImportStarted, f.ImportOn))
+	c.back(c.base() + "/" + LeonSetupStep(*c.apt, f.Live))
 }
 
 // --- GET /apartments/{id}/leon/setup/{step} (setup_step_page and _step_page, lines 62-99) -----
@@ -171,6 +171,7 @@ type LeonView struct {
 	Number         int
 	Total          int
 	PrevStep       string
+	BackHref       string
 	State          string
 	LeonEnabled    bool
 	GuidePublished bool
@@ -188,15 +189,13 @@ var leonStepIcons = map[string][2]string{"guide": {"book-open", "purple"}, "term
 // stepPage is _step_page: login and _offered ran in leonEnter.
 func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 	ctx := c.r.Context()
-	steps := LeonSetupSteps()
-	index := -1
-	for i, s := range steps {
-		if s == step {
-			index = i
-		}
-	}
-	if index < 0 && step != "try" {
-		leonNotFound(c.w)
+	leonPage := "/apartments/" + strconv.FormatInt(c.id, 10) + "/leon"
+	switch step {
+	case "cards", "import":
+		c.back(c.base())
+		return
+	case "done":
+		c.back(leonPage)
 		return
 	}
 	f, err := c.ls.Facts(ctx, c.id)
@@ -204,8 +203,23 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 		havelServerError(c.w, err)
 		return
 	}
+	if step == "try" && (!c.apt.Enabled || !LeonTermsCurrent(*c.apt) || !f.Live) {
+		c.back(leonPage)
+		return
+	}
+	steps := LeonSetupSteps()
+	index := -1
+	for i, s := range steps {
+		if s == step {
+			index = i
+		}
+	}
+	if step != "try" && index < 0 {
+		leonNotFound(c.w)
+		return
+	}
 	state := LeonHostState(*c.apt, f.Live)
-	want := LeonSetupStep(*c.apt, f.Live, f.Checking, f.ImportStarted, f.ImportOn)
+	want := LeonSetupStep(*c.apt, f.Live)
 	wantIndex := 0
 	for i, s := range steps {
 		if s == want {
@@ -232,7 +246,7 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 	termsOK := LeonTermsCurrent(*c.apt)
 	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, TermsCurrent: termsOK, LeonFacts: f, Asked: asked, Answer: answer}
 	if step == "try" {
-		v.PrevStep = "switch_on"
+		v.BackHref = leonPage
 		v.Number = len(steps) + 1
 		v.Icon, v.Tone = leonStepIcons["try"][0], leonStepIcons["try"][1]
 		v.CountLabel = c.leonT("leon_setup.try.lede")

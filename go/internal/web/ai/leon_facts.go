@@ -376,10 +376,7 @@ func LeonHostState(a LeonApartment, live bool) string {
 }
 
 // LeonSetupStep is leon.setup_step: the first step the host still has to do.
-func LeonSetupStep(a LeonApartment, live bool, checking int, importStarted, importOn bool) string {
-	_ = checking
-	_ = importStarted
-	_ = importOn
+func LeonSetupStep(a LeonApartment, live bool) string {
 	if !live {
 		return "guide"
 	}

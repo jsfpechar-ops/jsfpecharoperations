@@ -81,3 +81,59 @@ func TestGuideLeonRoutes(t *testing.T) {
 		t.Error("one-click turn on form when guide live and terms accepted")
 	}
 }
+func TestGuideLeonOffWhenNotOffered(t *testing.T) {
+	pool := guideTestPool(t)
+	owner := guideSeedUser(t, pool, "host2", "host")
+	apt := guideSeedApartment(t, pool, owner, "Flat2")
+	id := itoa64(apt)
+	page := "/apartments/" + id + "/leon"
+	on := map[string]string{"UBYHOST_AI_FEATURES": "leon", "UBYHOST_ANTHROPIC_API_KEY": "k"}
+	mux := guideTestMux(pool, on)
+	guideTestExec(t, pool, `UPDATE apartment SET leon_enabled = 1, leon_terms_version = $2 WHERE id = $1`, apt, guideLeonTermsVersion)
+	offMux := guideTestMux(pool, nil)
+	rec := guideTestDo(t, offMux, "POST", page, owner, url.Values{"action": {"off"}})
+	if rec.Code != 303 {
+		t.Fatalf("off while not offered: %d", rec.Code)
+	}
+	var enabled bool
+	if err := pool.QueryRow(context.Background(), `SELECT leon_enabled <> 0 FROM apartment WHERE id = $1`, apt).Scan(&enabled); err != nil || enabled {
+		t.Fatalf("leon_enabled = %v err=%v", enabled, err)
+	}
+	// restore for other tests in package if shared DB - each test has own DB from guideTestPool
+	_ = mux
+}
+
+func TestGuideLeonReenablePreservesTermsAcceptance(t *testing.T) {
+	pool := guideTestPool(t)
+	owner := guideSeedUser(t, pool, "host3", "host")
+	apt := guideSeedApartment(t, pool, owner, "Flat3")
+	id := itoa64(apt)
+	page := "/apartments/" + id + "/leon"
+	on := map[string]string{"UBYHOST_AI_FEATURES": "leon", "UBYHOST_ANTHROPIC_API_KEY": "k"}
+	mux := guideTestMux(pool, on)
+	ctx := context.Background()
+	at := "2026-01-15T10:00:00+00:00"
+	guideTestExec(t, pool, `UPDATE apartment SET leon_enabled = 1, leon_terms_version = $2, leon_terms_accepted_at = $3, leon_terms_accepted_by = $4 WHERE id = $1`,
+		apt, guideLeonTermsVersion, at, owner)
+	before := guideTestCount(t, pool, `SELECT COUNT(*) FROM audit WHERE action = 'leon_terms_accepted' AND detail LIKE $1`, "%apartment="+id+"%")
+	rec := guideTestDo(t, mux, "POST", page, owner, url.Values{"action": {"off"}})
+	if rec.Code != 303 {
+		t.Fatalf("off: %d", rec.Code)
+	}
+	rec = guideTestDo(t, mux, "POST", page, owner, url.Values{"action": {"on"}})
+	if rec.Code != 303 {
+		t.Fatalf("on: %d", rec.Code)
+	}
+	var acceptedAt string
+	var acceptedBy int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(leon_terms_accepted_at, ''), leon_terms_accepted_by FROM apartment WHERE id = $1`, apt).Scan(&acceptedAt, &acceptedBy); err != nil {
+		t.Fatal(err)
+	}
+	if acceptedAt != at || acceptedBy != owner {
+		t.Errorf("acceptance = %q %d; want %q %d", acceptedAt, acceptedBy, at, owner)
+	}
+	after := guideTestCount(t, pool, `SELECT COUNT(*) FROM audit WHERE action = 'leon_terms_accepted' AND detail LIKE $1`, "%apartment="+id+"%")
+	if after != before {
+		t.Errorf("leon_terms_accepted audit %d -> %d", before, after)
+	}
+}

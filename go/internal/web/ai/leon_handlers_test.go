@@ -57,11 +57,19 @@ func TestLeonGatesAndErrors(t *testing.T) {
 	if rec.Code != 422 || !strings.Contains(rec.Body.String(), `"type":"int_parsing"`) {
 		t.Errorf("a bad id is a 422 before the login: %d %s", rec.Code, rec.Body.String())
 	}
-	for _, path := range []string{"/apartments/13/leon/setup", "/apartments/99/leon/setup/cards"} {
+	for _, path := range []string{"/apartments/13/leon/setup"} {
 		rec = g.do(havelReq{method: "GET", path: path})
 		if rec.Code != 404 || rec.Body.String() != `{"detail":"Not Found"}` {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body.String())
 		}
+	}
+	rec = g.do(havelReq{method: "GET", path: "/apartments/11/leon/setup/cards"})
+	if rec.Code != 303 || rec.Header().Get("Location") != leonBase {
+		t.Errorf("cards on offered apt: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = g.do(havelReq{method: "GET", path: "/apartments/99/leon/setup/cards"})
+	if rec.Code != 404 {
+		t.Errorf("cards wrong apt: %d", rec.Code)
 	}
 	havelExec(t, g.pool, `UPDATE apartment SET archived_at = '2026-02-01' WHERE id = 11`)
 	if rec = g.do(havelReq{method: "GET", path: leonBase}); rec.Code != 404 {
@@ -131,11 +139,17 @@ func TestLeonStepPages(t *testing.T) {
 		rec := g.do(havelReq{method: "GET", path: leonBase + "/" + step})
 		return rec.Code, rec.Body.String(), rec.Header()
 	}
-	for _, step := range []string{"import", "cards", "done"} {
-		code, _, _ := get(step)
-		if code != 404 {
-			t.Errorf("%s obsolete step: %d", step, code)
+	for _, c := range []struct{ step, want string }{
+		{"import", leonBase}, {"cards", leonBase},
+	} {
+		rec := g.do(havelReq{method: "GET", path: leonBase + "/" + c.step})
+		if rec.Code != 303 || rec.Header().Get("Location") != c.want {
+			t.Errorf("%s legacy: %d %q", c.step, rec.Code, rec.Header().Get("Location"))
 		}
+	}
+	rec := g.do(havelReq{method: "GET", path: leonBase + "/done"})
+	if rec.Code != 303 || rec.Header().Get("Location") != "/apartments/11/leon" {
+		t.Errorf("done legacy: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	code, body, h := get("guide")
 	if code != 200 || h.Get("Cache-Control") != "no-store" || !strings.Contains(body, `data-leon-setup-step="guide"`) || !strings.Contains(body, havelTxtLeon("leon_setup.guide.off")) {
@@ -155,9 +169,17 @@ func TestLeonStepPages(t *testing.T) {
 	g3 := leonNewRig(t, nil)
 	g3.leonOn()
 	g3.live()
-	body = g3.do(havelReq{method: "GET", path: leonBase + "/try"}).Body.String()
-	if !strings.Contains(body, "data-leon-try-form") {
-		t.Error("try preview")
+	rec = g3.do(havelReq{method: "GET", path: leonBase + "/try"})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "data-leon-try-form") {
+		t.Errorf("try preview: %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `href="/apartments/11/leon"`) || strings.Contains(rec.Body.String(), `leon/setup/switch_on`) {
+		t.Error("try back should go to leon management")
+	}
+	g4 := leonNewRig(t, nil)
+	g4.live()
+	if rec := g4.do(havelReq{method: "GET", path: leonBase + "/try"}); rec.Code != 303 || rec.Header().Get("Location") != "/apartments/11/leon" {
+		t.Errorf("try gate when Leon off: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
