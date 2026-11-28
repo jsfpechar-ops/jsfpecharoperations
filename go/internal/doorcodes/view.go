@@ -19,13 +19,14 @@ type Reservation struct {
 
 // Apartment is the apartment row fields the door-code flow reads.
 type Apartment struct {
-	ID           int64
-	OwnerUserID  int64 // 0 when the apartment has no owner
-	LockProvider string
-	LockID       *string
-	CheckinHour  *int64
-	CheckoutHour *int64
-	InternalName string
+	ID                  int64
+	OwnerUserID         int64 // 0 when the apartment has no owner
+	LockProvider        string
+	LockID              *string
+	CheckinHour         *int64
+	CheckoutHour        *int64
+	DoorCodeBufferHours *int64
+	InternalName        string
 }
 
 // Shown is what the guest and host pages show (view). State is one of delayed, preparing,
@@ -99,9 +100,9 @@ func (s *Service) loadReservation(ctx context.Context, id int64) (*Reservation, 
 func (s *Service) loadApartment(ctx context.Context, id int64) (*Apartment, error) {
 	var a Apartment
 	err := s.Pool.QueryRow(ctx,
-		"SELECT id, COALESCE(owner_user_id, 0), COALESCE(lock_provider, ''), lock_id, checkin_hour, checkout_hour, internal_name "+
+		"SELECT id, COALESCE(owner_user_id, 0), COALESCE(lock_provider, ''), lock_id, checkin_hour, checkout_hour, door_code_buffer_hours, internal_name "+
 			"FROM apartment WHERE id = $1", id).Scan(
-		&a.ID, &a.OwnerUserID, &a.LockProvider, &a.LockID, &a.CheckinHour, &a.CheckoutHour, &a.InternalName)
+		&a.ID, &a.OwnerUserID, &a.LockProvider, &a.LockID, &a.CheckinHour, &a.CheckoutHour, &a.DoorCodeBufferHours, &a.InternalName)
 	if isNoRows(err) {
 		return nil, nil
 	}

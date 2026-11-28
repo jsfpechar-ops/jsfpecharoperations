@@ -107,9 +107,9 @@ func validPermanentPIN(pin string) bool {
 	return true
 }
 
-// StayWindow ports stay_window: the check-in and check-out instants in Unix milliseconds,
-// with buffer_hours added on both sides. Hours are wall-clock in Europe/Prague, as the
-// Python code does arithmetic on wall-clock datetimes.
+// StayWindow computes the check-in and check-out instants in Unix milliseconds in Europe/Prague,
+// widening the window by bufferHours elapsed hours on each side (before check-in and after check-out).
+// Resolving the nominal Prague hours first keeps the margin at exact elapsed hours across DST switches.
 func StayWindow(dateFrom, dateTo string, checkinHour, checkoutHour, bufferHours int) (int64, int64, error) {
 	if bufferHours < 0 {
 		return 0, 0, ErrBufferHours
@@ -129,8 +129,9 @@ func StayWindow(dateFrom, dateTo string, checkinHour, checkoutHour, bufferHours 
 	if err != nil {
 		return 0, 0, fmt.Errorf("ttlock: date_to: %w", err)
 	}
-	start := time.Date(startDay.Year(), startDay.Month(), startDay.Day(), checkinHour-bufferHours, 0, 0, 0, loc)
-	end := time.Date(endDay.Year(), endDay.Month(), endDay.Day(), checkoutHour+bufferHours, 0, 0, 0, loc)
+	buffer := time.Duration(bufferHours) * time.Hour
+	start := time.Date(startDay.Year(), startDay.Month(), startDay.Day(), checkinHour, 0, 0, 0, loc).Add(-buffer)
+	end := time.Date(endDay.Year(), endDay.Month(), endDay.Day(), checkoutHour, 0, 0, 0, loc).Add(buffer)
 	if !end.After(start) {
 		return 0, 0, ErrWindow
 	}

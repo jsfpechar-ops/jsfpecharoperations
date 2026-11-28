@@ -63,8 +63,9 @@
 {{define "apartmentdetail.doorwindow"}}<div data-door-code-window data-buffer="{{.Buffer}}"
      data-checkin="{{.Checkin}}" data-checkout="{{.Checkout}}"
      data-arrival="{{t "door_code.window.arrival"}}" data-departure="{{t "door_code.window.departure"}}"
-     data-previous="{{t "door_code.window.previous"}}" data-next="{{t "door_code.window.next"}}">
-  <p><strong>{{t "door_code.window.title"}}</strong><br>{{t "door_code.window.margin" "hours" .Buffer}}</p>
+     data-previous="{{t "door_code.window.previous"}}" data-next="{{t "door_code.window.next"}}"
+     data-margin-one="{{t "door_code.window.margin" "hours" 1}}" data-margin-exact="{{t "door_code.window.margin_exact"}}">
+  <p><strong>{{t "door_code.window.title"}}</strong><br><span data-window-margin>{{if eq .Buffer 0}}{{t "door_code.window.margin_exact"}}{{else}}{{t "door_code.window.margin" "hours" .Buffer}}{{end}}</span></p>
   <div aria-live="polite" aria-atomic="true">
     <dl class="ui-facts" data-window-values{{if not .Complete}} hidden{{end}}>
       <div><dt>{{t "door_code.window.from"}}</dt>
@@ -860,6 +861,13 @@
           <select form="property-settings-form" id="lock_checkout_hour" name="lock_checkout_hour" data-hour-twin="checkout_hour"{{if $d.Enabled}} required{{end}}{{if .LockTimesError}} aria-invalid="true" aria-describedby="door-code-times-error"{{end}}><option value="">{{t "apartment.form.door_code.choose"}}</option>
             {{range $.Hours}}<option value="{{.}}"{{if $.HourSelected "checkout_hour" .}} selected{{end}}>{{printf "%02d:00" .}}</option>{{end}}
           </select></div>
+      </div>
+      <div class="field">
+        <label id="door-code-buffer-label">{{t "apartment.form.door_code.buffer_label"}}</label>
+        <div class="ui-choice-cards" id="door_code_buffer_hours" role="radiogroup" aria-labelledby="door-code-buffer-label">
+          {{choice_card "door_code_buffer_hours" "1" (t "apartment.form.door_code.buffer_1h") (ne $d.Buffer 0) "door-code-buffer-1h-help" (t "apartment.form.door_code.buffer_1h_help") (kv "form" "property-settings-form")}}
+          {{choice_card "door_code_buffer_hours" "0" (t "apartment.form.door_code.buffer_0h") (eq $d.Buffer 0) "door-code-buffer-0h-help" (t "apartment.form.door_code.buffer_0h_help") (kv "form" "property-settings-form")}}
+        </div>
       </div>
       <div class="field-label-row"><h2 class="property-section-title">{{t "host.door_code"}}{{help_tip "door-code-help" (print (t "apartment.form.door_code.lede") " " (t "apartment.form.door_code.manual")) "/guide#door-codes"}}</h2></div>
         {{if $d.TestMode}}<p class="ui-sub"><strong>{{t "apartment.form.door_code.test_mode"}}</strong></p>{{end}}

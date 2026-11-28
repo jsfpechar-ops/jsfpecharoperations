@@ -155,17 +155,18 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 // lcMoveRow is a door_code row with the stay and apartment fields that _handle_moves reads.
 type lcMoveRow struct {
 	doorCode
-	DateFrom, DateTo string
-	CheckinHour      *int64
-	CheckoutHour     *int64
-	OwnerUserID      int64
+	DateFrom, DateTo    string
+	CheckinHour         *int64
+	CheckoutHour        *int64
+	DoorCodeBufferHours *int64
+	OwnerUserID         int64
 }
 
 // handleMoves is _handle_moves: an issued code whose stay window moved gets a new code, and the
 // old one is deleted once the new one is in place.
 func (l *Lifecycle) handleMoves(ctx context.Context, nowISO string) error {
 	rows, err := l.Pool.Query(ctx,
-		"SELECT "+lcDCCols+", r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, "+
+		"SELECT "+lcDCCols+", r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, a.door_code_buffer_hours, "+
 			"COALESCE(a.owner_user_id, 0) FROM door_code dc "+
 			"JOIN reservation r ON r.id = dc.reservation_id JOIN apartment a ON a.id = dc.apartment_id "+
 			"WHERE dc.state = $1 AND r.status = 'active' AND r.archived_at IS NULL",
@@ -176,7 +177,7 @@ func (l *Lifecycle) handleMoves(ctx context.Context, nowISO string) error {
 	var moves []lcMoveRow
 	for rows.Next() {
 		var m lcMoveRow
-		dst := append(lcScanDC(&m.doorCode), &m.DateFrom, &m.DateTo, &m.CheckinHour, &m.CheckoutHour, &m.OwnerUserID)
+		dst := append(lcScanDC(&m.doorCode), &m.DateFrom, &m.DateTo, &m.CheckinHour, &m.CheckoutHour, &m.DoorCodeBufferHours, &m.OwnerUserID)
 		if err := rows.Scan(dst...); err != nil {
 			rows.Close()
 			return err
@@ -202,7 +203,7 @@ func (l *Lifecycle) moveRow(ctx context.Context, row lcMoveRow, nowISO string) e
 		return nil
 	}
 	startMS, endMS, err := ttlock.StayWindow(row.DateFrom, row.DateTo, hourOf(row.CheckinHour),
-		hourOf(row.CheckoutHour), l.Settings.BufferHours)
+		hourOf(row.CheckoutHour), bufferHoursOf(row.DoorCodeBufferHours, l.Settings.BufferHours))
 	if err != nil {
 		return nil
 	}

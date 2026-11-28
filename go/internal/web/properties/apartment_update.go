@@ -171,6 +171,14 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 				}
 			}
 		}
+		if has(r, "door_code_buffer_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0":
+				draft.DoorCodeBufferHours = 0
+			case "1":
+				draft.DoorCodeBufferHours = 1
+			}
+		}
 		view.AddressErrors, view.PoliceErrors, view.OperatorError, view.SharedTimeError, view.TimingError = ref.addressErrors, ref.policeErrors, ref.operatorError, ref.sharedTimeError, ref.timingError
 		for _, field := range ref.addressOrder {
 			view.SaveErrors = append(view.SaveErrors, detailSaveError{"basics", field})
@@ -498,6 +506,14 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 	credentialsChanged := pay.password != "" || pay.text["uby_ws_user"] != a.UbyWSUser
 	lockSet, lockProvider := false, ""
 	if editsLock {
+		if has(r, "door_code_buffer_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0":
+				cols = setColumn(cols, "door_code_buffer_hours", 0)
+			case "1":
+				cols = setColumn(cols, "door_code_buffer_hours", 1)
+			}
+		}
 		lockID := formStr(r, "lock_id")
 		if formStr(r, "door_codes") == "1" {
 			door, err := p.detailDoorContext(ctx, a)
