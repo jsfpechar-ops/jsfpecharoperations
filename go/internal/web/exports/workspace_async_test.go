@@ -56,7 +56,7 @@ func TestAsyncWorkspaceExportLifecycleAndOwnership(t *testing.T) {
 	ctx := t.Context()
 
 	// Schedule deletion for owner (user 1). User 2 is not scheduled.
-	dueAt := w.at.Add(14 * 24 * time.Hour).UTC().Format("2006-01-02T15:04:05") + "+00:00"
+	dueAt := w.at.Add(14*24*time.Hour).UTC().Format("2006-01-02T15:04:05") + "+00:00"
 	if _, err := w.pool.Exec(ctx, `UPDATE user_account SET deletion_due_at = $1 WHERE id = 1`, dueAt); err != nil {
 		t.Fatal(err)
 	}
