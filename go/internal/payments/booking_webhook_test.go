@@ -436,7 +436,7 @@ func TestHostCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload_json, state, reservation_id, created_at, updated_at)
+		`INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload, state, reservation_id, created_at, updated_at)
 		 VALUES ('guest_invite', 'test:hc1:invite', 'g@example.test', 'subj', '{}', 'queued', $1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, resID); err != nil {
 		t.Fatal(err)
 	}

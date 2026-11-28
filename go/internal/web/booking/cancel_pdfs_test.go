@@ -113,9 +113,19 @@ func TestGuestCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 	ctx := t.Context()
 	now := mustTime(t, g.Now)
 
+	var aptID int64
+	if err := pool.QueryRow(ctx, `SELECT apartment_id FROM site_booking WHERE id = 502`).Scan(&aptID); err != nil {
+		t.Fatalf("site_booking 502 apartment_id: %v", err)
+	}
 	var resID int64
-	if err := pool.QueryRow(ctx, `SELECT reservation_id FROM site_booking WHERE id = 502`).Scan(&resID); err != nil || resID == 0 {
-		t.Fatalf("site_booking 502 reservation_id: resID=%d err=%v", resID, err)
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, status, created_at, updated_at)
+		 VALUES ($1, 'site', 'site-guest-cancel-502', '2027-06-01', '2027-06-03', 'active', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+		 RETURNING id`, aptID).Scan(&resID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE site_booking SET reservation_id = $1 WHERE id = 502`, resID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO reservation_claim (reservation_id, state, token_hash, created_at, updated_at)
@@ -125,7 +135,7 @@ func TestGuestCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload_json, state, reservation_id, created_at, updated_at)
+		`INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload, state, reservation_id, created_at, updated_at)
 		 VALUES ('guest_invite', 'test:502:invite', 'g@example.test', 'subj', '{}', 'queued', $1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`,
 		resID); err != nil {
 		t.Fatal(err)

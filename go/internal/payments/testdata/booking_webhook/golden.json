@@ -407,9 +407,9 @@
     "paid_at": null,
     "refunded_czk": 0,
     "reservation_id": null,
-    "status": "pending",
-    "stripe_payment_intent_id": null,
-    "updated_at": "seed"
+    "status": "clash_refund_pending",
+    "stripe_payment_intent_id": "pi_5",
+    "updated_at": "run"
    },
    {
     "hold_id": null,
@@ -427,9 +427,9 @@
     "paid_at": null,
     "refunded_czk": 0,
     "reservation_id": null,
-    "status": "pending",
+    "status": "clash_refund_pending",
     "stripe_payment_intent_id": null,
-    "updated_at": "seed"
+    "updated_at": "run"
    },
    {
     "hold_id": 208,
