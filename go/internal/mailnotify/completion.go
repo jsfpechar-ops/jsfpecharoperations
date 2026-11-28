@@ -7,6 +7,25 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validation"
 )
 
+const (
+	entryCodeMarker1 = "{{entry_code_1}}"
+	entryCodeMarker2 = "{{entry_code_2}}"
+	entryCodeMarker3 = "{{entry_code_3}}"
+)
+
+func entryCodeMarker(position int) string {
+	switch position {
+	case 1:
+		return entryCodeMarker1
+	case 2:
+		return entryCodeMarker2
+	case 3:
+		return entryCodeMarker3
+	default:
+		return ""
+	}
+}
+
 // Port of the receipt builder in App/app/mail_notify.py: build_completion, with the
 // date and check-in helpers of claim.py (_completion_facts) and fmt_date / fmt_date_range
 // of validation.py. The fee block is doorFeeBlock (_fee_block, shared with the door-code
@@ -25,6 +44,21 @@ type CompletionDoorCode struct {
 	FirstUseBy string `json:"first_use_by"` // "" when none
 }
 
+// CompletionEntryCode is one extra entry code line in the receipt (marker at send time).
+type CompletionEntryCode struct {
+	Position int
+	Label    string
+}
+
+// CompletionGuide is the guide block in the completion receipt.
+type CompletionGuide struct {
+	StayURL       string // guest stay page (absolute)
+	GuideURL      string // internal guide (absolute), empty when not live
+	ExternalURL   string
+	ExternalHost  string
+	GuideLive     bool
+}
+
 // CompletionInput is build_completion's keyword arguments. Optional values are pointers
 // (Python None); Expected of 0 is falsy in Python, so it gives no stay panel row either.
 type CompletionInput struct {
@@ -33,6 +67,8 @@ type CompletionInput struct {
 	Dates        string
 	Host         *Host               // nil when the Python call passes none
 	DoorCode     *CompletionDoorCode // nil when no code rides along
+	EntryCodes   []CompletionEntryCode
+	Guide        *CompletionGuide
 	Filled       int
 	Expected     *int
 	Checkin      string
@@ -129,6 +165,38 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 			firstUse := completionGuestText(lang, "door_code_first_use", Args{"deadline": dc.FirstUseBy})
 			blocks = append(blocks, BlockParagraph(firstUse, false))
 			textLines = append(textLines, firstUse)
+		}
+	}
+	for _, ec := range in.EntryCodes {
+		marker := entryCodeMarker(ec.Position)
+		blocks = append(blocks,
+			BlockParagraph(ec.Label, true),
+			BlockParagraphSized(marker, false, 22),
+		)
+		textLines = append(textLines, "", ec.Label+": "+marker)
+	}
+	if len(in.EntryCodes) > 0 {
+		noteCodes := completionGuestText(lang, "mail_completion_entry_codes_note", nil)
+		blocks = append(blocks, BlockParagraph(noteCodes, false))
+		textLines = append(textLines, noteCodes)
+	}
+	if g := in.Guide; g != nil && (g.GuideURL != "" || g.ExternalURL != "") {
+		blocks = append(blocks, BlockHeading(completionGuestText(lang, "mail_completion_guide_title", nil)))
+		if g.GuideURL != "" {
+			label := completionGuestText(lang, "mail_completion_guide_ours", nil)
+			blocks = append(blocks, BlockQuietLink(g.GuideURL, label))
+			textLines = append(textLines, "", label+": "+g.GuideURL)
+		}
+		if g.ExternalURL != "" {
+			if g.GuideURL != "" {
+				extra := completionGuestText(lang, "mail_completion_guide_host_extra", Args{"domain": g.ExternalHost})
+				blocks = append(blocks, BlockParagraph(extra, false))
+				textLines = append(textLines, extra+": "+g.ExternalURL)
+			} else {
+				label := completionGuestText(lang, "mail_completion_guide_host", Args{"domain": g.ExternalHost})
+				blocks = append(blocks, BlockQuietLink(g.ExternalURL, label))
+				textLines = append(textLines, "", label+": "+g.ExternalURL)
+			}
 		}
 	}
 

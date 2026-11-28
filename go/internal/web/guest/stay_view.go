@@ -18,7 +18,9 @@ import (
 // stayView is guest/stay.html (the claimed stay hub).
 type stayView struct {
 	Page
-	GuideLive        bool
+	GuideLive        bool // legacy; GuideBlock supersedes the old footer link
+	AccessBlock      *stayAccessBlock
+	GuideBlock       *stayGuideBlock
 	DupWarnings      []dupWarning
 	StayFrom, StayTo string
 	CanPickOther     bool
@@ -241,7 +243,12 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 	}
 	view.NeedsConfirm = view.HasRemaining && view.Remaining <= 0 && !view.Confirmed
 	if view.HasRemaining && view.Remaining <= 0 && view.Confirmed {
-		view.DoorCode = doorCodeCardFrom(door)
+		if block, err := d.buildStayAccess(ctx, stay.apartmentID, stay, door, page.T); err == nil {
+			view.AccessBlock = block
+		}
+		if g, err := d.buildStayGuide(ctx, apt, guideLive); err == nil {
+			view.GuideBlock = g
+		}
 		view.FeePanel = d.loadFeePanel(ctx, stay.id, stay.apartmentID, page.T("fee_cash_default"))
 	}
 	if apt != nil {
