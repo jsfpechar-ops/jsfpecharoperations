@@ -3988,3 +3988,7 @@ body.v2 [data-leon-page] .ui-kv-row{display:flex;flex-direction:column;align-ite
 body.v2 [data-leon-page] .ui-kv-row:first-child{border-top:0;padding-top:0}
 body.v2 [data-leon-page] .ui-kv-label,body.v2 [data-leon-page] .ui-kv-value{display:block;width:100%}
 }
+body.v2 [data-leon-page] details.leon-details > :not(summary){margin:0 16px 12px;min-width:0;max-width:calc(100% - 32px);box-sizing:border-box}
+body.v2 [data-leon-page] details.leon-details > :not(summary):last-child{margin-bottom:16px}
+body.v2 [data-leon-page] details.leon-details::details-content{overflow:visible;transition:none}
+body.v2 [data-leon-page] details.leon-details[open]::details-content{block-size:auto;overflow:visible}

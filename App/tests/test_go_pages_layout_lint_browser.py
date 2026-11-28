@@ -426,13 +426,32 @@ def _assert_leon_kv_separated(page) -> None:
 
 
 def _assert_leon_on_terms_details(page) -> None:
+    from tests.browser_support import settle_motion
+
     details = page.locator("details.leon-details")
     if details.count() == 0:
         return
     details.evaluate("el => el.setAttribute('open', 'open')")
+    settle_motion(page)
+    page.wait_for_timeout(50)
+    card = details.bounding_box()
+    assert card, "leon-on: leon-details card missing bounding box"
     kv = details.locator(".ui-kv-row")
     assert kv.count() >= 1, "leon-on: expected accepted-terms rows in details"
     assert kv.filter(has_text="2026-10-25").count() >= 1
+    privacy = details.locator("p.ui-sub").last
+    priv_box = privacy.bounding_box()
+    assert priv_box, "leon-on: privacy paragraph not visible in details"
+    assert priv_box["x"] + priv_box["width"] <= card["x"] + card["width"] + 1
+    assert priv_box["y"] + priv_box["height"] <= card["y"] + card["height"] + 1
+    for i in range(kv.count()):
+        row = kv.nth(i)
+        rb = row.bounding_box()
+        assert rb and rb["width"] > 0 and rb["height"] > 0, f"leon-on: kv row {i} clipped"
+        assert rb["x"] + rb["width"] <= card["x"] + card["width"] + 1
+        assert rb["y"] + rb["height"] <= card["y"] + card["height"] + 1
+        inset = rb["x"] - card["x"]
+        assert inset >= 12, f"leon-on: kv row {i} flush to card edge (inset {inset})"
 
 
 def _assert_leon_on_and_kv(page) -> None:
