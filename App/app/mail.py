@@ -768,7 +768,7 @@ def _deliver(row) -> str:
     """Send one row already marked ``sending``. Returns sent, failed or skipped."""
     try:
         provider_id = _send_console(row) if backend_name() == "console" else _send_ses(row)
-        db.update(
+        if not db.update_if(
             "email_outbox",
             row["id"],
             {
@@ -779,13 +779,16 @@ def _deliver(row) -> str:
                 "last_error": None,
                 "attempts": int(row["attempts"] or 0) + 1,
             },
-        )
+            {"state": SENDING},
+        ):
+            log.warning("mail _deliver: row %s no longer sending on sent settle", row["id"])
+            return "skipped"
         return "sent"
     except Exception as exc:
         attempts = int(row["attempts"] or 0) + 1
         delay = min(6 * 60 * 60, 60 * (2 ** min(attempts, 8)))
         terminal = attempts >= 8
-        db.update(
+        if not db.update_if(
             "email_outbox",
             row["id"],
             {
@@ -798,7 +801,10 @@ def _deliver(row) -> str:
                 + "Z",
                 "updated_at": db.utcnow(),
             },
-        )
+            {"state": SENDING},
+        ):
+            log.warning("mail _deliver: row %s no longer sending on failure settle", row["id"])
+            return "skipped"
         if terminal:
             alerts.raise_alert(
                 "warning",

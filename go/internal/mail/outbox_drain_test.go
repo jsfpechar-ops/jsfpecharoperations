@@ -344,3 +344,46 @@ func TestNoDetailsRendererPutsRowBack(t *testing.T) {
 		t.Fatalf("with a renderer: %+v %v", sum, err)
 	}
 }
+
+func TestDeliverSkipsWhenNoLongerSending(t *testing.T) {
+	g := obLoadGolden(t)
+	pool := obTestPool(t)
+	cfg := obTestConfig(t, g)
+	cfg.Backend = BackendConsole
+	obSeedFiles(t, pool, g)
+	ctx := context.Background()
+
+	// 1. Success settle after stale reset (sending -> queued) must skip and preserve queued state.
+	id1 := obQueue(t, pool, "stale-ok", "completion", "guest@example.test",
+		map[string]any{"text": "hello", "html": "<p>hello</p>"}, 0, "2026-11-13T09:00:00Z")
+	outcome, err := cfg.deliver(ctx, pool, obRow{ID: id1, Kind: "completion", To: "guest@example.test",
+		Subject: "S", Payload: `{"text":"hello","html":"<p>hello</p>"}`, Attempts: 0})
+	if err != nil || outcome != "skipped" {
+		t.Fatalf("sent settle on queued row: outcome=%q err=%v, want skipped", outcome, err)
+	}
+	if state, attempts, _, provider, _ := obRowState(t, pool, id1); state != "queued" || attempts != 0 || provider != nil {
+		t.Fatalf("row1 clobbered: state=%s attempts=%d provider=%v", state, attempts, provider)
+	}
+
+	// 2. Failure settle after row was already sent by another worker must skip and not alert.
+	id2 := obQueue(t, pool, "stale-fail", "claim", "guest@example.test",
+		map[string]any{"text": "{{claim_secret}}"}, obMaxAttempts-1, "2026-11-13T09:00:00Z")
+	if _, err := pool.Exec(ctx, `UPDATE email_outbox SET state = 'sent', provider_id = 'other' WHERE id = $1`, id2); err != nil {
+		t.Fatal(err)
+	}
+	outcome, err = cfg.deliver(ctx, pool, obRow{ID: id2, Kind: "claim", To: "guest@example.test",
+		Subject: "S", Payload: `{"text":"{{claim_secret}}"}`, Attempts: obMaxAttempts - 1})
+	if err != nil || outcome != "skipped" {
+		t.Fatalf("fail settle on sent row: outcome=%q err=%v, want skipped", outcome, err)
+	}
+	if state, attempts, _, provider, _ := obRowState(t, pool, id2); state != "sent" || attempts != obMaxAttempts-1 || provider == nil || *provider != "other" {
+		t.Fatalf("row2 clobbered: state=%s attempts=%d provider=%v", state, attempts, provider)
+	}
+	var alertsOpen int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM alert WHERE dedupe_key = $1`, fmt.Sprintf("mail_failed:%d", id2)).Scan(&alertsOpen); err != nil {
+		t.Fatal(err)
+	}
+	if alertsOpen != 0 {
+		t.Fatalf("mail_failed alert raised for stale row: %d", alertsOpen)
+	}
+}

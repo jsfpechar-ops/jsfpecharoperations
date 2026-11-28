@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -323,5 +324,65 @@ func TestPyJSONDumps(t *testing.T) {
 		if got := pyJSONDumps(c.in); got != c.want {
 			t.Errorf("%s: pyJSONDumps = %s, want %s", c.name, got, c.want)
 		}
+	}
+}
+
+func TestStaleSubmissionGuardsRefuseNonRunning(t *testing.T) {
+	pool := claimTestPool(t)
+	ctx := context.Background()
+	_, enc := storeTestCrypto(t)
+	g := seedGuest(t, pool)
+	apt := storeApartmentOf(t, pool, g)
+
+	// 1. RecordOutcome refuses when stale recovery already moved submission to outcome_unknown,
+	//    and rolls back guest writes.
+	sub1, err := InsertSubmission(ctx, pool, apt, "auto", []int64{g}, "ep", storeNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE submission SET state = 'outcome_unknown' WHERE id = $1`, sub1); err != nil {
+		t.Fatal(err)
+	}
+	plan := OutcomePlan{
+		State: "ok",
+		GuestWrites: []GuestWrite{{
+			ID:     g,
+			Values: map[string]any{"submit_state": "sent", "submission_id": sub1},
+		}},
+	}
+	if err := RecordOutcome(ctx, pool, enc, sub1, plan, SubmitResult{RecordErrors: []string{""}}, storeLater); !errors.Is(err, ErrSubmissionNotRunning) {
+		t.Fatalf("RecordOutcome err = %v, want ErrSubmissionNotRunning", err)
+	}
+	if got := storeRead(t, pool, "submission", sub1, "state")["state"]; got != "outcome_unknown" {
+		t.Errorf("submission state = %q, want outcome_unknown", got)
+	}
+	if got := storeRead(t, pool, "guest", g, "submit_state")["submit_state"]; got != "pending" {
+		t.Errorf("guest submit_state = %q, want pending (tx must roll back)", got)
+	}
+
+	// 2. RecordOutcomeUnknown refuses when submission is already settled.
+	sub2, err := InsertSubmission(ctx, pool, apt, "auto", []int64{g}, "ep", storeNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE submission SET state = 'ok' WHERE id = $1`, sub2); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecordOutcomeUnknown(ctx, pool, enc, sub2, []int64{g}, "timeout", "<xml/>", storeLater); !errors.Is(err, ErrSubmissionNotRunning) {
+		t.Fatalf("RecordOutcomeUnknown err = %v, want ErrSubmissionNotRunning", err)
+	}
+	if got := storeRead(t, pool, "submission", sub2, "state")["state"]; got != "ok" {
+		t.Errorf("submission state = %q, want ok", got)
+	}
+	if got := storeRead(t, pool, "guest", g, "submission_id")["submission_id"]; got != "<nil>" {
+		t.Errorf("guest submission_id = %q, want <nil>", got)
+	}
+
+	// 3. RecordTransportError refuses when submission is already outcome_unknown.
+	if err := RecordTransportError(ctx, pool, sub1, "conn reset", storeLater, "dial", ""); !errors.Is(err, ErrSubmissionNotRunning) {
+		t.Fatalf("RecordTransportError err = %v, want ErrSubmissionNotRunning", err)
+	}
+	if got := storeRead(t, pool, "submission", sub1, "state")["state"]; got != "outcome_unknown" {
+		t.Errorf("submission state = %q, want outcome_unknown", got)
 	}
 }

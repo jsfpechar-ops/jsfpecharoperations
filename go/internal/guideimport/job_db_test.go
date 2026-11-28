@@ -417,3 +417,27 @@ func TestCancelledFetchFailsRow(t *testing.T) {
 		t.Errorf("row %q", got)
 	}
 }
+
+func TestRunOneSkipsAlreadyClaimedRow(t *testing.T) {
+	pool := testPool(t)
+	seed(t, pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "UPDATE guide_import SET status = 'running', started_at = '2026-11-13T10:01:00+00:00' WHERE id = 1"); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	fetch := fetchFunc(func(context.Context, string, string) (map[string]any, error) {
+		calls++
+		return map[string]any{"name": "Flat"}, nil
+	})
+	j := &Job{Pool: pool, Apify: fetch, AI: &fakeAI{}, Cfg: Config{Token: "t", MonthlyRuns: 40}, Now: func() time.Time { return time.Date(2026, 11, 13, 10, 5, 0, 0, time.UTC) }}
+	if err := j.runOne(ctx, queuedRow{id: 1, apartmentID: 7, source: "booking", url: "https://example.com"}); err != nil {
+		t.Fatalf("runOne err = %v", err)
+	}
+	if calls != 0 {
+		t.Fatalf("Apify fetch calls = %d, want 0", calls)
+	}
+	if got := str(t, pool, "SELECT status FROM guide_import WHERE id = 1"); got != "running" {
+		t.Errorf("status = %q, want running", got)
+	}
+}
