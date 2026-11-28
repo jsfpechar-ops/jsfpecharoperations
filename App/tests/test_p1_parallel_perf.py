@@ -249,3 +249,229 @@ def test_entities_ares_rerender_uses_run_in_threadpool(isolated_owner, monkeypat
     )
     assert resp.status_code == 200
     assert threadpool_calls == ["<lambda>"]
+
+
+def _install_threadpool_spy(monkeypatch, module):
+    calls = []
+    orig = module.run_in_threadpool
+
+    async def spy(func, *args, **kwargs):
+        calls.append(getattr(func, "__name__", repr(func)))
+        return await orig(func, *args, **kwargs)
+
+    monkeypatch.setattr(module, "run_in_threadpool", spy)
+    return calls
+
+
+def test_turnstile_routes_use_run_in_threadpool(isolated_owner, monkeypatch):
+    from app import turnstile
+    from app.routes import admin_accounts as accounts_routes
+    from app.routes import guest as guest_routes
+    from app.routes import signup as signup_routes
+
+    signup_calls = _install_threadpool_spy(monkeypatch, signup_routes)
+    login_calls = _install_threadpool_spy(monkeypatch, accounts_routes)
+    guest_calls = _install_threadpool_spy(monkeypatch, guest_routes)
+
+    monkeypatch.setattr(turnstile, "verify", lambda req, tok, action: False)
+    monkeypatch.setattr(turnstile, "required", lambda: True)
+    monkeypatch.setattr(signup_routes, "_require_enabled", lambda: None)
+
+    client = TestClient(app)
+
+    r_signup = client.post(
+        "/signup",
+        data={"email": "new@example.test", "workspace": "Test"},
+        follow_redirects=False,
+    )
+    assert r_signup.status_code == 403
+    assert "<lambda>" in signup_calls
+
+    r_login = client.post(
+        "/login",
+        data={"email": "nobody@example.test"},
+        follow_redirects=False,
+    )
+    assert r_login.status_code == 403
+    assert "<lambda>" in login_calls
+
+    _, apt_id, _ = isolated_owner
+    token = db.query_one("SELECT permalink_token FROM apartment WHERE id = ?", (apt_id,))["permalink_token"]
+    # Trigger 3 pin failures so Turnstile check is reached on guest verify_pin.
+    for _ in range(3):
+        client.post(f"/l/{token}/pin", data={"pin": "000000"}, follow_redirects=False)
+    r_pin = client.post(f"/l/{token}/pin", data={"pin": "000000"}, follow_redirects=False)
+    assert r_pin.status_code in (200, 403)
+    assert "<lambda>" in guest_calls
+
+
+def test_billing_and_invoice_ares_routes_use_run_in_threadpool(isolated_owner, monkeypatch):
+    from app import billing
+    from app.routes import billing as billing_routes
+    from app.routes import invoices as invoice_routes
+
+    owner_id, apt_id, username = isolated_owner
+    billing_calls = _install_threadpool_spy(monkeypatch, billing_routes)
+    invoice_calls = _install_threadpool_spy(monkeypatch, invoice_routes)
+
+    monkeypatch.setattr(billing, "enabled", lambda: True)
+    monkeypatch.setattr(billing_routes, "_ares_fill", lambda owner, values, lang: "filled")
+    monkeypatch.setattr(
+        invoice_routes,
+        "_buyer_ares_fill",
+        lambda req, form, values: {"ares_error": None, "ares_note": "filled"},
+    )
+
+    entity_id = db.insert(
+        "legal_entity",
+        {
+            "owner_user_id": owner_id,
+            "name": "Test Entity",
+            "created_at": db.utcnow(),
+        },
+    )
+    db.execute("UPDATE apartment SET legal_entity_id = ? WHERE id = ?", (entity_id, apt_id))
+
+    try:
+        client = TestClient(app)
+        login_as(client, username, url="/login?lang=en")
+
+        r_billing = client.post(
+            "/predplatne",
+            data={"do": "ares", "buyer_ico": "12345678"},
+            follow_redirects=False,
+        )
+        assert r_billing.status_code == 200
+        assert "<lambda>" in billing_calls
+
+        monkeypatch.setattr(
+            invoice_routes,
+            "_stay_for",
+            lambda req, rid: {"reservation": {"id": 1, "apartment_id": apt_id}},
+        )
+        monkeypatch.setattr(invoice_routes.invoices, "stay_problem", lambda res, today: None)
+        monkeypatch.setattr(
+            invoice_routes,
+            "_entity_for_stay",
+            lambda req, ents, stay, form: {"id": entity_id, "name": "Test Entity"},
+        )
+        monkeypatch.setattr(
+            invoice_routes,
+            "_form_state",
+            lambda req, form, ent: {"buyer_kind": "company", "buyer_ico": "12345678"},
+        )
+        monkeypatch.setattr(
+            invoice_routes,
+            "_form_context",
+            lambda req, ents, ent, values=None, stay=None: {
+                "nav": "invoices",
+                "entities": ents,
+                "entity": ent,
+                "values": values or {},
+                "stay": stay,
+                "stays": [],
+                "errors": {},
+            },
+        )
+        monkeypatch.setattr(invoice_routes, "render", lambda req, tpl, ctx: invoice_routes.Response("ok"))
+
+        r_inv = client.post(
+            "/invoices",
+            data={"fill_buyer_from_register": "1", "buyer_ico": "12345678", "reservation_id": "1"},
+            follow_redirects=False,
+        )
+        assert r_inv.status_code == 200
+        assert "<lambda>" in invoice_calls
+    finally:
+        db.execute("UPDATE apartment SET legal_entity_id = NULL WHERE id = ?", (apt_id,))
+        db.execute("DELETE FROM legal_entity WHERE id = ?", (entity_id,))
+
+
+def test_stripe_and_payment_routes_use_run_in_threadpool(isolated_owner, monkeypatch):
+    from app import payment_links, payments_consent, stripe_connect
+    from app.routes import payments as payments_routes
+    from app.routes import property_page as pp_routes
+    from app.routes import stripe_connect as sc_routes
+
+    owner_id, apt_id, username = isolated_owner
+    sc_calls = _install_threadpool_spy(monkeypatch, sc_routes)
+    pay_calls = _install_threadpool_spy(monkeypatch, payments_routes)
+    pp_calls = _install_threadpool_spy(monkeypatch, pp_routes)
+
+    monkeypatch.setattr(config, "STRIPE_MODE", "test")
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "sk_test_dummy")
+    monkeypatch.setattr(config, "STRIPE_WEBHOOK_SECRET", "whsec_dummy")
+    monkeypatch.setattr(payments_consent, "accepted", lambda uid: True)
+    monkeypatch.setattr(stripe_connect, "legal_entity_for_owner", lambda uid: {"id": 1, "name": "E"})
+    monkeypatch.setattr(stripe_connect, "onboarding_link", lambda uid, base_url="": "https://connect.stripe.test/go")
+    monkeypatch.setattr(stripe_connect, "handle_return", lambda uid: "complete")
+    monkeypatch.setattr(stripe_connect, "verify_event", lambda raw, sig: {"id": "evt_1", "type": "ping"})
+    monkeypatch.setattr(stripe_connect, "process_event", lambda ev: None)
+    monkeypatch.setattr(payment_links, "send", lambda rid: "https://buy.stripe.test/link")
+
+    req_id = db.insert(
+        "payment_request",
+        {
+            "owner_user_id": owner_id,
+            "rail": "card",
+            "reason": "cleaning",
+            "amount_czk": 1000,
+            "status": "draft",
+            "expires_at": "2099-01-01T00:00:00+00:00",
+            "created_at": db.utcnow(),
+            "updated_at": db.utcnow(),
+        },
+    )
+    slug = f"p1slug-{time.time_ns()}"
+    db.insert(
+        "property_slug",
+        {"apartment_id": apt_id, "slug": slug, "published": 1, "created_at": db.utcnow(), "updated_at": db.utcnow()},
+    )
+    monkeypatch.setattr(pp_routes, "_bookable_apartment", lambda s: apt_id)
+    monkeypatch.setattr(
+        pp_routes.booking_site,
+        "quote",
+        lambda aid, df, dt, g: {"error": None, "nights": 2, "total_czk": 2000},
+    )
+    monkeypatch.setattr(pp_routes.booking_rails, "pay_modes", lambda aid, uid: ["stripe"])
+    monkeypatch.setattr(
+        pp_routes.booking_checkout,
+        "start",
+        lambda *a, **kw: {"error": "unavailable"},
+    )
+
+    try:
+        client = TestClient(app)
+        login_as(client, username, url="/login?lang=en")
+
+        r_start = client.get("/payments/connect/start", follow_redirects=False)
+        assert r_start.status_code == 303
+
+        r_ret = client.get("/payments/connect/return", follow_redirects=False)
+        assert r_ret.status_code == 303
+
+        r_wh = client.post("/webhooks/stripe", content=b"{}", headers={"Stripe-Signature": "t=1,v1=a"})
+        assert r_wh.status_code == 200
+        assert sc_calls.count("<lambda>") == 4
+
+        r_link = client.post(f"/payments/requests/{req_id}/link", follow_redirects=False)
+        assert r_link.status_code == 303
+        assert "<lambda>" in pay_calls
+
+        r_chk = client.post(
+            f"/p/{slug}/checkout",
+            data={
+                "date_from": "2026-12-10",
+                "date_to": "2026-12-12",
+                "guests": "1",
+                "guest_name": "Test Guest",
+                "guest_email": "guest@example.test",
+                "terms": "1",
+            },
+            follow_redirects=False,
+        )
+        assert r_chk.status_code == 303
+        assert "<lambda>" in pp_calls
+    finally:
+        db.execute("DELETE FROM property_slug WHERE apartment_id = ?", (apt_id,))
+        db.execute("DELETE FROM payment_request WHERE id = ?", (req_id,))

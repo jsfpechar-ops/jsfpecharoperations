@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from ..templating import render
 
@@ -376,8 +377,10 @@ async def property_page_checkout(request: Request, slug: str):
         booking = sent["booking"]
         from urllib.parse import urlsplit
         return RedirectResponse(urlsplit(booking_site.manage_url(booking)).path, status_code=303)
-    result = booking_checkout.start(apartment_id, slug, q, guest_name=name,
-                                    guest_email=email, lang=lang)
+    result = await run_in_threadpool(
+        booking_checkout.start, apartment_id, slug, q, guest_name=name,
+        guest_email=email, lang=lang,
+    )
     if result.get("error"):
         return _book_error(slug, result["error"], lang, form)
     response = render(
