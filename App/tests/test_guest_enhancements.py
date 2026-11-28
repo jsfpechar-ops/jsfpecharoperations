@@ -6,10 +6,12 @@ JS = (APP / "static" / "guest-enhancements.js").read_text(encoding="utf-8")
 BASE = (APP / "templates" / "guest" / "base.html").read_text(encoding="utf-8")
 FORM = (APP / "templates" / "guest" / "form.html").read_text(encoding="utf-8")
 CLAIM = (APP / "templates" / "guest" / "claim.html").read_text(encoding="utf-8")
+MANIFEST = Path(__file__).resolve().parent / "static_versions.json"
+ENH_V = __import__("json").loads(MANIFEST.read_text(encoding="utf-8"))["guest-enhancements.js"]["v"]
 
 
 def test_the_live_shell_loads_guest_enhancements():
-    assert "guest-enhancements.js?v=20261109-1063a" in BASE
+    assert f"guest-enhancements.js?v={ENH_V}" in BASE
     assert "ticket.js" not in BASE
 
 
