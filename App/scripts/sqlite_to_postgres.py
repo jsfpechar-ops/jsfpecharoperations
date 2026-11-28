@@ -323,6 +323,21 @@ def transfer(source_path: Path, report_path: Path, expected_database: str, verif
                     # application unique constraints remain immediate for ON CONFLICT.
                     target.execute("SET CONSTRAINTS ALL DEFERRED")
                 order = db.table_copy_order(source, tables)
+                bool_nn = {
+                    (table, column)
+                    for table, column, _decl, notnull, pg_type in db._goose_only_add_column_specs()
+                    if notnull and pg_type.strip().lower().startswith("boolean")
+                }
+
+                def _coerce_row(table: str, columns: list[str], row: tuple) -> tuple:
+                    if not bool_nn:
+                        return row
+                    out = list(row)
+                    for i, col in enumerate(columns):
+                        if (table, col) in bool_nn and out[i] is None:
+                            out[i] = False
+                    return tuple(out)
+
                 for table in order:
                     columns = _table_columns(source, table)
                     quoted = ", ".join('"' + c.replace('"', '""') + '"' for c in columns)
@@ -334,7 +349,7 @@ def transfer(source_path: Path, report_path: Path, expected_database: str, verif
                             rows = cursor.fetchmany(500)
                             if not rows:
                                 break
-                            target.executemany(sql, [tuple(row) for row in rows])
+                            target.executemany(sql, [_coerce_row(table, columns, tuple(row)) for row in rows])
                         db.restore_postgres_sequence(target, table, source)
                 with _sanitized_target_errors():
                     db_postgres.install_pg_triggers(target)

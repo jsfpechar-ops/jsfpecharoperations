@@ -199,6 +199,7 @@ def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
             run_lint(page, "empty")
 
             page.goto(f"{base}{guide}")
+            page.locator("#external").evaluate("el => { el.open = true; }")
             page.fill('input[name="guide_external_url"]', "https://www.notion.so/page")
             page.locator("#external form button.ui-btn-secondary").click()
             page.wait_for_load_state("networkidle")
@@ -207,6 +208,7 @@ def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
             run_lint(page, "saved")
 
             page.goto(f"{base}{guide_hash}")
+            page.locator("#external").evaluate("el => { el.open = true; }")
             page.fill('input[name="guide_external_url"]', "https://h.cz:8443")
             page.locator("#external form button.ui-btn-secondary").click()
             page.wait_for_load_state("networkidle")
