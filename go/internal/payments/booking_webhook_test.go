@@ -412,3 +412,57 @@ func TestBookingRetryAfterPartialFailureOneMail(t *testing.T) {
 		}
 	}
 }
+
+
+func TestHostCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
+	g := loadBookingGolden(t)
+	pool := testPool(t)
+	seedBookingGolden(t, pool, g)
+	ctx := context.Background()
+
+	var resID int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, status, created_at, updated_at)
+		 VALUES (10, 'site', 'site-host-cancel-1', '2027-06-01', '2027-06-03', 'active', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+		 RETURNING id`).Scan(&resID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`UPDATE site_booking SET status = 'paid', pay_method = 'direct', reservation_id = $1 WHERE id = 1`, resID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO reservation_claim (reservation_id, state, token_hash, created_at, updated_at)
+		 VALUES ($1, 'claimed', 'tok_hash_hc1', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, resID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload_json, state, reservation_id, created_at, updated_at)
+		 VALUES ('guest_invite', 'test:hc1:invite', 'g@example.test', 'subj', '{}', 'queued', $1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, resID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO guest (reservation_id, first_name, last_name, submit_state, created_at, updated_at)
+		 VALUES ($1, 'Jan', 'Novak', 'pending', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')`, resID); err != nil {
+		t.Fatal(err)
+	}
+
+	bw := goldenBookingWebhook(t, pool, g, "")
+	code, _ := bw.HostCancelByHost(ctx, 1, 1)
+	if code != "" {
+		t.Fatalf("HostCancelByHost code = %q, want empty", code)
+	}
+	var tokenHash, lockedAt *string
+	if err := pool.QueryRow(ctx, `SELECT token_hash, guest_access_locked_at FROM reservation_claim WHERE reservation_id = $1`, resID).Scan(&tokenHash, &lockedAt); err != nil {
+		t.Fatal(err)
+	}
+	if tokenHash != nil || lockedAt == nil {
+		t.Fatalf("claim not locked: token_hash=%v guest_access_locked_at=%v", tokenHash, lockedAt)
+	}
+	if n := count(t, pool, `SELECT COUNT(*) FROM email_outbox WHERE idempotency_key = 'test:hc1:invite' AND state = 'failed'`); n != 1 {
+		t.Fatalf("queued outbox not failed: %d", n)
+	}
+	if n := count(t, pool, fmt.Sprintf(`SELECT COUNT(*) FROM alert WHERE dedup_key = 'cancelled_with_guests:%d' AND resolved_at IS NULL`, resID)); n != 1 {
+		t.Fatalf("cancelled_with_guests alert count = %d, want 1", n)
+	}
+}

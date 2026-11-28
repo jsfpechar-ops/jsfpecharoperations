@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
@@ -302,16 +303,22 @@ func (b *BookingWebhook) freeReservation(ctx context.Context, bk *siteBooking) e
 	if err != nil {
 		return err
 	}
-	var status string
-	if err := b.Pool.QueryRow(ctx, `SELECT status FROM reservation WHERE id = $1`, *resID).Scan(&status); err != nil {
+	var status, dateFrom string
+	if err := b.Pool.QueryRow(ctx, `SELECT status, date_from FROM reservation WHERE id = $1`, *resID).Scan(&status, &dateFrom); err != nil {
 		return err
 	}
 	if status != "active" {
 		return nil
 	}
-	_, err = b.Pool.Exec(ctx, `UPDATE reservation SET status = 'cancelled', updated_at = $1 WHERE id = $2`,
+	tag, err := b.Pool.Exec(ctx, `UPDATE reservation SET status = 'cancelled', updated_at = $1 WHERE id = $2 AND status = 'active'`,
 		stampAt(b.Now()), *resID)
-	return err
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	if err := ical.ExpireOnCancel(ctx, b.Pool, *resID); err != nil {
+		return err
+	}
+	return ical.WarnIfGuestsRegistered(ctx, b.Pool, b.Getenv, *resID, dateFrom, bk.apartmentID, "cancelled")
 }
 
 func (b *BookingWebhook) stripeCancelRefund(ctx context.Context, bk *siteBooking, amountCZK int) error {
