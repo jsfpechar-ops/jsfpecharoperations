@@ -36,6 +36,10 @@ func Routes(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time
 		{"GET /housebook/pdfs.zip", "/housebook/pdfs.zip", HousebookPDFsHandler(pool, getenv, now)},
 		// Brief 1607.
 		{"POST /settings/workspace-export", "/settings/workspace-export", WorkspaceExportHandler(pool, getenv, now)},
+		// Step 2 async workspace export pipeline.
+		{"POST /settings/workspace-export/async", "/settings/workspace-export/async", AsyncWorkspaceExportHandler(pool, getenv, now)},
+		{"GET /settings/workspace-export/{id}", "/settings/workspace-export/{id}", WorkspaceExportStatusHandler(pool, getenv, now)},
+		{"GET /settings/workspace-export/{id}/download", "/settings/workspace-export/{id}/download", WorkspaceExportDownloadHandler(pool, getenv, now)},
 		// Brief 1608.
 		{"GET /settings/archived", "/settings/archived", ArchivedHandler(pool, getenv, now)},
 		// Brief 1609.

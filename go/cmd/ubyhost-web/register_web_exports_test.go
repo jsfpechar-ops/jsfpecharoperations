@@ -21,6 +21,9 @@ var exportRoutes = []struct{ method, path, pattern string }{
 	{http.MethodGet, "/guests/5/form.pdf", "GET /guests/{id}/form.pdf"},
 	{http.MethodGet, "/housebook/pdfs.zip", "GET /housebook/pdfs.zip"},
 	{http.MethodPost, "/settings/workspace-export", "POST /settings/workspace-export"},
+	{http.MethodPost, "/settings/workspace-export/async", "POST /settings/workspace-export/async"},
+	{http.MethodGet, "/settings/workspace-export/5", "GET /settings/workspace-export/{id}"},
+	{http.MethodGet, "/settings/workspace-export/5/download", "GET /settings/workspace-export/{id}/download"},
 	{http.MethodGet, "/settings/archived", "GET /settings/archived"},
 	{http.MethodPost, "/settings/purge-expired", "POST /settings/purge-expired"},
 }

@@ -19,6 +19,9 @@ var wantRoutes = []string{
 	"GET /guests/{id}/form.pdf",
 	"GET /housebook/pdfs.zip",
 	"POST /settings/workspace-export",
+	"POST /settings/workspace-export/async",
+	"GET /settings/workspace-export/{id}",
+	"GET /settings/workspace-export/{id}/download",
 	"GET /settings/archived",
 	"POST /settings/purge-expired",
 }
