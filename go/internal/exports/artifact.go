@@ -26,6 +26,10 @@ const (
 	// ArtifactTTL is the maximum lifetime of a ready export artifact (24 hours).
 	ArtifactTTL = 24 * time.Hour
 
+	// StaleLease is how long a running export_artifact is leased before another
+	// worker may reclaim it.
+	StaleLease = 30 * time.Minute
+
 	jobKindWorkspaceExport = "workspace_export"
 	maxExportsPerJobRun    = 20
 	cleanupBatchSize       = 100
@@ -147,9 +151,9 @@ func MarkDownloaded(ctx context.Context, pool *pgxpool.Pool, id int64, now time.
 	return err
 }
 
-// RunWorkspaceExportJob drains queued/running workspace_export artifacts into
-// store. Transitions are guarded with WHERE id = $1 AND status IN ('queued', 'running')
-// so duplicate or retried deliveries are idempotent.
+// RunWorkspaceExportJob drains queued or stale-leased workspace_export artifacts
+// into store. Running rows are only reclaimed once started_at <= now - StaleLease,
+// and completion/failure updates are fenced with status = 'running' AND started_at = $claimedStamp.
 func RunWorkspaceExportJob(
 	ctx context.Context,
 	pool *pgxpool.Pool,
@@ -161,19 +165,21 @@ func RunWorkspaceExportJob(
 	for i := 0; i < maxExportsPerJobRun && ctx.Err() == nil; i++ {
 		at := now()
 		stamp := utcStamp(at)
+		staleCutoff := utcStamp(at.Add(-StaleLease))
 
 		art, err := scanArtifact(pool.QueryRow(ctx, `
 			UPDATE export_artifact
 			SET status = 'running', started_at = $1
 			WHERE id = (
 				SELECT id FROM export_artifact
-				WHERE kind = $2 AND status IN ('queued', 'running')
+				WHERE kind = $2
+				  AND (status = 'queued' OR (status = 'running' AND (started_at IS NULL OR started_at <= $3)))
 				ORDER BY created_at ASC, id ASC
 				LIMIT 1
 				FOR UPDATE SKIP LOCKED
 			)
 			RETURNING `+artifactCols,
-			stamp, KindWorkspaceExport,
+			stamp, KindWorkspaceExport, staleCutoff,
 		))
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
@@ -201,8 +207,8 @@ func RunWorkspaceExportJob(
 			_, _ = pool.Exec(ctx, `
 				UPDATE export_artifact
 				SET status = 'failed', error_code = $2, completed_at = $3
-				WHERE id = $1 AND status IN ('queued', 'running')`,
-				art.ID, errCode, utcStamp(now()),
+				WHERE id = $1 AND status = 'running' AND started_at = $4`,
+				art.ID, errCode, utcStamp(now()), stamp,
 			)
 			slog.Error("workspace export failed", "artifact_id", art.ID, "owner_user_id", art.OwnerUserID, "error", putErr)
 			continue
@@ -219,15 +225,15 @@ func RunWorkspaceExportJob(
 			    completed_at = $5,
 			    expires_at = $6,
 			    error_code = NULL
-			WHERE id = $1 AND status IN ('queued', 'running')`,
-			art.ID, meta.Key, meta.ByteSize, meta.SHA256, utcStamp(doneAt), expiresAt,
+			WHERE id = $1 AND status = 'running' AND started_at = $7`,
+			art.ID, meta.Key, meta.ByteSize, meta.SHA256, utcStamp(doneAt), expiresAt, stamp,
 		)
 		if err != nil {
 			_ = store.Delete(context.Background(), meta.Key)
 			return processed, err
 		}
 		if tag.RowsAffected() == 0 {
-			// Workspace or artifact was deleted while the export was running.
+			// Workspace deleted or lease reclaimed by a newer worker while in flight.
 			_ = store.Delete(context.Background(), meta.Key)
 			continue
 		}
