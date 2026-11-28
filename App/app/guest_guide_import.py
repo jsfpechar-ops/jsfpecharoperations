@@ -360,10 +360,14 @@ def _fetch(source: str, url: str) -> Dict[str, Any]:
 
 def _run_one(row) -> None:
     import_id = row["id"]
-    db.execute(
-        "UPDATE guide_import SET status = 'running', started_at = ? WHERE id = ? AND status = 'queued'",
-        (db.utcnow(), import_id),
-    )
+    if (
+        db.execute(
+            "UPDATE guide_import SET status = 'running', started_at = ? WHERE id = ? AND status = 'queued'",
+            (db.utcnow(), import_id),
+        )
+        != 1
+    ):
+        return
     _count_run()
     try:
         item = _fetch(row["source"], row["url"])

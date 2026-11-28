@@ -141,15 +141,15 @@ def _release_issue_claim(
         db.execute(
             "UPDATE door_code SET state = ?, claimed_at = NULL, attempts = attempts - 1, "
             "last_error = COALESCE(?, last_error), next_attempt_at = COALESCE(?, next_attempt_at), "
-            "updated_at = ? WHERE id = ? AND attempts > 0",
-            (PENDING, reason, next_at, now, door_code_id),
+            "updated_at = ? WHERE id = ? AND state = ? AND attempts > 0",
+            (PENDING, reason, next_at, now, door_code_id, ISSUING),
         )
     else:
         db.execute(
             "UPDATE door_code SET state = ?, claimed_at = NULL, "
             "last_error = COALESCE(?, last_error), next_attempt_at = COALESCE(?, next_attempt_at), "
-            "updated_at = ? WHERE id = ?",
-            (PENDING, reason, next_at, now, door_code_id),
+            "updated_at = ? WHERE id = ? AND state = ?",
+            (PENDING, reason, next_at, now, door_code_id, ISSUING),
         )
 
 
@@ -529,8 +529,8 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
     if end_ms < int(now.timestamp() * 1000):
         db.execute(
             "UPDATE door_code SET state = ?, claimed_at = NULL, attempts = attempts - 1, "
-            "updated_at = ? WHERE id = ? AND attempts > 0",
-            (EXPIRED, db.utcnow(), door_code_id),
+            "updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ? AND attempts > 0",
+            (EXPIRED, db.utcnow(), door_code_id, ISSUING, now_iso),
         )
         return False
 
@@ -548,6 +548,7 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
     try:
         pin: Optional[str] = None
         code_id: Optional[str] = None
+        created_fresh = False
         if attempts > 1:
             found = ttlock.find_code_by_name(
                 int(account["id"]), row["lock_id"], name, start_ms, end_ms
@@ -604,6 +605,7 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
                         priority,
                         door_code_id,
                     )
+                    created_fresh = True
                     kind = "random"
                 except ttlock.TTLockError as create_exc:
                     if create_exc.kind not in (PERIOD_TAKEN, PERIOD_SHARED):
@@ -626,11 +628,12 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
                             name,
                             priority,
                         )
+                        created_fresh = True
                         kind = "custom"
                     else:
                         db.execute(
                             "UPDATE door_code SET state = ?, claimed_at = NULL, "
-                            "last_error = ?, next_attempt_at = ?, updated_at = ? WHERE id = ?",
+                            "last_error = ?, next_attempt_at = ?, updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ?",
                             (
                                 RETRYING,
                                 "period_taken:-1026"
@@ -639,14 +642,16 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
                                 now_iso,
                                 now_iso,
                                 door_code_id,
+                                ISSUING,
+                                now_iso,
                             ),
                         )
                         return False
         with db.cursor():
-            db.execute(
+            updated = db.execute(
                 "UPDATE door_code SET state = ?, pin_enc = ?, provider_code_id = ?, "
                 "code_kind = ?, valid_from = ?, valid_to = ?, issued_at = ?, claimed_at = NULL, "
-                "last_error = NULL, updated_at = ? WHERE id = ?",
+                "last_error = NULL, updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ?",
                 (
                     ISSUED,
                     db.encrypt_field(pin),
@@ -657,8 +662,18 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
                     now_iso,
                     now_iso,
                     door_code_id,
+                    ISSUING,
+                    now_iso,
                 ),
             )
+        if updated != 1:
+            log.warning("door_code_claim_lost door_code=%s target=%s", door_code_id, ISSUED)
+            if created_fresh and code_id:
+                try:
+                    ttlock.delete_code(int(account["id"]), row["lock_id"], code_id)
+                except Exception:
+                    log.warning("door_code_orphan_revoke_failed door_code=%s code_id=%s", door_code_id, code_id, exc_info=True)
+            return False
         alerts.resolve(f"door_code_failed:{reservation['id']}")
         alerts.resolve(f"door_code_delayed:{reservation['id']}")
         alerts.resolve(f"door_code_pin_unverified:{reservation['id']}")
@@ -697,11 +712,13 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
                 new_state = RETRYING
                 idx = min(max(attempts - 2, 0), 1)
                 next_at = _iso(now + timedelta(minutes=PERIOD_TAKEN_RETRY_MINUTES[idx]))
-            db.execute(
+            if db.execute(
                 "UPDATE door_code SET state = ?, claimed_at = NULL, last_error = ?, "
-                "next_attempt_at = ?, updated_at = ? WHERE id = ?",
-                (new_state, last_err, next_at, now_iso, door_code_id),
-            )
+                "next_attempt_at = ?, updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ?",
+                (new_state, last_err, next_at, now_iso, door_code_id, ISSUING, now_iso),
+            ) != 1:
+                log.warning("door_code_claim_lost door_code=%s target=%s", door_code_id, new_state)
+                return False
             log.error(
                 "DOOR_CODE_PROBLEM stage=%s reservation=%s door_code=%s attempt=%s reason=%s",
                 "handed_over" if new_state == FAILED else "attempt_failed",
@@ -741,11 +758,13 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
         else:
             new_state = RETRYING
             next_at = _iso(now + timedelta(minutes=BACKOFF_MINUTES[attempts - 1]))
-        db.execute(
+        if db.execute(
             "UPDATE door_code SET state = ?, claimed_at = NULL, last_error = ?, "
-            "next_attempt_at = ?, updated_at = ? WHERE id = ?",
-            (new_state, reason[:40], next_at, now_iso, door_code_id),
-        )
+            "next_attempt_at = ?, updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ?",
+            (new_state, reason[:40], next_at, now_iso, door_code_id, ISSUING, now_iso),
+        ) != 1:
+            log.warning("door_code_claim_lost door_code=%s target=%s", door_code_id, new_state)
+            return False
         log.error(
             "DOOR_CODE_PROBLEM stage=%s reservation=%s door_code=%s attempt=%s reason=%s",
             "handed_over" if new_state == FAILED else "attempt_failed",
@@ -773,11 +792,13 @@ def issue(door_code_id: int, *, allow_gateway: bool = False) -> bool:
         else:
             new_state = RETRYING
             next_at = _iso(now + timedelta(minutes=BACKOFF_MINUTES[attempts - 1]))
-        db.execute(
+        if db.execute(
             "UPDATE door_code SET state = ?, claimed_at = NULL, last_error = ?, "
-            "next_attempt_at = ?, updated_at = ? WHERE id = ?",
-            (new_state, "transient", next_at, now_iso, door_code_id),
-        )
+            "next_attempt_at = ?, updated_at = ? WHERE id = ? AND state = ? AND claimed_at = ?",
+            (new_state, "transient", next_at, now_iso, door_code_id, ISSUING, now_iso),
+        ) != 1:
+            log.warning("door_code_claim_lost door_code=%s target=%s", door_code_id, new_state)
+            return False
         log.error(
             "DOOR_CODE_PROBLEM stage=%s reservation=%s door_code=%s attempt=%s reason=%s",
             "handed_over" if new_state == FAILED else "attempt_failed",

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ttlock"
 )
 
@@ -402,10 +403,13 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 	}
 
 	if end < now.UnixMilli() {
+		if !statemachine.Allowed("door_code.state", StateIssuing, StateExpired) {
+			return false, fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, StateExpired)
+		}
 		_, err := s.exec(ctx,
 			"UPDATE door_code SET state = $1, claimed_at = NULL, attempts = attempts - 1, updated_at = $2 "+
-				"WHERE id = $3 AND attempts > 0",
-			StateExpired, iso(s.Clock.Now()), doorCodeID)
+				"WHERE id = $3 AND state = $4 AND claimed_at = $5 AND attempts > 0",
+			StateExpired, iso(s.Clock.Now()), doorCodeID, StateIssuing, nowISO)
 		return false, err
 	}
 
@@ -496,11 +500,18 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 					if te.Kind == PeriodTaken {
 						lastErr = "period_taken:-1026"
 					}
-					if _, err := s.exec(ctx,
+					if !statemachine.Allowed("door_code.state", StateIssuing, StateRetrying) {
+						return false, fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, StateRetrying)
+					}
+					n, err := s.exec(ctx,
 						"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, "+
-							"next_attempt_at = $3, updated_at = $3 WHERE id = $4",
-						StateRetrying, lastErr, nowISO, doorCodeID); err != nil {
+							"next_attempt_at = $3, updated_at = $3 WHERE id = $4 AND state = $5 AND claimed_at = $6",
+						StateRetrying, lastErr, nowISO, doorCodeID, StateIssuing, nowISO)
+					if err != nil {
 						return false, err
+					}
+					if n == 0 {
+						s.log().Warn(fmt.Sprintf("door_code_claim_lost door_code=%d target=%s", doorCodeID, StateRetrying))
 					}
 					return false, nil
 				}
@@ -517,12 +528,29 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 		if err != nil {
 			return false, err
 		}
-		if _, err := s.exec(ctx,
+		if !statemachine.Allowed("door_code.state", StateIssuing, StateIssued) {
+			return false, fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, StateIssued)
+		}
+		n, err := s.exec(ctx,
 			"UPDATE door_code SET state = $1, pin_enc = $2, provider_code_id = $3, code_kind = $4, "+
 				"valid_from = $5, valid_to = $6, issued_at = $7, claimed_at = NULL, last_error = NULL, "+
-				"updated_at = $7 WHERE id = $8",
-			StateIssued, pinEnc, codeID, kind, msToISO(start), msToISO(end), nowISO, doorCodeID); err != nil {
+				"updated_at = $7 WHERE id = $8 AND state = $9 AND claimed_at = $10",
+			StateIssued, pinEnc, codeID, kind, msToISO(start), msToISO(end), nowISO, doorCodeID, StateIssuing, nowISO)
+		if err != nil {
 			return false, err
+		}
+		if n == 0 {
+			s.log().Warn(fmt.Sprintf("door_code_claim_lost door_code=%d target=%s", doorCodeID, StateIssued))
+			if !havePin && codeID != "" {
+				if del, ok := s.TTLock.(interface {
+					DeleteCode(ctx context.Context, accountID int64, lockID, codeID, priority string) error
+				}); ok {
+					if derr := del.DeleteCode(ctx, accountID, lockID, codeID, ttlock.PriorityCritical); derr != nil {
+						s.log().Warn(fmt.Sprintf("door_code_orphan_revoke_failed door_code=%d code_id=%s err=%v", doorCodeID, codeID, derr))
+					}
+				}
+			}
+			return false, nil
 		}
 		for _, key := range []string{
 			fmt.Sprintf("door_code_failed:%d", res.ID),
@@ -553,14 +581,14 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 		return ok, nil
 	}
 	if te, isTTLock := ttlock.AsError(err); isTTLock {
-		return false, s.failedTTLock(ctx, doorCodeID, *res, *apt, attempts, taken, viaAdd, te)
+		return false, s.failedTTLock(ctx, doorCodeID, *res, *apt, attempts, taken, viaAdd, nowISO, te)
 	}
-	return false, s.failedGeneric(ctx, doorCodeID, *res, *apt, attempts)
+	return false, s.failedGeneric(ctx, doorCodeID, *res, *apt, attempts, nowISO)
 }
 
 // failedTTLock is the TTLockError branch of issue.
 func (s *Service) failedTTLock(ctx context.Context, doorCodeID int64, res Reservation, apt Apartment,
-	attempts int64, taken, viaAdd bool, te *ttlock.TTLockError) error {
+	attempts int64, taken, viaAdd bool, claimISO string, te *ttlock.TTLockError) error {
 	now := s.Clock.Now()
 	nowISO := iso(now)
 	kindErr := te.Kind
@@ -585,7 +613,7 @@ func (s *Service) failedTTLock(ctx context.Context, doorCodeID int64, res Reserv
 		case kindErr == "budget":
 			newState = StateRetrying
 			nextAt = iso(now.Add(60 * time.Minute))
-			if _, err := s.exec(ctx, "UPDATE door_code SET attempts = attempts - 1 WHERE id = $1", doorCodeID); err != nil {
+			if _, err := s.exec(ctx, "UPDATE door_code SET attempts = attempts - 1 WHERE id = $1 AND state = $2 AND claimed_at = $3", doorCodeID, StateIssuing, claimISO); err != nil {
 				return err
 			}
 		case attempts >= PeriodTakenMaxAttempts:
@@ -595,10 +623,18 @@ func (s *Service) failedTTLock(ctx context.Context, doorCodeID int64, res Reserv
 			idx := min(max(int(attempts)-2, 0), 1)
 			nextAt = iso(now.Add(time.Duration(periodTakenRetryMinutes[idx]) * time.Minute))
 		}
-		if _, err := s.exec(ctx,
-			"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5",
-			newState, lastErr, nextAt, nowISO, doorCodeID); err != nil {
+		if !statemachine.Allowed("door_code.state", StateIssuing, newState) {
+			return fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, newState)
+		}
+		n, err := s.exec(ctx,
+			"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5 AND state = $6 AND claimed_at = $7",
+			newState, lastErr, nextAt, nowISO, doorCodeID, StateIssuing, claimISO)
+		if err != nil {
 			return err
+		}
+		if n == 0 {
+			s.log().Warn(fmt.Sprintf("door_code_claim_lost door_code=%d target=%s", doorCodeID, newState))
+			return nil
 		}
 		return s.afterFailure(ctx, doorCodeID, res, apt, attempts, newState, lastErr)
 	}
@@ -609,7 +645,7 @@ func (s *Service) failedTTLock(ctx context.Context, doorCodeID int64, res Reserv
 	case te.Kind == "budget":
 		newState = StateRetrying
 		nextAt = iso(now.Add(60 * time.Minute))
-		if _, err := s.exec(ctx, "UPDATE door_code SET attempts = attempts - 1 WHERE id = $1", doorCodeID); err != nil {
+		if _, err := s.exec(ctx, "UPDATE door_code SET attempts = attempts - 1 WHERE id = $1 AND state = $2 AND claimed_at = $3", doorCodeID, StateIssuing, claimISO); err != nil {
 			return err
 		}
 	case attempts >= IssueMaxAttempts:
@@ -618,16 +654,24 @@ func (s *Service) failedTTLock(ctx context.Context, doorCodeID int64, res Reserv
 		newState = StateRetrying
 		nextAt = iso(now.Add(time.Duration(backoffMinutes[backoffIndex(attempts)]) * time.Minute))
 	}
-	if _, err := s.exec(ctx,
-		"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5",
-		newState, truncateRunes(reason, 40), nextAt, nowISO, doorCodeID); err != nil {
+	if !statemachine.Allowed("door_code.state", StateIssuing, newState) {
+		return fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, newState)
+	}
+	n, err := s.exec(ctx,
+		"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5 AND state = $6 AND claimed_at = $7",
+		newState, truncateRunes(reason, 40), nextAt, nowISO, doorCodeID, StateIssuing, claimISO)
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		s.log().Warn(fmt.Sprintf("door_code_claim_lost door_code=%d target=%s", doorCodeID, newState))
+		return nil
 	}
 	return s.afterFailure(ctx, doorCodeID, res, apt, attempts, newState, reason)
 }
 
 // failedGeneric is the catch-all branch of issue: any other error is a transient failure.
-func (s *Service) failedGeneric(ctx context.Context, doorCodeID int64, res Reservation, apt Apartment, attempts int64) error {
+func (s *Service) failedGeneric(ctx context.Context, doorCodeID int64, res Reservation, apt Apartment, attempts int64, claimISO string) error {
 	s.log().Error(fmt.Sprintf("door_code_issue_failed door_code=%d", doorCodeID))
 	now := s.Clock.Now()
 	var newState string
@@ -638,10 +682,18 @@ func (s *Service) failedGeneric(ctx context.Context, doorCodeID int64, res Reser
 		newState = StateRetrying
 		nextAt = iso(now.Add(time.Duration(backoffMinutes[backoffIndex(attempts)]) * time.Minute))
 	}
-	if _, err := s.exec(ctx,
-		"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5",
-		newState, "transient", nextAt, iso(now), doorCodeID); err != nil {
+	if !statemachine.Allowed("door_code.state", StateIssuing, newState) {
+		return fmt.Errorf("doorcodes: illegal transition %s -> %s", StateIssuing, newState)
+	}
+	n, err := s.exec(ctx,
+		"UPDATE door_code SET state = $1, claimed_at = NULL, last_error = $2, next_attempt_at = $3, updated_at = $4 WHERE id = $5 AND state = $6 AND claimed_at = $7",
+		newState, "transient", nextAt, iso(now), doorCodeID, StateIssuing, claimISO)
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		s.log().Warn(fmt.Sprintf("door_code_claim_lost door_code=%d target=%s", doorCodeID, newState))
+		return nil
 	}
 	return s.afterFailure(ctx, doorCodeID, res, apt, attempts, newState, "transient")
 }

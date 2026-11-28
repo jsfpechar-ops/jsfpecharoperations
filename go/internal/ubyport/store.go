@@ -19,7 +19,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
 )
+
+// ErrSubmissionNotRunning is returned when RecordOutcome, RecordOutcomeUnknown,
+// or RecordTransportError runs on a submission row that is no longer in state
+// 'running' (e.g. stale recovery already moved it to outcome_unknown).
+var ErrSubmissionNotRunning = errors.New("ubyport: submission is not running")
 
 // FieldEncrypter encrypts one personal-data field, as db.encrypt_field does.
 type FieldEncrypter func(plain string) (string, error)
@@ -104,16 +111,23 @@ func withTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) e
 // RecordOutcomeUnknown stores the state outcome_unknown, the envelope encrypted
 // (request_xml is NULL), and points every guest at the submission, in one transaction.
 func RecordOutcomeUnknown(ctx context.Context, pool *pgxpool.Pool, enc FieldEncrypter, submissionID int64, guestIDs []int64, errText, requestXML, finished string) error {
+	if !statemachine.Allowed("submission.state", "running", "outcome_unknown") {
+		return errors.New("ubyport: illegal submission transition running -> outcome_unknown")
+	}
 	envelope, err := encryptField(enc, requestXML)
 	if err != nil {
 		return err
 	}
 	return withTx(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx,
+		tag, err := tx.Exec(ctx,
 			`UPDATE submission SET state = 'outcome_unknown', finished_at = $1, error_text = $2,
-			 request_xml = NULL, request_xml_enc = $3 WHERE id = $4`,
-			finished, errText, envelope, submissionID); err != nil {
+			 request_xml = NULL, request_xml_enc = $3 WHERE id = $4 AND state = 'running'`,
+			finished, errText, envelope, submissionID)
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrSubmissionNotRunning
 		}
 		for _, guestID := range guestIDs {
 			if _, err := tx.Exec(ctx,
@@ -129,16 +143,28 @@ func RecordOutcomeUnknown(ctx context.Context, pool *pgxpool.Pool, enc FieldEncr
 // RecordTransportError stores the state transport_error with its cause and
 // fault-table key (A1b P1). Empty cause or errorCode is stored as NULL. Guests are not touched.
 func RecordTransportError(ctx context.Context, pool *pgxpool.Pool, submissionID int64, errText, finished, cause, errorCode string) error {
-	_, err := pool.Exec(ctx,
-		`UPDATE submission SET state = 'transport_error', finished_at = $1, error_text = $2, cause = $3, error_code = $4 WHERE id = $5`,
+	if !statemachine.Allowed("submission.state", "running", "transport_error") {
+		return errors.New("ubyport: illegal submission transition running -> transport_error")
+	}
+	tag, err := pool.Exec(ctx,
+		`UPDATE submission SET state = 'transport_error', finished_at = $1, error_text = $2, cause = $3, error_code = $4 WHERE id = $5 AND state = 'running'`,
 		finished, errText, nullIfEmpty(cause), nullIfEmpty(errorCode), submissionID)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrSubmissionNotRunning
+	}
+	return nil
 }
 
 // RecordOutcome writes every guest write of the plan in order, then the submission
 // row with the answer, in one transaction. Keys outside guestWriteKeys are refused
 // before anything is written.
 func RecordOutcome(ctx context.Context, pool *pgxpool.Pool, enc FieldEncrypter, submissionID int64, plan OutcomePlan, res SubmitResult, now string) error {
+	if !statemachine.Allowed("submission.state", "running", plan.State) {
+		return fmt.Errorf("ubyport: illegal submission transition running -> %q", plan.State)
+	}
 	for _, w := range plan.GuestWrites {
 		for key := range w.Values {
 			if !guestWriteKeys[key] {
@@ -156,13 +182,19 @@ func RecordOutcome(ctx context.Context, pool *pgxpool.Pool, enc FieldEncrypter, 
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx,
+		tag, err := tx.Exec(ctx,
 			`UPDATE submission SET state = $1, finished_at = $2, header_errors = $3,
 			 record_errors = $4, pseudo_stamp = $5, receipt_pdf = $6, error_pdf = $7,
-			 request_xml = NULL, request_xml_enc = $8, response_xml = $9 WHERE id = $10`,
+			 request_xml = NULL, request_xml_enc = $8, response_xml = $9 WHERE id = $10 AND state = 'running'`,
 			plan.State, now, res.HeaderErrors, pyJSONDumps(res.RecordErrors), res.PseudoStamp,
 			nullIfEmpty(res.ReceiptPDF), nullIfEmpty(res.ErrorPDF), envelope, res.ResponseXML, submissionID)
-		return err
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrSubmissionNotRunning
+		}
+		return nil
 	})
 }
 

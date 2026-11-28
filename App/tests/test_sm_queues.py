@@ -177,9 +177,9 @@ OUTBOX_MOVES = [
     (MAIL, "enqueue", '"state": QUEUED,', NEW, "queued"),
     (MAIL, "drain", "(QUEUED, SENDING, stale)", ("sending",), "queued"),
     (MAIL, "drain", _CLAIM_FRAGMENT, ("queued",), "sending"),
-    (MAIL, "_deliver", '"state": SENT,', ANY, "sent"),
-    (MAIL, "_deliver", '"state": FAILED if terminal else QUEUED,', ANY, "failed"),
-    (MAIL, "_deliver", '"state": FAILED if terminal else QUEUED,', ANY, "queued"),
+    (MAIL, "_deliver", '"state": SENT,', ("sending",), "sent"),
+    (MAIL, "_deliver", '"state": FAILED if terminal else QUEUED,', ("sending",), "failed"),
+    (MAIL, "_deliver", '"state": FAILED if terminal else QUEUED,', ("sending",), "queued"),
     (MAIL, "send_now", _CLAIM_FRAGMENT, ("queued",), "sending"),
     (CLAIM, "expire_on_cancel", "(mail.FAILED, now, reservation[\"id\"], mail.QUEUED)", ("queued",), "failed"),
     (RECONCILE, "expireOnCancel", "SET state = 'failed'", ("queued",), "failed"),
@@ -188,9 +188,9 @@ OUTBOX_MOVES = [
     (AUTHQUEUE, "accountEnqueue", "'queued', 0, $7, $7, $7)", NEW, "queued"),
     (MAILDRAIN, "Drain", "SET state = 'queued' WHERE state = 'sending'", ("sending",), "queued"),
     (MAILDRAIN, "claim", "SET state = 'sending'", ("queued",), "sending"),
-    (MAILDRAIN, "deliver", "SET state = 'sent'", ANY, "sent"),
-    (MAILDRAIN, "deliver", "SET state = 'queued', updated_at = $1 WHERE id = $2 AND state = 'sending'", ANY, "queued"),
-    (MAILDRAIN, "deliver", "SET state = $1, attempts = $2", ANY, "failed"),
+    (MAILDRAIN, "deliver", "SET state = 'sent'", ("sending",), "sent"),
+    (MAILDRAIN, "deliver", "SET state = 'queued', updated_at = $1 WHERE id = $2 AND state = 'sending'", ("sending",), "queued"),
+    (MAILDRAIN, "deliver", "SET state = $1, attempts = $2", ("sending",), "failed"),
 ]
 
 

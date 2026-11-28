@@ -29,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
 )
 
 const (
@@ -207,8 +208,16 @@ func (j *Job) ProcessQueue(ctx context.Context, limit int) (int, error) {
 // a database or context error is returned. Photos are not handled (see the
 // package comment).
 func (j *Job) runOne(ctx context.Context, row queuedRow) error {
-	if _, err := j.Pool.Exec(ctx, "UPDATE guide_import SET status = 'running', started_at = $1 WHERE id = $2 AND status = 'queued'", stamp(j.now()), row.id); err != nil {
-		return err
+	if !statemachine.Allowed("guide_import.status", "queued", "running") {
+		return errors.New("guide import: illegal transition queued -> running")
+	}
+	claimTag, claimErr := j.Pool.Exec(ctx, "UPDATE guide_import SET status = 'running', started_at = $1 WHERE id = $2 AND status = 'queued'", stamp(j.now()), row.id)
+	if claimErr != nil {
+		return claimErr
+	}
+	if claimTag.RowsAffected() == 0 {
+		slog.Info("guide import already claimed; skipping", "id", row.id)
+		return nil
 	}
 	if err := j.countRun(ctx); err != nil {
 		return err
