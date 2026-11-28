@@ -396,7 +396,7 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 	}
 
 	start, end, werr := ttlock.StayWindow(res.DateFrom, res.DateTo, hourOf(apt.CheckinHour), hourOf(apt.CheckoutHour),
-		s.Settings.BufferHours)
+		bufferHoursOf(apt.DoorCodeBufferHours, s.Settings.BufferHours))
 	if werr != nil {
 		return false, s.releaseIssueClaim(ctx, doorCodeID, true, "bad_window")
 	}

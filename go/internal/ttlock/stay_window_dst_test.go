@@ -119,6 +119,30 @@ func TestStayWindowAcrossEuropeanDST(t *testing.T) {
 			wantFrom:  "2027-10-30 14:00 CEST",
 			wantUntil: "2027-11-01 11:00 CET",
 		},
+		{
+			name:      "spring forward Sunday 03:00 check-in keeps 1 elapsed hour buffer",
+			dateFrom:  "2026-03-29",
+			dateTo:    "2026-03-30",
+			cin:       3,
+			cout:      10,
+			buffer:    1,
+			wantStart: time.Date(2026, 3, 29, 0, 0, 0, 0, time.UTC),
+			wantEnd:   time.Date(2026, 3, 30, 9, 0, 0, 0, time.UTC),
+			wantFrom:  "2026-03-29 01:00 CET",
+			wantUntil: "2026-03-30 11:00 CEST",
+		},
+		{
+			name:      "fall back Sunday 03:00 check-in keeps 1 elapsed hour buffer",
+			dateFrom:  "2026-10-25",
+			dateTo:    "2026-10-26",
+			cin:       3,
+			cout:      10,
+			buffer:    1,
+			wantStart: time.Date(2026, 10, 25, 1, 0, 0, 0, time.UTC),
+			wantEnd:   time.Date(2026, 10, 26, 10, 0, 0, 0, time.UTC),
+			wantFrom:  "2026-10-25 02:00 CET",
+			wantUntil: "2026-10-26 11:00 CET",
+		},
 	}
 
 	for _, tc := range cases {

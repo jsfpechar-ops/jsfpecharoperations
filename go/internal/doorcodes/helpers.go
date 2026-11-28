@@ -137,6 +137,14 @@ func hourOf(h *int64) int {
 	return int(*h)
 }
 
+// bufferHoursOf returns the per-property buffer (0 or 1), falling back to the global setting.
+func bufferHoursOf(h *int64, fallback int) int {
+	if h != nil && (*h == 0 || *h == 1) {
+		return int(*h)
+	}
+	return fallback
+}
+
 func isNoRows(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows)
 }
