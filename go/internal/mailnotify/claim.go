@@ -33,9 +33,17 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	preheader := claimText(lang, "mail_claim"+resendKey+"_preheader", nil)
 	heading := claimText(lang, "mail_claim"+resendKey+"_heading", nil)
 	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
-	textLines := []string{intro, "", action + ": " + in.Link, "", expiry, "", nextLabel + ": " + nextBody, "", "--"}
-	textLines = append(textLines, FooterText(footer)...)
-	blocks := []string{BlockHeading(heading), BlockParagraph(intro, false), BlockButton(in.Link, action)}
+
+	textLines := []string{intro, "", action + ": " + in.Link, "", expiry, "", nextLabel + ": " + nextBody}
+	blocks := []string{
+		BlockHeading(heading),
+		BlockParagraph(intro, false),
+		BlockButton(in.Link, action),
+		BlockParagraphSized(expiry, true, 15),
+		BlockLink(in.Link, fallback),
+		BlockSection(nextLabel, nextBody),
+	}
+
 	guideStyle := GuideBlockSecondary
 	if in.StayComplete {
 		guideStyle = GuideBlockPrimary
@@ -44,6 +52,8 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}
-	blocks = append(blocks, BlockParagraphSized(expiry, true, 15), BlockLink(in.Link, fallback), BlockSection(nextLabel, nextBody))
+	textLines = append(textLines, "", "--")
+	textLines = append(textLines, FooterText(footer)...)
+
 	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: Shell(ShellParams{PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), Lang: lang, Title: in.PropertyName, Preheader: preheader, Blocks: blocks, FooterLines: footer})}
 }

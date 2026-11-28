@@ -55,8 +55,11 @@ func TestGuestGuideBlocksSecondaryCallout(t *testing.T) {
 	if !strings.Contains(html, "border:1px solid") {
 		t.Fatal("bordered callout")
 	}
-	if !strings.Contains(html, BrandAction) {
-		t.Fatal("button inside callout")
+	if !strings.Contains(html, "border:2px solid "+BrandAction) {
+		t.Fatal("outlined terracotta button border")
+	}
+	if !strings.Contains(html, "background:"+Surface) {
+		t.Fatal("outlined button white background")
 	}
 }
 
@@ -78,6 +81,18 @@ func TestBuildDoorCodeWithGuideOmitsEntryCodes(t *testing.T) {
 	}
 	if !strings.Contains(out.HTML, BrandAction) {
 		t.Fatal("guide button in door code mail")
+	}
+}
+
+func TestBuildClaimPlainTextGuideBeforeFooter(t *testing.T) {
+	out := BuildClaim("https://example.com", ClaimInput{
+		Lang: "en", PropertyName: "Flat", Dates: "01.06 – 05.06", Link: "https://example.com/l/t/1/claim",
+		Guide: &GuestGuide{GuideURL: "https://example.com/l/t/1/guide"},
+	})
+	guide := strings.Index(out.Text, "Your guide")
+	dash := strings.Index(out.Text, "\n--\n")
+	if guide < 0 || dash < 0 || guide > dash {
+		t.Fatalf("guide must precede footer; guide=%d dash=%d\n%s", guide, dash, out.Text)
 	}
 }
 

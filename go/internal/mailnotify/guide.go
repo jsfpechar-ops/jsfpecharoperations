@@ -102,12 +102,24 @@ func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle) GuideBl
 	return GuideBlocksResult{Blocks: blocks, Lines: lines}
 }
 
-// BlockGuideCallout is a bordered highlight box with its own terracotta button (secondary CTA).
+// outlinedButton is a high-contrast secondary CTA: white fill, terracotta border and label.
+func outlinedButton(url, label string) string {
+	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
+		`style="border-collapse:separate;margin:0;">` +
+		`<tr><td style="background:` + Surface + `;border:2px solid ` + BrandAction + `;border-radius:8px;` +
+		`padding:14px 24px;">` +
+		`<a href="` + Esc(url) + `" style="display:block;padding:0;` +
+		`font:600 16px/20px ` + Font + `;color:` + BrandAction + `;text-decoration:none;">` +
+		Esc(label) + `</a>` +
+		`</td></tr></table>`
+}
+
+// BlockGuideCallout is a bordered highlight box with an outlined guide button (secondary CTA).
 func BlockGuideCallout(title, intro, url, label string) string {
 	return `<tr><td style="padding:20px 24px 0 24px;">` +
 		`<div style="background:` + Canvas + `;border:1px solid ` + Line + `;border-radius:12px;padding:18px 20px;">` +
 		`<div style="font:600 16px/1.4 ` + Font + `;color:` + Ink + `;margin:0 0 8px 0;">` + Esc(title) + `</div>` +
 		`<div style="font:400 14px/1.5 ` + Font + `;color:` + InkSecondary + `;margin:0 0 14px 0;">` + Esc(intro) + `</div>` +
-		Button(url, label) +
+		outlinedButton(url, label) +
 		`</div></td></tr>`
 }
