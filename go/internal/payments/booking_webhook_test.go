@@ -413,7 +413,6 @@ func TestBookingRetryAfterPartialFailureOneMail(t *testing.T) {
 	}
 }
 
-
 func TestHostCancelExpiresClaimAndAlertsRegisteredGuests(t *testing.T) {
 	g := loadBookingGolden(t)
 	pool := testPool(t)
