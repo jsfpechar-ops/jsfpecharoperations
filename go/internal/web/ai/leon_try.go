@@ -62,7 +62,8 @@ func (s LeonStore) GuestCards(ctx context.Context, apartmentID int64, level stri
 // GuestGuideCards is GuestCards with each card's guide topic (guest guide page only).
 func (s LeonStore) GuestGuideCards(ctx context.Context, apartmentID int64, level string) ([]GuideCard, error) {
 	items, err := s.Items(ctx, apartmentID)
-	if err != nil || !LeonProgressOf(items).Live {
+	pub, err2 := GuidePublished(ctx, s.Pool, apartmentID)
+	if err != nil || err2 != nil || !LeonGuestLive(pub, items) {
 		return nil, err
 	}
 	answers, err := s.answers(ctx, apartmentID)

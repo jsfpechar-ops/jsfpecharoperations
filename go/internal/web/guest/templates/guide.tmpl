@@ -17,6 +17,11 @@
   {{if and (eq .Door "stay") (eq .Level "everyone")}}
     <p class="g-intro" data-guide-window-note>{{.T "guide_more_from_arrival"}}</p>
   {{end}}
+  {{if ge (len .TopicJumps) 3}}
+  <nav class="g-guide-jumps" aria-label="{{.T "guide_jump_topics"}}">
+    {{range .TopicJumps}}<a class="g-guide-jump-pill" href="#topic-{{.Slug}}">{{.Title}}</a>{{end}}
+  </nav>
+  {{end}}
   {{if .LeonURL}}<a class="g-leon-jump" href="#leon" data-leon-jump hidden>{{.T "leon_ask"}}</a>{{end}}
   {{if .Translating}}<p class="g-intro" data-guide-translating>{{.T "guide_translating"}}</p>{{end}}
   {{if not .Groups}}
@@ -25,7 +30,7 @@
     </div>
   {{end}}
   {{range .Groups}}
-    {{if .Title}}<p class="g-question-kicker" data-guide-topic>{{.Title}}</p>{{end}}
+    {{if .Title}}<p class="g-question-kicker" data-guide-topic id="topic-{{.Slug}}">{{.Title}}</p>{{end}}
     {{range .Cards}}
       <div class="g-card g-guide-card" data-guide-card="{{.ID}}" id="card-{{.ID}}" data-guide-kind="{{.Kind}}">
         <h2>{{.Title}}</h2>
@@ -35,6 +40,12 @@
           <ol class="g-guide-steps">
             {{range .Steps}}<li>{{.}}</li>{{end}}
           </ol>
+        {{end}}
+        {{if .CopyText}}
+        <p class="g-guide-copy-wrap">
+          <span class="g-guide-copy-text" id="guide-copy-{{.ID}}">{{.CopyText}}</span>
+          <button type="button" class="g-guide-copy-btn" data-guest-copy="guide-copy-{{.ID}}">{{$.T "guide_copy_wifi"}}</button>
+        </p>
         {{end}}
         {{if .WatchOut}}
           <div class="g-guide-warn" role="note"><strong>{{$.T "guide_watch_out"}}</strong> {{.WatchOut}}</div>

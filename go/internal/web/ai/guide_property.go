@@ -20,6 +20,10 @@ func PropertyGuideProgress(ctx context.Context, pool *pgxpool.Pool, aptID int64)
 	if err != nil {
 		return PropertyGuideStrip{}, err
 	}
-	p := guideProgressOf(rows)
+	pub, err := GuidePublished(ctx, pool, aptID)
+	if err != nil {
+		return PropertyGuideStrip{}, err
+	}
+	p := guideProgressOfPublished(rows, pub)
 	return PropertyGuideStrip{Live: p.Live, Answered: p.Answered, Cards: p.Cards}, nil
 }

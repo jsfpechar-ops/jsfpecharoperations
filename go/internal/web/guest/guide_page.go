@@ -35,7 +35,12 @@ func (h *GuideHandlers) renderGuidePage(w http.ResponseWriter, r *http.Request, 
 		access.unavailable(w, r, lang, "bad_link", http.StatusNotFound, "", 0, hardenedHeaders)
 		return
 	}
-	live := ai.LeonProgressOf(items).Live
+	pub, err := ai.GuidePublished(r.Context(), h.pool, apt.ID)
+	if err != nil {
+		access.unavailable(w, r, lang, "bad_link", http.StatusNotFound, "", 0, hardenedHeaders)
+		return
+	}
+	live := ai.LeonGuestLive(pub, items)
 	if !live || !h.guideLeonOn(r.Context(), apt.ID) {
 		leonURL = ""
 	}
@@ -55,6 +60,11 @@ func (h *GuideHandlers) renderGuidePage(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		view.Groups = groupCards(cards, lang)
+		if len(view.Groups) >= 3 {
+			for _, g := range view.Groups {
+				view.TopicJumps = append(view.TopicJumps, guideTopicJump{Slug: g.Slug, Title: g.Title})
+			}
+		}
 	}
 	access.render(w, r, guideSet, view, http.StatusOK, hardenedHeaders, true)
 	_ = res
@@ -71,6 +81,7 @@ type guidePageView struct {
 	LeonURL     string
 	LeonHost    string
 	Groups      []guideGroup
+	TopicJumps  []guideTopicJump
 }
 
 // guideLeonOn is the Leon chat gate of guest_guide_view._page: the feature is
@@ -96,8 +107,14 @@ func (v guidePageView) T(key string, kv ...any) string { return v.Page.T(key, kv
 func (v guidePageView) GetLang() string { return v.Lang }
 
 type guideGroup struct {
+	Slug  string
 	Title string
 	Cards []guideCardView
+}
+
+type guideTopicJump struct {
+	Slug  string
+	Title string
 }
 
 // guideCardView is one written card: the host's own words, or its translation.
@@ -111,6 +128,7 @@ type guideCardView struct {
 	WatchOut string
 	VideoURL string
 	Photos   []string
+	CopyText string
 }
 
 // groupCards builds one group per topic in guest_guide.TOPICS order, only for
@@ -128,6 +146,10 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 				steps = append(steps, trimmed)
 			}
 		}
+		copyText := ""
+		if c.Kind == "wifi" && len(steps) > 0 {
+			copyText = guideWifiCopyText(steps)
+		}
 		byTopic[g.Topic] = append(byTopic[g.Topic], guideCardView{
 			ID:       c.ID,
 			Kind:     c.Kind,
@@ -137,13 +159,28 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 			Steps:    steps,
 			WatchOut: c.WatchOut,
 			VideoURL: c.VideoURL,
+			CopyText: copyText,
 		})
 	}
 	var groups []guideGroup
 	for _, topic := range ai.GuideTopics() {
 		if views := byTopic[topic]; len(views) > 0 {
-			groups = append(groups, guideGroup{Title: ai.GuideTopicTitle(topic, lang), Cards: views})
+			groups = append(groups, guideGroup{Slug: topic, Title: ai.GuideTopicTitle(topic, lang), Cards: views})
 		}
 	}
 	return groups
+}
+
+// guideWifiCopyText picks a single line guests may want to copy (password or network name).
+func guideWifiCopyText(steps []string) string {
+	for _, line := range steps {
+		low := strings.ToLower(line)
+		if strings.Contains(low, "password") || strings.Contains(low, "heslo") || strings.Contains(low, "pass") || strings.Contains(low, "wifi") {
+			return strings.TrimSpace(line)
+		}
+	}
+	if len(steps) == 1 {
+		return strings.TrimSpace(steps[0])
+	}
+	return ""
 }

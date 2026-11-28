@@ -250,6 +250,11 @@ type guideIndexData struct {
 	ExternalURL      string
 	ExternalHost     string
 	AccessLink       bool
+	GuidePublished   bool
+	GuestPreviewURL  string
+	Essentials       []guideRow
+	MoreGroups       []guideGroup
+	ModeUbyHost      bool
 }
 
 // index is GET /apartments/{id}/guide.
@@ -279,7 +284,14 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 	if err != nil {
 		return err
 	}
-	d := guideIndexData{Apartment: a, Base: q.base(), Progress: guideProgressOf(rows), NextID: guideNextOpen(rows, 0)}
+	pub, err := s.guidePublished(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	d := guideIndexData{
+		Apartment: a, Base: q.base(), Progress: guideProgressOfPublished(rows, pub),
+		NextID: guideNextOpen(rows, 0), GuidePublished: pub, ModeUbyHost: true,
+	}
 	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, a.ID).Scan(&d.ExternalURL); err != nil {
 		return err
 	}
@@ -288,15 +300,24 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 			d.ExternalHost = strings.ToLower(u.Hostname())
 		}
 	}
+	ess := map[string]bool{}
+	for _, k := range guideEssentialsKinds {
+		ess[k] = true
+	}
+	for _, row := range rows {
+		if ess[row.Kind] {
+			d.Essentials = append(d.Essentials, guideRow{row, guideIn(guideMustHave, row.Kind)})
+		}
+	}
 	for _, topic := range guideTopics {
 		var cards []guideRow
 		for _, row := range rows {
-			if row.Topic == topic {
+			if row.Topic == topic && !ess[row.Kind] {
 				cards = append(cards, guideRow{row, guideIn(guideMustHave, row.Kind)})
 			}
 		}
 		if len(cards) > 0 {
-			d.Groups = append(d.Groups, guideGroup{topic, cards})
+			d.MoreGroups = append(d.MoreGroups, guideGroup{topic, cards})
 		}
 		d.TopicOptions = append(d.TopicOptions, []string{topic, guideCatalog.T(q.lang, "guest_guide.topic."+topic, nil)})
 	}
@@ -352,6 +373,9 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 		return err
 	}
 	d.UsageLangs = strings.ToUpper(strings.Join(d.Usage.Languages, ", "))
+	if url, err := s.guestURL(q); err == nil {
+		d.GuestPreviewURL = url
+	}
 	d.AccessLink = true
 	page := layout.Page{
 		Title:    guideCatalog.T(q.lang, "guest_guide.title", nil) + " · " + a.InternalName + " · UbyHost",

@@ -129,7 +129,7 @@ func TestLeonProgressMatchesPython(t *testing.T) {
 		}
 		p, w := LeonProgressOf(items), c.Progress
 		if p.Done != w.Done || p.Total != w.Total || p.Answered != w.Answered || p.Cards != w.Cards || p.Check != w.Check ||
-			p.MustHaveDone != w.MustHaveDone || p.MustHaveTotal != w.MustHaveTotal || p.Live != w.Live {
+			p.MustHaveDone != w.MustHaveDone || p.MustHaveTotal != w.MustHaveTotal {
 			t.Errorf("%s: progress %+v, Python %+v", c.Name, p, w)
 		}
 		var open []int64

@@ -215,8 +215,12 @@ func LeonProgressOf(items []LeonItem) LeonProgress {
 			p.MustHaveDone++
 		}
 	}
-	p.Live = p.MustHaveDone == p.MustHaveTotal
 	return p
+}
+
+// LeonGuestLive applies the explicit publish flag to a progress snapshot.
+func LeonGuestLive(published bool, items []LeonItem) bool {
+	return GuideGuestVisibleLeon(published, items)
 }
 
 // LeonOpenCards are the cards the wizard still asks about: to check, or a
@@ -328,8 +332,12 @@ func (s LeonStore) Facts(ctx context.Context, apartmentID int64) (LeonFacts, err
 	if err != nil {
 		return LeonFacts{}, err
 	}
+	pub, err := GuidePublished(ctx, s.Pool, apartmentID)
+	if err != nil {
+		return LeonFacts{}, err
+	}
 	f := LeonFacts{Progress: LeonProgressOf(items), OpenCards: LeonOpenCards(items), ImportOn: LeonImportOn(s.Env)}
-	f.Live, f.Checking = f.Progress.Live, f.Progress.Check
+	f.Live, f.Checking = LeonGuestLive(pub, items), f.Progress.Check
 	if f.Imports, err = s.Imports(ctx, apartmentID); err != nil {
 		return f, err
 	}

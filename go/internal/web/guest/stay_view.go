@@ -344,7 +344,11 @@ func (d stayClaimDeps) guideLive(ctx context.Context, apt *Apartment) bool {
 	if err != nil {
 		return false
 	}
-	return ai.LeonProgressOf(items).Live
+	pub, err := ai.GuidePublished(ctx, d.pool, apt.ID)
+	if err != nil {
+		return false
+	}
+	return ai.LeonGuestLive(pub, items)
 }
 
 // claimLastSent is the day the assigned page shows as the last claim mail sent

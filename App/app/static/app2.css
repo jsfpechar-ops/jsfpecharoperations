@@ -3955,3 +3955,13 @@ body.v2 #entry-codes .entry-code-card-actions{margin-top:12px}
 body.v2 #entry-codes .entry-codes-add{align-self:flex-start}
 body.v2 #sec-guide .prop-sec-lede{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--ink2)}
 
+
+/* Phase 3 guest guide host editor */
+body.v2 .guide-action-bar{margin:0 0 16px;padding:0}
+body.v2 .guide-more-topics{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
+body.v2 .guide-more-topics>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
+body.v2 .guide-more-topics>summary::-webkit-details-marker{display:none}
+body.v2 .guide-more-title{margin:0;font-size:17px;font-weight:700}
+body.v2 .guide-card-extra{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
+body.v2 .guide-card-extra>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}
+body.v2 .guide-card-extra>summary::-webkit-details-marker{display:none}

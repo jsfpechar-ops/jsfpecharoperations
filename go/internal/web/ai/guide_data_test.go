@@ -92,14 +92,14 @@ func TestGuideNextOpenAndProgress(t *testing.T) {
 	if got := guideNextOpen(rows[:1], 1); got != 0 {
 		t.Errorf("a list with nothing open = %d, want 0", got)
 	}
-	p := guideProgressOf(rows)
+	p := guideProgressOfPublished(rows, true)
 	// skipped counts as answered but not in total; wifi is skipped so the five must-haves are all dealt with except heating (check).
-	want := guideProgress{Done: 3, Total: 5, Answered: 4, Cards: 6, Check: 1, MustHaveDone: 4, MustHaveTotal: 5, Live: false}
+	want := guideProgress{Done: 3, Total: 5, Answered: 4, Cards: 6, Check: 1, MustHaveDone: 4, MustHaveTotal: 5, Live: true}
 	if p != want {
 		t.Errorf("progress = %+v, want %+v", p, want)
 	}
 	rows[3].State = "done"
-	if p := guideProgressOf(rows); !p.Live || p.MustHaveDone != 5 {
+	if p := guideProgressOfPublished(rows, true); !p.Live || p.MustHaveDone != 5 {
 		t.Errorf("progress with everything done = %+v", p)
 	}
 }
