@@ -296,7 +296,11 @@ func (s *Pages) detailRender(w http.ResponseWriter, r *http.Request, host *sessi
 		return
 	}
 	title := a.InternalName
-	page := layout.Page{Title: title, Nav: "apartments", BodyKind: "detail", V2: true, HowKey: "property", Status: view.Status}
+	turboCache := ""
+	if view.Status == 0 || view.Status == http.StatusOK {
+		turboCache = "cache"
+	}
+	page := layout.Page{Title: title, Nav: "apartments", BodyKind: "detail", V2: true, HowKey: "property", Status: view.Status, TurboCache: turboCache}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, apartmentDetailTemplates, "apartmentdetail", view); err != nil {
 		fail(w, err)
 	}

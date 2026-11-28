@@ -71,7 +71,7 @@ func ListHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 			Statuses:     Statuses,
 		}
 		lang := layout.Lang(r, h)
-		page := layout.Page{Title: catalog.T(lang, "privacy_requests.title", nil), Nav: "privacy_requests", BodyKind: "list", V2: true}
+		page := layout.Page{Title: catalog.T(lang, "privacy_requests.title", nil), Nav: "privacy_requests", BodyKind: "list", V2: true, TurboCache: "cache"}
 		if err := layout.Render(w, r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, h, page, pages, "privacy_requests", data); err != nil {
 			fail(w, err)
 		}

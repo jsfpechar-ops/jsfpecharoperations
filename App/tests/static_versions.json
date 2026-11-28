@@ -60,8 +60,8 @@
     "v": "20261103-0930"
   },
   "csrf.js": {
-    "sha256": "84efc595e531ca8b52ae2e7f7da35a40ed5a418624c27fe43b07847f16a11fe4",
-    "v": "20260915a"
+    "sha256": "b6ea2695806d8f28231a89099368de6700b09fbbff94dc866a71014c116520da",
+    "v": "20261128-turbo-csrf"
   },
   "dashboard-calendar.css": {
     "sha256": "c8948d6c82f494fed63d3536ae75431a77c4aa761f9b52dcd0b77aae93917918",
@@ -116,8 +116,8 @@
     "v": "20261108-1010a"
   },
   "host.js": {
-    "sha256": "e68c7e6ab854f501dbca72f4e5ed81b0a4d21b49d74fa958a59cb7097c08a5fe",
-    "v": "20261128-door-code-buffer-cards"
+    "sha256": "07aa89e112c5471bd4ab4de56f4c8479aca936d65e58bedba9b65cdea4bf52d8",
+    "v": "20261128-turbo-flash-cleanup"
   },
   "host2.css": {
     "sha256": "0a1cecf1a2214cb2cccef1bc67956b2124de6123a9650c64c2d2ec8c69c5aa7c",

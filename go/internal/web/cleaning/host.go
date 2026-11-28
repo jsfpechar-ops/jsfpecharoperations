@@ -128,7 +128,11 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 func (s *hostServer) page(w http.ResponseWriter, r *http.Request, h *session.Host, at time.Time, status int, title, name, bodyKind string, data any) {
 	setPrivate(w)
 	env := layout.Env{Pool: s.pool, Getenv: s.getenv, Now: at}
-	p := layout.Page{Title: title, Nav: "cleaning", BodyKind: bodyKind, V2: true, Status: status}
+	turboCache := ""
+	if (status == 0 || status == http.StatusOK) && name != "cleaning_edit" {
+		turboCache = "cache"
+	}
+	p := layout.Page{Title: title, Nav: "cleaning", BodyKind: bodyKind, V2: true, Status: status, TurboCache: turboCache}
 	if err := layout.Render(w, r, env, h, p, hostPages, name, data); err != nil {
 		serverError(w)
 	}

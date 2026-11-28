@@ -212,11 +212,12 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 		}
 		data.NyLines, data.NyCount = calmNeedsYouLines(data.Rows, today, data.Lang, data.SetupBanner, data.filesByStay, aptMeta, nudgeSnoozed)
 		page := layout.Page{
-			Title:    dashStrings.T(hw.Lang(r), "dashboard.title", nil),
-			Nav:      "dashboard",
-			BodyKind: "detail",
-			V2:       true,
-			HowKey:   "dashboard",
+			Title:      dashStrings.T(hw.Lang(r), "dashboard.title", nil),
+			Nav:        "dashboard",
+			BodyKind:   "detail",
+			V2:         true,
+			HowKey:     "dashboard",
+			TurboCache: "cache",
 		}
 		pd := dashboardPage{DashboardData: data}
 		if calView {

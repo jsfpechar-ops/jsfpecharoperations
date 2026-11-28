@@ -151,10 +151,11 @@ func (s *Pages) guide(w http.ResponseWriter, r *http.Request) {
 	}
 	env = strings.ToLower(env)
 	page := layout.Page{
-		Title:    catalog.T(hostweb.Lang(r), "guide.title", nil),
-		Nav:      "guide",
-		BodyKind: "detail",
-		V2:       true,
+		Title:      catalog.T(hostweb.Lang(r), "guide.title", nil),
+		Nav:        "guide",
+		BodyKind:   "detail",
+		V2:         true,
+		TurboCache: "cache",
 	}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, pages, "guide", newGuideData(havel, env == "mock")); err != nil {
 		fail(w, err)

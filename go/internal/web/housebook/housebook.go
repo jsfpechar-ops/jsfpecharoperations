@@ -219,11 +219,12 @@ func Handler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Tim
 		}
 		lang := hostweb.Lang(r)
 		page := layout.Page{
-			Title:    catalog.T(lang, "housebook.title", nil),
-			Nav:      "housebook",
-			BodyKind: "list",
-			V2:       true,
-			HowKey:   "housebook",
+			Title:      catalog.T(lang, "housebook.title", nil),
+			Nav:        "housebook",
+			BodyKind:   "list",
+			V2:         true,
+			HowKey:     "housebook",
+			TurboCache: "cache",
 		}
 		if err := layout.Render(w, r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, h, page, pages, "housebook", buildPage(p, lang, at)); err != nil {
 			serverError(w, err)

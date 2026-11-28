@@ -1,9 +1,10 @@
 (function () {
   "use strict";
 
-  var meta = document.querySelector('meta[name="csrf-token"]');
-  var token = meta ? meta.getAttribute("content") : "";
-  if (!token) return;
+  function currentToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
+  }
 
   function isProtected(form) {
     var method = (form.getAttribute("method") || "get").toLowerCase();
@@ -17,7 +18,8 @@
   }
 
   function attach(form) {
-    if (!isProtected(form)) return;
+    var token = currentToken();
+    if (!token || !isProtected(form)) return;
     var input = form.querySelector('input[name="_csrf"]');
     if (!input) {
       input = document.createElement("input");
@@ -28,7 +30,12 @@
     input.value = token;
   }
 
-  document.querySelectorAll("form").forEach(attach);
+  function attachAll() {
+    document.querySelectorAll("form").forEach(attach);
+  }
+
+  attachAll();
+  document.addEventListener("turbo:load", attachAll);
   document.addEventListener("submit", function (event) {
     var form = event.target && event.target.closest ? event.target.closest("form") : null;
     if (form) attach(form);
