@@ -158,14 +158,21 @@ func (d deps) adminExport(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	for _, row := range invs {
-		var hasBlob bool
-		err := d.pool.QueryRow(ctx, `SELECT pdf_blob IS NOT NULL AND octet_length(pdf_blob) > 0 FROM platform_invoice WHERE id = $1`, row.ID).Scan(&hasBlob)
+	if len(invs) > 0 {
+		ids := make([]int64, len(invs))
+		for i, row := range invs {
+			ids[i] = row.ID
+		}
+		var missing bool
+		err := d.pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM platform_invoice WHERE id = ANY($1) AND (pdf_blob IS NULL OR octet_length(pdf_blob) = 0))`,
+			ids,
+		).Scan(&missing)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		if !hasBlob {
+		if missing {
 			fail(w, errors.New("platform_invoice_pdf_missing"))
 			return
 		}

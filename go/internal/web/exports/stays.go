@@ -2,6 +2,7 @@ package exports
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -163,7 +164,9 @@ func ReservationsCSVHandler(pool *pgxpool.Pool, getenv func(string) string, now 
 			return
 		}
 		flushResponse(w)
-		if err := audit(ctx, pool, h, at, "export_reservations_csv", fmt.Sprintf("rows=%d", n)); err != nil {
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := audit(auditCtx, pool, h, at, "export_reservations_csv", fmt.Sprintf("rows=%d", n)); err != nil {
 			log.Printf("exports reservations csv audit failed: %v", err)
 		}
 	}
