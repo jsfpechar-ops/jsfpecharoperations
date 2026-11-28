@@ -6,7 +6,11 @@ import (
 )
 
 func TestValidUntilOK(t *testing.T) {
-	today := time.Date(2026, 6, 3, 12, 0, 0, 0, time.UTC)
+	loc, err := time.LoadLocation("Europe/Prague")
+	if err != nil {
+		loc = time.UTC
+	}
+	today := time.Date(2026, 6, 3, 23, 30, 0, 0, loc)
 	if !ValidUntilOK("", today) {
 		t.Fatal("empty until")
 	}

@@ -11,7 +11,7 @@ func TestBuildCompletionEntryCodeMarkers(t *testing.T) {
 		PropertyName: "Flat",
 		Dates:        "01.06.2026 – 05.06.2026",
 		EntryCodes: []CompletionEntryCode{
-			{Position: 1, Label: "Gate"},
+			{Position: 1, Label: "Gate", BeforeDoor: true},
 			{Position: 2, Label: "Garage"},
 		},
 		Guide: &CompletionGuide{
@@ -32,7 +32,39 @@ func TestBuildCompletionEntryCodeMarkers(t *testing.T) {
 	if !strings.Contains(out.Text, "www.notion.so") {
 		t.Fatal("guide external")
 	}
+	if !strings.Contains(out.HTML, `href="https://www.notion.so/x"`) {
+		t.Fatal("external guide must be clickable link when both guides exist")
+	}
 	if strings.Contains(out.HTML, "1111") {
 		t.Fatal("plaintext code in html")
+	}
+}
+
+func TestBuildCompletionD5ArrivalOrder(t *testing.T) {
+	out := BuildCompletion("https://example.com", CompletionInput{
+		Lang:         "en",
+		PropertyName: "Flat",
+		Dates:        "01.06.2026 – 05.06.2026",
+		DoorCode:     &CompletionDoorCode{Checkin: "14:00", Checkout: "10:00"},
+		EntryCodes: []CompletionEntryCode{
+			{Position: 1, Label: "Gate", BeforeDoor: true},
+			{Position: 2, Label: "Building entrance", BeforeDoor: true},
+			{Position: 2, Label: "Garage"},
+			{Position: 3, Label: "Bike room"},
+		},
+	})
+	for _, body := range []string{out.Text, out.HTML} {
+		gate := strings.Index(body, "Gate")
+		building := strings.Index(body, "Building entrance")
+		door := strings.Index(body, "Your door code")
+		garage := strings.Index(body, "Garage")
+		bike := strings.Index(body, "Bike room")
+		if gate < 0 || building < 0 || door < 0 || garage < 0 || bike < 0 {
+			t.Fatalf("missing section in output")
+		}
+		if !(gate < building && building < door && door < garage && garage < bike) {
+			t.Fatalf("D5 order wrong in output: gate=%d building=%d door=%d garage=%d bike=%d\n%s",
+				gate, building, door, garage, bike, body)
+		}
 	}
 }

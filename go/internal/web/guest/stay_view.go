@@ -243,9 +243,8 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 	}
 	view.NeedsConfirm = view.HasRemaining && view.Remaining <= 0 && !view.Confirmed
 	if view.HasRemaining && view.Remaining <= 0 && view.Confirmed {
-		if block, err := d.buildStayAccess(ctx, stay.apartmentID, stay, door, page.T); err == nil {
-			view.AccessBlock = block
-		}
+		view.DoorCode = doorCodeCardFrom(door)
+		view.AccessBlock = d.buildStayAccess(ctx, stay.apartmentID, stay, door, page.T)
 		if g, err := d.buildStayGuide(ctx, apt, guideLive); err == nil {
 			view.GuideBlock = g
 		}

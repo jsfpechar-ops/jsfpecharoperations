@@ -82,7 +82,7 @@
   {{if .AccessBlock}}
     {{if .AccessBlock.ShowTitle}}<h2 class="g-access-heading">{{$.T "how_to_get_in"}}</h2>{{end}}
     {{range $i, $line := .AccessBlock.Lines}}
-      <div class="g-card" id="{{if $line.Door}}door-code{{else}}entry-code{{end}}">
+      <div class="g-card" id="{{if $line.Door}}door-code{{else}}entry-code-{{$i}}{{end}}"{{if not $line.Door}} data-entry-code="{{$line.Position}}"{{end}}>
         <h2>{{$line.Label}}</h2>
         {{if $line.Door}}
           {{if eq $line.Door.State "issued"}}
@@ -195,7 +195,7 @@
     {{if .OpenOursURL}}
       <a class="g-btn" href="{{$.Base}}/{{.OpenOursURL}}{{$.LangQ}}" data-guide-link>{{$.T "guide.block.open_ours"}}</a>
     {{else if .ExternalURL}}
-      <a class="g-btn" href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer" data-guide-external>{{$.T "guide.block.open_host"}}<span class="g-guide-host">{{.ExternalHost}}</span></a>
+      <a class="g-btn" href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer" data-guide-external>{{$.T "guide.block.open_host"}} <span class="g-guide-host">{{.ExternalHost}}</span></a>
     {{end}}
     {{if and .ShowHostExtra .ExternalURL}}
       <p class="g-intro g-guide-host-extra"><a href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer">{{$.T "guide.block.host_link" "domain" .ExternalHost}}</a></p>

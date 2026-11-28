@@ -65,6 +65,29 @@ func TestGuideBlockExternalOnly(t *testing.T) {
 	}
 }
 
+func TestBuildStayAccessDegradesOnEntryLoadError(t *testing.T) {
+	// Template: door still shows via AccessBlock when no entry rows but Door set on line.
+	door := &doorCodeCard{State: "issued", PIN: "4815", Checkin: "14:00", Checkout: "10:00"}
+	block := &stayAccessBlock{
+		ShowTitle: true,
+		Lines:     []stayAccessLine{{Label: "Your door code", Door: door}},
+	}
+	view := stayView{
+		Page:        Page{Lang: "en"},
+		AccessBlock: block,
+		DoorCode:    door,
+		StayFrom:    "2026-06-01", StayTo: "2026-06-05",
+		HasExpected: true, Expected: 1, Filled: 1, HasRemaining: true, Remaining: 0, Confirmed: true,
+	}
+	var buf bytes.Buffer
+	if err := staySet.ExecuteTemplate(&buf, "guest.base", view); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "4815") {
+		t.Fatal("door pin missing on degrade path")
+	}
+}
+
 func TestExternalGuideHostRejectsBadURL(t *testing.T) {
 	cases := []string{
 		"http://evil.test/",

@@ -12,9 +12,9 @@ func TestPhase2StayHTMLWrites(t *testing.T) {
 	if os.Getenv("UBYHOST_WRITE_STAY_PHASE2_HTML") == "" {
 		t.Skip("set UBYHOST_WRITE_STAY_PHASE2_HTML=1")
 	}
-	dir := os.Getenv("UBYHOST_STAY_PHASE2_HTML_DIR")
+	dir := os.Getenv("UBYHOST_PHASE2_MEDIA_DIR")
 	if dir == "" {
-		dir = "/cursor/stores/bc-eb896ed6-3d79-4d49-9708-879bf68d29b0/media/phase-2"
+		t.Skip("set UBYHOST_PHASE2_MEDIA_DIR to write stay HTML")
 	}
 	cases := map[string]stayView{
 		"stay-door-codes-guide": {

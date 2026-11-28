@@ -46,8 +46,9 @@ type CompletionDoorCode struct {
 
 // CompletionEntryCode is one extra entry code line in the receipt (marker at send time).
 type CompletionEntryCode struct {
-	Position int
-	Label    string
+	Position   int
+	Label      string
+	BeforeDoor bool // gate and building_entrance render before the TTLock door line (D5)
 }
 
 // CompletionGuide is the guide block in the completion receipt.
@@ -151,6 +152,19 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		spayd = s
 	}
 
+	appendEntry := func(ec CompletionEntryCode) {
+		marker := entryCodeMarker(ec.Position)
+		blocks = append(blocks,
+			BlockParagraph(ec.Label, true),
+			BlockParagraphSized(marker, false, 22),
+		)
+		textLines = append(textLines, "", ec.Label+": "+marker)
+	}
+	for _, ec := range in.EntryCodes {
+		if ec.BeforeDoor {
+			appendEntry(ec)
+		}
+	}
 	if dc := in.DoorCode; dc != nil {
 		codeTitle := completionGuestText(lang, "door_code_title", nil)
 		times := completionGuestText(lang, "door_code_times",
@@ -168,12 +182,9 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		}
 	}
 	for _, ec := range in.EntryCodes {
-		marker := entryCodeMarker(ec.Position)
-		blocks = append(blocks,
-			BlockParagraph(ec.Label, true),
-			BlockParagraphSized(marker, false, 22),
-		)
-		textLines = append(textLines, "", ec.Label+": "+marker)
+		if !ec.BeforeDoor {
+			appendEntry(ec)
+		}
 	}
 	if len(in.EntryCodes) > 0 {
 		noteCodes := completionGuestText(lang, "mail_completion_entry_codes_note", nil)
@@ -190,7 +201,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		if g.ExternalURL != "" {
 			if g.GuideURL != "" {
 				extra := completionGuestText(lang, "mail_completion_guide_host_extra", Args{"domain": g.ExternalHost})
-				blocks = append(blocks, BlockParagraph(extra, false))
+				blocks = append(blocks, BlockQuietLink(g.ExternalURL, extra))
 				textLines = append(textLines, extra+": "+g.ExternalURL)
 			} else {
 				label := completionGuestText(lang, "mail_completion_guide_host", Args{"domain": g.ExternalHost})

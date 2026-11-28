@@ -11,10 +11,11 @@ import (
 
 // stayAccessLine is one code row in arrival order on the stay page.
 type stayAccessLine struct {
-	Label string
-	Code  string
-	Long  bool
-	Door  *doorCodeCard
+	Position int
+	Label    string
+	Code     string
+	Long     bool
+	Door     *doorCodeCard
 }
 
 // stayAccessBlock is the "How to get in" section; ShowTitle when any line is present.
@@ -92,10 +93,10 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, aptID)
 	return out, hasLock, nil
 }
 
-func (d stayClaimDeps) buildStayAccess(ctx context.Context, aptID int64, stay *scStay, door *doorcodes.Shown, t func(string, ...any) string) (*stayAccessBlock, error) {
+func (d stayClaimDeps) buildStayAccess(ctx context.Context, aptID int64, stay *scStay, door *doorcodes.Shown, t func(string, ...any) string) *stayAccessBlock {
 	codes, hasLock, err := d.loadEntryCodesStay(ctx, aptID, stay.dateFrom, stay.dateTo)
 	if err != nil {
-		return nil, err
+		codes = nil
 	}
 	doorCard := doorCodeCardFrom(door)
 	var orderRows []apartmententrycode.Row
@@ -119,18 +120,19 @@ func (d stayClaimDeps) buildStayAccess(ctx context.Context, aptID int64, stay *s
 		}
 		c := byPos[slot.Row.Position]
 		lines = append(lines, stayAccessLine{
-			Label: apartmententrycode.TypeLabel(label, c.CodeType, c.CustomLabel),
-			Code:  c.Plain,
-			Long:  codeLong(c.Plain),
+			Position: c.Position,
+			Label:    apartmententrycode.TypeLabel(label, c.CodeType, c.CustomLabel),
+			Code:     c.Plain,
+			Long:     codeLong(c.Plain),
 		})
 	}
 	if len(lines) == 0 {
 		if doorCard == nil {
-			return nil, nil
+			return nil
 		}
 		lines = []stayAccessLine{{Label: t("door_code_title"), Door: doorCard}}
 	}
-	return &stayAccessBlock{ShowTitle: len(lines) > 0, Lines: lines}, nil
+	return &stayAccessBlock{ShowTitle: len(lines) > 0, Lines: lines}
 }
 
 func (d stayClaimDeps) buildStayGuide(ctx context.Context, apt *Apartment, guideLive bool) (*stayGuideBlock, error) {
