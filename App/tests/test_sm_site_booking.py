@@ -25,6 +25,7 @@ PINNED_SQL = [
     ("booking_direct.py", {"requested", "expired"}, "paid"),
     ("booking_direct.py", {"requested", "expired"}, "cancelled"),
     ("booking_webhook.py", {"pending", "expired"}, "paid"),
+    ("booking_webhook.py", {"pending", "expired"}, "clash_refund_pending"),
 ]
 
 # 2. The one generic writer: set_status builds UPDATE ... SET status = ? itself.
@@ -38,7 +39,7 @@ PINNED_CALLS = [
     ("booking_checkout.py", {"pending"}, "expired"),
     ("booking_checkout.py", {"requested"}, "expired"),
     ("booking_webhook.py", {"pending"}, "expired"),
-    ("booking_webhook.py", {"pending", "expired"}, "clash_refunded"),
+    ("booking_webhook.py", {"clash_refund_pending"}, "clash_refunded"),
 ]
 
 # 3b. Moves the table allows that no writer makes today (see the brief's Open questions).
@@ -79,6 +80,7 @@ PINNED_GO_CANCEL_ANCHORS = [
 ]
 PINNED_GO_STATUS_ANCHORS = [
     "UPDATE site_booking SET status = 'paid'",
+    "UPDATE site_booking SET status = 'clash_refund_pending'",
     "UPDATE site_booking SET status = $1",
     'b.setStatus(ctx, bk.id, "expired"',
     'b.setStatus(ctx, bk.id, "clash_refunded"',

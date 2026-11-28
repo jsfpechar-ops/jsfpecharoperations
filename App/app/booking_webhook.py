@@ -36,7 +36,7 @@ def handle(event: Dict[str, Any]) -> None:
         return
     if obj.get("payment_status") != "paid":
         return  # async method still pending; async_payment_succeeded follows
-    if booking["status"] not in ("pending", "expired"):
+    if booking["status"] not in ("pending", "expired", "clash_refund_pending"):
         return  # already handled
     _confirm(booking, str(obj.get("payment_intent") or ""))
 
@@ -62,32 +62,44 @@ def _confirm(booking: Dict[str, Any], payment_intent: str) -> None:
             "SELECT status FROM site_booking WHERE id = ?", (booking["id"],)
         )
         live = cur.fetchone()
-        if live is None or live["status"] not in ("pending", "expired"):
+        if live is None:
             return
-        cur.execute(
-            "SELECT id FROM reservation WHERE apartment_id = ? AND status = 'active'"
-            " AND date_from < ? AND date_to > ?",
-            (booking["apartment_id"], booking["date_to"], booking["date_from"]),
-        )
-        clash = cur.fetchone() is not None
-        if not clash:
+        if live["status"] == "clash_refund_pending":
+            clash = True
+        elif live["status"] not in ("pending", "expired"):
+            return
+        else:
             cur.execute(
-                "INSERT INTO reservation (apartment_id, source, uid, date_from, date_to,"
-                " summary, expected_guests_override, guest_email, status, created_at, updated_at)"
-                " VALUES (?, 'site', ?, ?, ?, ?, ?, ?, 'active', ?, ?) RETURNING id",
-                (booking["apartment_id"], f"site-{booking['id']}", booking["date_from"],
-                 booking["date_to"], booking["guest_name"], booking["guests"],
-                 booking["guest_email"], now, now),
+                "SELECT id FROM reservation WHERE apartment_id = ? AND status = 'active'"
+                " AND date_from < ? AND date_to > ?",
+                (booking["apartment_id"], booking["date_to"], booking["date_from"]),
             )
-            reservation_id = int(cur.fetchone()["id"])
-            cur.execute(
-                "UPDATE site_booking SET status = 'paid', reservation_id = ?,"
-                " stripe_payment_intent_id = ?, paid_at = ?, updated_at = ?"
-                " WHERE id = ? AND status IN ('pending', 'expired')",
-                (reservation_id, payment_intent or None, now, now, booking["id"]),
-            )
-        if booking.get("hold_id"):
-            cur.execute("DELETE FROM booking_hold WHERE id = ?", (booking["hold_id"],))
+            clash = cur.fetchone() is not None
+            if not clash:
+                cur.execute(
+                    "INSERT INTO reservation (apartment_id, source, uid, date_from, date_to,"
+                    " summary, expected_guests_override, guest_email, status, created_at, updated_at)"
+                    " VALUES (?, 'site', ?, ?, ?, ?, ?, ?, 'active', ?, ?) RETURNING id",
+                    (booking["apartment_id"], f"site-{booking['id']}", booking["date_from"],
+                     booking["date_to"], booking["guest_name"], booking["guests"],
+                     booking["guest_email"], now, now),
+                )
+                reservation_id = int(cur.fetchone()["id"])
+                cur.execute(
+                    "UPDATE site_booking SET status = 'paid', reservation_id = ?,"
+                    " stripe_payment_intent_id = ?, paid_at = ?, updated_at = ?"
+                    " WHERE id = ? AND status IN ('pending', 'expired')",
+                    (reservation_id, payment_intent or None, now, now, booking["id"]),
+                )
+            else:
+                cur.execute(
+                    "UPDATE site_booking SET status = 'clash_refund_pending',"
+                    " stripe_payment_intent_id = COALESCE(?, stripe_payment_intent_id),"
+                    " updated_at = ? WHERE id = ? AND status IN ('pending', 'expired')",
+                    (payment_intent or None, now, booking["id"]),
+                )
+            if booking.get("hold_id"):
+                cur.execute("DELETE FROM booking_hold WHERE id = ?", (booking["hold_id"],))
     if clash:
         _refund_clash(booking, payment_intent)
         return
@@ -114,11 +126,12 @@ def _refund_clash(booking: Dict[str, Any], payment_intent: str) -> None:
         options={"stripe_account": account["stripe_account_id"],
                  "idempotency_key": f"site_booking_clash_refund_{booking['id']}"},
     )
-    booking_site.set_status(int(booking["id"]), "clash_refunded",
-                            refunded_czk=int(booking["total_czk"]),
-                            stripe_payment_intent_id=payment_intent)
-    db.audit("site_booking_clash_refunded", f"id={booking['id']} amount={booking['total_czk']}",
-             owner_user_id=int(booking["owner_user_id"]))
+    moved = booking_site.set_status(int(booking["id"]), "clash_refunded",
+                                    refunded_czk=int(booking["total_czk"]),
+                                    stripe_payment_intent_id=payment_intent)
+    if moved:
+        db.audit("site_booking_clash_refunded", f"id={booking['id']} amount={booking['total_czk']}",
+                 owner_user_id=int(booking["owner_user_id"]))
     _mail_clash(booking)
 
 

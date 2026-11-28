@@ -505,3 +505,59 @@ def test_flash_fix_link_allowlisted(owner, client):
     assert "Add bank account (1 min)" in fixed
     evil = client.get("/payments?err=x&fix=evil").text
     assert evil.count('href="/entities"') == plain
+
+
+def test_paylink_webhook_recovers_when_expire_sweep_races_sent_to_expired(owner, monkeypatch):
+    from datetime import date, timedelta
+
+    monkeypatch.setattr(config, "STRIPE_MODE", "test")
+
+    rid = _draft(owner, rail="card")
+    db.execute(
+        "UPDATE payment_request SET status = 'sent', stripe_payment_link_id = ?,"
+        " expires_at = ? WHERE id = ?",
+        ("plink_race_1", (date.today() - timedelta(days=1)).isoformat(), rid),
+    )
+
+    real_mark_paid = payment_request.mark_paid
+    raced = {"done": False}
+
+    def racing_mark_paid(request_id: int, *, today: date, via: str) -> bool:
+        if not raced["done"]:
+            raced["done"] = True
+            # Simulate expire_sweep moving sent -> expired right before mark_paid's UPDATE.
+            payment_request.expire_sweep(date.today())
+            return False
+        return real_mark_paid(request_id, today=today, via=via)
+
+    monkeypatch.setattr(payment_request, "mark_paid", racing_mark_paid)
+    stripe_connect.process_event({
+        "id": "evt_plink_race_1",
+        "type": "checkout.session.completed",
+        "data": {"object": {"payment_status": "paid", "payment_link": "plink_race_1"}},
+    })
+    assert payment_request.get(rid)["status"] == "paid"
+    assert db.query_one(
+        "SELECT 1 FROM stripe_webhook_event WHERE event_id = ?", ("evt_plink_race_1",)
+    ) is not None
+    db.execute("DELETE FROM stripe_webhook_event WHERE event_id = ?", ("evt_plink_race_1",))
+
+
+def test_paylink_webhook_raises_when_mark_paid_fails_so_stripe_retries(owner, monkeypatch):
+    monkeypatch.setattr(config, "STRIPE_MODE", "test")
+    rid = _draft(owner, rail="card")
+    db.execute(
+        "UPDATE payment_request SET status = 'sent', stripe_payment_link_id = ? WHERE id = ?",
+        ("plink_fail_1", rid),
+    )
+    monkeypatch.setattr(payment_request, "mark_paid", lambda *a, **kw: False)
+    with pytest.raises(RuntimeError, match="changed while the webhook ran"):
+        stripe_connect.process_event({
+            "id": "evt_plink_fail_1",
+            "type": "checkout.session.completed",
+            "data": {"object": {"payment_status": "paid", "payment_link": "plink_fail_1"}},
+        })
+    assert payment_request.get(rid)["status"] == "sent"
+    assert db.query_one(
+        "SELECT 1 FROM stripe_webhook_event WHERE event_id = ?", ("evt_plink_fail_1",)
+    ) is None

@@ -75,6 +75,9 @@ const (
 	bookingPaidSQL = `UPDATE site_booking SET status = 'paid', reservation_id = $1,
 		stripe_payment_intent_id = $2, paid_at = $3, updated_at = $3
 		WHERE id = $4 AND status IN ('pending', 'expired')`
+	bookingClashPendingSQL = `UPDATE site_booking SET status = 'clash_refund_pending',
+		stripe_payment_intent_id = COALESCE($1, stripe_payment_intent_id), updated_at = $2
+		WHERE id = $3 AND status IN ('pending', 'expired')`
 	bookingHoldDeleteSQL = `DELETE FROM booking_hold WHERE id = $1`
 	bookingApartmentSQL  = `SELECT internal_name, legal_entity_id, permalink_token FROM apartment WHERE id = $1`
 	bookingEntityMailSQL = `SELECT contact_email FROM legal_entity WHERE id = $1`
@@ -84,13 +87,14 @@ const (
 
 // bookingTransitions is booking_site._TRANSITIONS.
 var bookingTransitions = map[string]map[string]bool{
-	"pending":        {"paid": true, "expired": true, "clash_refunded": true},
-	"requested":      {"paid": true, "expired": true, "cancelled": true},
-	"paid":           {"cancelled": true, "refunded": true, "clash_refunded": true},
-	"cancelled":      {"refunded": true},
-	"expired":        {"paid": true, "clash_refunded": true, "cancelled": true},
-	"refunded":       {},
-	"clash_refunded": {},
+	"pending":              {"paid": true, "expired": true, "clash_refund_pending": true},
+	"requested":            {"paid": true, "expired": true, "cancelled": true},
+	"paid":                 {"cancelled": true, "refunded": true, "clash_refunded": true},
+	"cancelled":            {"refunded": true},
+	"expired":              {"paid": true, "clash_refund_pending": true, "cancelled": true},
+	"refunded":             {},
+	"clash_refund_pending": {"clash_refunded": true},
+	"clash_refunded":       {},
 }
 
 // siteBooking is the part of a site_booking row the handler reads.
@@ -190,7 +194,7 @@ func (b *BookingWebhook) handle(ctx context.Context, ev stripeEvent) error {
 	if ps, _ := obj["payment_status"].(string); ps != "paid" {
 		return nil // async method still pending; async_payment_succeeded follows
 	}
-	if bk.status != "pending" && bk.status != "expired" {
+	if bk.status != "pending" && bk.status != "expired" && bk.status != "clash_refund_pending" {
 		return nil // already handled
 	}
 	intent, _ := obj["payment_intent"].(string)
@@ -286,33 +290,41 @@ func (b *BookingWebhook) confirm(ctx context.Context, bk *siteBooking, intent st
 	if err != nil {
 		return err
 	}
-	if live != "pending" && live != "expired" {
-		return nil
-	}
-	var other int64
-	err = tx.QueryRow(ctx, bookingClashSQL, bk.apartmentID, bk.dateTo, bk.dateFrom).Scan(&other)
-	clash := err == nil
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
+	clash := false
 	var reservationID int64
-	if !clash {
-		err = tx.QueryRow(ctx, bookingReservationSQL, bk.apartmentID, fmt.Sprintf("site-%d", bk.id),
-			bk.dateFrom, bk.dateTo, bk.guestName, bk.guests, bk.guestEmail, stamp).Scan(&reservationID)
-		if err != nil {
+	if live == "clash_refund_pending" {
+		clash = true
+	} else if live != "pending" && live != "expired" {
+		return nil
+	} else {
+		var other int64
+		err = tx.QueryRow(ctx, bookingClashSQL, bk.apartmentID, bk.dateTo, bk.dateFrom).Scan(&other)
+		clash = err == nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		var pi *string
 		if intent != "" {
 			pi = &intent
 		}
-		if _, err := tx.Exec(ctx, bookingPaidSQL, reservationID, pi, stamp, bk.id); err != nil {
-			return err
+		if !clash {
+			err = tx.QueryRow(ctx, bookingReservationSQL, bk.apartmentID, fmt.Sprintf("site-%d", bk.id),
+				bk.dateFrom, bk.dateTo, bk.guestName, bk.guests, bk.guestEmail, stamp).Scan(&reservationID)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, bookingPaidSQL, reservationID, pi, stamp, bk.id); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.Exec(ctx, bookingClashPendingSQL, pi, stamp, bk.id); err != nil {
+				return err
+			}
 		}
-	}
-	if bk.holdID != nil && *bk.holdID != 0 {
-		if _, err := tx.Exec(ctx, bookingHoldDeleteSQL, *bk.holdID); err != nil {
-			return err
+		if bk.holdID != nil && *bk.holdID != 0 {
+			if _, err := tx.Exec(ctx, bookingHoldDeleteSQL, *bk.holdID); err != nil {
+				return err
+			}
 		}
 	}
 	if !clash {
@@ -366,14 +378,17 @@ func (b *BookingWebhook) refundClash(ctx context.Context, bk *siteBooking, inten
 	if err := b.refund(ctx, key, account, fmt.Sprintf("site_booking_clash_refund_%d", bk.id), form); err != nil {
 		return err
 	}
-	if _, err := b.setStatus(ctx, bk.id, "clash_refunded", []bookingField{
+	moved, err := b.setStatus(ctx, bk.id, "clash_refunded", []bookingField{
 		{"refunded_czk", bk.totalCZK}, {"stripe_payment_intent_id", intent},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	if err := audit(ctx, b.Pool, stampAt(b.Now()), "site_booking_clash_refunded",
-		fmt.Sprintf("id=%d amount=%d", bk.id, bk.totalCZK), bk.ownerUserID); err != nil {
-		return err
+	if moved {
+		if err := audit(ctx, b.Pool, stampAt(b.Now()), "site_booking_clash_refunded",
+			fmt.Sprintf("id=%d amount=%d", bk.id, bk.totalCZK), bk.ownerUserID); err != nil {
+			return err
+		}
 	}
 	return b.mailClash(ctx, b.Pool, bk)
 }

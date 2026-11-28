@@ -176,3 +176,38 @@ def test_process_event_routes_booking_sessions(booking, refunds, monkeypatch):
     assert called == []
     assert booking_site.get(booking["id"])["status"] == "paid"
     db.execute("DELETE FROM stripe_webhook_event WHERE event_id = ?", ("evt_route_1",))
+
+
+def test_clash_refund_failure_leaves_clash_refund_pending_and_retries(booking, refunds, monkeypatch):
+    clash_id = db.insert("reservation", {
+        "apartment_id": booking["apartment_id"], "source": "ical", "uid": "airbnb-clash-fail",
+        "date_from": "2027-04-12", "date_to": "2027-04-15", "status": "active",
+        "created_at": db.utcnow(), "updated_at": db.utcnow(),
+    })
+
+    orig_create = refunds.create
+
+    def fail_once(params=None, options=None):
+        raise RuntimeError("stripe temporary outage")
+
+    monkeypatch.setattr(refunds, "create", fail_once)
+    with pytest.raises(RuntimeError, match="stripe temporary outage"):
+        booking_webhook.handle(_event("checkout.session.completed"))
+
+    row = booking_site.get(booking["id"])
+    assert row["status"] == "clash_refund_pending"
+    assert row["stripe_payment_intent_id"] == "pi_hook_1"
+    assert db.query_one("SELECT id FROM booking_hold WHERE id = ?", (booking["hold_id"],)) is None
+
+    # Even if the clashing reservation is later cancelled before Stripe retries,
+    # the retry must complete the clash refund rather than confirming the booking.
+    db.update("reservation", clash_id, {"status": "cancelled", "updated_at": db.utcnow()})
+    monkeypatch.setattr(refunds, "create", orig_create)
+    booking_webhook.handle(_event("checkout.session.completed"))
+
+    row = booking_site.get(booking["id"])
+    assert row["status"] == "clash_refunded"
+    assert row["refunded_czk"] == 6500
+    assert len(refunds.created) == 1
+    assert db.query_one("SELECT COUNT(*) AS n FROM reservation WHERE source = 'site' AND apartment_id = ?",
+                        (booking["apartment_id"],))["n"] == 0
