@@ -1,6 +1,7 @@
 package hostweb
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -74,11 +75,28 @@ func TestCalmNeedsYouZeroClaimsCollapseAndSnooze(t *testing.T) {
 	if lines[0].Href != propertyGuestsURL(20) {
 		t.Fatalf("unexpected href %q", lines[0].Href)
 	}
+	if strings.Contains(lines[0].Subject, "{count}") || !strings.Contains(lines[0].Subject, "4") {
+		t.Fatalf("expected formatted count 4 in subject, got %q", lines[0].Subject)
+	}
 
 	// Snoozed hides the collapsed nudge card.
 	snoozedLines, sn := calmNeedsYouLines(rows, today, "en", false, files, meta, true)
 	if sn != 0 {
 		t.Fatalf("snoozed: want 0 lines, got %+v", snoozedLines)
+	}
+}
+
+func TestOverviewComfyI18nNoLiteralCount(t *testing.T) {
+	for _, lang := range []string{"cs", "en", "vi"} {
+		for _, key := range []string{"dashboard.rail.all_properties", "needs_you.guest_link_nudge.body"} {
+			got := dashStrings.T(lang, key, map[string]any{"count": 5})
+			if strings.Contains(got, "{count}") || strings.Contains(got, "%(count)s") {
+				t.Errorf("%s %s left unformatted placeholder: %q", lang, key, got)
+			}
+			if !strings.Contains(got, "5") {
+				t.Errorf("%s %s did not include count 5: %q", lang, key, got)
+			}
+		}
 	}
 }
 

@@ -220,14 +220,14 @@ func calmNeedsYouLines(
 
 	if len(collapsedAptIDs) > 0 && !nudgeSnoozed {
 		bodyKey := "needs_you.guest_link_nudge.body"
-		if len(collapsedAptIDs) == 1 {
+		if nudgeStays == 1 {
 			bodyKey = "needs_you.guest_link_nudge.body.one"
 		}
 		lines = append(lines, nyLine{
 			Kind:    guestLinkNudgeKind,
 			Tone:    "amber",
 			Text:    t("needs_you.guest_link_nudge.title", map[string]any{"stays": nudgeStays}),
-			Subject: t(bodyKey, map[string]any{"properties": len(collapsedAptIDs)}),
+			Subject: t(bodyKey, map[string]any{"count": nudgeStays}),
 			Action:  t("needs_you.guest_link_nudge.action", nil),
 			Href:    propertyGuestsURL(collapsedAptIDs[0]),
 		})
