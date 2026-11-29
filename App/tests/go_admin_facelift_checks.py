@@ -13,11 +13,9 @@ from pathlib import Path
 
 import itsdangerous
 import psycopg
-import pytest
 
-from tests.go_web_harness import (  # noqa: F401
+from tests.go_web_harness import (
     assert_no_layout_findings,
-    go_web,
     lint_go_paths,
 )
 
@@ -108,7 +106,7 @@ def _admin_cookie(go_web: dict, admin_id: int) -> str:
     return serializer.dumps(payload)
 
 
-def test_go_admin_facelift_pages_pass_layout_lint(go_web):
+def check_go_admin_facelift_pages_pass_layout_lint(go_web):
     admin_id, active_id, no_sub_id = _seed_admin_and_customers(go_web["database_url"])
     cookie = _admin_cookie(go_web, admin_id)
 

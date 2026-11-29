@@ -200,3 +200,9 @@ def test_phase3_guest_guide_jump_pills_screenshot(go_web, go_cookie, tmp_path):
             _shot(page, media, "guest-guide-pills")
             context.close()
         browser.close()
+
+
+def test_go_admin_facelift_pages_pass_layout_lint(go_web):
+    from tests.go_admin_facelift_checks import check_go_admin_facelift_pages_pass_layout_lint
+
+    check_go_admin_facelift_pages_pass_layout_lint(go_web)
