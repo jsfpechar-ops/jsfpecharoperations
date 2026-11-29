@@ -2,13 +2,16 @@ package customers
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	billingweb "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/billing"
 )
 
@@ -65,8 +68,9 @@ func TestHomePage(t *testing.T) {
 		"<a href=/admin/operations#ops-jobs>", "<a href=/admin/operations#ops-mail>",
 		"Overdue invoices", "Trials ending within 7 days", "Unverified signups", "Ending at renewal",
 		// Trials ending 13 to 20 November: customers 14, 6 (Eve), 4 and 15 (Milan); 14 and 4 have no name,
-		// so the page prints their id. Unverified sign-ups: customer 4, whose Python row has no username.
+		// so the page prints their id. Unverified sign-ups: customer 4 also falls back to its id.
 		"Eve Ending", "16.11.2026", "Milan Ending Edge", "20.11.2026", "<a href=/admin/customers/14>", "14.11.2026",
+		"<a href=/admin/customers/4>\n4",
 		// Hugo cancels at the end of his period.
 		"Hugo Canceling", "01.12.2026",
 		// An overdue invoice of Gina.
@@ -181,5 +185,63 @@ func TestDetailPageHasUniqueAssignPlanIDAndTypedControls(t *testing.T) {
 	}
 	if !strings.Contains(bodyNoSub, `id="assign-plan-select"`) {
 		t.Errorf("detail page (no sub) missing id=\"assign-plan-select\"")
+	}
+}
+
+func TestHomeTemplateUnverifiedFallbackAndQueues(t *testing.T) {
+	empty := ""
+	if got := nameOr(nil, fmt.Sprint(4)); got != "4" {
+		t.Fatalf("nameOr(nil, 4) = %q, want 4", got)
+	}
+	if got := nameOr(&empty, fmt.Sprint(4)); got != "4" {
+		t.Fatalf("nameOr(empty, 4) = %q, want 4", got)
+	}
+
+	renderHome := func(v homeView) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/admin?lang=en", nil)
+		rec := httptest.NewRecorder()
+		env := layout.Env{Getenv: func(string) string { return "" }, Now: testNow}
+		p := layout.Page{Title: "Operator console", Nav: "admin", BodyKind: "list", V2: true, AdminWorkspace: true}
+		if err := layout.RenderPinnedCSRF(rec, req, env, nil, p, pages, "admin_home", v); err != nil {
+			t.Fatal(err)
+		}
+		return rec.Body.String()
+	}
+
+	lang := tr("en")
+	partial := renderHome(homeView{
+		Today:       "2026-11-13",
+		BillingOn:   true,
+		QueuesEmpty: false,
+		Unverified: []homePerson{{
+			ID:   4,
+			Name: nameOr(nil, fmt.Sprint(4)),
+			Date: "01.09.2026",
+			Link: "/admin/customers/4",
+		}},
+		UnverifiedColumns: [][]any{{lang.t("home.admin.customer"), ""}, {lang.t("customers.created"), ""}, {lang.t("home.admin.open"), ""}},
+	})
+	for _, want := range []string{
+		`id="queue-overdue"`, `id="queue-trials"`, `id="queue-unverified"`, `id="queue-ending"`,
+		`<a data-turbo="false" href="/admin/customers/4">4</a>`,
+		`<p class="ui-sub">` + lang.t("home.admin.queue.none") + `</p>`,
+	} {
+		if !strings.Contains(partial, want) {
+			t.Errorf("partial queues body lacks %q", want)
+		}
+	}
+	if strings.Contains(partial, `href="/admin/customers/4"></a>`) {
+		t.Errorf("nameless unverified signup rendered blank link text")
+	}
+
+	allClear := renderHome(homeView{Today: "2026-11-13", BillingOn: true, QueuesEmpty: true})
+	for _, hidden := range []string{`id="queue-overdue"`, `id="queue-trials"`, `id="queue-unverified"`, `id="queue-ending"`} {
+		if strings.Contains(allClear, hidden) {
+			t.Errorf("all-clear page should omit %s", hidden)
+		}
+	}
+	if !strings.Contains(allClear, `id="today-clear"`) {
+		t.Errorf("all-clear page should render today-clear")
 	}
 }

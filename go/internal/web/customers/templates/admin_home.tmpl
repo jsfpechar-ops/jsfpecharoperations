@@ -34,12 +34,12 @@
   <p>{{t "home.admin.queue.none"}}</p>
 </section>
 {{else}}
-{{if .Overdue}}
 <section class="ui-section-card" id="queue-overdue">
   <div class="ui-section-h">
     <h2>{{t "home.admin.queue.overdue"}}</h2>
-    <span class="ui-badge ui-badge-action">{{len .Overdue}}</span>
+    {{if .Overdue}}<span class="ui-badge ui-badge-action">{{len .Overdue}}</span>{{end}}
   </div>
+  {{if .Overdue}}
   <div class="admin-table-card">
   {{ui_table_begin .OverdueColumns (t "home.admin.queue.overdue")}}
   {{range .Overdue}}
@@ -52,15 +52,15 @@
   {{end}}
   {{ui_table_end}}
   </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
-{{end}}
 
-{{if .Trials}}
 <section class="ui-section-card" id="queue-trials">
   <div class="ui-section-h">
     <h2>{{t "home.admin.queue.trials"}}</h2>
-    <span class="ui-badge ui-badge-attention">{{len .Trials}}</span>
+    {{if .Trials}}<span class="ui-badge ui-badge-attention">{{len .Trials}}</span>{{end}}
   </div>
+  {{if .Trials}}
   <div class="admin-table-card">
   {{ui_table_begin .TrialsColumns (t "home.admin.queue.trials")}}
   {{range .Trials}}
@@ -72,15 +72,15 @@
   {{end}}
   {{ui_table_end}}
   </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
-{{end}}
 
-{{if .Unverified}}
 <section class="ui-section-card" id="queue-unverified">
   <div class="ui-section-h">
     <h2>{{t "home.admin.queue.unverified"}}</h2>
-    <span class="ui-badge ui-badge-action">{{len .Unverified}}</span>
+    {{if .Unverified}}<span class="ui-badge ui-badge-action">{{len .Unverified}}</span>{{end}}
   </div>
+  {{if .Unverified}}
   <div class="admin-table-card">
   {{ui_table_begin .UnverifiedColumns (t "home.admin.queue.unverified")}}
   {{range .Unverified}}
@@ -92,15 +92,15 @@
   {{end}}
   {{ui_table_end}}
   </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
-{{end}}
 
-{{if .Ending}}
 <section class="ui-section-card" id="queue-ending">
   <div class="ui-section-h">
     <h2>{{t "home.admin.queue.ending"}}</h2>
-    <span class="ui-badge ui-badge-attention">{{len .Ending}}</span>
+    {{if .Ending}}<span class="ui-badge ui-badge-attention">{{len .Ending}}</span>{{end}}
   </div>
+  {{if .Ending}}
   <div class="admin-table-card">
   {{ui_table_begin .EndingColumns (t "home.admin.queue.ending")}}
   {{range .Ending}}
@@ -111,8 +111,8 @@
   {{end}}
   {{ui_table_end}}
   </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
-{{end}}
 {{end}}
 {{end}}
 {{end}}

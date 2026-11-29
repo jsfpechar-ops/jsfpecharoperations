@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
 // Parity: routes/admin_billing.py billing_admin_storno, billing_admin_export_all and
@@ -30,6 +32,17 @@ func zipFiles(t *testing.T, blob []byte) map[string]string {
 		out[f.Name] = string(b)
 	}
 	return out
+}
+
+func TestAdminStornoInvoicerActor(t *testing.T) {
+	normal := (&call{h: &session.Host{Account: session.Account{ID: 3}}}).invoicer()
+	if normal.ActorUserID == nil || *normal.ActorUserID != 3 || normal.ImpersonatorUserID != nil {
+		t.Fatalf("normal admin invoicer: actor=%v imp=%v, want 3 / nil", normal.ActorUserID, normal.ImpersonatorUserID)
+	}
+	imp := (&call{h: &session.Host{Account: session.Account{ID: 3}, Impersonating: true}}).invoicer()
+	if imp.ActorUserID == nil || *imp.ActorUserID != 3 || imp.ImpersonatorUserID == nil || *imp.ImpersonatorUserID != 3 {
+		t.Fatalf("impersonating admin invoicer: actor=%v imp=%v, want 3 / 3", imp.ActorUserID, imp.ImpersonatorUserID)
+	}
 }
 
 func TestStorno(t *testing.T) {
@@ -72,10 +85,20 @@ func TestStorno(t *testing.T) {
 		// The storno: a new document that corrects 31 with the negated total, issued today.
 		`SELECT kind || ' ' || total_haler || ' ' || corrects_id || ' ' || issue_date || ' ' || due_date FROM platform_invoice WHERE kind = 'storno'`: "storno -119000 31 2026-11-13 2026-11-13",
 		`SELECT length(snapshot_json::json->'invoice'->>'correction_reason')::text FROM platform_invoice WHERE kind = 'storno'`:                       "200",
+		`SELECT actor || ' ' || owner_user_id || ' ' || COALESCE(actor_user_id::text, '<null>') || ' ' || COALESCE(impersonator_user_id::text, '<null>') FROM audit WHERE action = 'platform_invoice_issued' ORDER BY id DESC LIMIT 1`: "system 1 3 <null>",
 	} {
 		if got := queryString(t, pool, sql); got != want {
 			t.Errorf("%s\n got: %s\nwant: %s", sql, got, want)
 		}
+	}
+	// Storno while impersonating also records impersonator_user_id.
+	seedInvoice(t, pool, 35, 1, "UBY-2026-0035", "invoice", 119000)
+	recImp := do(t, mux, "POST", "/admin/fakturace/35/storno", url.Values{"reason": {"impersonated"}}, "admin_imp", false)
+	if recImp.Code != 303 || location(t, recImp).Query().Get("msg") != catalog.T("en", "billing.admin.storno.done", nil) {
+		t.Fatalf("impersonated storno: %d %q", recImp.Code, recImp.Header().Get("Location"))
+	}
+	if got := queryString(t, pool, `SELECT actor || ' ' || owner_user_id || ' ' || COALESCE(actor_user_id::text, '<null>') || ' ' || COALESCE(impersonator_user_id::text, '<null>') FROM audit WHERE action = 'platform_invoice_issued' ORDER BY id DESC LIMIT 1`); got != "system 1 3 3" {
+		t.Errorf("impersonated audit = %q, want %q", got, "system 1 3 3")
 	}
 	for id, want := range map[string]string{
 		"31": refused("already_voided"), "32": refused("paid"), "33": refused("workspace_deleted"), "99": refused("not_an_invoice"),

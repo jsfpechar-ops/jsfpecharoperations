@@ -29,7 +29,7 @@
       <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.kind"}}">
         <div class="admin-cell-stack">
           <div class="admin-cell-head">
-            <span class="ui-badge {{if eq .Level "critical"}}ui-badge-action{{else if eq .Level "warning"}}ui-badge-attention{{else}}ui-badge-neutral{{end}}">{{.Level}}</span>
+            <span class="ui-badge {{if or (eq .Level "critical") (eq .Level "error")}}ui-badge-action{{else if eq .Level "warning"}}ui-badge-attention{{else}}ui-badge-neutral{{end}}">{{.Level}}</span>
             {{if .KindLabel}}<span>{{.KindLabel}}</span>{{end}}
           </div>
           <code class="ui-mono">{{.Kind}}</code>

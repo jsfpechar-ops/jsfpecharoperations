@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session/admingate"
 )
@@ -119,5 +120,36 @@ func TestAlertsDrillDown(t *testing.T) {
 	rec = getAlerts(t, h, "", map[string]any{"uid": 2, "sv": 1}, now)
 	if rec.Code != http.StatusForbidden || rec.Body.String() != "Administrators only." {
 		t.Errorf("host: %d %q, want the same denial as /admin/operations", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAlertsBadgeSeverity(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/admin/operations/alerts?lang=en", nil)
+	rec := httptest.NewRecorder()
+	env := layout.Env{Getenv: func(string) string { return "" }, Now: time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)}
+	p := layout.Page{Title: "Open alerts", Nav: "operations", BodyKind: "detail", V2: true, AdminWorkspace: true}
+	data := alertsView{
+		AllCount:  4,
+		AllActive: true,
+		Rows: []alertDetailView{
+			{Level: "critical", Kind: "deadline_at_risk", Message: "m1", Status: "open", Age: "5 min"},
+			{Level: "error", Kind: "job_failed", Message: "m2", Status: "open", Age: "10 min"},
+			{Level: "warning", Kind: "feed_error", Message: "m3", Status: "open", Age: "15 min"},
+			{Level: "info", Kind: "other", Message: "m4", Status: "open", Age: "20 min"},
+		},
+	}
+	if err := layout.RenderPinnedCSRF(rec, req, env, nil, p, pages, "admin_operations_alerts", data); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`<span class="ui-badge ui-badge-action">critical</span>`,
+		`<span class="ui-badge ui-badge-action">error</span>`,
+		`<span class="ui-badge ui-badge-attention">warning</span>`,
+		`<span class="ui-badge ui-badge-neutral">info</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("alerts body lacks %q", want)
+		}
 	}
 }

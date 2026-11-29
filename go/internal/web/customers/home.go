@@ -133,8 +133,7 @@ func HomeHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 				Date: fmtDate(trial), Link: fmt.Sprintf("/admin/customers/%d", row.OwnerUserID)})
 		}
 		for _, row := range queue.Unverified {
-			// The Python row has no username key, so `display_name or username` prints an empty name.
-			view.Unverified = append(view.Unverified, homePerson{ID: row.ID, Name: nameOr(row.DisplayName, ""),
+			view.Unverified = append(view.Unverified, homePerson{ID: row.ID, Name: nameOr(row.DisplayName, fmt.Sprint(row.ID)),
 				Date: fmtDate(row.CreatedAt), Link: fmt.Sprintf("/admin/customers/%d", row.ID)})
 		}
 		for _, row := range queue.Ending {
