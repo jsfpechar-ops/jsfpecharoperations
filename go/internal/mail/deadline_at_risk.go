@@ -173,9 +173,66 @@ func blockTable(header []string, rows [][]string) string {
 		`<tr>` + head.String() + `</tr>` + body.String() + `</table></td></tr>`
 }
 
-// BuildDeadlineAtRisk builds the host's warning that a stay may miss its police
-// deadline, localized in cs, en, or vi via the unified mailnotify.RenderShell.
+// BuildDeadlineAtRisk keeps Python golden parity for the existing English-only
+// filing watchdog callers/tests; localized callers should use BuildDeadlineAtRiskLang.
 func BuildDeadlineAtRisk(publicBaseURL, lang, propertyName, arrival, deadline string, unfiled int, stayURL string, noGuests bool) (Content, error) {
+	if normaliseLanguage(lang) != "en" {
+		return Content{}, ErrLanguage
+	}
+	cp := riskByLang["en"]
+	subject, preheader, heading, intro := cp.subject, cp.preheader, cp.heading, cp.intro
+	nextSteps, footer := cp.nextSteps, cp.footer
+	if noGuests {
+		subject, preheader, heading, intro = cp.noGuestsSubject, cp.noGuestsPreheader, cp.noGuestsHeading, cp.noGuestsIntro
+		nextSteps, footer = cp.noGuestsNext, cp.noGuestsFooter
+	}
+	count := strconv.Itoa(unfiled)
+	subject = sub(subject, "%(property)s", propertyName, "%(deadline)s", deadline)
+	preheader = sub(preheader, "%(count)s", count)
+	intro = sub(intro, "%(property)s", propertyName, "%(arrival)s", arrival, "%(deadline)s", deadline)
+	facts := [][2]string{{cp.propertyLabel, propertyName}, {cp.arrivalLabel, arrival}}
+	if !noGuests {
+		facts = append(facts, [2]string{cp.unfiledLabel, count})
+	}
+	facts = append(facts, [2]string{cp.deadlineLabel, deadline})
+
+	blocks := []string{
+		blockHeading(heading),
+		blockParagraph(intro, false),
+		blockButton(stayURL, cp.action),
+		blockLink(stayURL, mailnotify.HostLinkFallback("en")),
+	}
+	for _, f := range facts {
+		blocks = append(blocks, blockFact(f[0], f[1]))
+	}
+	blocks = append(blocks, blockSection(cp.nextLabel, nextSteps), blockNote(cp.manualLabel, cp.manual))
+
+	lines := []string{intro, ""}
+	for _, f := range facts {
+		lines = append(lines, f[0]+": "+f[1])
+	}
+	lines = append(lines,
+		"",
+		cp.nextLabel+": "+nextSteps,
+		"",
+		cp.manualLabel+": "+cp.manual,
+		"",
+		cp.action+": "+stayURL,
+		"",
+		"--",
+		"UbyHost",
+		footer,
+	)
+	return Content{
+		Subject: subject,
+		Text:    strings.Join(lines, "\n"),
+		HTML:    shell(publicBaseURL, propertyName, preheader, blocks, []string{"UbyHost", footer}),
+	}, nil
+}
+
+// BuildDeadlineAtRiskLang builds the host's warning that a stay may miss its
+// police deadline, localized in cs, en, or vi via the unified mailnotify.RenderShell.
+func BuildDeadlineAtRiskLang(publicBaseURL, lang, propertyName, arrival, deadline string, unfiled int, stayURL string, noGuests bool) (Content, error) {
 	lang = mailnotify.NormaliseHostMailLanguage(lang)
 	cp := riskByLang[lang]
 	subject, preheader, heading, intro := cp.subject, cp.preheader, cp.heading, cp.intro

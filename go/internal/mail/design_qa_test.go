@@ -101,7 +101,7 @@ func TestHostAndBillingEmailsDesignQAAllLanguages(t *testing.T) {
 		})
 
 		t.Run("deadline_at_risk_"+lang, func(t *testing.T) {
-			c, err := BuildDeadlineAtRisk(pub, lang, "Old Town Loft", "05.05.2026", "08.05.2026 23:59", 2, app+"/reservations/42", false)
+			c, err := BuildDeadlineAtRiskLang(pub, lang, "Old Town Loft", "05.05.2026", "08.05.2026 23:59", 2, app+"/reservations/42", false)
 			if err != nil {
 				t.Fatal(err)
 			}
