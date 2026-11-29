@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
 
 func TestRefreshRegistrationCompletedAtHostImmediate(t *testing.T) {
@@ -77,5 +79,59 @@ func TestSubmitCompletedStayHostStampsAndFilesImmediately(t *testing.T) {
 	col := storeRead(t, pool, "reservation", resID, "registration_completed_at")["registration_completed_at"]
 	if col == "<nil>" || col == "" {
 		t.Fatal("registration_completed_at was not stamped by SubmitCompletedStayHost")
+	}
+}
+
+func TestSubmitCompletedStayGuestWaitsHostStampsImmediately(t *testing.T) {
+	const recent = "2026-11-01T11:00:00+00:00"
+	pool := claimTestPool(t)
+	ctx := context.Background()
+	env := completionEnv()
+	res := refreshFixture(t, pool, 2, 2, 0, recent, nil)
+	var aptID int64
+	if err := pool.QueryRow(ctx, `SELECT apartment_id FROM reservation WHERE id = $1`, res).Scan(&aptID); err != nil {
+		t.Fatal(err)
+	}
+	keys, err := secure.LoadDataKeys(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pwEnc, err := keys.EncryptString("fixture-pw-2075")
+	if err != nil {
+		t.Fatal(err)
+	}
+	collectSet(t, pool, "apartment", aptID, map[string]any{
+		"automation_mode":     "immediate",
+		"uby_ws_password_enc": pwEnc,
+	})
+	now := func() time.Time { return time.Date(2026, 11, 1, 16, 0, 0, 0, time.UTC) }
+
+	var guestCalls, hostCalls int
+	opts := func(counter *int) *SubmitCompletedStayOptions {
+		return &SubmitCompletedStayOptions{
+			Submit: func(_ context.Context, _ SweepDeps, aptID int64, o CollectOptions, mode string) ([]BatchResult, error) {
+				*counter++
+				return nil, nil
+			},
+		}
+	}
+
+	guestCalled, err := SubmitCompletedStay(ctx, pool, env, now, aptID, res, opts(&guestCalls))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if guestCalled || guestCalls != 0 {
+		t.Fatalf("guest SubmitCompletedStay = (%v, calls=%d), want (false, 0) before confirm/quiet", guestCalled, guestCalls)
+	}
+	if col := storeRead(t, pool, "reservation", res, "registration_completed_at")["registration_completed_at"]; col != "<nil>" {
+		t.Fatalf("guest path stamped registration_completed_at = %q, want nil", col)
+	}
+
+	hostCalled, err := SubmitCompletedStayHost(ctx, pool, env, now, aptID, res, opts(&hostCalls))
+	if err != nil || !hostCalled || hostCalls != 1 {
+		t.Fatalf("host SubmitCompletedStayHost = (%v, calls=%d, err=%v), want (true, 1, nil)", hostCalled, hostCalls, err)
+	}
+	if col := storeRead(t, pool, "reservation", res, "registration_completed_at")["registration_completed_at"]; col == "<nil>" || col == "" {
+		t.Fatal("host path did not stamp registration_completed_at")
 	}
 }
