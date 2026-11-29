@@ -120,7 +120,7 @@ func TestClaimMailOutbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	var resID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id,uid,date_from,date_to,status,source,created_at,updated_at) VALUES ($1,'claim-mail-test','2026-06-20','2026-06-22','active','demo',$2,$2) RETURNING id`, aptID, stamp).Scan(&resID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id,uid,date_from,date_to,status,source,created_at,updated_at) VALUES ($1,'claim-mail-test','2026-06-20','2026-06-22','active','manual',$2,$2) RETURNING id`, aptID, stamp).Scan(&resID); err != nil {
 		t.Fatal(err)
 	}
 	getenv := func(k string) string {
@@ -136,7 +136,7 @@ func TestClaimMailOutbox(t *testing.T) {
 		}
 	}
 	d := claimOpsDeps{pool: pool, getenv: getenv, now: func() time.Time { return time.Date(2026, 6, 15, 14, 0, 0, 0, time.UTC) }}
-	st := &claimStay{id: resID, apartmentID: aptID, status: "active", source: "demo"}
+	st := &claimStay{id: resID, apartmentID: aptID, status: "active", source: "manual"}
 	apt := &claimApt{id: aptID, ownerID: owner, permalink: "mailtoken", name: "Mail & stay", legalEntityID: &entity}
 	if err := enqueueClaimStart(ctx, d, st, apt, "guest@example.test", "en", "synthetic-claim-secret", 1, false, stamp); err != nil {
 		t.Fatal(err)
@@ -193,11 +193,11 @@ func TestClaimMailOutbox(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id,internal_name,active,permalink_token,created_at) VALUES ($1,'No reply stay',1,'noreplytoken',$2) RETURNING id`, owner, stamp).Scan(&noReplyAptID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id,uid,date_from,date_to,status,source,created_at,updated_at) VALUES ($1,'claim-mail-no-reply','2026-06-20','2026-06-22','active','demo',$2,$2) RETURNING id`, noReplyAptID, stamp).Scan(&noReplyResID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id,uid,date_from,date_to,status,source,created_at,updated_at) VALUES ($1,'claim-mail-no-reply','2026-06-20','2026-06-22','active','manual',$2,$2) RETURNING id`, noReplyAptID, stamp).Scan(&noReplyResID); err != nil {
 		t.Fatal(err)
 	}
 	noReplyApt := &claimApt{id: noReplyAptID, ownerID: owner, permalink: "noreplytoken", name: "No reply stay"}
-	noReplyStay := &claimStay{id: noReplyResID, apartmentID: noReplyAptID, status: "active", source: "demo"}
+	noReplyStay := &claimStay{id: noReplyResID, apartmentID: noReplyAptID, status: "active", source: "manual"}
 	if err := enqueueClaimStart(ctx, d, noReplyStay, noReplyApt, "noreply@example.test", "en", "synthetic-no-reply-secret", 1, false, stamp); err != nil {
 		t.Fatal(err)
 	}

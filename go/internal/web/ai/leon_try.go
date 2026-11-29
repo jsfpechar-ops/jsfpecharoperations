@@ -41,6 +41,7 @@ func (s LeonStore) answers(ctx context.Context, apartmentID int64) (map[string]s
 type GuideCard struct {
 	Card  LeonCard
 	Topic string
+	State string
 }
 
 // GuestCards is guide_facts.for_guest(apartment_id, level, "en"): what a
@@ -98,7 +99,7 @@ func (s LeonStore) GuestGuideCards(ctx context.Context, apartmentID int64, level
 		default:
 			continue
 		}
-		out = append(out, GuideCard{Card: card, Topic: it.Topic})
+		out = append(out, GuideCard{Card: card, Topic: it.Topic, State: it.State})
 	}
 	return out, nil
 }

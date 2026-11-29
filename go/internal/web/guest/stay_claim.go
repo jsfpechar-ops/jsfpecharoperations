@@ -166,7 +166,8 @@ func (d stayClaimDeps) stayOverview(w http.ResponseWriter, r *http.Request) {
 		d.badLink(w, r, lang, token)
 		return
 	}
-	if _, link, early := OpenLink(r, d.pool, token, lang); early != nil {
+	aptRow, link, early := OpenLink(r, d.pool, token, lang)
+	if early != nil {
 		early.ServeHTTP(w, r)
 		return
 	} else if link != "" {
@@ -175,7 +176,9 @@ func (d stayClaimDeps) stayOverview(w http.ResponseWriter, r *http.Request) {
 	if redir := d.pinRedirect(w, r, token, lang, resID); redir {
 		return
 	}
-	apt, stay, code := d.loadGuestStay(r.Context(), token, resID, true, false)
+	access := d.access()
+	hostOwned := aptRow != nil && access.hostOwns(r.Context(), r, aptRow.OwnerUserID)
+	apt, stay, code := d.loadGuestStay(r.Context(), token, resID, hostOwned, false)
 	if code != 0 {
 		d.scWriteUnavailable(w, r, lang, token, code)
 		return
@@ -185,16 +188,11 @@ func (d stayClaimDeps) stayOverview(w http.ResponseWriter, r *http.Request) {
 		scError(w, err)
 		return
 	}
-	if !GuestAccessOpen(stay.status, row.guestAccessLock) {
+	if !guestStayReachable(r.Context(), d.pool, d.getenv, d.now, r, apt.id, apt.ownerID, stay, row) {
 		d.scWriteUnavailable(w, r, lang, token, http.StatusNotFound)
 		return
 	}
-	access := d.access()
-	aptRow, _, _, found := ResolveKey(r.Context(), d.pool, token)
-	if !found {
-		aptRow = nil
-	}
-	if billingjob.MailEnabled() && !access.hostOwns(r.Context(), r, apt.ownerID) {
+	if billingjob.MailEnabled() && !hostOwned {
 		if row.state != claimStateClaimed {
 			d.renderClaimPage(w, r, token, lang, aptRow, stay, row)
 			return
@@ -440,12 +438,13 @@ func scError(w http.ResponseWriter, err error) {
 	http.Error(w, "error", http.StatusInternalServerError)
 }
 
-func (d stayClaimDeps) loadGuestStay(ctx context.Context, token string, resID int64, pinOk, demoOnly bool) (*scApt, *scStay, int) {
-	return LoadGuestStay(ctx, d.pool, token, resID, pinOk, demoOnly)
+func (d stayClaimDeps) loadGuestStay(ctx context.Context, token string, resID int64, allowDemo, demoOnly bool) (*scApt, *scStay, int) {
+	return LoadGuestStay(ctx, d.pool, token, resID, allowDemo, demoOnly)
 }
 
-// LoadGuestStay is guest.py stay resolution for permalink routes (demo/pin gates).
-func LoadGuestStay(ctx context.Context, pool *pgxpool.Pool, token string, resID int64, pinOk, demoOnly bool) (*scApt, *scStay, int) {
+// LoadGuestStay is guest.py stay resolution for permalink routes.
+// allowDemo must only be true when the caller verified host ownership (never PIN).
+func LoadGuestStay(ctx context.Context, pool *pgxpool.Pool, token string, resID int64, allowDemo, demoOnly bool) (*scApt, *scStay, int) {
 	apt, err := scLoadApartment(ctx, pool, token)
 	if err != nil || apt == nil {
 		return nil, nil, http.StatusNotFound
@@ -457,7 +456,7 @@ func LoadGuestStay(ctx context.Context, pool *pgxpool.Pool, token string, resID 
 	if demoOnly && stay.source != "demo" {
 		return nil, nil, http.StatusNotFound
 	}
-	if !demoOnly && stay.source == "demo" && !pinOk {
+	if !demoOnly && stay.source == "demo" && !allowDemo {
 		return nil, nil, http.StatusNotFound
 	}
 	return apt, stay, 0

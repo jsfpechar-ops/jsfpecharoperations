@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
@@ -72,7 +73,7 @@ func BookedLevel(dateFrom, dateTo string, today time.Time) string {
 func (h *GuideHandlers) qrGuide(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	lang := Language(r)
-	key := RateClientKey(r, "guide_qr")
+	key := clientip.Key(r, h.getenv, "guide_qr")
 	if RateBlocked(r.Context(), h.pool, "guide_qr", key, QRMaxViews, h.now()) {
 		guestAccess{pool: h.pool, getenv: h.getenv, now: h.now}.unavailable(w, r, lang, "bad_link", http.StatusTooManyRequests, "", 0, hardenedHeaders)
 		return
@@ -95,7 +96,7 @@ func (h *GuideHandlers) qrGuidePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lang := Language(r)
-	key := RateClientKey(r, "guide_qr")
+	key := clientip.Key(r, h.getenv, "guide_qr")
 	if RateBlocked(r.Context(), h.pool, "guide_qr", key, QRMaxViews, h.now()) {
 		guestAccess{pool: h.pool, getenv: h.getenv, now: h.now}.unavailable(w, r, lang, "bad_link", http.StatusTooManyRequests, "", 0, hardenedHeaders)
 		return

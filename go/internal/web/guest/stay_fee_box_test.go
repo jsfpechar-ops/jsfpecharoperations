@@ -85,6 +85,11 @@ func renderFeeBox(t *testing.T, declared int, guestPay string) string {
 	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d?lang=en", tok, resID), nil)
 	req.SetPathValue("token", tok)
 	req.SetPathValue("reservation_id", fmt.Sprintf("%d", resID))
+	set := httptest.NewRecorder()
+	rememberClaim(set, req, getenv, resID, 1)
+	for _, c := range set.Result().Cookies() {
+		req.AddCookie(c)
+	}
 	rec := httptest.NewRecorder()
 	d.stayOverview(rec, req)
 	if rec.Code != http.StatusOK {

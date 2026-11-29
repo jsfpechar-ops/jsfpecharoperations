@@ -259,6 +259,7 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 // assignedView is guest/assigned.html.
 type assignedView struct {
 	Page
+	PropertyName     string
 	StayFrom, StayTo string
 	City             string
 	CanPickOther     bool
@@ -292,6 +293,7 @@ func (d stayClaimDeps) renderAssignedPage(w http.ResponseWriter, r *http.Request
 	view := assignedView{
 		ClaimLastSent:    d.claimLastSent(ctx, stay.id),
 		Page:             page,
+		PropertyName:     DisplayName(apt),
 		StayFrom:         stay.dateFrom,
 		StayTo:           stay.dateTo,
 		CanPickOther:     canPickOtherStays(ctx, d.pool, apt, d.now),

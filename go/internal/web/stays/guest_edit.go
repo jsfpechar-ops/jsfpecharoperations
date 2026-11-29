@@ -755,7 +755,7 @@ func nullIfEmpty(s string) any {
 }
 
 func guestSubmitStayIfComplete(ctx context.Context, d guestEditDeps, apartmentID, reservationID int64) error {
-	_, err := ubyport.SubmitCompletedStay(ctx, d.pool, d.getenv, d.now, apartmentID, reservationID, nil)
+	_, err := ubyport.SubmitCompletedStayHost(ctx, d.pool, d.getenv, d.now, apartmentID, reservationID, nil)
 	return err
 }
 

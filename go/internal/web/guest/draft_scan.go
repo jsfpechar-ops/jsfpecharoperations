@@ -323,7 +323,13 @@ func draftPostHandler(d draftScanDeps) http.HandlerFunc {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, draftMaxBodyBytes)
 		if err := r.ParseForm(); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				return
+			}
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -436,7 +442,18 @@ func scanPostHandler(d draftScanDeps) http.HandlerFunc {
 			scanJSON(w, http.StatusServiceUnavailable, map[string]any{"kind": "unavailable"})
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, guestMaxMultipart)
+		defer func() {
+			if r.MultipartForm != nil {
+				_ = r.MultipartForm.RemoveAll()
+			}
+		}()
 		if err := r.ParseMultipartForm(maxPDFBytes + 1024); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				scanJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"kind": "error", "message": scanMessage(lang, "ocr_bad_file")})
+				return
+			}
 			scanJSON(w, http.StatusBadRequest, map[string]any{"kind": "error", "message": scanMessage(lang, "ocr_no_file")})
 			return
 		}

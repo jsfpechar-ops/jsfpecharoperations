@@ -333,6 +333,11 @@ func enqueueClaimStart(ctx context.Context, d claimOpsDeps, st *claimStay, apt *
 }
 
 func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *claimApt, addr, lang, secret string, version int64, resend bool, link, stamp string) error {
+	var from, to, source string
+	_ = d.pool.QueryRow(ctx, `SELECT COALESCE(date_from::text,''), COALESCE(date_to::text,''), COALESCE(source,'') FROM reservation WHERE id = $1`, st.id).Scan(&from, &to, &source)
+	if source == "demo" {
+		return nil
+	}
 	keys, err := secure.LoadDataKeys(d.getenv)
 	if err != nil {
 		return err
@@ -342,8 +347,6 @@ func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *c
 	if err != nil {
 		return err
 	}
-	var from, to string
-	_ = d.pool.QueryRow(ctx, `SELECT COALESCE(date_from::text,''), COALESCE(date_to::text,'') FROM reservation WHERE id = $1`, st.id).Scan(&from, &to)
 	var host *mailnotify.Host
 	var contact string
 	entityID := apt.legalEntityID

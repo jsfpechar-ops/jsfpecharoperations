@@ -20,6 +20,7 @@ type LoginSentData struct {
 	Email              string
 	Next               string
 	Remember           bool
+	SkipTurnstile      bool   // a valid device cookie hides the widget
 	DevLink            string // local development with console mail only
 	StagingConsoleMail bool
 }

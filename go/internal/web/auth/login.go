@@ -328,7 +328,7 @@ func (d deps) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	data := authpage.LoginSentData{Email: email, Remember: remember, Next: next}
+	data := authpage.LoginSentData{Email: email, Remember: remember, Next: next, SkipTurnstile: trusted}
 	account, err := session.AccountByEmail(ctx, d.pool, email)
 	if err != nil {
 		serverError(w, err)

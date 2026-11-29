@@ -315,12 +315,19 @@ func handleGuestFormSave(ctx context.Context, d saveDeps, w http.ResponseWriter,
 		if dk := draftKey(r); dk != "" {
 			_ = (draftScanDeps{pool: d.pool, getenv: d.getenv, now: d.now}).deleteDraft(ctx, resID, keyHash(dk))
 		}
+	} else {
+		var compAt *string
+		if err := d.pool.QueryRow(ctx, `SELECT registration_completed_at FROM reservation WHERE id = $1`, resID).Scan(&compAt); err == nil && compAt != nil && *compAt != "" {
+			if err := guestFormSubmitStayIfComplete(ctx, d.pool, d.getenv, d.now, apt.ID, resID); err != nil {
+				log.Printf("guest form edit submit stay %d: %v", resID, err)
+			}
+		}
 	}
 	// 2096: continue to the next guest while some are missing, else land on the
 	// stay Review & Confirm summary screen (confirm endpoint fires completion
 	// hooks and jumps to #fee-pay once confirmed).
 	var missing *int
-	if fresh, okFresh := formPagesReservation(ctx, d.pool, apt, resID, r); okFresh {
+	if fresh, okFresh := (formPageDeps{pool: d.pool, getenv: d.getenv, now: d.now}).formPagesReservation(ctx, apt, resID, r); okFresh {
 		missing = formPagesProgress(ctx, d.pool, fresh).remaining
 	}
 	tail := ""
@@ -880,7 +887,7 @@ func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID 
 func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt *Apartment, token, lang string, resID int64, existing *guestSaveRow, form, raw map[string]string, values validation.GuestRow, stayFrom, stayTo, sig string, issues []validation.Issue) {
 	fd := formPageDeps{pool: d.pool, getenv: d.getenv, now: d.now}
 	ctx := r.Context()
-	res, ok := formPagesReservation(ctx, fd.pool, apt, resID, r)
+	res, ok := fd.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		_, _ = w.Write([]byte("validation"))
@@ -980,7 +987,9 @@ func parseDatePtr(s string) *time.Time {
 	return &t
 }
 
+var guestFormSubmitCompletedStayOpts *ubyport.SubmitCompletedStayOptions
+
 func guestFormSubmitStayIfComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apartmentID, reservationID int64) error {
-	_, err := ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, nil)
+	_, err := ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, guestFormSubmitCompletedStayOpts)
 	return err
 }

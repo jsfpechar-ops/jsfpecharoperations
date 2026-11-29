@@ -5,7 +5,7 @@
 
 <div class="g-card g-assigned-stay">
   <p class="g-question-kicker">{{.T "assigned_stay_label"}}</p>
-  <h2>{{.Facility}}</h2>
+  <h2>{{.PropertyName}}</h2>
   {{if .City}}<p class="g-assigned-location">{{.City}}</p>{{end}}
   <p class="g-assigned-dates">
     <strong>{{date_cz .StayFrom}} &ndash; {{date_cz .StayTo}}</strong>

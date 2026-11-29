@@ -19,9 +19,29 @@ const completionImmediateMode = "completion_immediate"
 // SweepDeps, or a submit hook while keeping the production gate logic intact.
 // Production callers pass nil.
 type SubmitCompletedStayOptions struct {
-	NewSender func(*ApartmentRow) Sender
-	SweepDeps *SweepDeps
-	Submit    func(ctx context.Context, d SweepDeps, aptID int64, o CollectOptions, mode string) ([]BatchResult, error)
+	NewSender         func(*ApartmentRow) Sender
+	SweepDeps         *SweepDeps
+	Submit            func(ctx context.Context, d SweepDeps, aptID int64, o CollectOptions, mode string) ([]BatchResult, error)
+	StampWhenComplete bool
+}
+
+// SubmitCompletedStayHost is SubmitCompletedStay for host-initiated actions
+// (adding/editing guests or adjusting expected count): stamps
+// registration_completed_at immediately when declared headcount is complete.
+func SubmitCompletedStayHost(
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	getenv func(string) string,
+	now func() time.Time,
+	apartmentID, reservationID int64,
+	opts *SubmitCompletedStayOptions,
+) (bool, error) {
+	var hostOpts SubmitCompletedStayOptions
+	if opts != nil {
+		hostOpts = *opts
+	}
+	hostOpts.StampWhenComplete = true
+	return SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, &hostOpts)
 }
 
 // SubmitCompletedStay is reporting.submit_stay_if_complete
@@ -59,7 +79,8 @@ func SubmitCompletedStay(
 	} else {
 		dec = lazyDataDecrypter(getenv, now)
 	}
-	completed, err := RefreshRegistrationCompletedAt(ctx, pool, reservationID, dec, now)
+	requireGuestConfirm := opts == nil || !opts.StampWhenComplete
+	completed, err := RefreshRegistrationCompletedAtWithConfirm(ctx, pool, reservationID, dec, now, requireGuestConfirm)
 	if err != nil {
 		return false, err
 	}

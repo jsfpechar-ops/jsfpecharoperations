@@ -21,9 +21,16 @@
       <input type="hidden" name="email" value="{{$d.Email}}">
       <input type="hidden" name="next" value="{{$d.Next}}">
       {{if $d.Remember}}<input type="hidden" name="remember" value="1">{{end}}
+      {{if and .SiteKey (not $d.SkipTurnstile)}}
+        <div class="cf-turnstile" data-sitekey="{{.SiteKey}}"
+             data-action="host_login" data-language="{{.Lang}}"></div>
+      {{end}}
       <button class="auth-submit" type="submit">{{t "login.sent.resend"}}</button>
     </form>
   </details>
   <div class="auth-foot"><a href="/login">{{t "login.sent.other_address"}}</a></div>
 </section>
+{{if and .SiteKey (not $d.SkipTurnstile)}}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{{end}}
 {{end}}
