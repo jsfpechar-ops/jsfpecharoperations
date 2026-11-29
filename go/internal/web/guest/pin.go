@@ -20,7 +20,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/turnstile"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -145,11 +144,8 @@ func sharedPinPage(r *http.Request, pool *pgxpool.Pool, getenv func(string) stri
 }
 
 func writePinPage(w http.ResponseWriter, r *http.Request, status int, p PinView, extra map[string]string, csrfCookie *http.Cookie, lang string, getenv func(string) string) {
+	WithLang(w, getenv, lang)
 	if csrfCookie != nil {
-		http.SetCookie(w, &http.Cookie{
-			Name: LangCookie, Value: lang, Path: "/", MaxAge: langCookieAge,
-			SameSite: http.SameSiteLaxMode, Secure: hostweb.SecureCookies(getenv),
-		})
 		http.SetCookie(w, csrfCookie)
 	}
 	var buf strings.Builder

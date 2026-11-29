@@ -30,6 +30,12 @@ func (h *GuideHandlers) renderGuidePage(w http.ResponseWriter, r *http.Request, 
 		page.PrivacyURL = ""
 		page.Host = HostContact{Name: page.Host.Name}
 	}
+	csrf, err := mintGuestPageCSRF(w, r, h.getenv, h.now())
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	page.CSRFToken = csrf
 	items, err := h.store.Items(r.Context(), apt.ID)
 	if err != nil {
 		access.unavailable(w, r, lang, "bad_link", http.StatusNotFound, "", 0, hardenedHeaders)

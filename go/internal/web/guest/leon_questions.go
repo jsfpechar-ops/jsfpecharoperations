@@ -894,7 +894,7 @@ func (s *lqServer) qrLeonPost(w http.ResponseWriter, r *http.Request) {
 	if fresh {
 		http.SetCookie(w, &http.Cookie{
 			Name: leonCookieName, Value: cid, Path: "/g/" + token, MaxAge: leonCookieDays * 24 * 3600,
-			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.getenv("UBYHOST_SECURE_COOKIES") == "1",
+			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: hostweb.SecureCookies(s.getenv),
 		})
 	}
 	s.leonJSON(w, body, http.StatusOK)

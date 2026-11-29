@@ -109,8 +109,8 @@ func partyRequireClaim(w http.ResponseWriter, r *http.Request, d partyDeps, apar
 		acc.unavailable(w, r, lang, "stay_gone", http.StatusNotFound, token, resID, nil)
 		return true
 	}
-	if !DeviceHoldsClaim(r, d.getenv, resID, row.tokenVersion) {
-		redirectGuest(w, r, guestLink(token, resID, lang)+langQuery(lang), lang)
+	if row.state != claimStateClaimed || !DeviceHoldsClaim(r, d.getenv, resID, row.tokenVersion) {
+		redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQuery(lang), lang)
 		return true
 	}
 	return false
@@ -118,9 +118,9 @@ func partyRequireClaim(w http.ResponseWriter, r *http.Request, d partyDeps, apar
 
 // redirectGuest is guest.py _with_lang(RedirectResponse(...)): the language
 // rides in the URL and is remembered in the cookie.
-func redirectGuest(w http.ResponseWriter, r *http.Request, loc, lang string) {
+func redirectGuest(w http.ResponseWriter, r *http.Request, getenv func(string) string, loc, lang string) {
 	if lang != "" {
-		WithLang(w, getenvOr(nil), lang)
+		WithLang(w, getenvOr(getenv), lang)
 	}
 	http.Redirect(w, r, loc, http.StatusSeeOther)
 }
@@ -446,7 +446,7 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		if guestPostLimited(r.Context(), d.pool, d.getenv, r, token, "guest_party", d.now()) {
+		if guestPostLimited(r.Context(), d.pool, d.getenv, r, apartment.PermalinkToken, "guest_party", d.now()) {
 			guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}.unavailable(w, r, lang, "rate_limited", http.StatusTooManyRequests, token, resID, nil)
 			return
 		}
@@ -456,7 +456,7 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 		}
 		if !partyMailEnabled(d.getenv) {
 			if count < 1 || count > maxGuests {
-				redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, "party_error=1"), lang)
+				redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, "party_error=1"), lang)
 				return
 			}
 			code, err := d.applyDeclared(r.Context(), resID, count)
@@ -470,7 +470,7 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 			} else {
 				loc += langQuery(lang)
 			}
-			redirectGuest(w, r, loc, lang)
+			redirectGuest(w, r, d.getenv, loc, lang)
 			return
 		}
 		email := strings.TrimSpace(r.FormValue("guest_email"))
@@ -487,7 +487,7 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 				tsToken := r.PostFormValue("cf-turnstile-response")
 				ok, verr := turnstile.Verifier{Pool: d.pool, Getenv: d.getenv, Now: d.now}.Verify(r.Context(), r, tsToken, "guest_claim")
 				if verr != nil || !ok {
-					redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, "claim_error=bot"), lang)
+					redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, "claim_error=bot"), lang)
 					return
 				}
 			}
@@ -498,15 +498,21 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 				http.Error(w, "server error", http.StatusInternalServerError)
 				return
 			} else if blocked {
-				redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, "claim_error=rate"), lang)
+				redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, "claim_error=rate"), lang)
 				return
 			}
 			_ = rateRecord(r.Context(), d.pool, "claim_start", claimKey, at)
 			seed := stays.ClaimSeedDeps{Pool: d.pool, Getenv: d.getenv, Now: d.now}
 			res := stays.SeedReservation{ID: stay.id, ApartmentID: stay.apartmentID, Status: stay.status}
+			var legalEntityID *int64
+			if apartment.LegalEntityID > 0 {
+				id := apartment.LegalEntityID
+				legalEntityID = &id
+			}
 			aptSeed := stays.SeedApartment{
 				ID: apartment.ID, OwnerUserID: apartment.OwnerUserID,
 				Name: Facility(apartment), PermalinkToken: apartment.PermalinkToken,
+				LegalEntityID: legalEntityID,
 			}
 			ok, code, _, serr := stays.StartClaim(r.Context(), seed, res, aptSeed, email, count, langFromRequest(r), resend || claimRow.state == claimStateClaimed)
 			if serr != nil {
@@ -521,14 +527,14 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 				}
 				extra = "claim_error=" + code
 			}
-			redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, extra), lang)
+			redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, extra), lang)
 			return
 		}
 		if partyRequireClaim(w, r, d, apartment, stay, token, lang, resID) {
 			return
 		}
 		if count < 1 || count > maxGuests {
-			redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, "party_error=1"), lang)
+			redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, "party_error=1"), lang)
 			return
 		}
 		code, err := d.applyDeclared(r.Context(), resID, count)
@@ -542,7 +548,7 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 		} else {
 			loc += langQuery(lang)
 		}
-		redirectGuest(w, r, loc, lang)
+		redirectGuest(w, r, d.getenv, loc, lang)
 	}
 }
 
@@ -556,12 +562,20 @@ func leadCountHandler(d partyDeps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		lang := r.URL.Query().Get("lang")
-		if !partyMailEnabled(d.getenv) {
-			http.NotFound(w, r)
+		lang := langFromRequest(r)
+		apartment, link, early := OpenLink(r, d.pool, token, lang)
+		if early != nil {
+			early.ServeHTTP(w, r)
 			return
 		}
-		stay, found, err := d.loadPartyStay(r.Context(), token, resID)
+		if link != "" {
+			token = link
+		}
+		gate := stayClaimDeps{pool: d.pool, getenv: d.getenv, now: d.now}
+		if gate.pinRedirect(w, r, token, lang, resID) {
+			return
+		}
+		stay, found, err := d.loadPartyStay(r.Context(), apartment.PermalinkToken, resID)
 		if err != nil {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
@@ -570,8 +584,23 @@ func leadCountHandler(d partyDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
+		if guestPostLimited(r.Context(), d.pool, d.getenv, r, apartment.PermalinkToken, "guest_party", d.now()) {
+			guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}.unavailable(w, r, lang, "rate_limited", http.StatusTooManyRequests, token, resID, nil)
+			return
+		}
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if !partyMailEnabled(d.getenv) {
+			http.NotFound(w, r)
+			return
+		}
+		if (guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}).hostOwns(r.Context(), r, apartment.OwnerUserID) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if partyRequireClaim(w, r, d, apartment, stay, token, lang, resID) {
 			return
 		}
 		count, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("count")))
@@ -581,7 +610,10 @@ func leadCountHandler(d partyDeps) http.HandlerFunc {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
 		}
-		redirectGuest(w, r, guestLink(token, resID, lang)+langQueryAmp(lang, "count="+url.QueryEscape(code)), lang)
+		if code == codeLowered || code == codeRestored {
+			d.afterLeadChange(r.Context(), stay.apartmentID, resID)
+		}
+		redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQueryAmp(lang, "count="+url.QueryEscape(code)), lang)
 	}
 }
 
@@ -591,8 +623,20 @@ func addAnotherHandler(d partyDeps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		lang := r.URL.Query().Get("lang")
-		stay, found, err := d.loadPartyStay(r.Context(), token, resID)
+		lang := langFromRequest(r)
+		apartment, link, early := OpenLink(r, d.pool, token, lang)
+		if early != nil {
+			early.ServeHTTP(w, r)
+			return
+		}
+		if link != "" {
+			token = link
+		}
+		gate := stayClaimDeps{pool: d.pool, getenv: d.getenv, now: d.now}
+		if gate.pinRedirect(w, r, token, lang, resID) {
+			return
+		}
+		stay, found, err := d.loadPartyStay(r.Context(), apartment.PermalinkToken, resID)
 		if err != nil {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
@@ -601,8 +645,15 @@ func addAnotherHandler(d partyDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
+		if guestPostLimited(r.Context(), d.pool, d.getenv, r, apartment.PermalinkToken, "guest_party", d.now()) {
+			guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}.unavailable(w, r, lang, "rate_limited", http.StatusTooManyRequests, token, resID, nil)
+			return
+		}
+		if partyRequireClaim(w, r, d, apartment, stay, token, lang, resID) {
+			return
+		}
 		if stay.override != nil && *stay.override != 0 {
-			redirectGuest(w, r, guestLink(token, resID, lang)+langQuery(lang), lang)
+			redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQuery(lang), lang)
 			return
 		}
 		filled, expected, err := d.reservationExpected(r.Context(), resID)
@@ -626,6 +677,6 @@ func addAnotherHandler(d partyDeps) http.HandlerFunc {
 		_, _ = d.pool.Exec(r.Context(),
 			`UPDATE reservation SET registration_completed_at = NULL, updated_at = $1 WHERE id = $2`,
 			nowS, resID)
-		redirectGuest(w, r, guestLink(token, resID, lang)+"/new"+langQuery(lang), lang)
+		redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+"/new"+langQuery(lang), lang)
 	}
 }

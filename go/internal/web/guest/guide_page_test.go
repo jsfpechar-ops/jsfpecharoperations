@@ -69,7 +69,15 @@ func seedGuideApartment(t *testing.T, pool *pgxpool.Pool, leonOn bool) string {
 func getQRGuide(t *testing.T, pool *pgxpool.Pool, env map[string]string, path string) string {
 	t.Helper()
 	mux := http.NewServeMux()
-	getenv := func(k string) string { return env[k] }
+	getenv := func(k string) string {
+		if v, ok := env[k]; ok {
+			return v
+		}
+		if k == "UBYHOST_SECRET_KEY" {
+			return strings.Repeat("g", 32)
+		}
+		return ""
+	}
 	RegisterGuideView(mux, pool, getenv, time.Now, func(_ string, f http.HandlerFunc) http.Handler { return f })
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

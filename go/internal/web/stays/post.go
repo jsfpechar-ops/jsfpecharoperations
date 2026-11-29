@@ -99,19 +99,20 @@ func isoStamp(t time.Time) string {
 }
 
 type createApt struct {
-	id        int64
-	name      string
-	permalink string
-	active    bool
-	archived  bool
+	id            int64
+	name          string
+	permalink     string
+	legalEntityID *int64
+	active        bool
+	archived      bool
 }
 
 func (c *postCall) apartment(ctx context.Context, id int64) (*createApt, error) {
 	var a createApt
 	var archived *string
 	var active int
-	err := c.pool.QueryRow(ctx, `SELECT id, COALESCE(internal_name, ''), COALESCE(permalink_token, ''), active, archived_at FROM apartment
-		WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`, id, c.owner).Scan(&a.id, &a.name, &a.permalink, &active, &archived)
+	err := c.pool.QueryRow(ctx, `SELECT id, COALESCE(internal_name, ''), COALESCE(permalink_token, ''), legal_entity_id, active, archived_at FROM apartment
+		WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`, id, c.owner).Scan(&a.id, &a.name, &a.permalink, &a.legalEntityID, &active, &archived)
 	if errorsIsNoRows(err) {
 		return nil, nil
 	}
@@ -282,7 +283,7 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 				ctx,
 				ClaimSeedDeps{Pool: pool, Getenv: d.getenv, Now: d.now},
 				SeedReservation{ID: id, ApartmentID: *apartmentID, Status: "active"},
-				SeedApartment{ID: apt.id, OwnerUserID: c.owner, Name: apt.name, PermalinkToken: apt.permalink},
+				SeedApartment{ID: apt.id, OwnerUserID: c.owner, Name: apt.name, PermalinkToken: apt.permalink, LegalEntityID: apt.legalEntityID},
 				guestAddr,
 				int(*party),
 				"en",
