@@ -88,8 +88,8 @@ func HomeHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 				return
 			}
 			view.Stats = [][]any{
-				{"/admin/fakturace", moneyCZK(portfolio.MRRCZK), lang.t("home.admin.mrr")},
-				{"/admin/fakturace", moneyCZK(portfolio.ARRCZK), lang.t("home.admin.arr")},
+				{"/admin/fakturace", moneyCZK(portfolio.MRRCZK * 100), lang.t("home.admin.mrr")},
+				{"/admin/fakturace", moneyCZK(portfolio.ARRCZK * 100), lang.t("home.admin.arr")},
 				{"/admin/customers?state=overdue", summary["overdue"], lang.t("customers.state.overdue")},
 				{"/admin/customers?state=trialing", summary["trialing"], lang.t("home.admin.trialing")},
 			}
