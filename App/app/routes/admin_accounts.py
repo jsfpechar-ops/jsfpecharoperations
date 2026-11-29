@@ -162,7 +162,7 @@ async def login_submit(request: Request):
         return again("auth.error.link_rate_limited", 429)
     login_link.record_request(ip_key, email)
     background = BackgroundTasks()
-    context = {"email": email, "remember": remember, "next": next_path}
+    context = {"email": email, "remember": remember, "next": next_path, "skip_turnstile": trusted}
     account = auth.account_by_email(email)
     if account:
         token = login_link.issue(
