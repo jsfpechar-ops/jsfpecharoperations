@@ -89,7 +89,7 @@ def job_intervals() -> dict:
     The admin Operations page reads this to call a job late when its last
     success is older than twice the interval. ``retention`` is a daily cron.
     """
-    return {
+    intervals = {
         "ical": config.ICAL_POLL_MINUTES,
         "submit": config.SUBMIT_SWEEP_MINUTES,
         "deadlines": 30,
@@ -105,6 +105,9 @@ def job_intervals() -> dict:
         "stripe_sweep": 24 * 60,
         "billing_snapshot": 24 * 60,
     }
+    if config.PAYMENTS_HIDDEN or config.PAYMENTS_RETIRED:
+        intervals.pop("stripe_sweep", None)
+    return intervals
 
 
 JOB_LAST_OK_PREFIX = "job_last_ok:"

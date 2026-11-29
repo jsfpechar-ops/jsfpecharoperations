@@ -22,7 +22,7 @@
     <div class="stay-command-actions">
       <div class="ui-form-actions">
         {{if and (or (eq $s.State "error") (eq $s.State "failed")) .FixReservation}}
-          <a class="ui-btn ui-btn-primary" href="/reservations/{{.FixReservation}}#guests">{{t "reports.detail.fix_stay"}}</a>
+          <a class="ui-btn ui-btn-primary" href="/reservations/{{.FixReservationVal}}#guests">{{t "reports.detail.fix_stay"}}</a>
         {{end}}
         {{if has_pdf $s.ReceiptPDF}}
           <a data-turbo="false" class="ui-btn ui-btn-primary" href="/submissions/{{$s.ID}}/receipt.pdf">{{t "reports.detail.download_receipt"}}</a>
@@ -95,7 +95,7 @@
             <span class="ui-badge ui-badge-action" data-tone="amber">{{t "submission.duplicate"}}</span>
             {{if .ReceiptSubmissionID}}
               <div class="ui-sub">{{t "reports.detail.receipt_elsewhere"}}
-                <a href="/submissions/{{.ReceiptSubmissionID}}">{{t "reports.detail.title" (kv "id" .ReceiptSubmissionID)}}</a>
+                <a href="/submissions/{{.ReceiptSubmissionIDVal}}">{{t "reports.detail.title" (kv "id" .ReceiptSubmissionIDVal)}}</a>
               </div>
             {{else}}
               <div class="ui-sub">{{t "reports.detail.receipt_none"}}</div>

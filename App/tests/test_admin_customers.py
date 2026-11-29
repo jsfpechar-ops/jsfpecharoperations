@@ -192,3 +192,22 @@ def test_operator_customer_post_with_csrf_reaches_the_handler(accounts):
     )  # conftest adds a valid _csrf token
     assert response.status_code == 303
     assert not response.headers["location"].startswith("/login?notice=form_expired")
+
+
+def test_admin_home_displays_mrr_and_arr_in_crowns_not_haler(accounts, monkeypatch):
+    from app import billing_analytics, templating
+
+    client, customer_id = _admin_and_customer(accounts)
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    billing.ensure_account(customer_id)
+    db.execute(
+        "UPDATE billing_account SET status = 'active', plan = 'standard', "
+        "billing_interval = 'month', apartments_billed = 3 WHERE owner_user_id = ?",
+        (customer_id,),
+    )
+    portfolio = billing_analytics.portfolio(today=date.today())
+    assert portfolio["mrr_czk"] > 0 and portfolio["arr_czk"] > 0
+    resp = client.get("/admin?lang=en")
+    assert resp.status_code == 200
+    assert templating._money_czk(portfolio["mrr_czk"] * 100) in resp.text
+    assert templating._money_czk(portfolio["arr_czk"] * 100) in resp.text

@@ -103,3 +103,114 @@ def test_passkey_login_recovers_on_rendered_controls(browser, monkeypatch, width
                 page.screenshot(path=str(SHOT_DIR / f"login-{ENGINE}-{case}-390.png"), full_page=True)
         finally:
             context.close()
+
+
+def test_passkeys_reinitializes_on_turbo_navigation_with_fresh_csrf(browser):
+    """Deferred passkeys.js must register with UbyHost.onPage and read fresh CSRF tokens."""
+    initial_html = """<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="csrf-token" content="csrf-initial">
+  <script defer src="/static/mock-app.js"></script>
+  <script defer src="/static/passkeys.js"></script>
+</head>
+<body>
+  <main><p>Stays landing page without passkey controls</p></main>
+</body>
+</html>"""
+    mock_app_js = """(function () {
+  var pageHooks = [];
+  var pageStarted = false;
+  window.UbyHost = {
+    onPage: function (fn) {
+      pageHooks.push(fn);
+      if (pageStarted) fn();
+    },
+    initPage: function () {
+      pageStarted = true;
+      pageHooks.forEach(function (fn) { fn(); });
+    },
+    hookCount: function () { return pageHooks.length; }
+  };
+  document.addEventListener("DOMContentLoaded", function () {
+    window.UbyHost.initPage();
+  });
+})();"""
+
+    posts = []
+    context = browser.new_context(service_workers="block")
+
+    def serve(route):
+        parsed = urlsplit(route.request.url)
+        if parsed.path == "/stays":
+            route.fulfill(status=200, content_type="text/html", body=initial_html)
+        elif parsed.path == "/static/mock-app.js":
+            route.fulfill(status=200, content_type="application/javascript", body=mock_app_js)
+        elif parsed.path == "/static/passkeys.js":
+            route.fulfill(status=200, content_type="application/javascript", body=SOURCE)
+        elif parsed.path == "/account/passkeys/options":
+            posts.append((parsed.path, route.request.headers.get("x-csrf-token", "")))
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"challenge":"AQ","user":{"id":"AQ","name":"host","displayName":"Host"},"pubKeyCredParams":[]}',
+            )
+        elif parsed.path == "/account/passkeys":
+            posts.append((parsed.path, route.request.headers.get("x-csrf-token", "")))
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"redirect":"/settings/security#settings-security"}',
+            )
+        elif parsed.path == "/settings/security":
+            route.fulfill(status=200, content_type="text/html", body="<!doctype html><html><body>done</body></html>")
+        else:
+            route.abort()
+
+    context.route("**/*", serve)
+    try:
+        page = context.new_page()
+        page.add_init_script("""
+          window.PublicKeyCredential = {
+            parseCreationOptionsFromJSON: function (json) { return json; }
+          };
+          Object.defineProperty(navigator, "credentials", {
+            configurable: true,
+            value: {
+              create: function () {
+                return Promise.resolve({
+                  toJSON: function () { return { id: "new-passkey", type: "public-key" }; }
+                });
+              }
+            }
+          });
+        """)
+        page.goto("https://ubyhost.test/stays", wait_until="load")
+        assert page.evaluate("window.UbyHost.hookCount()") == 1
+
+        # Simulate Turbo Drive replacing the body and refreshing meta[name="csrf-token"].
+        page.evaluate("""() => {
+          document.querySelector('meta[name="csrf-token"]').setAttribute("content", "csrf-after-turbo");
+          document.body.innerHTML =
+            '<div class="settings-action-list">' +
+            '  <div data-passkey-supported hidden>' +
+            '    <button type="button" data-passkey-add>Add passkey</button>' +
+            '  </div>' +
+            '  <p data-passkey-error hidden></p>' +
+            '</div>';
+          window.UbyHost.initPage();
+          // Calling initPage again on the same DOM must not attach duplicate listeners.
+          window.UbyHost.initPage();
+        }""")
+
+        assert not page.locator("[data-passkey-supported]").is_hidden()
+        with page.expect_navigation(url="**/settings/security#settings-security"):
+            page.locator("[data-passkey-add]").click()
+
+        assert posts == [
+            ("/account/passkeys/options", "csrf-after-turbo"),
+            ("/account/passkeys", "csrf-after-turbo"),
+        ]
+    finally:
+        context.close()

@@ -62,7 +62,9 @@ func (s *server) enterSmartLocks(w http.ResponseWriter, r *http.Request) (*reque
 	if h == nil {
 		return nil, false
 	}
-	_ = r.ParseMultipartForm(32 << 20)
+	if !parsePostForm(w, r) {
+		return nil, false
+	}
 	return &request{host: h, lang: hostweb.Lang(r), at: at}, true
 }
 
@@ -352,7 +354,7 @@ func (s *server) smartLocksRemove(w http.ResponseWriter, r *http.Request) {
 		q.back(w, r, how, hostweb.Flash{}, smartLocksFlash(q, "flash.error.smart_locks_missing_account", nil))
 		return
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE apartment SET lock_provider = NULL, updated_at = $1 WHERE owner_user_id = $2`, stamp(q.at), owner); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE apartment SET lock_provider = NULL WHERE owner_user_id = $1`, owner); err != nil {
 		fail(w, err)
 		return
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -38,13 +39,49 @@ type postCall struct {
 	owner int64
 }
 
+const (
+	postFormMaxBytes = 1 << 20
+	postFormMaxMem   = 1 << 20
+)
+
+func parseBoundedForm(w http.ResponseWriter, r *http.Request, maxBytes int64) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	var tooBig *http.MaxBytesError
+	if mediaType == "multipart/form-data" {
+		if r.MultipartForm != nil {
+			return true
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+		if err := r.ParseMultipartForm(postFormMaxMem); err != nil {
+			if errors.As(err, &tooBig) {
+				http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+				return false
+			}
+			log.Printf("stays: multipart form: %v", err)
+		}
+		return true
+	}
+	if r.PostForm != nil {
+		return true
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseForm(); err != nil {
+		if errors.As(err, &tooBig) {
+			http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		log.Printf("stays: form: %v", err)
+	}
+	return true
+}
+
 func (d postDeps) enterPost(w http.ResponseWriter, r *http.Request) *postCall {
 	at := d.now()
 	if !hostweb.CSRF(w, r, d.getenv, at) {
 		return nil
 	}
-	if err := r.ParseForm(); err != nil {
-		log.Printf("stays create: form: %v", err)
+	if !parseBoundedForm(w, r, postFormMaxBytes) {
+		return nil
 	}
 	h, err := hostweb.Login(w, r, d.pool, d.getenv, at)
 	if err != nil {

@@ -70,7 +70,7 @@ func TestLoadListNullRows(t *testing.T) {
 func TestLoadDetailNullRow(t *testing.T) {
 	pool := dbPool(t)
 	owner, _ := seedNullRows(t, pool)
-	page, ok, err := LoadDetail(t.Context(), pool, owner, 9101, "en")
+	page, ok, err := LoadDetail(t.Context(), pool, testGetenv, owner, 9101, "en")
 	if err != nil {
 		t.Fatalf("LoadDetail with NULL row: %v", err)
 	}

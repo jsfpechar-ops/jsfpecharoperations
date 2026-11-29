@@ -299,3 +299,16 @@ def test_drill_down_is_admin_only(_drill_rows):
     resp = admin.get("/admin/operations/alerts?kind=no_such_kind&level=critical")
     assert resp.status_code == 200
     assert "Nothing here." in resp.text or "Nic tu není." in resp.text
+
+
+def test_stripe_sweep_excluded_from_job_intervals_when_payments_hidden_or_retired(monkeypatch):
+    monkeypatch.setattr(config, "PAYMENTS_HIDDEN", False)
+    monkeypatch.setattr(config, "PAYMENTS_RETIRED", False)
+    assert "stripe_sweep" in scheduler.job_intervals()
+
+    for attr in ("PAYMENTS_HIDDEN", "PAYMENTS_RETIRED"):
+        monkeypatch.setattr(config, "PAYMENTS_HIDDEN", attr == "PAYMENTS_HIDDEN")
+        monkeypatch.setattr(config, "PAYMENTS_RETIRED", attr == "PAYMENTS_RETIRED")
+        assert "stripe_sweep" not in scheduler.job_intervals()
+        rows = {row["job_id"]: row for row in admin_ops.job_health()["rows"]}
+        assert "stripe_sweep" not in rows

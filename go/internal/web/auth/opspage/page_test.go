@@ -478,3 +478,24 @@ func TestCatalogHasPageKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestJobIntervalsExcludesStripeSweepWhenPaymentsHiddenOrRetired(t *testing.T) {
+	hasStripe := func(jobs []job) bool {
+		for _, j := range jobs {
+			if j.ID == "stripe_sweep" {
+				return true
+			}
+		}
+		return false
+	}
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+	if !hasStripe(jobIntervals(env(nil))) {
+		t.Fatal("default jobIntervals should include stripe_sweep")
+	}
+	for _, flag := range []string{"UBYHOST_PAYMENTS_HIDDEN", "UBYHOST_PAYMENTS_RETIRED"} {
+		if hasStripe(jobIntervals(env(map[string]string{flag: "1"}))) {
+			t.Errorf("%s=1: jobIntervals should exclude stripe_sweep", flag)
+		}
+	}
+}

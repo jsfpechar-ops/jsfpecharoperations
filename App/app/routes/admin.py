@@ -837,9 +837,9 @@ async def smart_locks_remove(request: Request):
     local_only = False
     with db.cursor():
         db.execute(
-            f"UPDATE apartment SET lock_provider = NULL, updated_at = ? "
+            f"UPDATE apartment SET lock_provider = NULL "
             f"WHERE {db.null_safe_eq('owner_user_id')}",
-            (db.utcnow(), owner_id),
+            (owner_id,),
         )
     try:
         await run_in_threadpool(ttlock.delete_account, int(account["id"]))

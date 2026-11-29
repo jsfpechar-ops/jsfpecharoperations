@@ -380,11 +380,13 @@
           <p class="ui-sub">{{ t('users.ads_export_hint', days=ads_export_days) }}</p>
           <div class="ui-btn-group">
             <form method="post" action="/admin/ads-conversions.csv">
-              {{ ui_button(t('users.ads_export'), 'primary') }}
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              {{ ui_button(t('users.ads_export'), 'primary', type='submit') }}
             </form>
             <form method="post" action="/admin/ads-conversions.csv">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="again" value="1">
-              {{ ui_button(t('users.ads_export_again'), 'secondary') }}
+              {{ ui_button(t('users.ads_export_again'), 'secondary', type='submit') }}
             </form>
           </div>
         </div>

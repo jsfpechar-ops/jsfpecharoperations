@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/appconfig"
 )
 
 // OpsCounts is overview()["filings"|"stuck"|"feeds"|"jobs"|"mail"|"alerts"]["count"].
@@ -39,12 +41,16 @@ func jobIntervals(getenv func(string) string) map[string]int {
 		}
 		return fallback
 	}
-	return map[string]int{
+	intervals := map[string]int{
 		"ical": env("UBYHOST_ICAL_POLL_MINUTES", 60), "submit": env("UBYHOST_SUBMIT_SWEEP_MINUTES", 10),
 		"deadlines": 30, "mail": 5, "photo_sweep": 12 * 60, "meta_capi": 10, "retention": 24 * 60,
 		"door_codes": 5, "posthog": 15, "push": 1, "guide_import": 60, "stay_fee_mail": 24 * 60,
 		"stripe_sweep": 24 * 60, "billing_snapshot": 24 * 60,
 	}
+	if appconfig.PaymentsHidden(getenv) {
+		delete(intervals, "stripe_sweep")
+	}
+	return intervals
 }
 
 // lateAfterMinutes is scheduler.late_after_minutes.

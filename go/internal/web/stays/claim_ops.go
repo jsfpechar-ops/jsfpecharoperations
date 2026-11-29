@@ -101,7 +101,9 @@ func (d claimOpsDeps) enter(w http.ResponseWriter, r *http.Request, resID int64)
 	if !hostweb.CSRF(w, r, d.getenv, at) {
 		return nil
 	}
-	_ = r.ParseForm()
+	if !parseBoundedForm(w, r, postFormMaxBytes) {
+		return nil
+	}
 	h, err := hostweb.Login(w, r, d.pool, d.getenv, at)
 	if err != nil {
 		claimServerError(w, err)
@@ -481,13 +483,17 @@ func markFiledByHand(ctx context.Context, pool *pgxpool.Pool, reservationID int6
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return out, err
+	}
 	rows.Close()
 	for _, id := range ids {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "guest", int32(id)); err != nil {
 			return out, err
 		}
 	}
-	grows, err := tx.Query(ctx, `SELECT id, submit_state, nationality FROM guest
+	grows, err := tx.Query(ctx, `SELECT id, submit_state, COALESCE(nationality, '') FROM guest
 		WHERE reservation_id = $1 AND archived_at IS NULL ORDER BY id`, reservationID)
 	if err != nil {
 		return out, err
@@ -564,26 +570,45 @@ func undoFiledByHand(ctx context.Context, pool *pgxpool.Pool, reservationID int6
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
 	rows.Close()
 	for _, id := range ids {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "guest", int32(id)); err != nil {
 			return nil, err
 		}
 	}
-	grows, err := tx.Query(ctx, `SELECT id, manual_marked_at, manual_prev_state FROM guest
+	grows, err := tx.Query(ctx, `SELECT id, COALESCE(manual_marked_at, ''), manual_prev_state FROM guest
 		WHERE reservation_id = $1 AND submit_state = 'sent' AND manual_filed_at IS NOT NULL ORDER BY id`, reservationID)
 	if err != nil {
 		return nil, err
 	}
-	defer grows.Close()
+	type undoGuestRow struct {
+		id       int64
+		markedAt string
+		prev     *string
+	}
+	var candidates []undoGuestRow
 	for grows.Next() {
-		var gid int64
-		var markedAt string
-		var prev *string
-		if err := grows.Scan(&gid, &markedAt, &prev); err != nil {
+		var row undoGuestRow
+		if err := grows.Scan(&row.id, &row.markedAt, &row.prev); err != nil {
+			grows.Close()
 			return nil, err
 		}
-		marked, err := time.Parse(time.RFC3339, strings.ReplaceAll(markedAt, "Z", "+00:00"))
+		if row.markedAt == "" {
+			continue
+		}
+		candidates = append(candidates, row)
+	}
+	if err := grows.Err(); err != nil {
+		grows.Close()
+		return nil, err
+	}
+	grows.Close()
+	for _, row := range candidates {
+		marked, err := time.Parse(time.RFC3339, strings.ReplaceAll(row.markedAt, "Z", "+00:00"))
 		if err != nil {
 			continue
 		}
@@ -591,17 +616,17 @@ func undoFiledByHand(ctx context.Context, pool *pgxpool.Pool, reservationID int6
 			continue
 		}
 		previous := "pending"
-		if prev != nil && handFilableStates[*prev] {
-			previous = *prev
+		if row.prev != nil && handFilableStates[*row.prev] {
+			previous = *row.prev
 		}
 		tag, err := tx.Exec(ctx, `UPDATE guest SET submit_state = $1, manual_filed_at = NULL, manual_reference = NULL,
 			manual_marked_at = NULL, manual_prev_state = NULL
-			WHERE id = $2 AND submit_state = 'sent' AND manual_marked_at = $3`, previous, gid, markedAt)
+			WHERE id = $2 AND submit_state = 'sent' AND manual_marked_at = $3`, previous, row.id, row.markedAt)
 		if err != nil {
 			return nil, err
 		}
 		if tag.RowsAffected() == 1 {
-			undone = append(undone, gid)
+			undone = append(undone, row.id)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

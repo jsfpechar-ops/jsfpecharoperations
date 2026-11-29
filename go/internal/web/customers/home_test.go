@@ -72,13 +72,12 @@ func TestHomePage(t *testing.T) {
 		// An overdue invoice of Gina.
 		"Gina Overdue", "<a href=/admin/fakturace/",
 	)
-	// The MRR and ARR lines are money_czk of the portfolio's whole-crowns figures, as admin_home.html
-	// prints them (Python shows them one hundredth of the value; see the brief).
+	// Portfolio MRR and ARR are whole CZK crowns, whereas moneyCZK expects haler.
 	p, err := billingweb.GetPortfolio(context.Background(), pool, time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLines(t, page, moneyCZK(p.MRRCZK), moneyCZK(p.ARRCZK))
+	wantLines(t, page, moneyCZK(p.MRRCZK*100), moneyCZK(p.ARRCZK*100))
 	if strings.Contains(page, "All clear") {
 		t.Error("the page claims all is clear")
 	}

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,6 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
 func TestGuestEditGoldenHTTP(t *testing.T) {
@@ -294,4 +298,144 @@ func guestWriteTestPool(t *testing.T) *pgxpool.Pool {
 
 func validGuestSignature() string {
 	return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+}
+
+func TestFiledGuestUpdateFieldsOnlyTouchesDocType(t *testing.T) {
+	at := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	stored := hostGuest{
+		submitState: submitStateSent,
+		surname:     "Novak", firstName: "Jan", birthDate: "1990-01-02", nationality: "DEU",
+		docNumber: "PASS12345", visaNum: "VISA99", resStreet: "Main 1", resCity: "Berlin",
+		resCountry: "DEU", purpose: "10", note: "note", stayFrom: "2026-07-01", stayTo: "2026-07-05",
+		docType: "pas", signaturePNG: validGuestSignature(),
+	}
+	proposed := hostGuest{docType: "op"}
+	updates, state := guestUpdateFields(stored, proposed, "", hostReservation{dateFrom: "2026-07-01", dateTo: "2026-07-05"}, &guestEditCall{at: at})
+	if state != submitStateSent {
+		t.Fatalf("state = %q, want sent", state)
+	}
+	if len(updates) != 2 {
+		t.Fatalf("filed guest updates has %d keys (%v), want only doc_type and updated_at", len(updates), updates)
+	}
+	if updates["doc_type"] != "op" {
+		t.Fatalf("doc_type = %#v, want op", updates["doc_type"])
+	}
+	if updates["updated_at"] != isoStamp(at) {
+		t.Fatalf("updated_at = %#v, want %q", updates["updated_at"], isoStamp(at))
+	}
+	for _, col := range []string{
+		"surname", "first_name", "birth_date", "nationality", "doc_number", "visa_number",
+		"res_street", "res_city", "res_country", "purpose", "note", "stay_from", "stay_to", "signature_png",
+	} {
+		if _, present := updates[col]; present {
+			t.Fatalf("filed guest update must not overwrite %q", col)
+		}
+	}
+	empty := filedGuestUpdates("", at)
+	if empty["doc_type"] != nil {
+		t.Fatalf("empty doc_type = %#v, want nil", empty["doc_type"])
+	}
+}
+
+func TestGuestEditOversizedPostWithCSRFHeaderReturns413(t *testing.T) {
+	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	mux := http.NewServeMux()
+	RegisterGuestEdit(mux, nil, createGetenv, func() time.Time { return now },
+		func(_ string, h http.HandlerFunc) http.Handler { return h })
+	nonce := "nonce-oversized-guest-edit"
+	token := makeCSRFToken(t, now, nonce)
+	req := httptest.NewRequest(http.MethodPost, "/guests/1",
+		strings.NewReader("note="+strings.Repeat("z", postFormMaxBytes+2048)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-CSRF-Token", token)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+}
+
+func TestFiledGuestDocTypeUpdatePreservesPII(t *testing.T) {
+	pool := dbPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 7, 10, 14, 0, 0, 0, time.UTC)
+	stamp := isoStamp(now)
+	dataKey := base64.URLEncoding.EncodeToString(make([]byte, 32))
+	getenv := func(k string) string {
+		switch k {
+		case "UBYHOST_DATA_KEYS":
+			return dataKey
+		case "UBYHOST_DATA_KEY_LEGACY":
+			return "0"
+		default:
+			return createGetenv(k)
+		}
+	}
+	var ownerID, aptID, resID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, session_version, created_at)
+		VALUES ('filed-pii-host', 'x', 'host', 1, 1, $1) RETURNING id`, stamp).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	seedLegalAcceptance(t, pool, ownerID, now)
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, uby_name, permalink_token, active, created_at)
+		VALUES ($1, 'Filed Flat', 'Filed Flat', 'filedflat', 1, $2) RETURNING id`, ownerID, stamp).Scan(&aptID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, uid, status, source, date_from, date_to, created_at, updated_at)
+		VALUES ($1, 'uid-filed-pii', 'active', 'manual', '2026-07-01', '2026-07-05', $2, $2) RETURNING id`, aptID, stamp).Scan(&resID); err != nil {
+		t.Fatal(err)
+	}
+	d := guestEditDeps{pool: pool, getenv: getenv, now: func() time.Time { return now }}
+	orig := hostGuest{
+		surname: "Mueller", firstName: "Anna", birthDate: "1988-05-14", nationality: "DEU",
+		docNumber: "DE9876543", visaNum: "V123", resStreet: "Hauptstr 12", resCity: "Munich",
+		resCountry: "DEU", purpose: "10", note: "arrived late", stayFrom: "2026-07-01", stayTo: "2026-07-05",
+		docType: "pas",
+	}
+	sig := validGuestSignature()
+	guestID, err := insertHostGuest(ctx, &guestEditCall{
+		guestEditDeps: d,
+		host:          &session.Host{Account: session.Account{ID: ownerID}, Workspace: session.Account{ID: ownerID}},
+	}, resID, orig, sig, submitStateSent, true, stamp)
+	if err != nil {
+		t.Fatalf("insertHostGuest: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	RegisterGuestEdit(mux, pool, getenv, func() time.Time { return now.Add(time.Hour) },
+		func(_ string, h http.HandlerFunc) http.Handler { return h })
+
+	nonce := "nonce-filed-doctype"
+	token := makeCSRFToken(t, now.Add(time.Hour), nonce)
+	form := url.Values{"doc_type": {"op"}}
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/guests/%d", guestID), strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-CSRF-Token", token)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: session.Sign(createTestSecret, map[string]any{
+		"uid": ownerID, "sv": 1,
+	}, now)})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303 (body=%q)", rec.Code, rec.Body.String())
+	}
+
+	after, found, err := d.loadGuest(ctx, ownerID, guestID)
+	if err != nil || !found {
+		t.Fatalf("loadGuest: found=%v err=%v", found, err)
+	}
+	if after.docType != "op" {
+		t.Fatalf("docType = %q, want op", after.docType)
+	}
+	if after.surname != orig.surname || after.firstName != orig.firstName ||
+		after.birthDate != orig.birthDate || after.nationality != orig.nationality ||
+		after.docNumber != orig.docNumber || after.visaNum != orig.visaNum ||
+		after.resStreet != orig.resStreet || after.resCity != orig.resCity ||
+		after.resCountry != orig.resCountry || after.purpose != orig.purpose ||
+		after.note != orig.note || after.stayFrom != orig.stayFrom ||
+		after.stayTo != orig.stayTo || after.signaturePNG != sig {
+		t.Fatalf("filed guest PII was overwritten: got %+v, want %+v", *after, orig)
+	}
 }

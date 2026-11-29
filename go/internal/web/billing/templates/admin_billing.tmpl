@@ -322,11 +322,13 @@
           <p class="ui-sub">{{t "users.ads_export_hint" "days" .AdsDays}}</p>
           <div class="ui-btn-group">
             <form method="post" action="/admin/ads-conversions.csv">
-              {{ui_button (t "users.ads_export") "primary"}}
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              {{ui_button (t "users.ads_export") "primary" (kv "type" "submit")}}
             </form>
             <form method="post" action="/admin/ads-conversions.csv">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
               <input type="hidden" name="again" value="1">
-              {{ui_button (t "users.ads_export_again") "secondary"}}
+              {{ui_button (t "users.ads_export_again") "secondary" (kv "type" "submit")}}
             </form>
           </div>
         </div>

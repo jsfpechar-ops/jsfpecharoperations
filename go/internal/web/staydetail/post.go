@@ -8,6 +8,7 @@ import (
 	"log"
 	"math"
 	"math/big"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -38,6 +39,42 @@ type saveStay struct {
 	override, declared, leadReduced *int64
 }
 
+const (
+	staySaveMaxBytes = 1 << 20
+	staySaveMaxMem   = 1 << 20
+)
+
+func parseBoundedForm(w http.ResponseWriter, r *http.Request, maxBytes int64) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	var tooBig *http.MaxBytesError
+	if mediaType == "multipart/form-data" {
+		if r.MultipartForm != nil {
+			return true
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+		if err := r.ParseMultipartForm(staySaveMaxMem); err != nil {
+			if errors.As(err, &tooBig) {
+				http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+				return false
+			}
+			log.Printf("stay save: multipart form: %v", err)
+		}
+		return true
+	}
+	if r.PostForm != nil {
+		return true
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseForm(); err != nil {
+		if errors.As(err, &tooBig) {
+			http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		log.Printf("stay save: form: %v", err)
+	}
+	return true
+}
+
 // UpdateHandler is POST /reservations/{reservation_id} (admin.py reservation_update).
 func UpdateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -52,8 +89,8 @@ func UpdateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 		if !hostweb.CSRF(w, r, getenv, at) {
 			return
 		}
-		if err := r.ParseForm(); err != nil {
-			log.Printf("stay save: form: %v", err)
+		if !parseBoundedForm(w, r, staySaveMaxBytes) {
+			return
 		}
 		h, err := hostweb.Login(w, r, pool, getenv, at)
 		if err != nil {

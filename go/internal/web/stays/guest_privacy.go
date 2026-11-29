@@ -5,6 +5,7 @@ package stays
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -164,11 +166,57 @@ func recordHostIdentityConfirmation(ctx context.Context, c *guestEditCall, guest
 	return c.audit(ctx, "guest_identity_verified", fmt.Sprintf("id=%d", guestID))
 }
 
-func sessionIssuedAtPtr(payload map[string]any) *int64 {
-	if iat, ok := payload["iat"].(int64); ok {
-		return &iat
+func payloadInt64Ptr(payload map[string]any, key string) *int64 {
+	if payload == nil {
+		return nil
+	}
+	switch v := payload[key].(type) {
+	case int64:
+		return &v
+	case int:
+		n := int64(v)
+		return &n
+	case float64:
+		n := int64(v)
+		return &n
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return &n
+		}
 	}
 	return nil
+}
+
+func payloadBool(payload map[string]any, key string) bool {
+	if payload == nil {
+		return false
+	}
+	switch v := payload[key].(type) {
+	case bool:
+		return v
+	case int64:
+		return v != 0
+	case int:
+		return v != 0
+	case float64:
+		return v != 0
+	case json.Number:
+		f, err := v.Float64()
+		return err == nil && f != 0
+	}
+	return false
+}
+
+// impersonationAuditReason matches auth.impersonation_audit_reason:
+// whitespace folded to single spaces, 5..300 runes, else "support".
+func impersonationAuditReason(value string) string {
+	text := strings.Join(strings.FieldsFunc(value, func(c rune) bool {
+		return unicode.IsSpace(c) || (c >= 0x1c && c <= 0x1f)
+	}), " ")
+	if n := len([]rune(text)); n < 5 || n > 300 {
+		return "support"
+	}
+	return text
 }
 
 // RegisterGuestPrivacy wires the privacy routes (dormant until UBYHOST_GO_PATHS).
@@ -362,24 +410,30 @@ func guestRevealIdentityHandler(d guestEditDeps) http.HandlerFunc {
 			hostweb.Back(w, r, returnTo, hostweb.Flash{}, hostweb.Flash{})
 			return
 		}
-		reason := strings.TrimSpace(formStr(r, "reason"))
+		reason := impersonationAuditReason(formStr(r, "reason"))
 		revealed := append([]int64{}, guestRevealFromHost(c.host).Revealed...)
 		revealed = append(revealed, id)
-		secret := strings.TrimSpace(d.getenv("UBYHOST_SECRET"))
-		if secret == "" {
-			guestEditServerError(w, errors.New("missing secret"))
+		secret, err := secure.LoadSecret(d.getenv)
+		if err != nil {
+			guestEditServerError(w, err)
 			return
 		}
-		ast := sessionIssuedAtPtr(c.host.Payload)
+		iat := payloadInt64Ptr(c.host.Payload, "iat")
+		ast := payloadInt64Ptr(c.host.Payload, "ast")
+		remember := payloadBool(c.host.Payload, "rm")
 		token, err := session.IssueSession(secret, c.host.Account.ID, c.host.Account.SessionVersion, session.IssueOptions{
-			Workspace: c.host.Workspace.ID, Remember: true, ImpersonationStartedAt: ast, RevealedGuestIDs: revealed, IssuedAt: ast,
+			Workspace:              c.host.Workspace.ID,
+			Remember:               remember,
+			ImpersonationStartedAt: ast,
+			RevealedGuestIDs:       revealed,
+			IssuedAt:               iat,
 		}, c.at)
 		if err != nil {
 			guestEditServerError(w, err)
 			return
 		}
-		hostweb.Back(w, r, returnTo, c.flash("flash.identity.revealed", nil), hostweb.Flash{})
-		http.SetCookie(w, session.SessionCookie(token, true, hostweb.SecureCookies(d.getenv)))
 		_ = c.audit(r.Context(), "guest_identity_revealed", fmt.Sprintf("guest_id=%d reason=%s", id, reason))
+		http.SetCookie(w, session.SessionCookie(token, remember, hostweb.SecureCookies(d.getenv)))
+		hostweb.Back(w, r, returnTo, c.flash("flash.identity.revealed", nil), hostweb.Flash{})
 	}
 }
