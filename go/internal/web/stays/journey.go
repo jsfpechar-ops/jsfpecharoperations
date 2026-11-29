@@ -186,7 +186,7 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 		formStep.LinkHref, formStep.LinkKey = "/housebook", "stays.journey.housebook_link"
 	case hasAnyGuest:
 		formStep.Tone, formStep.StateKey = "progress", "partial"
-	case isCheckInDayOrPast:
+	case isCheckInDayOrPast && emailState != "not_sent":
 		formStep.Tone, formStep.StateKey = "progress", "missing_today"
 	default:
 		formStep.Tone, formStep.StateKey = "waiting", "empty"
@@ -352,7 +352,7 @@ func JourneySummary(lang string, j StayJourney) (text, tone string) {
 			return catalog.T(lang, "stays.journey.summary.scheduled", map[string]any{"when": pol.Extra}), "scheduled"
 		}
 		return catalog.T(lang, "stays.journey.summary.scheduled_soon", nil), "scheduled"
-	case form.StateKey == "missing_today":
+	case form.StateKey == "missing_today" || email.StateKey == "not_sent":
 		return catalog.T(lang, "stays.journey.summary.missing_today", nil), "progress"
 	case form.StateKey == "partial":
 		return catalog.T(lang, "stays.journey.summary.form_partial", map[string]any{"counter": form.Counter}), "progress"

@@ -66,16 +66,23 @@ func pragueToday(at time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// weekdayAbbr is strftime("%a") in the server's C locale.
-var weekdayAbbr = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+var weekdayAbbrByLang = map[string][7]string{
+	"en": {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+	"cs": {"po", "út", "st", "čt", "pá", "so", "ne"},
+	"vi": {"T2", "T3", "T4", "T5", "T6", "T7", "CN"},
+}
 
-// weekday is the weekday filter (templating._weekday).
-func weekday(v string) string {
+// weekday formats the short weekday abbreviation localized for lang (Mon..Sun, po..ne, T2..CN).
+func weekday(lang, v string) string {
 	t, ok := validation.ParseISODate(v)
 	if !ok {
 		return ""
 	}
-	return weekdayAbbr[(int(t.Weekday())+6)%7]
+	names, found := weekdayAbbrByLang[lang]
+	if !found {
+		names = weekdayAbbrByLang["en"]
+	}
+	return names[(int(t.Weekday())+6)%7]
 }
 
 // dateShort is validation.fmt_date_short: "d. m." and the year when it is not

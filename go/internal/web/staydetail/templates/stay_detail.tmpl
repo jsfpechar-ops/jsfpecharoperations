@@ -54,8 +54,8 @@
 <div class="sub sub-phone">{{.Reservation.InternalName}} · {{source_label lang .Reservation.Source}}</div>
 <div class="sub-phone stay-pill-line ph-hide">{{template "staydetail.state_pill" .}}</div>
 <div class="card facts stay-dates">
-  <div><small>{{t "stays.table.arrival"}}</small><b><span class="wd">{{weekday .Reservation.DateFrom}}</span> {{date_short .Reservation.DateFrom $.Now}}</b></div>
-  <div><small>{{t "stays.table.departure"}}</small><b><span class="wd">{{weekday .Reservation.DateTo}}</span> {{date_short .Reservation.DateTo $.Now}}</b></div>
+  <div><small>{{t "stays.table.arrival"}}</small><b><span class="wd">{{weekday lang .Reservation.DateFrom}}</span> {{date_short .Reservation.DateFrom $.Now}}</b></div>
+  <div><small>{{t "stays.table.departure"}}</small><b><span class="wd">{{weekday lang .Reservation.DateTo}}</span> {{date_short .Reservation.DateTo $.Now}}</b></div>
   <div class="tot">{{tp "stay.detail.facts.guests" $guestTotal}} · {{tp "stays.table.nights" (nights .Reservation.DateFrom .Reservation.DateTo)}}</div>
 </div>
 <div class="head" id="now"><div>
