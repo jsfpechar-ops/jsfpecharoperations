@@ -104,7 +104,7 @@ func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle, beforeC
 		blocks = []string{
 			BlockHeading(title),
 			BlockParagraph(intro, false),
-			BlockButton(primaryURL, primaryLabel),
+			BlockActionButton(primaryURL, primaryLabel),
 		}
 	}
 	lines := []string{"", title, intro, primaryLabel + ": " + primaryURL}
@@ -122,9 +122,9 @@ func outlinedButton(url, label string) string {
 	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
 		`style="border-collapse:separate;margin:0;">` +
 		`<tr><td style="background:` + Surface + `;border:2px solid ` + BrandAction + `;border-radius:8px;` +
-		`padding:14px 24px;">` +
-		`<a href="` + Esc(url) + `" style="display:block;padding:0;` +
-		`font:600 16px/20px ` + Font + `;color:` + BrandAction + `;text-decoration:none;">` +
+		`mso-padding-alt:12px 22px;">` +
+		`<a href="` + Esc(url) + `" style="display:inline-block;padding:12px 22px;border-radius:6px;` +
+		`font:600 15px/20px ` + Font + `;color:` + BrandAction + `;text-decoration:none;">` +
 		Esc(label) + `</a>` +
 		`</td></tr></table>`
 }

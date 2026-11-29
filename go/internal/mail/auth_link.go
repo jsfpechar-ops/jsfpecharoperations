@@ -11,6 +11,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 // Link mail kinds (mail_notify.LINK_MAIL) and the path each link opens.
@@ -194,7 +196,7 @@ func BuildLinkMail(publicBaseURL, operatorEmail, kind, link string, minutes int,
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
+		mailnotify.BlockActionButton(link, action),
 		authParagraph15(expiry),
 		blockLink(link, fallback),
 		blockParagraph(ignore, true),

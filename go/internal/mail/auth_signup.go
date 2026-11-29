@@ -6,7 +6,11 @@
 // compares every byte with Python.
 package mail
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
+)
 
 // authStrings holds the host_i18n keys these mails read, per language.
 // signup_admin is always English (HOST_MAIL_LANGUAGE).
@@ -63,7 +67,7 @@ var authStrings = map[string]map[string]string{
 		"mail.signup_exists.action":      "Đăng nhập",
 		"mail.signup_exists.help":        "Đăng nhập từ trang đăng nhập bằng địa chỉ này: chúng tôi sẽ gửi liên kết qua e-mail. Nếu không phải bạn, hãy bỏ qua e-mail này.",
 		"mail.workspace_deletion.footer": "Thắc mắc: %(support)s",
-		"mail_link_fallback":             "If the button does not work, copy this address into your browser:",
+		"mail_link_fallback":             "Nếu nút không hoạt động, hãy sao chép địa chỉ này vào trình duyệt của bạn:",
 	},
 }
 
@@ -100,10 +104,20 @@ func authParagraph15(text string) string {
 		fontStack + `;color:` + colInkSecondary + `;">` + esc(text) + `</p></td></tr>`
 }
 
-// authShell is _shell with the page language set (shell writes lang="en").
+// authShell delegates to the unified mailnotify.RenderShell with the host UbyHost header.
 func authShell(publicBaseURL, lang, title, preheader string, blocks, footer []string) string {
-	page := shell(publicBaseURL, title, preheader, blocks, footer)
-	return strings.Replace(page, `<html lang="en">`, `<html lang="`+esc(lang)+`">`, 1)
+	fl := make([]any, len(footer))
+	for i, s := range footer {
+		fl[i] = s
+	}
+	return mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: publicBaseURL,
+		Lang:          lang,
+		Title:         title,
+		Preheader:     preheader,
+		Blocks:        blocks,
+		FooterLines:   fl,
+	})
 }
 
 // authFooter is _signup_footer.
@@ -126,7 +140,7 @@ func BuildSignupVerify(publicBaseURL, operatorEmail, lang, workspace, username, 
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
+		mailnotify.BlockActionButton(link, action),
 		authParagraph15(expiry),
 		blockLink(link, fallback),
 	}
@@ -148,7 +162,7 @@ func BuildSignupExists(publicBaseURL, appBaseURL, operatorEmail, lang string) Co
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
+		mailnotify.BlockActionButton(link, action),
 		authParagraph15(help),
 	}
 	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}

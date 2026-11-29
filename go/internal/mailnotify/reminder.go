@@ -152,25 +152,25 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 	note := GuestText(lang, noteKey, nil)
 	device := GuestText(lang, "mail_reminder_guest_device", nil)
 	fallback := GuestText(lang, "mail_link_fallback", nil)
-	footerLines := GuestFooterLines(lang, in.PropertyName, in.Host)
-	oneReminder := noteLabel + " \u2014 " + note
+	footerLines := append(GuestFooterLines(lang, in.PropertyName, in.Host), GuestPoweredByLine(lang))
+	oneReminder := noteLabel + ": " + note
 
-	extras := []string{
+	var blocks []string
+	if in.Stage == GuestReminderCheckInDay {
+		blocks = append(blocks, BlockStatusPill(GuestStatusPillLabel(lang, "checkin_today"), "warning"))
+	}
+	blocks = append(blocks,
+		BlockHeading(GuestText(lang, headingKey, nil)),
+		BlockParagraph(intro, false),
+		BlockActionButton(in.StayURL, action),
 		BlockParagraph(device, true),
 		BlockLink(in.StayURL, fallback),
 		BlockParagraph(oneReminder, true),
-	}
+	)
 	sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary, false)
 	if len(sec.Blocks) > 0 {
-		extras = append(extras, sec.Blocks...)
+		blocks = append(blocks, sec.Blocks...)
 	}
-	blocks := GuestBlocks(
-		GuestText(lang, headingKey, nil),
-		intro,
-		in.StayURL,
-		action,
-		extras,
-	)
 	lines := []string{
 		intro,
 		"",
@@ -188,13 +188,14 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML: Shell(ShellParams{
-			PublicBaseURL: publicBaseURL,
-			Lang:          in.Lang,
-			Title:         in.PropertyName,
-			Preheader:     GuestText(lang, preheaderKey, Args{"hour": hourLabel}),
-			Blocks:        blocks,
-			FooterLines:   footerLines,
+		HTML: RenderShell(RenderShellParams{
+			PublicBaseURL:  publicBaseURL,
+			Lang:           GuestLanguage(in.Lang),
+			Title:          in.PropertyName,
+			Preheader:      GuestText(lang, preheaderKey, Args{"hour": hourLabel}),
+			PropertyHeader: in.PropertyName,
+			Blocks:         blocks,
+			FooterLines:    footerLines,
 		}),
 	}
 }
@@ -271,15 +272,28 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 	}
 	nextSteps := HostText(lang, nextKey, Args{"filled": in.Filled, "expected": optInt(in.Expected)})
 	action := HostText(lang, "mail.reminder_host.action_stay", nil)
-	fallback := GuestText(lang, "mail_link_fallback", nil)
+	fallback := HostLinkFallback(lang)
 	footer := HostText(lang, "mail.reminder_host.footer"+when, Args{"hour": hourLabel})
 
-	extra := []string{BlockLink(in.StayURL, fallback)}
-	if in.Claimed {
-		extra = append(extra, BlockFact(assignedLabel, assignedValue))
+	var blocks []string
+	if in.CheckInStarted {
+		pill := map[string]string{
+			"cs": "Check-in začal",
+			"vi": "Đã đến giờ nhận phòng",
+			"en": "Check-in started",
+		}[lang]
+		blocks = append(blocks, BlockStatusPill(pill, "warning"))
 	}
-	extra = append(extra, BlockSection(nextLabel, nextSteps))
-	blocks := GuestBlocks(heading, intro, in.StayURL, action, extra)
+	blocks = append(blocks,
+		BlockHeading(heading),
+		BlockParagraph(intro, false),
+		BlockActionButton(in.StayURL, action),
+		BlockLink(in.StayURL, fallback),
+	)
+	if in.Claimed {
+		blocks = append(blocks, BlockFact(assignedLabel, assignedValue))
+	}
+	blocks = append(blocks, BlockSection(nextLabel, nextSteps))
 
 	lines := []string{intro, ""}
 	if in.Claimed {
@@ -297,7 +311,7 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML: Shell(ShellParams{
+		HTML: RenderShell(RenderShellParams{
 			PublicBaseURL: publicBaseURL,
 			Lang:          lang,
 			Title:         in.PropertyName,
