@@ -29,7 +29,19 @@ if [ "${ROLLBACK_CONFIRM:-}" = "yes" ]; then
   DRY=0
 fi
 
-PREV_SHA="$(cat .deployed-sha 2>/dev/null || true)"
+HEAD_SHA="$(git -C "${ROOT}" rev-parse HEAD 2>/dev/null || true)"
+PREV_SHA=""
+if [ -f .deploy-in-progress ]; then
+  PREV_SHA="$(cat .deployed-sha 2>/dev/null || true)"
+elif [ -f .previous-deployed-sha ]; then
+  CANDIDATE_SHA="$(cat .previous-deployed-sha 2>/dev/null || true)"
+  if [ -n "${CANDIDATE_SHA}" ] && [ "${CANDIDATE_SHA}" != "${HEAD_SHA}" ]; then
+    PREV_SHA="${CANDIDATE_SHA}"
+  fi
+fi
+if [ -z "${PREV_SHA}" ]; then
+  PREV_SHA="$(cat .deployed-sha 2>/dev/null || true)"
+fi
 echo "Rollback target commit: ${PREV_SHA:-unknown (.deployed-sha missing)}"
 echo "Mode: $([ "${DRY}" = "1" ] && echo dry-run || echo execute)"
 
@@ -74,6 +86,7 @@ docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapte
 
 for _ in $(seq 1 12); do
   if curl -fsS --max-time 10 -o /dev/null "${UBYHOST_PUBLIC_BASE_URL%/}/healthz"; then
+    rm -f .deploy-in-progress
     echo "Manual rollback complete; public /healthz answers."
     exit 0
   fi

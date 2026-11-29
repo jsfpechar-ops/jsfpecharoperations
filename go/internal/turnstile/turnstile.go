@@ -67,6 +67,7 @@ type Config struct {
 	SiteKey    string          // TURNSTILE_SITE_KEY stripped, default DefaultSiteKey
 	Secret     string          // TURNSTILE_SECRET stripped
 	Hostnames  map[string]bool // TURNSTILE_HOSTNAMES: comma-separated, stripped, lower-cased
+	Enforce    bool            // TURNSTILE_ENFORCE: 1/true/yes opts non-production into enforcement
 }
 
 // FromEnv reads Config as config.py does at import.
@@ -85,11 +86,14 @@ func FromEnv(getenv func(string) string) Config {
 			hosts[h] = true
 		}
 	}
+	enforceRaw := strings.ToLower(pyStrip(getenv("TURNSTILE_ENFORCE")))
+	enforce := enforceRaw == "1" || enforceRaw == "true" || enforceRaw == "yes"
 	return Config{
 		Deployment: strings.ToLower(deployment),
 		SiteKey:    pyStrip(siteKey),
 		Secret:     pyStrip(getenv("TURNSTILE_SECRET")),
 		Hostnames:  hosts,
+		Enforce:    enforce,
 	}
 }
 
@@ -99,10 +103,10 @@ func (c Config) Enabled() bool {
 	return c.SiteKey != "" && c.Secret != "" && len(c.Hostnames) > 0
 }
 
-// Required is turnstile.required(): production and Enabled. When it is
-// false, Verify passes every request without a network call.
+// Required is turnstile.required(): (production or explicit TURNSTILE_ENFORCE)
+// and Enabled. When it is false, Verify passes every request without a network call.
 func (c Config) Required() bool {
-	return c.Deployment == "production" && c.Enabled()
+	return (c.Deployment == "production" || c.Enforce) && c.Enabled()
 }
 
 // Required is turnstile.required() for the process environment.

@@ -1012,3 +1012,111 @@ def test_ubyhost_app_service_prefers_live_slot_from_dot_go_slot_when_both_runnin
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ubyhost-go-b"
+
+
+def _make_rollback_repo(tmp_path):
+    repo = tmp_path / "repo"
+    lightsail = repo / "deploy" / "lightsail"
+    scripts = lightsail / "scripts"
+    scripts.mkdir(parents=True)
+    repo_scripts = repo / "scripts"
+    repo_scripts.mkdir(parents=True)
+    shutil.copy(ROOT / "scripts" / "rollback-prod.sh", repo_scripts / "rollback-prod.sh")
+    shutil.copy(SCRIPTS / "rollback-schema-prep.sh", scripts / "rollback-schema-prep.sh")
+    shutil.copy(SCRIPTS / "go-slot.sh", scripts / "go-slot.sh")
+    (lightsail / ".env").write_text(PG_ENV + "UBYHOST_PUBLIC_BASE_URL=https://ubyhost.test\n", encoding="utf-8")
+
+    # Initialise a real git repo with two commits so git rev-parse HEAD works.
+    git_env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(["git", "init", "-q"], cwd=repo, env=git_env, check=True)
+    (lightsail / "docker-compose.yml").write_text("version: v1\n", encoding="utf-8")
+    caddy = lightsail / "caddy"
+    caddy.mkdir(parents=True)
+    (caddy / "Caddyfile.acme").write_text("acme-v1\n", encoding="utf-8")
+    (caddy / "Caddyfile.cloudflare").write_text("cf-v1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "v1"], cwd=repo, env=git_env, check=True)
+    sha1 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    (lightsail / "docker-compose.yml").write_text("version: v2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "v2"], cwd=repo, env=git_env, check=True)
+    sha2 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "stub.log"
+    docker = bindir / "docker"
+    docker.write_text(DOCKER_STUB, encoding="utf-8")
+    docker.chmod(0o755)
+    curl = bindir / "curl"
+    curl.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    curl.chmod(0o755)
+    env = {
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
+        "PG_RUNNING": "1",
+    }
+    return repo, lightsail, repo_scripts, env, sha1, sha2
+
+
+def test_rollback_prod_post_deploy_targets_previous_deployed_sha(tmp_path):
+    """After a finished deploy, .deployed-sha equals HEAD so rollback must use .previous-deployed-sha."""
+    repo, lightsail, repo_scripts, env, sha1, sha2 = _make_rollback_repo(tmp_path)
+    (lightsail / ".deployed-sha").write_text(f"{sha2}\n", encoding="utf-8")
+    (lightsail / ".previous-deployed-sha").write_text(f"{sha1}\n", encoding="utf-8")
+
+    result = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"Rollback target commit: {sha1}" in result.stdout
+
+
+def test_rollback_prod_mid_deploy_targets_deployed_sha_and_clears_marker(tmp_path):
+    """When .deploy-in-progress exists, .deployed-sha still holds the pre-deploy release."""
+    repo, lightsail, repo_scripts, env, sha1, sha2 = _make_rollback_repo(tmp_path)
+    (lightsail / ".deploy-in-progress").write_text(f"{sha2}\n", encoding="utf-8")
+    (lightsail / ".deployed-sha").write_text(f"{sha1}\n", encoding="utf-8")
+    (lightsail / ".previous-deployed-sha").write_text("0000000000000000000000000000000000000000\n", encoding="utf-8")
+
+    dry = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert dry.returncode == 0, dry.stderr
+    assert f"Rollback target commit: {sha1}" in dry.stdout
+    assert (lightsail / ".deploy-in-progress").exists()
+
+    exec_env = {**env, "ROLLBACK_CONFIRM": "yes"}
+    live = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=exec_env,
+        capture_output=True,
+        text=True,
+    )
+    assert live.returncode == 0, live.stderr
+    assert f"Rollback target commit: {sha1}" in live.stdout
+    assert (lightsail / "docker-compose.yml").read_text(encoding="utf-8") == "version: v1\n"
+    assert not (lightsail / ".deploy-in-progress").exists()
+
+
+def test_deploy_records_previous_deployed_sha_and_gates_staging_pg_backup():
+    text = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
+    assert ".previous-deployed-sha" in text
+    assert 'if [ "${UBYHOST_DEPLOYMENT:-}" = "production" ] || [ -n "${UBYHOST_BACKUP_AGE_RECIPIENT:-}" ]; then' in text
+    assert "skipping encrypted PostgreSQL backup check" in text
