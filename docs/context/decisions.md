@@ -70,5 +70,6 @@ Append-only.
 - 2026-11-24 [product] Go = Python (Option 1); deploy after `parity_gate.sh` PASS; autopurge off week 1. 2040–2085 | owner
 - 2026-11-25 [workflow] Gemini 4 Neon briefs + medium executor for 2072–2076, 2085; closed superseded #1310, #1260 | owner
 - 2026-11-26 [ux] Comfy Go refresh: 4-step strip, phone prop cal index + per-prop rails, calm alerts (2087–2090) | owner
-- 2026-11-27 [ux] Stay journey upgraded to Option B 5-step funnel (Email SES, Link opened, Form+domovní kniha, TTLock-only Code, Police with calm-blue scheduled + manual-action overrides; zero DB migration) | owner | 2097
-- 2026-11-28 [door-codes] TTLock clock check cadence 30d + immediate March/October `Europe/Prague` DST sweep (24h retry-after, auto-resolve); offline random codes stay whole-hour with per-property `door_code_buffer_hours` choice (`1` default ±1h, or `0` exact check-in/out; goose 00025) | owner
+- 2026-11-27 [ux] Stay journey 5-step funnel (SES, Link, Form+book, TTLock Code, Police; 2097) | owner
+- 2026-11-28 [door-codes] TTLock 30d + DST sweep; `door_code_buffer_hours` (`1` default / `0` exact; 00025) | owner
+- 2026-11-29 [mail] `user_account.lang` (00029, default `cs`); unified `RenderShell`, property-first guest headers, no `HostURL` in completion (host CC kept), `cs`/`en`/`vi` host+billing mails | owner

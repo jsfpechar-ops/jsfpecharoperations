@@ -174,6 +174,9 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	hasPrimaryCTA := false
 	if in.Fee != nil {
 		feeBlocks, feeText, s := doorFeeBlock(lang, in.Fee)
+		for i, b := range feeBlocks {
+			feeBlocks[i] = upgradeLegacyButton(b)
+		}
 		blocks = append(blocks, feeBlocks...)
 		textLines = append(textLines, "")
 		textLines = append(textLines, feeText...)
@@ -252,4 +255,12 @@ func completionMoment(lang, day string, hour *int64, key string) string {
 		return shown
 	}
 	return completionGuestText(lang, key, Args{"date": shown, "time": fmt.Sprintf("%02d:00", *hour)})
+}
+
+func upgradeLegacyButton(block string) string {
+	oldTD := `style="background:` + BrandAction + `;border-radius:8px;padding:14px 24px;"`
+	newTD := `style="background:` + BrandAction + `;border-radius:8px;mso-padding-alt:14px 24px;"`
+	oldA := `style="display:block;padding:0;font:600 16px/20px `
+	newA := `style="display:inline-block;padding:14px 24px;border-radius:8px;background:` + BrandAction + `;font:600 16px/20px `
+	return strings.ReplaceAll(strings.ReplaceAll(block, oldTD, newTD), oldA, newA)
 }
