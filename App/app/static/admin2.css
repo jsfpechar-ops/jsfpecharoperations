@@ -1,51 +1,210 @@
-/* 0893: admin pages in the Airbnb pattern. Loaded only by admin templates (head_extra). Light mode only. */
-body.v2 .ui-ph h1{font-size:32px;line-height:1.2;font-weight:700;color:#222}
-/* Host pages use a text + icon back link (app2.css `a.ui-ph-back`); operator console keeps the round 40×40 control. */
-body.admin-workspace.v2 a.ui-ph-back.airbnb-back{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;border-radius:50%!important;background:#f2f2f2!important;color:#222!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;margin-bottom:16px!important;text-decoration:none!important;flex:0 0 40px!important;padding:0!important;gap:0!important;font-size:0!important;line-height:0!important;font-weight:400!important}
+/* Admin Facelift PR A: unified token-driven operator console stylesheet.
+   Loaded only by admin templates. Light mode only; tokens only (no raw hex).
+   app2.css sets :root { font-size: 14px }, so 1rem (--size-16 / --space-4) = 14px,
+   1.125rem (--size-18) = 15.75px, 1.25rem (--space-5) = 17.5px, 2rem = 28px. */
+
+/* Page header & back control */
+body.v2 .ui-ph h1{font-size:clamp(2rem,3vw,2.2857rem);line-height:1.2;font-weight:700;letter-spacing:-0.02em;color:var(--ink)}
+body.admin-workspace.v2 a.ui-ph-back.airbnb-back{width:var(--control-h)!important;height:var(--control-h)!important;min-width:var(--control-h)!important;min-height:var(--control-h)!important;border-radius:var(--radius-pill)!important;background:var(--surface-2)!important;color:var(--ink)!important;border:1px solid var(--line)!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;margin-bottom:var(--space-5)!important;text-decoration:none!important;flex:0 0 var(--control-h)!important;padding:0!important;gap:0!important;font-size:0!important;line-height:0!important;font-weight:400!important;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+body.admin-workspace.v2 a.ui-ph-back.airbnb-back:hover{background:var(--surface-3)!important;border-color:var(--line-strong)!important}
 body.admin-workspace.v2 a.ui-ph-back.airbnb-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-body.admin-workspace.v2 .ui-body nav.ui-form-actions .ui-btn{font-size:16px;line-height:1.2}
-body.v2 .ui-tabs{display:flex;gap:12px;overflow-x:auto;border:0;padding:4px 0;margin:0 0 24px}
-body.v2 .ui-tabs .ui-tab{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:#f2f2f2;color:#222;font-weight:600;white-space:nowrap;text-decoration:none}
+body.v2 .ui-ph-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4)}
+
+/* Pill/segment admin navigation tabs */
+body.v2 .ui-ph + .ui-tabs{margin-top:var(--space-4)}
+body.v2 .ui-tabs{display:flex;flex-wrap:nowrap;gap:var(--space-4);overflow-x:auto;border:0;padding:var(--space-1) 0;margin:0 0 var(--space-6);scrollbar-width:none}
+body.v2 .ui-tabs::-webkit-scrollbar{display:none}
+body.v2 .ui-tabs .ui-tab{display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-h-phone);padding:0 var(--space-5);border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:var(--size-16);font-weight:600;white-space:nowrap;text-decoration:none;transition:background var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
 body.v2 .ui-tabs .ui-tab::after{display:none}
-body.v2 .ui-tabs .ui-tab[aria-current="page"]{background:#222;color:#fff}
-body.v2 .ui-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:0 0 24px}
-body.v2 .ui-stats .ui-stat{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid #e5e5e5;border-radius:12px;background:#fff;color:#222;text-decoration:none}
-body.v2 .ui-stats .ui-num{font-size:28px;font-weight:700}
-body.v2 .ui-stats .ui-stat span{font-size:16px}
-body.v2 .ui-body .ui-section+.ui-section{margin-top:32px}
-body.v2 .ui-body .ui-section-h h2,body.v2 .ui-body .ui-section>h2{font-size:22px;font-weight:700;color:#222}
-body.v2 .ui-body .ui-sub,body.v2 .ui-body .admin-label{font-size:16px;line-height:1.5;color:#6a6a6a}
-body.v2 .ui-body .admin-label{color:#222}
-body.v2 .ui-body .ui-form-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-body.v2 .ui-body table{border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
-body.v2 .ui-body form+form{margin-top:12px}
-body.v2 .settings-value-card{border:1px solid #e5e5e5;border-radius:12px;padding:20px;margin:0 0 12px}
-body.v2 .ui-body .ui-label{font-size:16px;line-height:1.5}
-body.v2 .ui-body th{font-size:14px}
-body.v2 .ui-table{display:block;max-width:100%;overflow-x:auto}
-body.v2 .ui-body td,body.v2 .ui-body td *{font-size:16px}
-body.v2 .ui-body .help-tip-btn{font-size:16px}
-body.v2 .ui-body label{font-size:16px;line-height:1.5}
-body.v2 .ui-body label{display:block;margin-bottom:12px}
-/* 0893 fix: 12 px between a field label and its input (flex gap was 6 px plus label box) */
-body.v2 .ui-field{gap:12px}
-/* 0893 fix: tables scroll inside their card: the card (parent of the table) scrolls sideways, the table keeps its columns */
-body.v2 :has(>table.ui-table){overflow-x:auto;max-width:100%}
-/* 0893 fix: tap targets 44 px high (buttons, compact Open, filter inputs) */
-@media (max-width:1023.98px){body.v2 a.ui-btn{display:inline-flex;align-items:center;vertical-align:middle}body.v2 a.ui-btn,body.v2 button.ui-btn,body.v2 input.ui-input,body.v2 select.ui-select{min-height:44px!important;height:auto}}
-body.v2 .ui-pair{align-items:end}
-/* 0893 fix: at least 12 px between header buttons (inline-flex buttons were 4 px apart on phones) */
-body.v2 .ui-ph-acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-/* 0893 fix: 18 px visible help mark with a 44 px invisible hit area (same idea as host.css help-tip-btn::after) */
-body.v2 button.help-tip-btn{width:18px;height:18px;min-width:18px;min-height:18px;padding:0;box-sizing:border-box;font-size:12px;line-height:1;position:relative}
+body.v2 .ui-tabs .ui-tab:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+body.v2 .ui-tabs .ui-tab[aria-current="page"]{background:var(--accent-soft);border-color:var(--coral-200);color:var(--accent-ink)}
+
+/* KPI stat tiles */
+body.v2 .ui-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:var(--space-4);margin:0 0 var(--space-6)}
+@media (max-width:767.98px){body.v2 .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body.v2 .ui-stats .ui-stat{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-1);min-width:0;transition:border-color var(--motion-fast) var(--ease-standard),background var(--motion-fast) var(--ease-standard)}
+body.v2 .ui-stats .ui-stat:hover{border-color:var(--line-strong);background:var(--sand-50)}
+body.v2 .ui-stats .ui-num{font-size:var(--size-26);line-height:1.15;font-weight:700;letter-spacing:-0.02em;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+body.v2 .ui-stats .ui-stat span{font-size:var(--size-16);line-height:1.4;font-weight:500;color:var(--ink-2);overflow-wrap:anywhere}
+
+/* Sections & rounded section cards */
+body.v2 .ui-body .ui-section+.ui-section,body.v2 .ui-body .ui-section-card+.ui-section-card,body.v2 .ui-body .ui-section+.ui-section-card,body.v2 .ui-body .ui-section-card+.ui-section{margin-top:var(--space-6)}
+body.v2 .ui-body .ui-section-card,body.v2 .ui-body details.ui-section{display:block;min-width:0;padding:var(--space-5);margin:0 0 var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);box-shadow:var(--shadow-1);box-sizing:border-box}
+body.v2 .ui-body details.ui-section:not([open])>:not(summary){display:none}
+body.v2 .ui-body .ui-section-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4);margin:0 0 var(--space-5)}
+body.v2 .ui-body .ui-section-h h2,body.v2 .ui-body .ui-section>h2,body.v2 .ui-body .ui-section-card>h2{font-size:var(--size-22);line-height:1.3;font-weight:700;color:var(--ink);margin:0}
+body.v2 .ui-body .ui-section-card>h3,body.v2 .ui-body .ui-section>h3{font-size:var(--size-18);line-height:1.35;font-weight:700;color:var(--ink);margin:var(--space-5) 0 var(--space-4)}
+body.v2 .ui-body .ui-sub{font-size:var(--size-16);line-height:1.5;color:var(--ink-2)}
+body.v2 .ui-body .ui-label,body.v2 .ui-body .admin-label{font-size:var(--size-16);line-height:1.4;font-weight:600;color:var(--ink-2)}
+body.v2 .ui-body label{display:block;font-size:var(--size-16);line-height:1.4;font-weight:600;color:var(--ink-2);margin:0 0 var(--space-4)}
+body.v2 .ui-body .ui-help{font-size:var(--size-16);line-height:1.45;color:var(--ink-2)}
+body.v2 .settings-value-card{border:1px solid var(--line);border-radius:var(--radius-3);padding:var(--space-5);margin:0 0 var(--space-4);background:var(--surface)}
+
+/* Semantic status & plan pills */
+body.v2 .ui-body .ui-badge{display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);border:1px solid transparent;font-size:var(--size-16);line-height:1.3;font-weight:600;white-space:nowrap}
+body.v2 .ui-body .ui-badge-action{background:var(--status-action-bg);color:var(--status-action-ink);border-color:var(--status-action-border)}
+body.v2 .ui-body .ui-badge-attention{background:var(--warn-soft);color:var(--warn);border-color:var(--amber-300)}
+body.v2 .ui-body .ui-badge-done{background:var(--status-done-bg);color:var(--status-done-ink);border-color:var(--status-done-border)}
+body.v2 .ui-body .ui-badge-neutral{background:var(--surface-2);color:var(--ink-2);border-color:var(--line)}
+body.v2 .ui-body .admin-pill-plan{background:var(--status-ready-bg);color:var(--status-ready-ink);border-color:var(--status-ready-border)}
+
+/* Banners, all-clear & empty states */
+body.v2 .ui-body .ui-banner{padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);color:var(--ink);font-size:var(--size-16);line-height:1.5;margin:0 0 var(--space-5)}
+body.v2 .ui-body .ui-banner .grow{font-size:var(--size-16)}
+body.v2 .ui-body .admin-all-clear{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-5);border:1px solid var(--status-done-border);border-radius:var(--radius-3);background:var(--status-done-bg);color:var(--status-done-ink);font-size:var(--size-18);font-weight:600;margin:0 0 var(--space-5)}
+body.v2 .ui-body .admin-all-clear p{margin:0;color:var(--status-done-ink);font-size:var(--size-18)}
+body.v2 .ui-body .ui-empty{padding:var(--space-6);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);color:var(--ink-2);font-size:var(--size-16);text-align:center;margin:0 0 var(--space-5)}
+
+/* System alert cards on Admin Home */
+body.v2 .admin-alert-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:var(--space-4)}
+body.v2 .admin-alert-card{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) var(--space-5);border:1px solid var(--status-action-border);border-radius:var(--radius-3);background:var(--sand-50);color:var(--ink);text-decoration:none;font-size:var(--size-16);font-weight:600;min-height:var(--control-h-phone);box-sizing:border-box;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+body.v2 .admin-alert-card:hover{background:var(--status-action-bg);border-color:var(--amber-300)}
+body.v2 .admin-alert-title{font-size:var(--size-16);min-width:0;overflow-wrap:anywhere}
+
+/* Help "?" button (18px visual, 44px hit area) */
+body.v2 .ui-body .help-tip-btn{font-size:var(--size-16)}
+body.v2 button.help-tip-btn{width:18px;height:18px;min-width:18px;min-height:18px;padding:0;box-sizing:border-box;font-size:var(--size-16);line-height:1;position:relative}
 body.v2 button.help-tip-btn::after{content:"";position:absolute;inset:-13px}
-/* 0894 fix: the tab row under the page header keeps 12 px from the header actions */
-body.v2 .ui-ph + .ui-tabs{margin-top:12px}
-/* 0894 fix: the filter button shares the select's bottom line (the field has no bottom margin in that pair) */
+
+/* Forms, inputs, buttons & stacked field grids */
+body.v2 .ui-field{display:flex;flex-direction:column;gap:var(--space-4);margin:0 0 var(--space-5);min-width:0}
+body.v2 .ui-field>label{margin:0;font-size:var(--size-16);font-weight:600;color:var(--ink-2)}
+body.v2 .ui-page input.ui-input,body.v2 .ui-page select.ui-input,body.v2 .ui-page select.ui-select,body.v2 .ui-page .ui-field>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),body.v2 .ui-page .ui-field>select,body.v2 .ui-page .ui-field>textarea{margin-top:0;width:100%;max-width:100%;height:var(--control-h);min-height:var(--control-h);padding:0 var(--space-4);border:1px solid var(--line-strong);border-radius:var(--radius-2);background:var(--surface);color:var(--ink);font-size:var(--size-16);box-sizing:border-box;transition:border-color var(--motion-fast) var(--ease-standard),box-shadow var(--motion-fast) var(--ease-standard)}
+body.v2 .ui-page .ui-field>textarea{height:auto;min-height:88px;padding:var(--space-4)}
+body.v2 .ui-page input.ui-input:focus,body.v2 .ui-page select.ui-input:focus,body.v2 .ui-page select.ui-select:focus,body.v2 .ui-page .ui-field>input:focus,body.v2 .ui-page .ui-field>select:focus,body.v2 .ui-page .ui-field>textarea:focus{outline:none;border-color:var(--accent);box-shadow:var(--focus-ring-2)}
+body.v2 .ui-page .ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-h);padding:0 var(--space-5);border-radius:var(--radius-pill);font-size:var(--size-16);font-weight:600;line-height:1.2;box-sizing:border-box;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
+body.v2 .ui-page .ui-btn-primary{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent)}
+body.v2 .ui-page .ui-btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+body.v2 .ui-page .ui-btn-secondary{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong)}
+body.v2 .ui-page .ui-btn-secondary:hover{background:var(--surface-2);border-color:var(--ink-3)}
+body.v2 .ui-page .ui-btn-quiet{background:transparent;color:var(--ink-2);border:1px solid transparent}
+body.v2 .ui-page .ui-btn-quiet:hover{background:var(--surface-2);color:var(--ink)}
+body.v2 .ui-page .ui-btn-danger{background:var(--surface);color:var(--danger);border:1px solid var(--danger)}
+body.v2 .ui-page .ui-btn-danger:hover{background:var(--danger);color:var(--on-accent)}
+body.v2 .ui-page .ui-btn-compact{min-height:var(--control-h-compact);padding:0 var(--space-4);font-size:var(--size-16)}
+body.v2 .ui-page .ui-btn:focus-visible{outline:none;box-shadow:var(--focus-ring-2)}
+@media (max-width:1023.98px){
+  body.v2 .ui-page a.ui-btn,body.v2 .ui-page button.ui-btn,body.v2 .ui-page input.ui-input,body.v2 .ui-page select.ui-input,body.v2 .ui-page select.ui-select,body.v2 .ui-page .ui-field>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),body.v2 .ui-page .ui-field>select{min-height:var(--control-h-phone);height:var(--control-h-phone)}
+  body.v2 .ui-page a.ui-btn,body.v2 .ui-page button.ui-btn{height:auto;min-width:var(--control-h-phone)}
+}
+body.v2 .ui-body .ui-form-actions{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:center;margin-top:var(--space-5)}
+body.v2 .ui-body form+form{margin-top:var(--space-5)}
+body.v2 .ui-pair{align-items:end;gap:var(--space-4)}
 body.v2 .ui-pair:has(>.ui-form-actions)>.ui-field{margin-bottom:0}
 body.v2 .ui-pair:has(>.ui-form-actions)>.ui-form-actions{margin-top:0}
-/* 0894 fix: stacked tables on phone hide the header row; each cell reads its label from data-label */
+body.admin-workspace.v2 .ui-body nav.ui-form-actions{margin-top:var(--space-5)}
+body.admin-workspace.v2 .ui-body nav.ui-form-actions .ui-btn{font-size:var(--size-16);line-height:1.2}
+body.v2 .ui-body nav.ui-form-actions>a.ui-btn{min-height:var(--control-h);height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+@media (max-width:1023.98px){body.v2 .ui-body nav.ui-form-actions>a.ui-btn{min-height:var(--control-h-phone)}}
+
+/* Compact single-row filter bar & Create Host disclosure (Customers list) */
+body.v2 .admin-customers-toolbar{display:flex;flex-direction:column;gap:var(--space-4);margin:0 0 var(--space-6)}
+body.v2 .admin-filter-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);box-shadow:var(--shadow-1)}
+body.v2 .admin-filter-bar>.ui-field{flex:1 1 160px;min-width:0;margin:0}
+body.v2 .admin-filter-bar>.ui-field:first-child{flex:2 1 220px}
+body.v2 .admin-filter-bar .admin-filter-submit{flex:0 0 auto;margin:0}
+body.v2 .admin-filter-bar .ui-btn{height:var(--control-h);min-height:var(--control-h)}
+@media (max-width:1023.98px){body.v2 .admin-filter-bar .ui-btn{height:var(--control-h-phone);min-height:var(--control-h-phone)}}
+@media (max-width:767.98px){
+  body.v2 .admin-filter-bar>.ui-field,body.v2 .admin-filter-bar>.ui-field:first-child{flex:1 1 100%}
+  body.v2 .admin-filter-bar .admin-filter-submit,body.v2 .admin-filter-bar .admin-filter-submit .ui-btn{width:100%}
+}
+body.v2 details.admin-create-disclosure{display:block;width:100%;max-width:560px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;box-sizing:border-box}
+body.v2 details.admin-create-disclosure>summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);padding:0 var(--space-5);border:1px solid var(--line-strong);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:var(--size-16);font-weight:600;cursor:pointer;list-style:none;box-sizing:border-box;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}
+body.v2 details.admin-create-disclosure>summary::after,body.v2 details.admin-create-disclosure[open]>summary::after{content:none;display:none}
+@media (max-width:1023.98px){body.v2 details.admin-create-disclosure>summary{min-height:var(--control-h-phone)}}
+body.v2 details.admin-create-disclosure>summary::-webkit-details-marker{display:none}
+body.v2 details.admin-create-disclosure>summary:hover,body.v2 details.admin-create-disclosure[open]>summary{background:var(--surface-2);border-color:var(--ink-3)}
+body.v2 details.admin-create-disclosure:not([open])>.admin-create-panel,body.v2 details.admin-disclosure:not([open])>.admin-disclosure-body{display:none}
+body.v2 details.admin-create-disclosure .admin-create-panel{margin-top:var(--space-4);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);box-shadow:var(--shadow-1);box-sizing:border-box}
+body.v2 details.admin-create-disclosure .admin-create-head{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-5)}
+body.v2 details.admin-create-disclosure .admin-create-head h2{margin:0;font-size:var(--size-22);font-weight:700;color:var(--ink)}
+body.v2 details.admin-create-disclosure .ui-form-actions{justify-content:flex-start;margin-top:var(--space-5)}
+
+/* Customer Detail: hero summary, key-value facts & safe action bar */
+body.v2 .admin-customer-hero-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-5);margin-bottom:var(--space-5);border-bottom:1px solid var(--line)}
+body.v2 .admin-customer-identity{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+body.v2 .admin-customer-name{font-size:var(--size-22);font-weight:700;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+body.v2 .admin-customer-email{font-size:var(--size-16);line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+body.v2 .admin-pill-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+body.v2 .ui-body dl.ui-facts{display:grid;gap:0;margin:0}
+body.v2 .ui-body dl.ui-facts>div{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:var(--space-2) var(--space-5);align-items:baseline;padding:var(--space-4) 0;border-top:1px solid var(--line)}
+body.v2 .ui-body dl.ui-facts>div:first-child{border-top:0;padding-top:0}
+body.v2 .ui-body dl.ui-facts>div:last-child{padding-bottom:0}
+body.v2 .ui-body dl.ui-facts dt{margin:0;font-size:var(--size-16);font-weight:500;color:var(--ink-3);min-width:0;overflow-wrap:anywhere}
+body.v2 .ui-body dl.ui-facts dd{margin:0;min-width:0;font-size:var(--size-16);font-weight:500;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+@media (max-width:599.98px){body.v2 .ui-body dl.ui-facts>div{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}}
+body.v2 .admin-facts-divider{margin-top:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--line)}
+body.v2 .admin-safe-actions{margin-top:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:var(--space-4)}
+body.v2 .admin-action-strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4)}
+body.v2 .admin-action-strip form,body.v2 .admin-action-strip form+form{margin:0}
+
+/* Stacked form grids, typed Plan/Billing controls & inline controls */
+body.v2 .admin-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:var(--space-5)}
+body.v2 .admin-form-grid>.ui-field{margin:0}
+body.v2 .admin-plan-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:var(--space-4);margin-top:var(--space-5)}
+body.v2 .admin-control-row{display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-start;gap:var(--space-4);margin:0;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-2);background:var(--sand-50)}
+body.v2 .admin-plan-controls form+form{margin-top:0}
+body.v2 .admin-control-row>.ui-field{flex:1 1 160px;min-width:0;margin:0}
+body.v2 .admin-control-row>.ui-btn{flex:0 0 auto;height:var(--control-h);min-height:var(--control-h)}
+@media (max-width:1023.98px){body.v2 .admin-control-row>.ui-btn{height:var(--control-h-phone);min-height:var(--control-h-phone)}}
+body.v2 .admin-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4)}
+body.v2 .admin-controls>.ui-field{flex:1 1 200px;max-width:320px;min-width:0;margin:0}
+body.v2 .admin-controls .ui-input,body.v2 .admin-controls .ui-select{box-sizing:border-box;width:100%}
+body.v2 .ui-body .admin-controls input[type="file"]{min-height:var(--control-h)}
+body.v2 .admin-controls .ui-btn{box-sizing:border-box;height:var(--control-h);min-height:var(--control-h);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+@media (max-width:1023.98px){body.v2 .admin-controls .ui-btn{height:var(--control-h-phone);min-height:var(--control-h-phone)}}
+
+/* Collapsible history cards (<details>, zero JS) */
+body.v2 details.ui-section-card.admin-disclosure{padding:0;overflow:hidden}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);min-height:var(--control-h-phone);padding:var(--space-4) var(--space-5);cursor:pointer;list-style:none;font-size:var(--size-18);font-weight:700;color:var(--ink);user-select:none;transition:background var(--motion-fast) var(--ease-standard)}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary::-webkit-details-marker{display:none}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary::after,body.v2 details.admin-disclosure[open]>summary.admin-disclosure-summary::after{content:none;display:none}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary:hover{background:var(--sand-50)}
+body.v2 details.admin-disclosure .admin-disclosure-meta{display:inline-flex;align-items:center;gap:var(--space-4);flex:0 0 auto}
+body.v2 details.admin-disclosure .admin-disclosure-chevron{display:inline-block;width:8px;height:8px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);transition:transform var(--motion-fast) var(--ease-standard);margin-bottom:2px}
+body.v2 details.admin-disclosure[open] .admin-disclosure-chevron{transform:rotate(-135deg);margin-bottom:-2px}
+body.v2 details.admin-disclosure .admin-disclosure-body{padding:var(--space-5);border-top:1px solid var(--line)}
+body.v2 details.admin-disclosure .admin-disclosure-body>p.ui-sub{margin:0}
+
+/* Danger Zone card */
+body.v2 .ui-body .ui-section-card.admin-danger-card{background:var(--danger-bg);border-color:var(--coral-200);margin-top:var(--space-8)}
+body.v2 .ui-body .admin-danger-card .ui-section-h h2{color:var(--danger)}
+body.v2 .ui-body .admin-danger-stack{display:flex;flex-direction:column;gap:var(--space-5)}
+body.v2 .ui-body .admin-danger-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4);margin:0}
+body.v2 .ui-body .admin-danger-stack form+form{margin-top:0;padding-top:var(--space-5);border-top:1px solid var(--coral-200)}
+body.v2 .ui-body .admin-danger-row>.ui-field{flex:1 1 240px;max-width:380px;min-width:0;margin:0}
+body.v2 .ui-body .admin-danger-row>.ui-btn{height:var(--control-h);min-height:var(--control-h)}
+@media (max-width:1023.98px){body.v2 .ui-body .admin-danger-row>.ui-btn{height:var(--control-h-phone);min-height:var(--control-h-phone)}}
+
+/* Tables: desktop table + 390px phone card collapse */
+body.v2 .ui-body table{width:100%;border:1px solid var(--line);border-radius:var(--radius-3);border-collapse:separate;border-spacing:0;background:var(--surface);overflow:hidden}
+body.v2 .ui-body table.ui-table{width:100%;max-width:100%}
+body.v2 .ui-body th{font-size:var(--size-16);font-weight:600;color:var(--ink-3);background:var(--sand-50);padding:var(--space-4);border-bottom:1px solid var(--line);text-align:left}
+body.v2 .ui-body th.ui-cell-r,body.v2 .ui-body td.ui-cell-r{text-align:right;font-variant-numeric:tabular-nums}
+body.v2 .ui-body td{font-size:var(--size-16);line-height:1.45;color:var(--ink);padding:var(--space-4);border-top:1px solid var(--line);border-bottom:0;vertical-align:middle}
+body.v2 .ui-body tbody tr:first-child td{border-top:0}
+body.v2 .ui-body td *{font-size:var(--size-16)}
+body.v2 .ui-body td .ui-sub{display:block;font-size:var(--size-16);color:var(--ink-2);margin-top:var(--space-1);overflow-wrap:anywhere}
+body.v2 .ui-body td .ui-badge{font-size:var(--size-16)}
+body.v2 .ui-body td a:not(.ui-btn){color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+body.v2 .ui-body td a:not(.ui-btn):hover{color:var(--accent-ink);text-decoration:underline}
+body.v2 .ui-body tbody tr.ui-row:hover td{background:var(--sand-50)}
+body.v2 .admin-table-card{max-width:100%;overflow-x:auto}
+body.v2 :has(>table.ui-table):not(.admin-table-card){overflow-x:auto;max-width:100%}
 @media (max-width:1023px){body.v2 .ui-table-stack thead{display:none}}
-/* 0894 fix: the pager row under a list shares one button height (40 px desktop, 44 px phone), so Older, Newer and First page line up */
-body.v2 .ui-body nav.ui-form-actions>a.ui-btn{min-height:40px;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
-@media (max-width:1023.98px){body.v2 .ui-body nav.ui-form-actions>a.ui-btn{min-height:44px}}
+@media (max-width:899.98px){
+  body.v2 .admin-table-card{overflow-x:visible}
+  body.v2 .admin-table-card>table.ui-table{display:block;border:0;border-radius:0;background:transparent;overflow:visible}
+  body.v2 .admin-table-card>table.ui-table thead{display:none}
+  body.v2 .admin-table-card>table.ui-table tbody{display:flex;flex-direction:column;gap:var(--space-4);width:100%}
+  body.v2 .admin-table-card>table.ui-table tr.ui-row{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);box-shadow:var(--shadow-1);box-sizing:border-box;width:100%}
+  body.v2 .admin-table-card>table.ui-table tr.ui-row:hover td{background:transparent}
+  body.v2 .admin-table-card>table.ui-table td{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:0;border:0;text-align:left;min-width:0;overflow-wrap:anywhere}
+  body.v2 .admin-table-card>table.ui-table td.ui-cell-r{text-align:left}
+  body.v2 .admin-table-card>table.ui-table td[data-label]::before{content:attr(data-label);font-size:var(--size-16);font-weight:500;color:var(--ink-3);flex:0 0 auto}
+  body.v2 .admin-table-card>table.ui-table td[data-label=""]::before,body.v2 .admin-table-card>table.ui-table td[data-card="primary"]::before,body.v2 .admin-table-card>table.ui-table td[data-card="actions"]::before{content:none}
+  body.v2 .admin-table-card>table.ui-table td[data-card="primary"]{font-size:var(--size-18);font-weight:700;padding-bottom:var(--space-3);border-bottom:1px solid var(--line);justify-content:flex-start}
+  body.v2 .admin-table-card>table.ui-table td[data-card="actions"]{padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line);justify-content:flex-start}
+  body.v2 .admin-table-card>table.ui-table td[data-card="actions"] .ui-btn{width:100%}
+}

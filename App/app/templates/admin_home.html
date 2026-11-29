@@ -1,6 +1,6 @@
 {% extends "host_page.html" %}
 {% set v2 = true %}
-{% block head_extra %}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a">{% endblock %}
 {% set nav = 'admin' %}
 {% set body_kind = 'list' %}
 {% from "_ui_layout.html" import ui_section_tabs with context %}
@@ -31,73 +31,111 @@
 {% endif %}
 
 {% if not problems and queues_empty %}
-{{ ui_empty(t('admin.today.clear')) }}
+<section class="admin-all-clear" role="status" id="today-clear">
+  <p>{{ t('admin.today.clear') }}</p>
+</section>
 {% else %}
 {% if problems %}
-<section class="ui-section" id="today-system">
-  <h2>{{ t('admin.today.system') }}</h2>
-  <ul>
+<section class="ui-section-card" id="today-system">
+  <div class="ui-section-h">
+    <h2>{{ t('admin.today.system') }}</h2>
+    <span class="ui-badge ui-badge-action">{{ problems | length }}</span>
+  </div>
+  <div class="admin-alert-grid">
   {% for row in problems %}
-    <li><a data-turbo="false" href="/admin/operations#{{ row.anchor }}">{{ row.title }}</a> <span class="ui-badge ui-badge-action">{{ row.count }}</span></li>
+    <a class="admin-alert-card" data-turbo="false" href="/admin/operations#{{ row.anchor }}">
+      <span class="admin-alert-title">{{ row.title }}</span>
+      <span class="ui-badge ui-badge-action">{{ row.count }}</span>
+    </a>
   {% endfor %}
-  </ul>
+  </div>
 </section>
 {% endif %}
 
-{% call ui_section(t('home.admin.queue.overdue'), id='queue-overdue') %}
-{% if queue.overdue %}
-{{ ui_table_begin([(t('customers.invoice'), ''), (t('customers.amount'), 'r'), (t('home.admin.late'), ''), (t('home.admin.customer'), '')], label=t('home.admin.queue.overdue')) }}
-{% for inv in queue.overdue %}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/fakturace/{{ inv.id }}.pdf">{{ inv.number }}</a></td>
-  <td class="ui-cell-r" data-card="meta">{{ inv.total_haler | money_czk }}</td>
-  <td data-card="secondary">{{ t('home.admin.days_late', n=inv.days_late) }}</td>
-  <td data-card="badge"><a data-turbo="false" href="/admin/customers/{{ inv.owner_user_id }}">{{ inv.display_name or inv.owner_user_id }}</a></td>
-</tr>
-{% endfor %}
-{{ ui_table_end() }}
-{% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
-{% endcall %}
+{% if queues_empty %}
+<section class="admin-all-clear" role="status" id="queues-clear">
+  <p>{{ t('home.admin.queue.none') }}</p>
+</section>
+{% else %}
+<section class="ui-section-card" id="queue-overdue">
+  <div class="ui-section-h">
+    <h2>{{ t('home.admin.queue.overdue') }}</h2>
+    {% if queue.overdue %}<span class="ui-badge ui-badge-action">{{ queue.overdue | length }}</span>{% endif %}
+  </div>
+  {% if queue.overdue %}
+  <div class="admin-table-card">
+  {{ ui_table_begin([(t('customers.invoice'), ''), (t('customers.amount'), 'r'), (t('home.admin.late'), ''), (t('home.admin.customer'), '')], label=t('home.admin.queue.overdue')) }}
+  {% for inv in queue.overdue %}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{ t('customers.invoice') }}"><a data-turbo="false" href="/admin/fakturace/{{ inv.id }}.pdf">{{ inv.number }}</a></td>
+    <td class="ui-cell-r" data-card="meta" data-label="{{ t('customers.amount') }}">{{ inv.total_haler | money_czk }}</td>
+    <td data-card="secondary" data-label="{{ t('home.admin.late') }}">{{ t('home.admin.days_late', n=inv.days_late) }}</td>
+    <td data-card="badge" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ inv.owner_user_id }}">{{ inv.display_name or inv.owner_user_id }}</a></td>
+  </tr>
+  {% endfor %}
+  {{ ui_table_end() }}
+  </div>
+  {% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
+</section>
 
-{% call ui_section(t('home.admin.queue.trials'), id='queue-trials') %}
-{% if queue.trials_ending %}
-{{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.trial_end'), ''), (t('home.admin.open'), '')], label=t('home.admin.queue.trials')) }}
-{% for row in queue.trials_ending %}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ row.display_name or row.owner_user_id }}</a></td>
-  <td data-card="secondary">{{ fmt_date(row.trial_ends_at) }}</td>
-  <td data-card="meta"><a data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ t('home.admin.open') }}</a></td>
-</tr>
-{% endfor %}
-{{ ui_table_end() }}
-{% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
-{% endcall %}
+<section class="ui-section-card" id="queue-trials">
+  <div class="ui-section-h">
+    <h2>{{ t('home.admin.queue.trials') }}</h2>
+    {% if queue.trials_ending %}<span class="ui-badge ui-badge-attention">{{ queue.trials_ending | length }}</span>{% endif %}
+  </div>
+  {% if queue.trials_ending %}
+  <div class="admin-table-card">
+  {{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.trial_end'), ''), (t('home.admin.open'), '')], label=t('home.admin.queue.trials')) }}
+  {% for row in queue.trials_ending %}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ row.display_name or row.owner_user_id }}</a></td>
+    <td data-card="secondary" data-label="{{ t('customers.trial_end') }}">{{ fmt_date(row.trial_ends_at) }}</td>
+    <td data-card="actions" data-label=""><a class="ui-btn ui-btn-secondary ui-btn-compact" data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ t('home.admin.open') }}</a></td>
+  </tr>
+  {% endfor %}
+  {{ ui_table_end() }}
+  </div>
+  {% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
+</section>
 
-{% call ui_section(t('home.admin.queue.unverified'), id='queue-unverified') %}
-{% if queue.unverified %}
-{{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.created'), ''), (t('home.admin.open'), '')], label=t('home.admin.queue.unverified')) }}
-{% for row in queue.unverified %}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{ row.id }}">{{ row.display_name or row.username }}</a></td>
-  <td data-card="secondary">{{ fmt_date(row.created_at) }}</td>
-  <td data-card="meta"><a data-turbo="false" href="/admin/customers/{{ row.id }}">{{ t('home.admin.open') }}</a></td>
-</tr>
-{% endfor %}
-{{ ui_table_end() }}
-{% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
-{% endcall %}
+<section class="ui-section-card" id="queue-unverified">
+  <div class="ui-section-h">
+    <h2>{{ t('home.admin.queue.unverified') }}</h2>
+    {% if queue.unverified %}<span class="ui-badge ui-badge-action">{{ queue.unverified | length }}</span>{% endif %}
+  </div>
+  {% if queue.unverified %}
+  <div class="admin-table-card">
+  {{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.created'), ''), (t('home.admin.open'), '')], label=t('home.admin.queue.unverified')) }}
+  {% for row in queue.unverified %}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ row.id }}">{{ row.display_name or row.username }}</a></td>
+    <td data-card="secondary" data-label="{{ t('customers.created') }}">{{ fmt_date(row.created_at) }}</td>
+    <td data-card="actions" data-label=""><a class="ui-btn ui-btn-secondary ui-btn-compact" data-turbo="false" href="/admin/customers/{{ row.id }}">{{ t('home.admin.open') }}</a></td>
+  </tr>
+  {% endfor %}
+  {{ ui_table_end() }}
+  </div>
+  {% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
+</section>
 
-{% call ui_section(t('home.admin.queue.ending'), id='queue-ending') %}
-{% if queue.ending %}
-{{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.period_end'), '')], label=t('home.admin.queue.ending')) }}
-{% for row in queue.ending %}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ row.display_name or row.owner_user_id }}</a></td>
-  <td data-card="secondary">{{ fmt_date(row.period_end) }}</td>
-</tr>
-{% endfor %}
-{{ ui_table_end() }}
-{% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
-{% endcall %}
+<section class="ui-section-card" id="queue-ending">
+  <div class="ui-section-h">
+    <h2>{{ t('home.admin.queue.ending') }}</h2>
+    {% if queue.ending %}<span class="ui-badge ui-badge-attention">{{ queue.ending | length }}</span>{% endif %}
+  </div>
+  {% if queue.ending %}
+  <div class="admin-table-card">
+  {{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.period_end'), '')], label=t('home.admin.queue.ending')) }}
+  {% for row in queue.ending %}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ row.owner_user_id }}">{{ row.display_name or row.owner_user_id }}</a></td>
+    <td data-card="secondary" data-label="{{ t('customers.period_end') }}">{{ fmt_date(row.period_end) }}</td>
+  </tr>
+  {% endfor %}
+  {{ ui_table_end() }}
+  </div>
+  {% else %}<p class="ui-sub">{{ t('home.admin.queue.none') }}</p>{% endif %}
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

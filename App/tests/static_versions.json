@@ -1,15 +1,15 @@
 {
   "admin2-operator-0974.css": {
-    "sha256": "64318b649212ad2dfabeb93a13043b4c7bdf4181bbe015ece27f302ebf6cccff",
-    "v": "20261105-0974a"
+    "sha256": "a7e81d20ee27ecbeda9024a6094280960692380263b0314e45b95136320ab044",
+    "v": "20261129-admin-facelift-a"
   },
   "admin2-system.css": {
     "sha256": "71375d0cbcd5e0cef2b3e8a07c08a3b87520ef186ee4d324e1b5213ec9b228d6",
     "v": "20261102-0894e"
   },
   "admin2.css": {
-    "sha256": "18fe13718405ee854ceae5d1da7a4c10e89caef628a3fe83d78c646c2f39fa03",
-    "v": "20261106-0893q"
+    "sha256": "b63fa903cfb299ec26c2d786fe258f4ff3c426044af889b9b6be3224e556bab5",
+    "v": "20261129-admin-facelift-a"
   },
   "analytics-optout.js": {
     "sha256": "9afc536f5842652fcfebd0fb30a88278f84f472b2874ad721a9984b72c01f9d5",

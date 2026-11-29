@@ -1,6 +1,6 @@
 {{- /* Go twin of App/app/templates/admin_operations.html (brief 1508). page.go builds the
      translated rows, ages and lines that Jinja builds inline (macros age and workspace_link). */ -}}
-{{define "admin_operations.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e">{{end}}
+{{define "admin_operations.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e">{{end}}
 {{define "admin_operations.title"}}{{tip_label (t "ops.title") "admin-ops-help" (t "ops.lede") (kv "tag" "span")}}{{end}}
 {{define "admin_operations.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "ops_workspace"}}{{if .OwnerID}}<a data-turbo="false" href="/admin/customers/{{.OwnerID}}">{{.Label}}</a>{{else}}<span class="ui-sub">{{t "ops.no_workspace"}}</span>{{end}}{{end}}

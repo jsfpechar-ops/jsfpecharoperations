@@ -37,6 +37,7 @@ customers.state.canceling
 customers.state.paused
 customers.title
 customers.year
+guest.admin.danger.summary
 users.create.lede
 users.create.name
 users.create.submit
@@ -50,6 +51,7 @@ billing.interval.year
 billing.invoices.state.open
 billing.invoices.state.paid
 billing.invoices.state.void
+billing.plan.fact.apartments
 billing.plan.name.max
 billing.plan.name.standard
 billing.plan.state.active

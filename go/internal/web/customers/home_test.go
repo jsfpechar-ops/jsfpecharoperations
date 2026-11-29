@@ -105,3 +105,82 @@ func TestHomePageNeedsAdmin(t *testing.T) {
 		t.Fatalf("host: %d %q", rec.Code, rec.Body.String())
 	}
 }
+
+// TestHomePageHidesEmptyQueuesAndShowsAllClear verifies that empty action queues
+// are omitted rather than rendered as repeated "None" sections.
+func TestHomePageHidesEmptyQueuesAndShowsAllClear(t *testing.T) {
+	mux, pool := homeMux(t, true)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "DELETE FROM platform_invoice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE billing_account SET trial_ends_at = NULL, status = 'active', cancel_at_period_end = 0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE user_account SET email_verified_at = '2026-01-01T00:00:00Z'"); err != nil {
+		t.Fatal(err)
+	}
+	rec := serve(t, mux, call{method: "GET", path: "/admin", lang: "en", payload: map[string]any{"uid": 1, "sv": 1}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, hidden := range []string{`id="queue-overdue"`, `id="queue-trials"`, `id="queue-unverified"`, `id="queue-ending"`} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("empty queue %s should not render", hidden)
+		}
+	}
+	if !strings.Contains(body, `id="queues-clear"`) && !strings.Contains(body, `id="today-clear"`) {
+		t.Errorf("expected calm all-clear card when all queues are empty")
+	}
+}
+
+// TestDetailPageHasUniqueAssignPlanIDAndTypedControls verifies the facelift
+// structure on GET /admin/customers/{user_id}.
+func TestDetailPageHasUniqueAssignPlanIDAndTypedControls(t *testing.T) {
+	g := loadGolden(t)
+	pool := dbPool(t)
+	seed(t, pool, g)
+	base := testGetenv(g.Versions)
+	getenv := func(k string) string {
+		if k == "UBYHOST_BILLING_ENABLED" {
+			return "1"
+		}
+		return base(k)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /admin/customers/{user_id}", DetailHandler(pool, getenv, func() time.Time { return testNow }))
+
+	// Customer 2 has an active subscription: typed controls, collapsible history, Danger Zone.
+	rec := serve(t, mux, call{method: "GET", path: "/admin/customers/2", lang: "en", payload: map[string]any{"uid": 1, "sv": 1}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`name="field" value="plan"`,
+		`name="field" value="billing_interval"`,
+		`name="field" value="apartments"`,
+		`name="field" value="addon_ttlock"`,
+		`name="field" value="addon_whitelabel"`,
+		`class="ui-section-card admin-disclosure"`,
+		`class="ui-section-card admin-danger-card"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("detail page (sub) missing %q", want)
+		}
+	}
+
+	// Customer 11 has no subscription yet: Assign Plan card has unique id="assign-plan".
+	recNoSub := serve(t, mux, call{method: "GET", path: "/admin/customers/11", lang: "en", payload: map[string]any{"uid": 1, "sv": 1}})
+	if recNoSub.Code != http.StatusOK {
+		t.Fatalf("status %d", recNoSub.Code)
+	}
+	bodyNoSub := recNoSub.Body.String()
+	if strings.Count(bodyNoSub, `id="assign-plan"`) != 1 {
+		t.Errorf("expected exactly one id=\"assign-plan\", got %d", strings.Count(bodyNoSub, `id="assign-plan"`))
+	}
+	if !strings.Contains(bodyNoSub, `id="assign-plan-select"`) {
+		t.Errorf("detail page (no sub) missing id=\"assign-plan-select\"")
+	}
+}
