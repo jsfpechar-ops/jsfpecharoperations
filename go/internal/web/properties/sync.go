@@ -38,7 +38,9 @@ func (s *server) syncNow(w http.ResponseWriter, r *http.Request, fetch *ical.Fet
 	if h == nil {
 		return
 	}
-	_ = r.ParseMultipartForm(32 << 20)
+	if !parsePostForm(w, r) {
+		return
+	}
 	returnTo := formReturnTo(r, "/", false)
 	opt := ical.FetchOptions{Resolver: net.DefaultResolver, AllowPrivate: ical.AllowPrivate(s.getenv)}
 	if fetch != nil {
