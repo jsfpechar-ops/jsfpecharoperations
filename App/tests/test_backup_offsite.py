@@ -46,6 +46,7 @@ exit 0
 
 FAKE_LIB_DOCKER = """#!/usr/bin/env bash
 ubyhost_container_ref() { printf 'fakecontainer\\n'; }
+ubyhost_app_exec() { docker compose --profile go exec -T ubyhost-go "$@"; }
 """
 
 FAKE_BACKUP = "#!/usr/bin/env bash\nexit 0\n"
