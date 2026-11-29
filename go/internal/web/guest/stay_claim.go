@@ -30,6 +30,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailjob"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/turnstile"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -241,6 +242,10 @@ func (d stayClaimDeps) claimLanding(w http.ResponseWriter, r *http.Request) {
 	} else if link != "" {
 		token = link
 	}
+	if !mailEnabled(getenvOr(d.getenv)) {
+		d.redirectLang(w, r, guestPath(token, resID)+langQuery(lang), lang)
+		return
+	}
 	if redir := d.pinRedirect(w, r, token, lang, resID); redir {
 		return
 	}
@@ -252,6 +257,10 @@ func (d stayClaimDeps) claimLanding(w http.ResponseWriter, r *http.Request) {
 	row, err := EnsureClaimRow(r.Context(), d.pool, resID, isoNow(d.now()))
 	if err != nil {
 		scError(w, err)
+		return
+	}
+	if !GuestAccessOpen(stay.status, row.guestAccessLock) {
+		d.scWriteUnavailable(w, r, lang, token, http.StatusNotFound)
 		return
 	}
 	if DeviceHoldsClaim(r, d.getenv, resID, row.tokenVersion) {
@@ -293,6 +302,10 @@ func (d stayClaimDeps) claimConfirm(w http.ResponseWriter, r *http.Request) {
 	} else if link != "" {
 		token = link
 	}
+	if !mailEnabled(getenvOr(d.getenv)) {
+		d.redirectLang(w, r, guestPath(token, resID)+langQuery(lang), lang)
+		return
+	}
 	if redir := d.pinRedirect(w, r, token, lang, resID); redir {
 		return
 	}
@@ -325,6 +338,9 @@ func (d stayClaimDeps) claimConfirm(w http.ResponseWriter, r *http.Request) {
 		target := guestPath(token, resID) + "/claim" + langQueryAmp(lang, "claim_error=1")
 		d.redirectLang(w, r, target, lang)
 		return
+	}
+	if err := guestFormSubmitStayIfComplete(r.Context(), d.pool, d.getenv, d.now, apt.id, resID); err != nil {
+		log.Printf("stay_claim: submit stay %d: %v", resID, err)
 	}
 	dec := guestSaveDecrypter(d.getenv)
 	if _, err := ubyport.RefreshRegistrationCompletedAt(r.Context(), d.pool, resID, dec, d.now); err != nil {
@@ -455,7 +471,11 @@ func (d stayClaimDeps) loadClaimable(ctx context.Context, token string, resID in
 	if stay.source == "demo" {
 		return nil, nil, http.StatusNotFound
 	}
-	if !GuestAccessOpen(stay.status, false) {
+	var locked *string
+	if err := d.pool.QueryRow(ctx, `SELECT guest_access_locked_at FROM reservation_claim WHERE reservation_id = $1`, resID).Scan(&locked); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, http.StatusInternalServerError
+	}
+	if !GuestAccessOpen(stay.status, locked != nil && *locked != "") {
 		return nil, nil, http.StatusNotFound
 	}
 	return apt, stay, 0
@@ -481,6 +501,13 @@ func (d stayClaimDeps) pinRedirect(w http.ResponseWriter, r *http.Request, token
 		return false
 	}
 	returnTo := r.URL.Path
+	if r.Method == http.MethodPost {
+		if strings.HasSuffix(r.URL.Path, "/claim/confirm") {
+			returnTo = guestPath(token, resID) + "/claim"
+		} else {
+			returnTo = guestPath(token, resID)
+		}
+	}
 	if r.URL.RawQuery != "" {
 		returnTo += "?" + r.URL.RawQuery
 	}
@@ -606,10 +633,21 @@ func rememberClaim(w http.ResponseWriter, r *http.Request, getenv func(string) s
 	})
 }
 
+func parseClaimUntil(value string) (time.Time, error) {
+	s := strings.TrimSpace(value)
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid timestamp %q", value)
+}
+
 func confirmClaim(ctx context.Context, pool *pgxpool.Pool, resID int64, secret string, apt *scApt, stay *scStay, at time.Time) (bool, error) {
 	if secret == "" || apt == nil {
 		return false, nil
 	}
+	_, _ = mailjob.ExpireHolds(ctx, pool, at)
 	stamp := isoNow(at)
 	hash := claimTokenHash(secret)
 	tx, err := pool.Begin(ctx)
@@ -624,9 +662,28 @@ func confirmClaim(ctx context.Context, pool *pgxpool.Pool, resID int64, secret s
 	var declared *int64
 	var version int64
 	var curHash *string
-	if err := tx.QueryRow(ctx, `SELECT state, declared_guests, token_version, token_hash FROM reservation_claim WHERE reservation_id = $1 FOR UPDATE`,
-		resID).Scan(&state, &declared, &version, &curHash); err != nil {
+	var provisionalUntil *string
+	var locked *string
+	err = tx.QueryRow(ctx, `SELECT state, declared_guests, token_version, token_hash, provisional_until, guest_access_locked_at
+		FROM reservation_claim WHERE reservation_id = $1 FOR UPDATE`,
+		resID).Scan(&state, &declared, &version, &curHash, &provisionalUntil, &locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
 		return false, err
+	}
+	if stay != nil && !GuestAccessOpen(stay.status, locked != nil && *locked != "") {
+		return false, nil
+	}
+	if state == claimStateProvisional && provisionalUntil != nil && *provisionalUntil != "" {
+		if exp, perr := parseClaimUntil(*provisionalUntil); perr == nil {
+			if exp.Before(at.UTC()) {
+				return false, nil
+			}
+		} else if *provisionalUntil < stamp {
+			return false, nil
+		}
 	}
 	tag, err := tx.Exec(ctx, `UPDATE reservation_claim SET state = $1, claimed_at = $2, token_hash = NULL,
 		provisional_until = NULL, updated_at = $2
@@ -643,12 +700,19 @@ func confirmClaim(ctx context.Context, pool *pgxpool.Pool, resID int64, secret s
 		// Python claim.confirm calls headcount.apply_declared_in(pending).
 		// Raising pending to Expected() kept lead_reduced_guests in force, so a
 		// guest who confirmed 3 people on a lead-reduced stay of 2 still filed 2.
-		// A host override refuses the write (HOST_SET).
+		// A host override refuses the write (HOST_SET), and headcount never lowers
+		// below live guest rows.
 		if pending >= 1 && (stay.override == nil || *stay.override == 0) {
-			if _, err := tx.Exec(ctx, `UPDATE reservation SET declared_guests = $1,
-				lead_reduced_guests = NULL, lead_reduced_from = NULL, lead_reduced_at = NULL,
-				updated_at = $2 WHERE id = $3`, pending, stamp, resID); err != nil {
-				return false, err
+			liveCount, lerr := liveGuestRows(ctx, tx, resID)
+			if lerr != nil {
+				return false, lerr
+			}
+			if pending >= liveCount {
+				if _, err := tx.Exec(ctx, `UPDATE reservation SET declared_guests = $1,
+					lead_reduced_guests = NULL, lead_reduced_from = NULL, lead_reduced_at = NULL,
+					updated_at = $2 WHERE id = $3`, pending, stamp, resID); err != nil {
+					return false, err
+				}
 			}
 		}
 	}

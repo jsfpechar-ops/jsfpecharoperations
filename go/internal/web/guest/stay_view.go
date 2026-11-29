@@ -192,7 +192,7 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 	base := guestPath(token, stay.id)
 	langQ := langQuery(lang)
 	guideLive := d.guideLive(ctx, apt)
-	dups, _ := formPagesDupWarnings(ctx, d.pool, stay.id, formPagesOwnedIDs(r, d.getenv), lang)
+	dups, _ := formPagesDupWarnings(ctx, d.pool, d.getenv, d.now, stay.id, formPagesOwnedIDs(r, d.getenv), lang)
 	view := stayView{
 		GuideLive:        guideLive,
 		DupWarnings:      dups,

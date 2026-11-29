@@ -24,9 +24,21 @@ func confirmRegistrationHandler(d partyDeps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		lang := r.URL.Query().Get("lang")
+		lang := langFromRequest(r)
+		apartment, link, early := OpenLink(r, d.pool, token, lang)
+		if early != nil {
+			early.ServeHTTP(w, r)
+			return
+		}
+		if link != "" {
+			token = link
+		}
+		gate := stayClaimDeps{pool: d.pool, getenv: d.getenv, now: d.now}
+		if gate.pinRedirect(w, r, token, lang, resID) {
+			return
+		}
 		ctx := r.Context()
-		stay, found, err := d.loadPartyStay(ctx, token, resID)
+		stay, found, err := d.loadPartyStay(ctx, apartment.PermalinkToken, resID)
 		if err != nil {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
@@ -35,13 +47,20 @@ func confirmRegistrationHandler(d partyDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
+		if guestPostLimited(ctx, d.pool, d.getenv, r, apartment.PermalinkToken, "guest_party", d.now()) {
+			guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}.unavailable(w, r, lang, "rate_limited", http.StatusTooManyRequests, token, resID, nil)
+			return
+		}
+		if partyRequireClaim(w, r, d, apartment, stay, token, lang, resID) {
+			return
+		}
 		ready, err := d.stayReadyForConfirm(ctx, resID, stay.dateFrom, stay.dateTo, stay.override, stay.declared, stay.reduced)
 		if err != nil {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
 		}
 		if !ready {
-			redirectGuest(w, r, guestLink(token, resID, lang)+langQuery(lang), lang)
+			redirectGuest(w, r, d.getenv, guestLink(token, resID, lang)+langQuery(lang), lang)
 			return
 		}
 		nowS := d.now().UTC().Format(time.RFC3339)
@@ -68,7 +87,7 @@ func confirmRegistrationHandler(d partyDeps) http.HandlerFunc {
 		if fee != nil && len(fee.Rails) > 0 {
 			frag = "#fee-pay"
 		}
-		loc := GuestLink(token, resID, LangQuery(lang, "&confirmed=1")+frag)
+		loc := guestLink(token, resID, lang) + langQueryAmp(lang, "confirmed=1") + frag
 		WithLang(w, d.getenv, lang)
 		http.Redirect(w, r, loc, http.StatusSeeOther)
 	}

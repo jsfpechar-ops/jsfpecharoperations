@@ -1508,7 +1508,7 @@ func TestGuestSaveChildSigner(t *testing.T) {
 		RegisterFormPages(mux, pool, getenv, now, wrap)
 		RegisterFormSave(mux, pool, getenv, now, wrap, hooks)
 		getRec := httptest.NewRecorder()
-		mux.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d/claim?lang=en", tok, resID), nil))
+		mux.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d/new?lang=en", tok, resID), nil))
 		csrf := extractPageCSRF(getRec.Body.String())
 		cookie := csrfCookie(getRec.Result().Cookies())
 		if csrf == "" || cookie == "" {
@@ -1574,13 +1574,15 @@ func TestGuestSaveChildSigner(t *testing.T) {
 		return rec
 	}
 
+	docSeq := 100
 	baseChildForm := func() url.Values {
+		docSeq++
 		return url.Values{
 			"surname":     {"Novak"},
 			"first_name":  {"Lukas"},
 			"birth_date":  {"10.05.2016"},
 			"nationality": {"DEU"},
-			"doc_number":  {"CHILD123"},
+			"doc_number":  {fmt.Sprintf("CHILD%03d", docSeq)},
 			"res_street":  {"Main 1"},
 			"res_city":    {"Berlin"},
 			"res_country": {"DEU"},
@@ -1591,12 +1593,13 @@ func TestGuestSaveChildSigner(t *testing.T) {
 	}
 
 	baseAdultForm := func() url.Values {
+		docSeq++
 		return url.Values{
 			"surname":     {"Novak"},
 			"first_name":  {"Anna"},
 			"birth_date":  {"10.05.1990"},
 			"nationality": {"DEU"},
-			"doc_number":  {"ADULT123"},
+			"doc_number":  {fmt.Sprintf("ADULT%03d", docSeq)},
 			"res_street":  {"Main 1"},
 			"res_city":    {"Berlin"},
 			"res_country": {"DEU"},
@@ -1793,7 +1796,7 @@ func TestGuestSaveChildSigner(t *testing.T) {
 		}
 		for i, bc := range badCases {
 			f := baseChildForm()
-			f.Set("first_name", fmt.Sprintf("Child%d", i))
+			f.Set("first_name", fmt.Sprintf("Child%c", 'A'+i))
 			f.Set("signed_by", bc.signer)
 			f.Set("child_sign_role", bc.role)
 			rec := postForm(t, se, "en", owned, f)
@@ -2064,7 +2067,7 @@ func TestGuestSaveFilingCorrection(t *testing.T) {
 		RegisterFormPages(mux, pool, getenv, now, wrap)
 		RegisterFormSave(mux, pool, getenv, now, wrap, &passportHookCount{})
 		getRec := httptest.NewRecorder()
-		mux.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d/claim?lang=en", tok, resID), nil))
+		mux.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d/new?lang=en", tok, resID), nil))
 		csrf := extractPageCSRF(getRec.Body.String())
 		cookie := csrfCookie(getRec.Result().Cookies())
 		if csrf == "" || cookie == "" {

@@ -15,7 +15,7 @@
       invalidDate: "Please enter a valid date as DD.MM.YYYY (for example 14.05.1951).",
       futureDate: "Date of birth cannot be in the future.", yearTooOld: "Year must be 1900 or later.",
       nonLatin: "Please write this using Latin letters (as shown in the bottom line of your passport).",
-      docLength: "Travel document number must be between 4 and 20 characters.",
+      docLength: "Travel document number must be between 6 and 30 characters.",
       digitsOnly: "This field cannot contain only numbers.",
       warnDobYoung: "This enters an age of 0 — please check you typed your date of birth, not your arrival date.",
       warnDobOld: "Please check the birth year — this gives an age over 110.",
@@ -31,7 +31,7 @@
       invalidDate: "Zadejte prosím platné datum ve tvaru DD.MM.RRRR (např. 14.05.1951).",
       futureDate: "Datum narození nemůže být v budoucnosti.", yearTooOld: "Rok narození musí být 1900 nebo novější.",
       nonLatin: "Napište prosím údaj latinkou (jako ve spodním řádku pasu).",
-      docLength: "Číslo dokladu musí mít 4 až 20 znaků.",
+      docLength: "Číslo dokladu musí mít 6 až 30 znaků.",
       digitsOnly: "Toto pole nemůže obsahovat pouze číslice.",
       warnDobYoung: "Podle tohoto data je věk 0 let — zkontrolujte, zda jste nezadali datum příjezdu místo data narození.",
       warnDobOld: "Zkontrolujte prosím rok narození — vychází věk přes 110 let.",
@@ -47,7 +47,7 @@
       invalidDate: "Bitte geben Sie ein gültiges Datum als TT.MM.JJJJ ein (z. B. 14.05.1951).",
       futureDate: "Das Geburtsdatum darf nicht in der Zukunft liegen.", yearTooOld: "Das Jahr muss 1900 oder später sein.",
       nonLatin: "Bitte verwenden Sie lateinische Buchstaben (wie in der unteren Zeile Ihres Reisepasses).",
-      docLength: "Die Dokumentennummer muss zwischen 4 und 20 Zeichen lang sein.",
+      docLength: "Die Dokumentennummer muss zwischen 6 und 30 Zeichen lang sein.",
       digitsOnly: "Dieses Feld darf nicht nur aus Ziffern bestehen.",
       warnDobYoung: "Dieses Datum ergibt ein Alter von 0 — haben Sie vielleicht Ihr Anreisedatum statt Ihres Geburtsdatums eingegeben?",
       warnDobOld: "Bitte prüfen Sie das Geburtsjahr — es ergibt ein Alter über 110.",
@@ -63,7 +63,7 @@
       invalidDate: "Introduzca una fecha válida como DD.MM.AAAA (por ejemplo, 14.05.1951).",
       futureDate: "La fecha de nacimiento no puede ser futura.", yearTooOld: "El año debe ser 1900 o posterior.",
       nonLatin: "Escriba este dato con letras latinas (como aparece en la parte inferior de su pasaporte).",
-      docLength: "El número de documento debe tener entre 4 y 20 caracteres.",
+      docLength: "El número de documento debe tener entre 6 y 30 caracteres.",
       digitsOnly: "Este campo no puede contener solo números.",
       warnDobYoung: "Esta fecha da una edad de 0 años — compruebe que escribió su fecha de nacimiento y no la de llegada.",
       warnDobOld: "Compruebe el año de nacimiento — da una edad superior a 110 años.",
@@ -79,7 +79,7 @@
       invalidDate: "Veuillez saisir une date valide au format JJ.MM.AAAA (ex. 14.05.1951).",
       futureDate: "La date de naissance ne peut pas être dans le futur.", yearTooOld: "L'année doit être 1900 ou ultérieure.",
       nonLatin: "Veuillez écrire en caractères latins (comme sur la ligne inférieure de votre passeport).",
-      docLength: "Le numéro de document doit contenir entre 4 et 20 caractères.",
+      docLength: "Le numéro de document doit contenir entre 6 et 30 caractères.",
       digitsOnly: "Ce champ ne peut pas contenir uniquement des chiffres.",
       warnDobYoung: "Cette date donne un âge de 0 an — vérifiez que vous avez saisi votre date de naissance et non votre date d'arrivée.",
       warnDobOld: "Veuillez vérifier l'année de naissance — elle indique un âge supérieur à 110 ans.",
@@ -95,7 +95,7 @@
       invalidDate: "Введіть дійсну дату у форматі ДД.ММ.РРРР (наприклад, 14.05.1951).",
       futureDate: "Дата народження не може бути в майбутньому.", yearTooOld: "Рік народження має бути 1900 або пізніший.",
       nonLatin: "Введіть, будь ласка, латинськими літерами (як у нижньому рядку закордонного паспорта).",
-      docLength: "Номер документа має містити від 4 до 20 символів.",
+      docLength: "Номер документа має містити від 6 до 30 символів.",
       digitsOnly: "Це поле не може містити лише цифри.",
       warnDobYoung: "За цією датою вік становить 0 років — перевірте, чи ви не ввели дату заїзду замість дати народження.",
       warnDobOld: "Перевірте рік народження — виходить вік понад 110 років.",
@@ -111,7 +111,7 @@
       invalidDate: "Vui lòng nhập ngày hợp lệ theo dạng DD.MM.YYYY (ví dụ 14.05.1951).",
       futureDate: "Ngày sinh không thể ở trong tương lai.", yearTooOld: "Năm sinh phải từ 1900 trở đi.",
       nonLatin: "Vui lòng nhập bằng chữ cái Latinh (như ở dòng dưới cùng trên hộ chiếu của bạn).",
-      docLength: "Số giấy tờ phải có từ 4 đến 20 ký tự.",
+      docLength: "Số giấy tờ phải có từ 6 đến 30 ký tự.",
       digitsOnly: "Mục này không thể chỉ gồm các chữ số.",
       warnDobYoung: "Ngày này cho kết quả 0 tuổi — vui lòng kiểm tra xem bạn có nhập nhầm ngày nhận phòng thay vì ngày sinh không.",
       warnDobOld: "Vui lòng kiểm tra lại năm sinh — tuổi tính ra lớn hơn 110.",
@@ -236,11 +236,21 @@
     if (!m) return null;
     var day = parseInt(m[1], 10), month = parseInt(m[2], 10), year = parseInt(m[3], 10);
     if (year < 1900) return { error: "yearTooOld" };
-    if (month < 1 || month > 12 || day < 1 || day > 31) return { error: "invalidDate" };
-    var d = new Date(year, month - 1, day);
-    if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return { error: "invalidDate" };
+    if (month > 12 || day > 31) return { error: "invalidDate" };
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (day === 0 || month === 0) {
+      if (year > today.getFullYear() || (month > 0 && year === today.getFullYear() && month > today.getMonth() + 1)) {
+        return { error: "futureDate" };
+      }
+      var effMonth = month || 1, effDay = day || 1;
+      var pd = new Date(year, effMonth - 1, effDay);
+      var page = today.getFullYear() - year;
+      if (today.getMonth() < effMonth - 1 || (today.getMonth() === effMonth - 1 && today.getDate() < effDay)) page -= 1;
+      return { date: pd, age: page, partial: true };
+    }
+    var d = new Date(year, month - 1, day);
+    if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return { error: "invalidDate" };
     if (d > today) return { error: "futureDate" };
     var age = today.getFullYear() - year;
     if (today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)) age -= 1;
@@ -267,7 +277,7 @@
       var inpass = document.getElementById("inpass_toggle");
       if (inpass && inpass.checked) return null;
       var compact = val.replace(/\s+/g, "");
-      if (compact.length < 4 || compact.length > 20) return t.docLength;
+      if (compact.length < 6 || compact.length > 30) return t.docLength;
     }
     return null;
   }
@@ -420,16 +430,23 @@
     }
     function clearSigError() {
       pad.classList.remove("bad");
-      var field = pad.closest(".g-field"), err = field && field.querySelector(".g-field-inline-err");
+      var host = pad.closest(".g-field") || pad.closest("#sig-block") || pad.parentNode;
+      var err = host && host.querySelector(".g-field-inline-err");
       if (err) err.remove();
+      if (status && status.textContent === strings().signNeeded) status.textContent = "";
     }
     function showSigError() {
       pad.classList.add("bad");
-      var field = pad.closest(".g-field");
-      if (!field) return;
-      var err = field.querySelector(".g-field-inline-err");
-      if (!err) { err = document.createElement("p"); err.className = "g-field-inline-err"; err.setAttribute("role", "alert"); field.appendChild(err); }
-      err.textContent = strings().signNeeded;
+      var msg = strings().signNeeded;
+      if (status) {
+        status.textContent = msg;
+        return;
+      }
+      var host = pad.closest(".g-field") || pad.closest("#sig-block") || pad.parentNode;
+      if (!host) return;
+      var err = host.querySelector(".g-field-inline-err");
+      if (!err) { err = document.createElement("p"); err.className = "g-field-inline-err"; err.setAttribute("role", "alert"); host.appendChild(err); }
+      err.textContent = msg;
     }
     function markSigned() {
       var badge = bar.querySelector(".g-sign-ready");

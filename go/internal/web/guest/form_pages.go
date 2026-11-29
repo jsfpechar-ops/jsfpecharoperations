@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guestcontract"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/headcount"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/passportphotos"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ruian"
@@ -149,13 +150,11 @@ type formView struct {
 	StayFromValue            string
 	StayToValue              string
 	SaveActionLabel          string
-	LangRelangURL            string
 	DraftURL                 string
 	DraftFields              string
 	DraftOwned               string
 	DraftRestored            bool
 	StartStep                int
-	LoadSignatureJS          bool
 	Values                   map[string]string
 	GuestFields              map[string]string
 	Issues                   []validation.Issue
@@ -273,8 +272,8 @@ func handleFormPage(ctx context.Context, d formPageDeps, w http.ResponseWriter, 
 	}
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
-	writeFormPage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeFormPage(w, r, view)
 	return nil
 }
 
@@ -319,8 +318,8 @@ func handleRemoveConfirm(ctx context.Context, d formPageDeps, w http.ResponseWri
 		PersonName:    name,
 		BackURL:       GuestLink(link, res.id, LangQuery(lang, "")),
 	}
-	writeRemovePage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeRemovePage(w, r, view)
 	return nil
 }
 
@@ -452,12 +451,25 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 		}
 	}
 	raw := validation.GuestFormRaw(form, formPagesDefaultPurpose(apt))
-	_ = validation.NormaliseGuest(raw, legalTodayForm(d.now))
+	norm := validation.NormaliseGuest(raw, legalTodayForm(d.now))
 	stayFrom, stayTo := lockedFormStayDates(res, guest)
 	vals := map[string]string{
-		"stay_from": stayFrom, "stay_to": stayTo,
-		"party_size": strings.TrimSpace(form["party_size"]),
-		"signature":  "", "legal_ack": "",
+		"surname":     norm.Surname,
+		"first_name":  norm.FirstName,
+		"birth_date":  norm.BirthDate,
+		"nationality": norm.Nationality,
+		"doc_number":  norm.DocNumber,
+		"visa_number": norm.VisaNumber,
+		"res_street":  norm.ResStreet,
+		"res_city":    norm.ResCity,
+		"res_country": norm.ResCountry,
+		"purpose":     norm.Purpose,
+		"note":        norm.Note,
+		"stay_from":   stayFrom,
+		"stay_to":     stayTo,
+		"party_size":  strings.TrimSpace(form["party_size"]),
+		"signature":   "",
+		"legal_ack":   "",
 	}
 	for _, f := range []string{"surname", "first_name", "doc_number", "visa_number", "res_street", "res_city"} {
 		vals[f] = raw[f]
@@ -471,11 +483,28 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 		return err
 	}
 	view.Values = vals
+	if norm.Purpose != "" {
+		view.SelectedPurpose = norm.Purpose
+	}
+	if norm.BirthDate != "" {
+		arrival := parseDatePtr(stayFrom)
+		view.Under15 = validation.CertainlyUnderAge(norm.BirthDate, arrival, guestcontract.UnderSignAge)
+		view.AdultSigner = validation.CertainlyAtLeastAge(norm.BirthDate, arrival, adultSignerAge)
+	}
+	if id, ok := parsePositiveASCIIDigits(form["signed_by"]); ok {
+		view.SelectedSigner = id
+	}
+	if isSignForRole(form["child_sign_role"]) {
+		view.SelectedChildRole = form["child_sign_role"]
+	}
+	if isSignForRole(form["sign_for_role"]) {
+		view.SelectedSignForRole = form["sign_for_role"]
+	}
 	view.StartStep = formPagesStartStep(form["_step"])
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
-	writeFormPage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeFormPage(w, r, view)
 	return nil
 }
 
@@ -671,7 +700,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 	p := Page{Lang: lang}
 	view.SaveActionLabel = p.T(saveKey)
 	if mode == "new" {
-		dups, _ := formPagesDupWarnings(ctx, d.pool, res.id, formPagesOwnedIDs(r, d.getenv), lang)
+		dups, _ := formPagesDupWarnings(ctx, d.pool, d.getenv, d.now, res.id, formPagesOwnedIDs(r, d.getenv), lang)
 		view.DupWarnings = dups
 	}
 	view.Values = map[string]string{"stay_from": stayFrom, "stay_to": stayTo}

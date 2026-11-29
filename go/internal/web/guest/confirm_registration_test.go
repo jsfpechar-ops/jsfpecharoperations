@@ -19,7 +19,7 @@ func TestConfirmRegistration_StampsCompletesAndIdempotent(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, created_at) VALUES ('conf2096@example.test', 'x', 'host', '2026-01-01T00:00:00Z') RETURNING id`).Scan(&ownerID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, uby_name, permalink_token, active, checkin_hour, created_at) VALUES ($1, 'Confirm Flat', 'Confirm Flat', 'tokconf2096', 1, 15, '2026-01-01T00:00:00Z') RETURNING id`, ownerID).Scan(&aptID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, uby_name, permalink_token, permalink_pin, active, checkin_hour, created_at) VALUES ($1, 'Confirm Flat', 'Confirm Flat', 'tokconf2096', '123456', 1, 15, '2026-01-01T00:00:00Z') RETURNING id`, ownerID).Scan(&aptID); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, uid, date_from, date_to, status, source, declared_guests, created_at, updated_at) VALUES ($1, 'uidconf2096', '2026-06-01', '2026-06-04', 'active', 'manual', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z') RETURNING id`, aptID).Scan(&resID); err != nil {
@@ -40,6 +40,12 @@ func TestConfirmRegistration_StampsCompletesAndIdempotent(t *testing.T) {
 	passWrap := func(_ string, h http.HandlerFunc) http.Handler { return h }
 	RegisterParty(mux, pool, getenv, now, passWrap, hooks)
 
+	pinRec := httptest.NewRecorder()
+	if err := attachPinSession(pinRec, secret, "tokconf2096", "123456", getenv, now()); err != nil {
+		t.Fatalf("attachPinSession: %v", err)
+	}
+	pinCookies := pinRec.Result().Cookies()
+
 	postConfirm := func() *httptest.ResponseRecorder {
 		seedReq := httptest.NewRequest(http.MethodGet, "/", nil)
 		csrfTok, csrfCookie, err := guestCSRF(seedReq, secret, getenv, now())
@@ -51,6 +57,9 @@ func TestConfirmRegistration_StampsCompletesAndIdempotent(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		if csrfCookie != nil {
 			req.AddCookie(csrfCookie)
+		}
+		for _, ck := range pinCookies {
+			req.AddCookie(ck)
 		}
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)

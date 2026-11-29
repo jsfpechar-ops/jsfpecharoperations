@@ -754,10 +754,18 @@ func startClaimResend(ctx context.Context, d claimOpsDeps, st *claimStay, apt *c
 	}
 	stamp := isoStamp(at)
 	version := row.TokenVersion + 1
+	nextState := claimStateProvisional
+	var nextUntil any = at.UTC().Add(claimHoldMinutes * time.Minute).Truncate(time.Second).Format("2006-01-02T15:04:05+00:00")
+	var nextDeclared any = party
+	if row.State == claimStateClaimed {
+		nextState = claimStateClaimed
+		nextUntil = row.ProvisionalUntil
+		nextDeclared = nil
+	}
 	tag, err := d.pool.Exec(ctx, `UPDATE reservation_claim SET state = $1, email = $2, email_masked = $3, lang = $4,
-		token_hash = $5, token_version = $6, updated_at = $7
-		WHERE reservation_id = $8 AND state = $9 AND token_version = $10`,
-		claimStateClaimed, addr, mail.MaskEmail(addr), lang, claimTokenHash(secret), version, stamp,
+		token_hash = $5, token_version = $6, provisional_until = $7, declared_guests = $8, updated_at = $9
+		WHERE reservation_id = $10 AND state = $11 AND token_version = $12`,
+		nextState, addr, mail.MaskEmail(addr), lang, claimTokenHash(secret), version, nextUntil, nextDeclared, stamp,
 		st.id, row.State, row.TokenVersion)
 	if err != nil {
 		return false, "", "", err

@@ -833,16 +833,16 @@ func guestFormLocked(row *guestSaveRow) bool {
 // already represents the same individual (2095 Layer 1 duplicate prevention).
 func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID int64, values validation.GuestRow) (bool, error) {
 	rows, err := d.pool.Query(ctx, `
-		SELECT id, COALESCE(surname, ''), COALESCE(first_name, ''), COALESCE(birth_date, ''),
-		       COALESCE(doc_number_enc, ''), COALESCE(nationality, '')
+		SELECT id, COALESCE(surname, ''), COALESCE(first_name, ''),
+		       COALESCE(birth_date, ''), COALESCE(birth_date_enc, ''),
+		       COALESCE(doc_number, ''), COALESCE(doc_number_enc, ''),
+		       COALESCE(nationality, '')
 		FROM guest
 		WHERE reservation_id = $1 AND archived_at IS NULL AND id != $2`, resID, excludeID)
 	if err != nil {
 		return false, err
 	}
 	defer rows.Close()
-	keys, _ := secure.LoadDataKeys(d.getenv)
-	at := d.now()
 	incoming := ubyport.GuestIdentity{
 		ID:          excludeID,
 		Surname:     values.Surname,
@@ -853,14 +853,19 @@ func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID 
 	}
 	for rows.Next() {
 		var other ubyport.GuestIdentity
-		var docEnc string
-		if err := rows.Scan(&other.ID, &other.Surname, &other.FirstName, &other.BirthDate, &docEnc, &other.Nationality); err != nil {
+		var birthPlain, birthEnc, docPlain, docEnc string
+		if err := rows.Scan(&other.ID, &other.Surname, &other.FirstName, &birthPlain, &birthEnc, &docPlain, &docEnc, &other.Nationality); err != nil {
 			return false, err
 		}
-		if docEnc != "" && keys != nil {
-			if plain, derr := keys.DecryptField(docEnc, at); derr == nil {
-				other.DocNumber = plain
-			}
+		if plain, derr := decryptGuestField(d.getenv, d.now, birthEnc, birthPlain); derr == nil {
+			other.BirthDate = plain
+		} else {
+			other.BirthDate = birthPlain
+		}
+		if plain, derr := decryptGuestField(d.getenv, d.now, docEnc, docPlain); derr == nil {
+			other.DocNumber = plain
+		} else {
+			other.DocNumber = docPlain
 		}
 		if ubyport.IsSamePerson(other, incoming) {
 			return true, nil
@@ -896,6 +901,12 @@ func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt 
 		return
 	}
 	view.Values = guestTypedValues(values, raw, stayFrom, stayTo)
+	if ps := strings.TrimSpace(form["party_size"]); ps != "" {
+		view.Values["party_size"] = ps
+	}
+	if values.Purpose != "" {
+		view.SelectedPurpose = values.Purpose
+	}
 	if form["legal_ack"] != "" {
 		view.Values["legal_ack"] = form["legal_ack"]
 	}
@@ -921,6 +932,7 @@ func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt 
 	view.Issues = issues
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
+	WithLang(w, d.getenv, lang)
 	writeFormPageStatus(w, r, view, http.StatusUnprocessableEntity)
 }
 
