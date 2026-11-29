@@ -5,8 +5,11 @@ package guest
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
@@ -65,7 +68,18 @@ func (h *GuideHandlers) renderGuidePage(w http.ResponseWriter, r *http.Request, 
 			access.unavailable(w, r, lang, "bad_link", http.StatusNotFound, "", 0, hardenedHeaders)
 			return
 		}
-		view.Groups = groupCards(cards, lang)
+		photoURL := func(itemID, photoID int64) string {
+			if door == "stay" && res != nil {
+				return fmt.Sprintf("/l/%s/%d/guide/photos/%d/%d", qrToken, res.ID, itemID, photoID)
+			}
+			return fmt.Sprintf("/g/%s/photos/%d/%d", qrToken, itemID, photoID)
+		}
+		photosByItem, err := loadGuidePhotoURLs(r.Context(), h.pool, apt.ID, photoURL)
+		if err != nil {
+			access.unavailable(w, r, lang, "bad_link", http.StatusNotFound, "", 0, hardenedHeaders)
+			return
+		}
+		view.Groups = groupCardsWithPhotos(cards, lang, photosByItem)
 		if len(view.Groups) >= 3 {
 			for _, g := range view.Groups {
 				view.TopicJumps = append(view.TopicJumps, guideTopicJump{Slug: g.Slug, Title: g.Title})
@@ -73,7 +87,6 @@ func (h *GuideHandlers) renderGuidePage(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 	access.render(w, r, guideSet, view, http.StatusOK, hardenedHeaders, true)
-	_ = res
 }
 
 // guidePageView is guest/guide.html.
@@ -137,9 +150,39 @@ type guideCardView struct {
 	CopyText string
 }
 
+// loadGuidePhotoURLs fetches photo URLs for done guide items in upload order
+// (guide_photos.photos: ORDER BY p.sort_order, p.id).
+func loadGuidePhotoURLs(ctx context.Context, pool *pgxpool.Pool, aptID int64, photoURL func(itemID, photoID int64) string) (map[int64][]string, error) {
+	if pool == nil || photoURL == nil {
+		return nil, nil
+	}
+	rows, err := pool.Query(ctx, `SELECT p.item_id, p.id
+		FROM guide_photo p
+		JOIN guide_item i ON i.id = p.item_id
+		WHERE i.apartment_id = $1 AND i.state = 'done'
+		ORDER BY p.sort_order, p.id`, aptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]string{}
+	for rows.Next() {
+		var itemID, photoID int64
+		if err := rows.Scan(&itemID, &photoID); err != nil {
+			return nil, err
+		}
+		out[itemID] = append(out[itemID], photoURL(itemID, photoID))
+	}
+	return out, rows.Err()
+}
+
 // groupCards builds one group per topic in guest_guide.TOPICS order, only for
 // topics that have cards (guest_guide_view._groups). Titles follow the page language.
 func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
+	return groupCardsWithPhotos(cards, lang, nil)
+}
+
+func groupCardsWithPhotos(cards []ai.GuideCard, lang string, photosByItem map[int64][]string) []guideGroup {
 	if len(cards) == 0 {
 		return nil
 	}
@@ -159,6 +202,10 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 		if c.Kind == "wifi" && len(steps) > 0 {
 			copyText = guideWifiCopyText(steps)
 		}
+		var photos []string
+		if g.State == "done" {
+			photos = photosByItem[c.ID]
+		}
 		byTopic[g.Topic] = append(byTopic[g.Topic], guideCardView{
 			ID:       c.ID,
 			Kind:     c.Kind,
@@ -168,6 +215,7 @@ func groupCards(cards []ai.GuideCard, lang string) []guideGroup {
 			Steps:    steps,
 			WatchOut: c.WatchOut,
 			VideoURL: c.VideoURL,
+			Photos:   photos,
 			CopyText: copyText,
 		})
 	}

@@ -53,7 +53,7 @@
         {{if .Photos}}
           <div class="g-guide-photos">
             {{range $i, $url := .Photos}}
-              <a href="{{$url}}"><img src="{{$url}}" alt="{{$.T "guide_photo_alt" "n" $i}}" loading="lazy"></a>
+              <a href="{{$url}}"><img src="{{$url}}" alt="{{$.T "guide_photo_alt" "n" (add1 $i)}}" loading="lazy"></a>
             {{end}}
           </div>
         {{end}}

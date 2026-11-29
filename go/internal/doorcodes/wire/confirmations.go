@@ -375,6 +375,17 @@ func (c LiveConfirmations) enqueue(ctx context.Context, in doorcodes.OutboxMail)
 	if !mailEnabled(c.Mailer.Getenv) {
 		return 0, false, nil
 	}
+	if in.ReservationID > 0 {
+		var isDemo bool
+		if err := c.Pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM reservation WHERE id = $1 AND source = 'demo')`,
+			in.ReservationID).Scan(&isDemo); err != nil {
+			return 0, false, err
+		}
+		if isDemo {
+			return 0, false, nil
+		}
+	}
 	to := ubyport.NormaliseEmail(in.ToEmail)
 	if to == "" {
 		return 0, false, nil

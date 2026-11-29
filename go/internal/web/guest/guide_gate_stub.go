@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validation"
 )
 
 // StayGate is guest_guide_view._stay_gate: same door as the stay page before the guide renders.
@@ -22,7 +23,7 @@ func StayGate(r *http.Request, w http.ResponseWriter, pool *pgxpool.Pool, getenv
 	if requirePin(w, r, sh, link, lang, aptRow) {
 		return lang, nil, nil, true
 	}
-	stay, code := stayReservationForGuest(r, pool, getenv, now, aptRow, link, resID, true)
+	stay, code := stayReservationForGuest(r, pool, getenv, now, aptRow, link, resID)
 	if code != 0 {
 		guestAccess{pool: pool, getenv: getenv, now: now}.unavailable(w, r, lang, "stay_gone", code, link, 0, hardenedHeaders)
 		return lang, nil, nil, true
@@ -32,7 +33,7 @@ func StayGate(r *http.Request, w http.ResponseWriter, pool *pgxpool.Pool, getenv
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return lang, nil, nil, true
 	}
-	if !GuestAccessOpen(stay.status, row.guestAccessLock) {
+	if !guestStayReachable(r.Context(), pool, getenv, now, r, aptRow.ID, aptRow.OwnerUserID, stay, row) {
 		guestAccess{pool: pool, getenv: getenv, now: now}.unavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, 0, hardenedHeaders)
 		return lang, nil, nil, true
 	}
@@ -52,15 +53,65 @@ func StayGate(r *http.Request, w http.ResponseWriter, pool *pgxpool.Pool, getenv
 }
 
 // stayReservationForGuest is guest.py _reservation_for_guest (permalink stay paths).
-func stayReservationForGuest(r *http.Request, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apt *Apartment, link string, resID int64, pinOk bool) (*scStay, int) {
-	_, stay, code := LoadGuestStay(r.Context(), pool, link, resID, pinOk, false)
+func stayReservationForGuest(r *http.Request, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apt *Apartment, link string, resID int64) (*scStay, int) {
+	hostOwned := (guestAccess{pool: pool, getenv: getenv, now: now}).hostOwns(r.Context(), r, apt.OwnerUserID)
+	_, stay, code := LoadGuestStay(r.Context(), pool, link, resID, hostOwned, false)
 	if code != 0 {
 		return nil, code
 	}
-	if stay.source == "demo" && !(guestAccess{pool: pool, getenv: getenv, now: now}).hostOwns(r.Context(), r, apt.OwnerUserID) {
+	if stay.source == "demo" && !hostOwned {
 		return nil, http.StatusNotFound
 	}
 	return stay, 0
+}
+
+// guestStayReachable enforces guest.py _reservation_for_guest demo and reachback
+// access bounds for permalink stay routes.
+func guestStayReachable(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, r *http.Request, aptID, ownerUserID int64, stay *scStay, row scClaim) bool {
+	if stay == nil || !GuestAccessOpen(stay.status, row.guestAccessLock) {
+		return false
+	}
+	hostOwned := (guestAccess{pool: pool, getenv: getenv, now: now}).hostOwns(ctx, r, ownerUserID)
+	if stay.source == "demo" {
+		return hostOwned
+	}
+	if hostOwned {
+		return true
+	}
+	pa, found := loadPickApartment(ctx, pool, aptID)
+	if !found {
+		return false
+	}
+	today := pragueTodayPick(now())
+	visible, err := visibleReservations(ctx, pool, pa, today)
+	if err != nil {
+		return false
+	}
+	for _, v := range visible {
+		if v.ID == stay.id {
+			return true
+		}
+	}
+	rd := pa.ReachbackDays
+	reach := validation.NormaliseReachbackDays(&rd)
+	cutoff := today.AddDate(0, 0, -int(reach)).Format("2006-01-02")
+	if stay.dateTo < cutoff {
+		return false
+	}
+	if !registrationComplete(ctx, pool, getenv, now, pickReservation{ID: stay.id, DateFrom: stay.dateFrom, DateTo: stay.dateTo}, today) {
+		return true
+	}
+	if DeviceHoldsClaim(r, getenv, stay.id, row.tokenVersion) {
+		return true
+	}
+	ownedIDs := ownedGuestIDs(r, getenv)
+	if len(ownedIDs) > 0 {
+		var ownedStay bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM guest WHERE reservation_id = $1 AND id = ANY($2))`, stay.id, ownedIDs).Scan(&ownedStay); err == nil && ownedStay {
+			return true
+		}
+	}
+	return false
 }
 
 func stayHubURL(token string, resID int64, lang string) string {

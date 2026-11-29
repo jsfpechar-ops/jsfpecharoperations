@@ -219,7 +219,7 @@ func handleFormPage(ctx context.Context, d formPageDeps, w http.ResponseWriter, 
 	if requirePin(w, r, d.shell(), link, lang, apt) {
 		return nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
 		return nil
@@ -416,7 +416,7 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 	if requirePin(w, r, d.shell(), link, lang, apt) {
 		return nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
 		return nil
@@ -528,7 +528,7 @@ func removalGuard(ctx context.Context, d formPageDeps, r *http.Request, post boo
 			requirePin(w, r, d.shell(), link, lang, apt)
 		}, nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		return nil, link, formResRow{}, nil, func(w http.ResponseWriter, r *http.Request) {
 			d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
@@ -708,6 +708,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 		view.SameAddress = formSameAddressCandidate(ctx, d.pool, res.id, formPagesOwnedIDs(r, d.getenv), lang, d.getenv, d.now)
 	}
 	view.Inpass = "INPASS"
+	view.FeeNotice = formPagesFeeNotice(ctx, d.pool, d.getenv, apt.ID)
 	view.NoticeVersion = formNoticeVersion(d.getenv)
 	if ruian.Enabled(d.getenv) {
 		view.RuianSuggestURL = GuestLink(link, 0, "/ruian-suggest")
@@ -866,17 +867,35 @@ func formPagesThrottlePost(w http.ResponseWriter, r *http.Request, d formPageDep
 	return false
 }
 
-func formPagesReservation(ctx context.Context, pool *pgxpool.Pool, apt *Apartment, resID int64, r *http.Request) (formResRow, bool) {
+func formPagesFeeNotice(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, aptID int64) bool {
+	if getenv == nil || strings.ToLower(strings.TrimSpace(getenv("UBYHOST_STAY_FEE_GUEST_PAY"))) != "on" {
+		return false
+	}
+	var collect, rate int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(stay_fee_collect, 0), COALESCE(stay_fee_rate_czk, 0) FROM apartment WHERE id = $1`, aptID).Scan(&collect, &rate); err != nil {
+		return false
+	}
+	return collect != 0 && rate > 0
+}
+
+func (d formPageDeps) formPagesReservation(ctx context.Context, apt *Apartment, resID int64, r *http.Request) (formResRow, bool) {
 	var row formResRow
-	err := pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, a.owner_user_id, r.status, r.date_from::text, r.date_to::text,
-		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests
-		FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+	var source string
+	var locked *string
+	err := d.pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, a.owner_user_id, r.status, COALESCE(r.source,''), r.date_from::text, r.date_to::text,
+		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, c.guest_access_locked_at
+		FROM reservation r JOIN apartment a ON a.id = r.apartment_id LEFT JOIN reservation_claim c ON c.reservation_id = r.id
 		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL
-		  AND COALESCE(r.source,'') <> 'demo' AND a.permalink_token = $3`,
-		resID, apt.ID, apt.PermalinkToken).Scan(&row.id, &row.apartmentID, &row.ownerUserID, &row.status, &row.dateFrom, &row.dateTo,
-		&row.declaredGuests, &row.overrideGuests, &row.reducedGuests)
+		  AND a.permalink_token = $3`,
+		resID, apt.ID, apt.PermalinkToken).Scan(&row.id, &row.apartmentID, &row.ownerUserID, &row.status, &source, &row.dateFrom, &row.dateTo,
+		&row.declaredGuests, &row.overrideGuests, &row.reducedGuests, &locked)
 	if err != nil {
 		return formResRow{}, false
+	}
+	if source == "demo" {
+		if !d.access().hostOwns(ctx, r, row.ownerUserID) || !GuestAccessOpen(row.status, locked != nil && *locked != "") {
+			return formResRow{}, false
+		}
 	}
 	return row, true
 }

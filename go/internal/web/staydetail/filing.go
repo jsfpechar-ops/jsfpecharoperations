@@ -16,5 +16,5 @@ var submitCompletedStayOpts *ubyport.SubmitCompletedStayOptions
 // submitStayIfComplete is reporting.submit_stay_if_complete (reporting.py
 // 1152-1197). It returns true when immediate stay-scoped filing ran cleanly.
 func submitStayIfComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apartmentID, reservationID int64) (bool, error) {
-	return ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, submitCompletedStayOpts)
+	return ubyport.SubmitCompletedStayHost(ctx, pool, getenv, now, apartmentID, reservationID, submitCompletedStayOpts)
 }

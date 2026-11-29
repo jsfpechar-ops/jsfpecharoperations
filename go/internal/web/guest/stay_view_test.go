@@ -60,7 +60,7 @@ func TestStayTemplatesRender(t *testing.T) {
 		t.Error("done page shows still-missing")
 	}
 
-	assigned := assignedView{Page: base, StayFrom: "2026-12-01", StayTo: "2026-12-03", EmailMasked: "a***@x.cz",
+	assigned := assignedView{Page: base, PropertyName: "Test house", StayFrom: "2026-12-01", StayTo: "2026-12-03", EmailMasked: "a***@x.cz",
 		DeclaredGuests: 2, ActionURL: "/l/tok/1/party?lang=en", NotMineURL: "/l/tok?lang=en"}
 	out = renderStaySetForTest(t, "assigned", assigned)
 	assertHas(t, out, `g-assigned-stay`, `name="resend" value="1"`, `name="party_size" value="2"`)

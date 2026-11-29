@@ -19,7 +19,8 @@ import (
 // its own "content" block, so they cannot share a template set.
 func pageSet(names ...string) *template.Template {
 	files := append([]string{"templates/base.tmpl", "templates/host_fragment.tmpl", "templates/why_fragment.tmpl"}, names...)
-	return template.Must(template.New("guest.base").Funcs(tplFuncs).ParseFS(templateFS, files...))
+	funcs := mergeTplFuncs(tplFuncs, template.FuncMap{"add1": func(i int) int { return i + 1 }})
+	return template.Must(template.New("guest.base").Funcs(funcs).ParseFS(templateFS, files...))
 }
 
 var (
