@@ -1,30 +1,49 @@
-{{- /* Go twin of the drill-down of App/app/templates/admin_operations.html (brief 1800). alerts.go builds the rows. */ -}}
-{{define "admin_operations_alerts.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e">{{end}}
+{{- /* Go twin of App/app/templates/admin_operations_alerts.html (brief 1800 + Admin Facelift PR B). */ -}}
+{{define "admin_operations_alerts.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261129-admin-facelift-b">{{end}}
 {{define "admin_operations_alerts.title"}}{{t "ops.alerts.page_title"}}{{end}}
 {{define "admin_operations_alerts.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "admin_operations_alerts"}}
-<p><a href="/admin/operations#ops-alerts">{{t "ops.alerts.back"}}</a></p>
-<p>
-  <a href="/admin/operations/alerts{{if .Level}}?level={{.Level}}{{end}}"{{if .AllActive}} aria-current="page"{{end}}>{{t "ops.alerts.all"}} <span class="ui-badge">{{.AllCount}}</span></a>
-  {{range .Kinds}} <a href="/admin/operations/alerts?kind={{.Kind}}{{if $.Level}}&amp;level={{$.Level}}{{end}}"{{if .Active}} aria-current="page"{{end}}>{{if .Label}}{{.Label}} {{end}}<code class="ui-mono ui-sub">{{.Kind}}</code> <span class="ui-badge">{{.Count}}</span></a>{{end}}
-</p>
+<div class="admin-back-row">
+  <a class="ui-btn ui-btn-secondary" href="/admin/operations#ops-alerts">{{t "ops.alerts.back"}}</a>
+</div>
+<nav class="admin-filter-pills" aria-label="{{t "ops.alerts.page_title"}}">
+  <a class="admin-filter-pill" href="/admin/operations/alerts{{if .Level}}?level={{.Level}}{{end}}"{{if .AllActive}} aria-current="page"{{end}}>
+    <span class="admin-filter-pill-text">{{t "ops.alerts.all"}}</span>
+    <span class="ui-badge ui-badge-neutral">{{.AllCount}}</span>
+  </a>
+  {{range .Kinds}}
+  <a class="admin-filter-pill" href="/admin/operations/alerts?kind={{.Kind}}{{if $.Level}}&amp;level={{$.Level}}{{end}}"{{if .Active}} aria-current="page"{{end}}>
+    <span class="admin-filter-pill-text">{{if .Label}}<span>{{.Label}}</span>{{end}}<code class="ui-mono">{{.Kind}}</code></span>
+    <span class="ui-badge ui-badge-neutral">{{.Count}}</span>
+  </a>
+  {{end}}
+</nav>
 {{if .Rows}}
 {{if .ShowingLine}}<p class="ui-sub">{{.ShowingLine}}</p>{{end}}
-<table class="ui-table ui-table-stack">
-  <thead><tr><th>{{t "ops.col.level"}}</th><th>{{t "ops.col.kind"}}</th><th>{{t "ops.col.message"}}</th><th>{{t "ops.col.property"}}</th><th>{{t "ops.col.stay"}}</th><th>{{t "ops.col.status"}}</th><th>{{t "ops.col.oldest"}}</th></tr></thead>
+<div class="admin-table-card">
+<table class="ui-table">
+  <thead><tr><th>{{t "ops.col.kind"}}</th><th>{{t "ops.col.message"}}</th><th>{{t "ops.col.property"}}</th><th>{{t "ops.col.stay"}}</th><th>{{t "ops.col.status"}}</th><th class="ui-cell-r">{{t "ops.col.oldest"}}</th></tr></thead>
   <tbody>
   {{range .Rows}}
-    <tr>
-      <td data-label="{{t "ops.col.level"}}">{{.Level}}</td>
-      <td data-label="{{t "ops.col.kind"}}">{{if .KindLabel}}{{.KindLabel}} {{end}}<code class="ui-mono ui-sub">{{.Kind}}</code></td>
+    <tr class="ui-row">
+      <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.kind"}}">
+        <div class="admin-cell-stack">
+          <div class="admin-cell-head">
+            <span class="ui-badge {{if eq .Level "critical"}}ui-badge-action{{else if eq .Level "warning"}}ui-badge-attention{{else}}ui-badge-neutral{{end}}">{{.Level}}</span>
+            {{if .KindLabel}}<span>{{.KindLabel}}</span>{{end}}
+          </div>
+          <code class="ui-mono">{{.Kind}}</code>
+        </div>
+      </td>
       <td data-label="{{t "ops.col.message"}}">{{.Message}}</td>
       <td data-label="{{t "ops.col.property"}}">{{.Property}}</td>
       <td data-label="{{t "ops.col.stay"}}">{{if .StayRemoved}}{{t "ops.alerts.stay_removed"}}{{else if .HasStay}}<a href="/reservations/{{.StayID}}">{{.GuestName}} {{.DateFrom}} – {{.DateTo}}</a>{{else}}{{t "ops.alerts.stay_none"}}{{end}}</td>
       <td data-label="{{t "ops.col.status"}}">{{.Status}}</td>
-      <td data-label="{{t "ops.col.oldest"}}">{{.Age}}</td>
+      <td class="ui-cell-r" data-label="{{t "ops.col.oldest"}}">{{.Age}}</td>
     </tr>
   {{end}}
   </tbody>
 </table>
+</div>
 {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
 {{end}}
