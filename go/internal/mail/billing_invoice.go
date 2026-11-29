@@ -8,21 +8,21 @@ import (
 )
 
 type billingInvoiceCopy struct {
-	pillInvoice     string
-	pillCreditNote  string
-	subjectInvoice  string
-	subjectCredit   string
-	bodyInvoice     string
-	bodyCredit      string
-	labelNumber     string
-	labelCreditNum  string
-	labelPeriod     string
-	labelAmount     string
-	labelDue        string
-	labelVS         string
-	currencySuffix  string
-	action          string
-	footerSupport   string
+	pillInvoice    string
+	pillCreditNote string
+	subjectInvoice string
+	subjectCredit  string
+	bodyInvoice    string
+	bodyCredit     string
+	labelNumber    string
+	labelCreditNum string
+	labelPeriod    string
+	labelAmount    string
+	labelDue       string
+	labelVS        string
+	currencySuffix string
+	action         string
+	footerSupport  string
 }
 
 var billingInvoiceByLang = map[string]billingInvoiceCopy{
