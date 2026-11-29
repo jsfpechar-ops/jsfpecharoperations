@@ -88,13 +88,16 @@ type adminView struct {
 	Payments                   []paymentRow
 	PaymentCols                [][]any
 	RevenueFacts               [][]any
+	RevenueMRR                 string
 	TrendCols                  [][]any
 	Trend                      []trendRowView
 	MovementFacts, FunnelFacts [][]any
+	MovementChange, FunnelRate string
 	DiscountFacts              [][]any
 	DiscountCols               [][]any
 	Discounts                  []discountRow
 	AccountLines               []string
+	AccountsTotal              int64
 	PostHogURL                 string
 	SignupEnabled              bool
 	AdsDays                    int
@@ -233,6 +236,7 @@ func buildAdminView(lang tr, p AdminPage, getenv func(string) string) adminView 
 			Amt: Kc(b.AmountHaler), BadgeKind: kind, BadgeText: lang.t("billing.admin.payment." + b.Status)})
 	}
 	czk := func(n int64) string { return strconv.FormatInt(n, 10) + " Kč" }
+	v.RevenueMRR = czk(p.Cockpit.MRRCZK)
 	v.RevenueFacts = [][]any{
 		{lang.t("billing.admin.revenue.mrr"), czk(p.Cockpit.MRRCZK)},
 		{lang.t("billing.admin.revenue.arr"), czk(p.Cockpit.ARRCZK)},
@@ -247,6 +251,7 @@ func buildAdminView(lang tr, p AdminPage, getenv func(string) string) adminView 
 		v.Trend = append(v.Trend, trendRowView{r.Month, strconv.FormatInt(r.BilledCZK, 10), strconv.FormatInt(r.CollectedCZK, 10)})
 	}
 	m := p.Movement
+	v.MovementChange = minusWhole(m.TotalChange)
 	v.MovementFacts = [][]any{
 		{lang.t("billing.admin.movement.change"), minusWhole(m.TotalChange)},
 		{lang.t("billing.admin.movement.new"), czk(m.Parts.New)},
@@ -255,6 +260,7 @@ func buildAdminView(lang tr, p AdminPage, getenv func(string) string) adminView 
 		{lang.t("billing.admin.movement.churn"), czk(m.Parts.Churn)},
 	}
 	f := p.FunnelCounts
+	v.FunnelRate = strconv.FormatInt(f.TrialConversion, 10) + " %"
 	v.FunnelFacts = [][]any{
 		{lang.t("billing.admin.funnel.hosts"), f.Hosts}, {lang.t("billing.admin.funnel.verified"), f.Verified},
 		{lang.t("billing.admin.funnel.trialed"), f.Trialed}, {lang.t("billing.admin.funnel.converted"), f.Converted},
@@ -277,6 +283,7 @@ func buildAdminView(lang tr, p AdminPage, getenv func(string) string) adminView 
 			Percent: strconv.FormatInt(c.DiscountPercent, 10), Reason: orEmpty(c.DiscountReason), Monthly: strconv.FormatInt(c.MonthlyCZK, 10)})
 	}
 	for _, s := range adminStates {
+		v.AccountsTotal += p.Accounts[s]
 		v.AccountLines = append(v.AccountLines, lang.t("billing.plan.state."+s)+": "+strconv.FormatInt(p.Accounts[s], 10))
 	}
 	return v
