@@ -37,9 +37,9 @@ const csrfField = "_csrf"
 // csrfMaxBody limits the POST body read for the CSRF form field.
 const csrfMaxBody = 64 << 10
 
-// csrfMaxMultipart limits a multipart POST body: a 10 MiB guide photo
-// (guide_photos.MAX_UPLOAD_BYTES) plus the form fields.
-const csrfMaxMultipart = 11 << 20
+// csrfMaxMultipart limits a multipart POST body: a 15 MiB guest registration
+// PDF or 10 MiB guide photo (guide_photos.MAX_UPLOAD_BYTES) plus form fields.
+const csrfMaxMultipart = 16 << 20
 
 // csrfMultipartMemory is how much of a multipart body is kept in memory.
 const csrfMultipartMemory = 1 << 20

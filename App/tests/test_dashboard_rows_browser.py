@@ -7,6 +7,7 @@ Set DASH_ROWS_SHOTS=1 (and DASH_ROWS_LANG=en|cs) to write screenshots to DASH_RO
 """
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 import os
 import pathlib
@@ -20,7 +21,7 @@ if REQUIRE_BROWSER:
 else:
     sync_api = pytest.importorskip("playwright.sync_api")
 
-from app import auth
+from app import auth, deadlines
 from tests.test_dashboard_calendar import make_stay
 from tests.test_dashboard_calendar_browser import calendar_origin, calendar_workspace, launch  # noqa: F401
 
@@ -74,9 +75,10 @@ DETAIL_JS = """
 def seed(ws):
     """Two overdue stays and one scheduled stay for the needs-action list."""
     properties = ws["properties"]
-    make_stay(properties[0], "2026-10-01", "2026-10-03")
-    make_stay(properties[1], "2026-10-02", "2026-10-04")
-    make_stay(properties[2], "2026-11-05", "2026-11-08")
+    today = deadlines.local_now().date()
+    make_stay(properties[0], (today - timedelta(days=10)).isoformat(), (today - timedelta(days=8)).isoformat())
+    make_stay(properties[1], (today - timedelta(days=9)).isoformat(), (today - timedelta(days=7)).isoformat())
+    make_stay(properties[2], (today + timedelta(days=5)).isoformat(), (today + timedelta(days=8)).isoformat())
 
 
 def open_page(browser, ws, origin, path, selector, width, collapsed):

@@ -31,6 +31,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/turnstile"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -387,6 +388,8 @@ func (d stayClaimDeps) renderClaimPage(w http.ResponseWriter, r *http.Request, t
 		ClaimErrorText:   claimErrorText(page.Lang, r.URL.Query().Get("claim_error")),
 		ClaimEmailMasked: row.emailMasked,
 		DeclaredGuests:   declared,
+		RequireTurnstile: turnstile.Required(d.getenv),
+		TurnstileSiteKey: turnstile.PageSiteKey(d.getenv),
 		CSRFToken:        csrf,
 		ActionURL:        guestPath(token, stay.id) + "/party" + langQuery(page.Lang),
 	}
