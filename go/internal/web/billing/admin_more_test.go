@@ -83,8 +83,8 @@ func TestStorno(t *testing.T) {
 	for sql, want := range map[string]string{
 		`SELECT voided::text FROM platform_invoice WHERE id = 31`: "1",
 		// The storno: a new document that corrects 31 with the negated total, issued today.
-		`SELECT kind || ' ' || total_haler || ' ' || corrects_id || ' ' || issue_date || ' ' || due_date FROM platform_invoice WHERE kind = 'storno'`: "storno -119000 31 2026-11-13 2026-11-13",
-		`SELECT length(snapshot_json::json->'invoice'->>'correction_reason')::text FROM platform_invoice WHERE kind = 'storno'`:                       "200",
+		`SELECT kind || ' ' || total_haler || ' ' || corrects_id || ' ' || issue_date || ' ' || due_date FROM platform_invoice WHERE kind = 'storno'`:                                                                                  "storno -119000 31 2026-11-13 2026-11-13",
+		`SELECT length(snapshot_json::json->'invoice'->>'correction_reason')::text FROM platform_invoice WHERE kind = 'storno'`:                                                                                                        "200",
 		`SELECT actor || ' ' || owner_user_id || ' ' || COALESCE(actor_user_id::text, '<null>') || ' ' || COALESCE(impersonator_user_id::text, '<null>') FROM audit WHERE action = 'platform_invoice_issued' ORDER BY id DESC LIMIT 1`: "system 1 3 <null>",
 	} {
 		if got := queryString(t, pool, sql); got != want {
