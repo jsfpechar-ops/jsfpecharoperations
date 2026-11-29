@@ -1,7 +1,7 @@
 {{- /* Go twin of App/app/templates/admin_billing.html (brief 1560). admin_page.go builds the
      rows, lists and translated lines that Jinja builds inline; ui_section call blocks are
      written out with sec_head and sec_head_raw. */ -}}
-{{define "admin_billing.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261105-0974a">{{end}}
+{{define "admin_billing.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261129-admin-facelift-a">{{end}}
 {{define "admin_billing.title"}}{{tip_label (t "billing.admin.title") "admin-billing-help" (t "billing.admin.lede") (kv "tag" "span")}}{{end}}
 {{define "admin_billing.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "admin_billing_watch"}}
