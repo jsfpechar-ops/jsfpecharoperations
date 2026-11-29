@@ -1,0 +1,37 @@
+package lifecyclemail
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestBuildLifecycleLangAllLocales(t *testing.T) {
+	cfg := Config{
+		PublicBaseURL:   "https://ubyhost.com",
+		AppBaseURL:      "https://app.ubyhost.com",
+		OperatorEmail:   "support@ubyhost.com",
+		OperatorName:    "UbyHost s.r.o.",
+		OperatorICO:     "12345678",
+		OperatorAddress: "Prague",
+	}
+	for _, lang := range []string{"cs", "en", "vi"} {
+		for _, kind := range []string{"lifecycle_no_property", "lifecycle_no_calendar", "lifecycle_no_guest"} {
+			c, err := cfg.BuildLifecycleLang(kind, "https://ubyhost.com/unsub/abc", lang)
+			if err != nil {
+				t.Fatalf("%s %s: %v", lang, kind, err)
+			}
+			if !strings.Contains(c.HTML, `<html lang="`+lang+`">`) {
+				t.Errorf("%s %s: wrong html lang", lang, kind)
+			}
+			if !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+				t.Errorf("%s %s: missing full-area clickable button", lang, kind)
+			}
+			if strings.Contains(c.Text, "%(") || strings.Contains(c.HTML, "%(") {
+				t.Errorf("%s %s: raw placeholder left in output", lang, kind)
+			}
+			if !strings.Contains(c.Text, "https://ubyhost.com/unsub/abc") {
+				t.Errorf("%s %s: text missing unsubscribe URL", lang, kind)
+			}
+		}
+	}
+}

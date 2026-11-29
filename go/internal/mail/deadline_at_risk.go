@@ -1,40 +1,13 @@
 package mail
 
-// Port of App/app/mail_notify.py build_deadline_at_risk and
-// build_deadline_digest (the WP23 filing watchdog mails), with the blocks they
-// add to the shared ones (_block_fact, _block_link, _block_table). The English
-// strings are copied from host_i18n.STRINGS["en"] and the guest catalogue's
-// mail_link_fallback. Golden: App/scripts/filing_watchdog_run_golden.py writes
-// the rendered parts into go/internal/calendar/testdata/filing_watchdog_run_golden.json.
-
 import (
 	"strconv"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 const (
-	strRiskSubject           = "Not reported to the police yet: %(property)s, deadline %(deadline)s"
-	strRiskPreheader         = "Guests not filed with UbyPort yet: %(count)s"
-	strRiskHeading           = "This stay may miss its police deadline"
-	strRiskIntro             = "%(property)s, arrival %(arrival)s: foreign guests of this stay are not reported to the police yet. The deadline is %(deadline)s."
-	strRiskPropertyLabel     = "Property"
-	strRiskArrivalLabel      = "Arrival"
-	strRiskUnfiledLabel      = "Guests not filed yet"
-	strRiskDeadlineLabel     = "Deadline"
-	strRiskNextLabel         = "What to do next"
-	strRiskNextSteps         = "Open the stay, complete what is missing and send it."
-	strRiskManualLabel       = "If UbyHost cannot file in time"
-	strRiskManual            = "Sign in to the UbyPort web application with your own access, enter the guests by hand and keep the receipt. Then open the stay in UbyHost and choose \"I filed this stay by hand in UbyPort\", so UbyHost never sends it again. The duty to report stays with you as the host."
-	strRiskAction            = "Open the stay"
-	strRiskFooter            = "You get this e-mail once per stay, when its police deadline is less than 24 hours away or has passed and the stay is still not reported."
-	strRiskNoGuestsSubject   = "No guest details yet: %(property)s, police deadline %(deadline)s"
-	strRiskNoGuestsPreheader = "UbyHost cannot tell whether this stay must be reported."
-	strRiskNoGuestsHeading   = "No guest details for this stay yet"
-	strRiskNoGuestsIntro     = "%(property)s, arrival %(arrival)s: no guest details are entered yet, so UbyHost cannot tell whether the stay must be reported to the police. If any guest is not a Czech citizen, the deadline is %(deadline)s."
-	strRiskNoGuestsNext      = "Open the stay and enter the guests, or send the guest link again. If all guests are Czech citizens, enter them for the house book; nothing has to be reported."
-	strRiskNoGuestsFooter    = "You get this e-mail once per stay, when the guests have arrived, the police deadline is less than 24 hours away or has passed, and no guest details are entered yet."
-	strLinkFallback          = "If the button does not work, copy this address into your browser:"
-
 	strDigestSubject        = "Filing watchdog: stays at risk (%(count)s)"
 	strDigestSubjectUnknown = "Filing watchdog: stays at risk (%(count)s), without guest details (%(unknown)s)"
 	strDigestHeading        = "Stays that may miss the police deadline"
@@ -53,8 +26,104 @@ const (
 	DeadlineDigestMaxRows = 50
 )
 
+type riskCopy struct {
+	pill              string
+	subject           string
+	preheader         string
+	heading           string
+	intro             string
+	propertyLabel     string
+	arrivalLabel      string
+	unfiledLabel      string
+	deadlineLabel     string
+	nextLabel         string
+	nextSteps         string
+	manualLabel       string
+	manual            string
+	action            string
+	footer            string
+	noGuestsSubject   string
+	noGuestsPreheader string
+	noGuestsHeading   string
+	noGuestsIntro     string
+	noGuestsNext      string
+	noGuestsFooter    string
+}
+
+var riskByLang = map[string]riskCopy{
+	"en": {
+		pill:              "Deadline at risk",
+		subject:           "Not reported to the police yet: %(property)s, deadline %(deadline)s",
+		preheader:         "Guests not filed with UbyPort yet: %(count)s",
+		heading:           "This stay may miss its police deadline",
+		intro:             "%(property)s, arrival %(arrival)s: foreign guests of this stay are not reported to the police yet. The deadline is %(deadline)s.",
+		propertyLabel:     "Property",
+		arrivalLabel:      "Arrival",
+		unfiledLabel:      "Guests not filed yet",
+		deadlineLabel:     "Deadline",
+		nextLabel:         "What to do next",
+		nextSteps:         "Open the stay, complete what is missing and send it.",
+		manualLabel:       "If UbyHost cannot file in time",
+		manual:            "Sign in to the UbyPort web application with your own access, enter the guests by hand and keep the receipt. Then open the stay in UbyHost and choose \"I filed this stay by hand in UbyPort\", so UbyHost never sends it again. The duty to report stays with you as the host.",
+		action:            "Open the stay",
+		footer:            "You get this e-mail once per stay, when its police deadline is less than 24 hours away or has passed and the stay is still not reported.",
+		noGuestsSubject:   "No guest details yet: %(property)s, police deadline %(deadline)s",
+		noGuestsPreheader: "UbyHost cannot tell whether this stay must be reported.",
+		noGuestsHeading:   "No guest details for this stay yet",
+		noGuestsIntro:     "%(property)s, arrival %(arrival)s: no guest details are entered yet, so UbyHost cannot tell whether the stay must be reported to the police. If any guest is not a Czech citizen, the deadline is %(deadline)s.",
+		noGuestsNext:      "Open the stay and enter the guests, or send the guest link again. If all guests are Czech citizens, enter them for the house book; nothing has to be reported.",
+		noGuestsFooter:    "You get this e-mail once per stay, when the guests have arrived, the police deadline is less than 24 hours away or has passed, and no guest details are entered yet.",
+	},
+	"cs": {
+		pill:              "Blíží se lhůta hlášení",
+		subject:           "Ještě nenahlášeno policii: %(property)s, lhůta %(deadline)s",
+		preheader:         "Hosté ještě nejsou odeslaní do UbyPortu: %(count)s",
+		heading:           "U tohoto pobytu hrozí promeškání lhůty pro hlášení policii",
+		intro:             "%(property)s, příjezd %(arrival)s: zahraniční hosté z tohoto pobytu zatím nejsou nahlášeni policii. Lhůta končí %(deadline)s.",
+		propertyLabel:     "Ubytování",
+		arrivalLabel:      "Příjezd",
+		unfiledLabel:      "Nenahlášení hosté",
+		deadlineLabel:     "Lhůta",
+		nextLabel:         "Co udělat dál",
+		nextSteps:         "Otevřete pobyt, doplňte chybějící údaje a hlášení odešlete.",
+		manualLabel:       "Pokud UbyHost nestihne hlášení odeslat včas",
+		manual:            "Přihlaste se do webové aplikace UbyPort svým přístupem, zadejte hosty ručně a uložte si potvrzení. Pak pobyt otevřete v UbyHostu a zvolte „Tento pobyt jsem nahlásil(a) ručně v UbyPortu“, aby ho UbyHost znovu neodesílal. Povinnost hlášení zůstává na vás jako na ubytovateli.",
+		action:            "Otevřít pobyt",
+		footer:            "Tento e-mail posíláme jednou za pobyt, když do zákonné lhůty zbývá méně než 24 hodin nebo už uplynula a pobyt stále není nahlášený.",
+		noGuestsSubject:   "Chybí údaje o hostech: %(property)s, lhůta %(deadline)s",
+		noGuestsPreheader: "UbyHost neví, jestli se tento pobyt musí hlásit policii.",
+		noGuestsHeading:   "U tohoto pobytu zatím nejsou žádné údaje o hostech",
+		noGuestsIntro:     "%(property)s, příjezd %(arrival)s: u pobytu nejsou zadaní žádní hosté, takže UbyHost neví, zda je nutné ho hlásit policii. Pokud je některý z hostů cizinec, lhůta končí %(deadline)s.",
+		noGuestsNext:      "Otevřete pobyt a zadejte hosty, nebo jim znovu pošlete registrační odkaz. Pokud jsou všichni hosté občané ČR, zapište je pro domovní knihu; policii se nic nehlásí.",
+		noGuestsFooter:    "Tento e-mail posíláme jednou za pobyt, když hosté už dorazili, do zákonné lhůty zbývá méně než 24 hodin nebo už uplynula a chybí údaje o hostech.",
+	},
+	"vi": {
+		pill:              "Sắp quá hạn khai báo",
+		subject:           "Chưa khai báo công an: %(property)s, hạn %(deadline)s",
+		preheader:         "Số khách chưa gửi tới UbyPort: %(count)s",
+		heading:           "Lượt lưu trú này có thể quá hạn khai báo công an",
+		intro:             "%(property)s, nhận phòng %(arrival)s: khách nước ngoài của lượt này chưa được khai báo công an. Hạn chót là %(deadline)s.",
+		propertyLabel:     "Chỗ nghỉ",
+		arrivalLabel:      "Ngày đến",
+		unfiledLabel:      "Khách chưa khai báo",
+		deadlineLabel:     "Hạn khai báo",
+		nextLabel:         "Bước tiếp theo",
+		nextSteps:         "Mở lượt lưu trú, bổ sung thông tin còn thiếu và gửi khai báo.",
+		manualLabel:       "Nếu UbyHost không kịp gửi đúng hạn",
+		manual:            "Hãy đăng nhập trực tiếp ứng dụng web UbyPort bằng tài khoản của bạn, nhập thông tin khách thủ công và lưu biên nhận. Sau đó mở lượt lưu trú trong UbyHost và chọn \"Tôi đã khai báo thủ công trong UbyPort\" để tránh gửi trùng. Trách nhiệm khai báo vẫn thuộc về chủ chỗ nghỉ.",
+		action:            "Mở lượt lưu trú",
+		footer:            "Bạn nhận e-mail này một lần cho mỗi lượt lưu trú khi còn dưới 24 giờ trước hạn khai báo công an hoặc đã quá hạn mà vẫn chưa khai báo.",
+		noGuestsSubject:   "Chưa có thông tin khách: %(property)s, hạn %(deadline)s",
+		noGuestsPreheader: "UbyHost chưa xác định được lượt này có cần khai báo hay không.",
+		noGuestsHeading:   "Chưa có thông tin khách cho lượt lưu trú này",
+		noGuestsIntro:     "%(property)s, nhận phòng %(arrival)s: chưa có thông tin khách nào nên UbyHost chưa biết lượt này có cần khai báo công an không. Nếu có khách nước ngoài, hạn chót là %(deadline)s.",
+		noGuestsNext:      "Mở lượt lưu trú để nhập thông tin khách hoặc gửi lại liên kết đăng ký cho khách. Nếu tất cả khách là công dân Séc, hãy ghi vào sổ lưu trú; không cần khai báo công an.",
+		noGuestsFooter:    "Bạn nhận e-mail này một lần cho mỗi lượt lưu trú khi khách đã nhận phòng, hạn khai báo còn dưới 24 giờ hoặc đã qua mà vẫn chưa có thông tin khách.",
+	},
+}
+
 // DigestRow is one stay of the operator digest, already formatted: Arrival is
-// DD.MM.YYYY and Deadline is "DD.MM.YYYY HH:MM", as _digest_section prints them.
+// DD.MM.YYYY and Deadline is "DD.MM.YYYY HH:MM".
 type DigestRow struct {
 	Workspace string
 	Property  string
@@ -63,8 +132,6 @@ type DigestRow struct {
 	Unfiled   int
 }
 
-// sub is the "%" pass of host_i18n.lookup for these keys: each %(name)s is
-// replaced. None of these templates contains %% or another placeholder.
 func sub(tmpl string, pairs ...string) string {
 	return strings.NewReplacer(pairs...).Replace(tmpl)
 }
@@ -106,53 +173,48 @@ func blockTable(header []string, rows [][]string) string {
 		`<tr>` + head.String() + `</tr>` + body.String() + `</table></td></tr>`
 }
 
-// BuildDeadlineAtRisk is build_deadline_at_risk: the host's one warning that a
-// stay may miss its police deadline. arrival is DD.MM.YYYY, deadline is
-// "DD.MM.YYYY HH:MM" (_deadline_text), stayURL the absolute stay link.
-// publicBaseURL carries the logo. noGuests is the variant for a stay with no
-// guest on file, which has no "Guests not filed yet" fact.
+// BuildDeadlineAtRisk builds the host's warning that a stay may miss its police
+// deadline, localized in cs, en, or vi via the unified mailnotify.RenderShell.
 func BuildDeadlineAtRisk(publicBaseURL, lang, propertyName, arrival, deadline string, unfiled int, stayURL string, noGuests bool) (Content, error) {
-	if normaliseLanguage(lang) != "en" {
-		return Content{}, ErrLanguage
-	}
-	subject, preheader, heading, intro := strRiskSubject, strRiskPreheader, strRiskHeading, strRiskIntro
-	nextSteps, footer := strRiskNextSteps, strRiskFooter
+	lang = mailnotify.NormaliseHostMailLanguage(lang)
+	cp := riskByLang[lang]
+	subject, preheader, heading, intro := cp.subject, cp.preheader, cp.heading, cp.intro
+	nextSteps, footer := cp.nextSteps, cp.footer
 	if noGuests {
-		subject, preheader, heading, intro = strRiskNoGuestsSubject, strRiskNoGuestsPreheader, strRiskNoGuestsHeading, strRiskNoGuestsIntro
-		nextSteps, footer = strRiskNoGuestsNext, strRiskNoGuestsFooter
+		subject, preheader, heading, intro = cp.noGuestsSubject, cp.noGuestsPreheader, cp.noGuestsHeading, cp.noGuestsIntro
+		nextSteps, footer = cp.noGuestsNext, cp.noGuestsFooter
 	}
 	count := strconv.Itoa(unfiled)
 	subject = sub(subject, "%(property)s", propertyName, "%(deadline)s", deadline)
 	preheader = sub(preheader, "%(count)s", count)
 	intro = sub(intro, "%(property)s", propertyName, "%(arrival)s", arrival, "%(deadline)s", deadline)
-	facts := [][2]string{{strRiskPropertyLabel, propertyName}, {strRiskArrivalLabel, arrival}}
+	facts := []mailnotify.PanelRow{{Label: cp.propertyLabel, Value: propertyName}, {Label: cp.arrivalLabel, Value: arrival}}
 	if !noGuests {
-		facts = append(facts, [2]string{strRiskUnfiledLabel, count})
+		facts = append(facts, mailnotify.PanelRow{Label: cp.unfiledLabel, Value: count})
 	}
-	facts = append(facts, [2]string{strRiskDeadlineLabel, deadline})
+	facts = append(facts, mailnotify.PanelRow{Label: cp.deadlineLabel, Value: deadline})
 
 	blocks := []string{
-		blockHeading(heading),
-		blockParagraph(intro, false),
-		blockButton(stayURL, strRiskAction),
-		blockLink(stayURL, strLinkFallback),
+		mailnotify.BlockStatusPill(cp.pill, "urgent"),
+		mailnotify.BlockHeading(heading),
+		mailnotify.BlockParagraph(intro, false),
+		mailnotify.BlockActionPanel("", facts, &mailnotify.PanelAction{URL: stayURL, Label: cp.action}, ""),
+		mailnotify.BlockLink(stayURL, mailnotify.HostLinkFallback(lang)),
+		blockSection(cp.nextLabel, nextSteps),
+		blockNote(cp.manualLabel, cp.manual),
 	}
-	for _, f := range facts {
-		blocks = append(blocks, blockFact(f[0], f[1]))
-	}
-	blocks = append(blocks, blockSection(strRiskNextLabel, nextSteps), blockNote(strRiskManualLabel, strRiskManual))
 
 	lines := []string{intro, ""}
 	for _, f := range facts {
-		lines = append(lines, f[0]+": "+f[1])
+		lines = append(lines, f.Label+": "+f.Value)
 	}
 	lines = append(lines,
 		"",
-		strRiskNextLabel+": "+nextSteps,
+		cp.nextLabel+": "+nextSteps,
 		"",
-		strRiskManualLabel+": "+strRiskManual,
+		cp.manualLabel+": "+cp.manual,
 		"",
-		strRiskAction+": "+stayURL,
+		cp.action+": "+stayURL,
 		"",
 		"--",
 		"UbyHost",
@@ -161,12 +223,17 @@ func BuildDeadlineAtRisk(publicBaseURL, lang, propertyName, arrival, deadline st
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML:    shell(publicBaseURL, propertyName, preheader, blocks, []string{"UbyHost", footer}),
+		HTML: mailnotify.RenderShell(mailnotify.RenderShellParams{
+			PublicBaseURL: publicBaseURL,
+			Lang:          lang,
+			Title:         propertyName,
+			Preheader:     preheader,
+			Blocks:        blocks,
+			FooterLines:   []any{"UbyHost", footer},
+		}),
 	}, nil
 }
 
-// digestSection is _digest_section: header, at most DeadlineDigestMaxRows rows,
-// and the "and N more" line ("" when nothing is hidden).
 func digestSection(rows []DigestRow, withUnfiled bool) ([]string, [][]string, string) {
 	header := []string{strDigestColWorkspace, strDigestColProperty, strDigestColArrival, strDigestColDeadline}
 	if withUnfiled {
@@ -191,9 +258,8 @@ func digestSection(rows []DigestRow, withUnfiled bool) ([]string, [][]string, st
 	return header, out, more
 }
 
-// BuildDeadlineDigest is build_deadline_digest: the operator's digest of every
-// stay at risk across all workspaces, without guest names. unknown (stays with
-// no guest on file) is a section of its own, without a count column.
+// BuildDeadlineDigest is the operator's English digest of every stay at risk
+// across all workspaces, without guest names.
 func BuildDeadlineDigest(publicBaseURL, lang string, stays, unknown []DigestRow) (Content, error) {
 	if normaliseLanguage(lang) != "en" {
 		return Content{}, ErrLanguage

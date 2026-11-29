@@ -180,10 +180,11 @@ func enqueueCheckInHostMail(
 		return nil
 	}
 	publicBase := strings.TrimRight(hostweb.PublicBase(getenv), "/")
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, r.OwnerUserID)
 	content := mailnotify.BuildReminderHost(publicBase, mailnotify.ReminderHostInput{
-		Lang:           "en",
+		Lang:           lang,
 		PropertyName:   propName,
-		Date:           today.Format("02.01.2006"),
+		Date:           mailnotify.FormatDateLocale(lang, today.Format("2006-01-02")),
 		Assigned:       r.EmailMasked,
 		StayURL:        strings.TrimRight(hostweb.AppBase(getenv), "/") + fmt.Sprintf("/reservations/%d#now", r.ID),
 		Claimed:        r.ClaimState == "claimed",
@@ -194,7 +195,7 @@ func enqueueCheckInHostMail(
 	})
 	payloadBytes, err := json.Marshal(map[string]string{
 		"text": content.Text,
-		"lang": "en",
+		"lang": lang,
 		"html": content.HTML,
 	})
 	if err != nil {

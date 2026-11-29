@@ -21,6 +21,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validation"
 )
@@ -278,12 +279,15 @@ func filingStalledMail(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 		slog.Error("filing_stalled host not mailed: contact address unreadable", "apartment_id", id)
 	}
 	if err == nil && to != "" {
-		content, berr := mail.BuildFilingStalled(public, "en", p.Property, count, p.Cause, action, "")
+		hostLang := mailnotify.HostMailLanguagePtr(ctx, pool, p.OwnerUserID)
+		content, berr := mail.BuildFilingStalled(public, hostLang, p.Property, count, p.Cause, action, "")
 		if berr == nil {
+			payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s}`,
+				ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(hostLang))
 			newHost, berr = enqueueStalled(ctx, pool, ubyport.OutboxMail{
 				Kind: "filing_stalled", Key: fmt.Sprintf("filing_stalled:%d:%s", id, day),
 				ApartmentID: &id, OwnerUserID: p.OwnerUserID, To: to,
-				Subject: content.Subject, Text: content.Text, HTML: content.HTML,
+				Subject: content.Subject, Text: content.Text, HTML: content.HTML, Payload: payload,
 			})
 		}
 		if berr != nil {

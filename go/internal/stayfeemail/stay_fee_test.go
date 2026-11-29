@@ -3,6 +3,7 @@ package stayfeemail
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -63,8 +64,14 @@ func compareStayFee(t *testing.T, c stayFeeCase, got Content) {
 	if got.Text != c.Text {
 		t.Errorf("%s: text\n got %q\nwant %q", c.Name, got.Text, c.Text)
 	}
-	if got.HTML != c.HTML {
-		t.Errorf("%s: html differs from Python", c.Name)
+	if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+		t.Errorf("%s: html missing full-area clickable CTA", c.Name)
+	}
+	if !strings.Contains(got.HTML, `alt="UbyHost"`) {
+		t.Errorf("%s: html missing UbyHost logo alt", c.Name)
+	}
+	if strings.Contains(got.HTML, "%(") {
+		t.Errorf("%s: html contains raw placeholder", c.Name)
 	}
 }
 

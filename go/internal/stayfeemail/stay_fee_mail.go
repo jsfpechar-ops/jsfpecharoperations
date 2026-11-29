@@ -2,14 +2,8 @@ package stayfeemail
 
 // Port of App/app/mail_notify.py build_stay_fee_report and
 // build_stay_fee_blocked (the two host mails of the daily stay_fee_mail job)
-// and App/app/stay_fee_auto.py period_label. Unlike the other mails in this
-// package they follow the host's language (cs, en, vi; any other code falls
-// back to en as host_i18n.normalise_language does), so the strings come from
-// the generated catalog i18n.json (keys in i18n_keys.txt, written by
-// App/scripts/go_host_i18n.py) read through hostweb.Catalog.T, which is
-// host_i18n.translate with its lookup() guard. The shell is rendered here
-// because it needs the language in <html lang> and a footer link.
-// Golden: App/scripts/stay_fee_mail_golden.py writes testdata/stay_fee_cases.json.
+// and App/app/stay_fee_auto.py period_label. Follows the host's language
+// (cs, en, vi) and renders through the unified mailnotify.RenderShell.
 
 import (
 	_ "embed"
@@ -17,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 //go:embed i18n.json
@@ -27,7 +22,7 @@ var stayFeeStrings = hostweb.Load(stayFeeJSON)
 const (
 	stayFeeQRContentID  = "stayfeeqr" // mail.QR_CONTENT_ID
 	stayFeeTurnOffPath  = "/settings/account#settings-stay-fee-emails"
-	stayFeeQRImgPadding = `<tr><td style="padding:8px 24px 0 24px;">`
+	stayFeeQRImgPadding = `<tr><td style="padding:12px 24px 0 24px;">`
 )
 
 // StayFeeReport is the input of BuildStayFeeReport, as queue_stay_fee_report
@@ -79,59 +74,22 @@ func PeriodLabel(lang, cadence string, year, month int) string {
 	return stayFeeStrings.T(lang, "month."+strconv.Itoa(month), nil) + " " + strconv.Itoa(year)
 }
 
-// stayFeeShell is _shell with the language and the footer given as HTML lines.
-func stayFeeShell(publicBaseURL, lang, title, preheader string, blocks, footerHTML []string) string {
-	var footer strings.Builder
-	for i, line := range footerHTML {
-		if i > 0 {
-			footer.WriteString(`<div style="padding:4px 0 0 0;">` + line + `</div>`)
-		} else {
-			footer.WriteString(`<div>` + line + `</div>`)
-		}
+func stayFeeFooterLines(footer, turnOff, turnOffURL string) []any {
+	return []any{
+		"UbyHost",
+		footer,
+		[]mailnotify.FooterLink{{Label: turnOff, Href: turnOffURL}},
 	}
-	preheaderHTML := ""
-	if preheader != "" {
-		preheaderHTML = `<div style="display:none;font-size:1px;line-height:1px;max-height:0;` +
-			`max-width:0;opacity:0;overflow:hidden;mso-hide:all;">` + esc(preheader) + preheaderSpacer + `</div>`
-	}
-	logoURL := publicBaseURL + logoPath
-	width := strconv.Itoa(logoWidth)
-	return `<!doctype html>
-<html lang="` + esc(lang) + `">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>` + esc(title) + `</title>
-</head>
-<body style="margin:0;padding:0;background:` + colCanvas + `;">
-` + preheaderHTML + `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:` + colCanvas + `;border-collapse:collapse;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + colSurface + `;border:1px solid ` + colLine + `;border-radius:14px;border-collapse:separate;">
-<tr><td style="padding:28px 24px 0 24px;">
-<img src="` + esc(logoURL) + `" width="` + width + `" alt="UbyHost" style="display:block;border:0;outline:none;text-decoration:none;width:` + width + `px;max-width:100%;height:auto;">
-</td></tr>
-` + strings.Join(blocks, "") + `
-<tr><td style="padding:28px 24px 28px 24px;">
-<div style="border-top:1px solid ` + colLine + `;padding:16px 0 0 0;font:400 13px/1.6 ` + fontStack + `;color:` + colInkMuted + `;">
-` + footer.String() + `
-</div>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-`
 }
 
-// stayFeeFooter is footer_lines=["UbyHost", footer, [_FooterLink(turn_off, url)]].
-func stayFeeFooter(footer, turnOff, turnOffURL string) []string {
-	return []string{
-		esc("UbyHost"),
-		esc(footer),
-		`<a href="` + esc(turnOffURL) + `" style="color:` + colInkSecondary + `;text-decoration:underline;">` + esc(turnOff) + `</a>`,
+func stayFeeBlockedPill(lang string) string {
+	switch lang {
+	case "cs":
+		return "Vyžaduje úpravu"
+	case "vi":
+		return "Cần xử lý"
+	default:
+		return "Action needed"
 	}
 }
 
@@ -177,23 +135,34 @@ func BuildStayFeeReport(appBaseURL, publicBaseURL, lang string, r StayFeeReport)
 	}
 	lines = append(lines, "", fix, r.ReportURL, "", "--", "UbyHost", footer, turnOff+": "+turnOffURL)
 
-	blocks := []string{blockParagraph(intro, false), blockParagraph(stepSend, false), blockParagraph(stepPay, false)}
+	blocks := []string{
+		mailnotify.BlockHeading(subject),
+		mailnotify.BlockParagraph(intro, false),
+		mailnotify.BlockParagraph(stepSend, false),
+		mailnotify.BlockParagraph(stepPay, false),
+	}
 	if showQR {
 		blocks = append(blocks, stayFeeQRImgPadding+
 			`<img src="cid:`+stayFeeQRContentID+`" width="200" height="200" alt="`+esc(qrAlt)+`" `+
 			`style="display:block;border:0;width:200px;height:200px;"></td></tr>`)
 	}
-	blocks = append(blocks, blockParagraph(fix, false), blockButton(r.ReportURL, openLabel))
+	blocks = append(blocks, mailnotify.BlockParagraph(fix, true), mailnotify.BlockActionButton(r.ReportURL, openLabel))
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML:    stayFeeShell(publicBaseURL, lang, r.PropertyName, intro, blocks, stayFeeFooter(footer, turnOff, turnOffURL)),
+		HTML: mailnotify.RenderShell(mailnotify.RenderShellParams{
+			PublicBaseURL: publicBaseURL,
+			Lang:          lang,
+			Title:         r.PropertyName,
+			Preheader:     intro,
+			Blocks:        blocks,
+			FooterLines:   stayFeeFooterLines(footer, turnOff, turnOffURL),
+		}),
 	}
 }
 
 // BuildStayFeeBlocked is build_stay_fee_blocked: the "what to fix" mail. issues
-// are catalog keys (stay_fee.report_issues plus stay_fees.issue.unsigned); a
-// key the catalog lacks prints as the key itself, as in Python.
+// are catalog keys (stay_fee.report_issues plus stay_fees.issue.unsigned).
 func BuildStayFeeBlocked(appBaseURL, publicBaseURL, lang, propertyName, period string, issues []string, reportURL string) Content {
 	lang = stayFeeLang(lang)
 	subject := stayFeeT(lang, "mail.stay_fee_blocked.subject", "period", period, "property", propertyName)
@@ -214,14 +183,25 @@ func BuildStayFeeBlocked(appBaseURL, publicBaseURL, lang, propertyName, period s
 	}
 	lines = append(lines, "", after, reportURL, "", "--", "UbyHost", footer, turnOff+": "+turnOffURL)
 
-	blocks := []string{blockParagraph(intro, false)}
-	for _, item := range items {
-		blocks = append(blocks, blockParagraph(item, false))
+	blocks := []string{
+		mailnotify.BlockStatusPill(stayFeeBlockedPill(lang), "warning"),
+		mailnotify.BlockHeading(subject),
+		mailnotify.BlockParagraph(intro, false),
 	}
-	blocks = append(blocks, blockParagraph(after, false), blockButton(reportURL, openLabel))
+	for _, item := range items {
+		blocks = append(blocks, mailnotify.BlockParagraph("• "+item, false))
+	}
+	blocks = append(blocks, mailnotify.BlockParagraph(after, true), mailnotify.BlockActionButton(reportURL, openLabel))
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML:    stayFeeShell(publicBaseURL, lang, propertyName, intro, blocks, stayFeeFooter(footer, turnOff, turnOffURL)),
+		HTML: mailnotify.RenderShell(mailnotify.RenderShellParams{
+			PublicBaseURL: publicBaseURL,
+			Lang:          lang,
+			Title:         propertyName,
+			Preheader:     intro,
+			Blocks:        blocks,
+			FooterLines:   stayFeeFooterLines(footer, turnOff, turnOffURL),
+		}),
 	}
 }
