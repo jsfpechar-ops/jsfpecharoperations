@@ -269,6 +269,13 @@ func languageHandler(d DepsUtility) http.HandlerFunc {
 		}
 		lang := normaliseLanguage(r.FormValue("lang"))
 		target := ai.HavelSafeLocalPath(r.FormValue("next"), "/")
+		if d.Pool != nil {
+			if token := hostweb.Cookie(r, session.CookieName); token != "" {
+				if host, err := session.Load(r.Context(), d.Pool, token, now(), d.Getenv); err == nil && host != nil {
+					_, _ = d.Pool.Exec(r.Context(), `UPDATE user_account SET lang = $1 WHERE id = $2`, lang, host.Account.ID)
+				}
+			}
+		}
 		http.SetCookie(w, authpage.LanguageCookie(lang, d.Getenv))
 		h := w.Header()
 		h.Set("Cache-Control", privateCache)

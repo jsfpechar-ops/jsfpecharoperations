@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
 
@@ -166,6 +167,10 @@ type outboxMail struct {
 // the address is not valid; an existing idempotency key is left alone; an
 // insert error is swallowed, as Python logs it and returns the existing id.
 func enqueue(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, m outboxMail, at string) error {
+	if m.kind == "signup_verify" && m.owner != nil && *m.owner > 0 {
+		_, _ = pool.Exec(ctx, `UPDATE user_account SET lang = $1 WHERE id = $2`,
+			mailnotify.NormaliseHostMailLanguage(m.lang), *m.owner)
+	}
 	pairs := [][2]string{{"text", m.text}, {"html", m.html}, {"lang", m.lang}}
 	if m.claimSecret != "" {
 		// Python encrypts in mail_notify, before enqueue looks at anything.
