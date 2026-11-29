@@ -61,3 +61,27 @@ func staydetailSourceFiles(t *testing.T) []string {
 	}
 	return out
 }
+
+func TestWeekdayLocalized(t *testing.T) {
+	// 2026-11-30 is Monday through 2026-12-06 Sunday.
+	dates := []string{
+		"2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03",
+		"2026-12-04", "2026-12-05", "2026-12-06",
+	}
+	wants := map[string][]string{
+		"en":      {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+		"cs":      {"po", "út", "st", "čt", "pá", "so", "ne"},
+		"vi":      {"T2", "T3", "T4", "T5", "T6", "T7", "CN"},
+		"unknown": {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+	}
+	for lang, expected := range wants {
+		for i, d := range dates {
+			if got := weekday(lang, d); got != expected[i] {
+				t.Errorf("weekday(%q, %q) = %q, want %q", lang, d, got, expected[i])
+			}
+		}
+	}
+	if got := weekday("cs", "not-a-date"); got != "" {
+		t.Errorf("weekday invalid = %q, want empty", got)
+	}
+}

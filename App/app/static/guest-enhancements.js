@@ -59,7 +59,24 @@
     box.appendChild(input);
     if (input.getAttribute("aria-invalid") === "true") box.classList.add("is-bad");
 
-    function paint() {
+    var form = input.form || input.closest("form");
+    var submitted = false;
+    var autoTimer = null;
+    function hasTurnstile() {
+      return !!(form && form.querySelector('.cf-turnstile, input[name="cf-turnstile-response"]'));
+    }
+    if (form) {
+      form.addEventListener("submit", function () {
+        submitted = true;
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      });
+    }
+    window.addEventListener("pageshow", function () {
+      submitted = false;
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    });
+
+    function paint(fromUser) {
       var digits = input.value.replace(/\D/g, "").slice(0, size);
       if (digits !== input.value) input.value = digits;
       var focused = document.activeElement === input;
@@ -70,11 +87,26 @@
       });
       box.classList.toggle("is-complete", digits.length === size);
       if (digits.length) box.classList.remove("is-bad");
+      if (fromUser && digits.length === size && !submitted && form && !hasTurnstile()) {
+        if (autoTimer) clearTimeout(autoTimer);
+        autoTimer = setTimeout(function () {
+          autoTimer = null;
+          if (submitted || hasTurnstile()) return;
+          if (input.value.replace(/\D/g, "").length !== size) return;
+          submitted = true;
+          if (form.requestSubmit) form.requestSubmit();
+          else form.submit();
+        }, 120);
+      } else if (digits.length < size && autoTimer) {
+        clearTimeout(autoTimer);
+        autoTimer = null;
+      }
     }
-    ["input", "focus", "blur", "keyup", "change"].forEach(function (name) {
-      input.addEventListener(name, paint);
+    input.addEventListener("input", function () { paint(true); });
+    ["focus", "blur", "keyup", "change"].forEach(function (name) {
+      input.addEventListener(name, function () { paint(false); });
     });
-    paint();
+    paint(false);
   }
 
   function initCountryCombos() {

@@ -63,10 +63,34 @@ func TestBuildJourney_FiveStepAndManualPaths(t *testing.T) {
 		}
 	})
 
-	t.Run("check-in day with empty form nudges email and form to amber", func(t *testing.T) {
+	t.Run("check-in day with unsent email highlights only email amber, keeping form neutral", func(t *testing.T) {
 		j := BuildJourney(baseRes, Progress{Filled: 0, Expected: ptrInt(2)}, JourneySignal{FilesUbyPort: true}, checkInDay)
 		if j.Steps[0].Tone != "progress" || j.Steps[0].StateKey != "not_sent" {
 			t.Errorf("email = %+v, want progress/not_sent", j.Steps[0])
+		}
+		if j.Steps[2].Tone != "waiting" || j.Steps[2].StateKey != "empty" {
+			t.Errorf("form = %+v, want waiting/empty when email is not_sent", j.Steps[2])
+		}
+		progressCount := 0
+		for _, s := range j.Steps {
+			if s.Tone == "progress" {
+				progressCount++
+			}
+		}
+		if progressCount != 1 {
+			t.Errorf("want exactly 1 progress step (no double-yellow), got %d: %+v", progressCount, j.Steps)
+		}
+		if _, tone := JourneySummary("en", j); tone != "progress" {
+			t.Errorf("summary tone = %q, want progress", tone)
+		}
+	})
+
+	t.Run("check-in day after email sent with empty form highlights form amber", func(t *testing.T) {
+		j := BuildJourney(baseRes, Progress{Filled: 0, Expected: ptrInt(2)}, JourneySignal{
+			ClaimState: "claimed", ClaimMailState: "sent", FilesUbyPort: true,
+		}, checkInDay)
+		if j.Steps[0].Tone != "done" || j.Steps[1].Tone != "done" {
+			t.Errorf("email/opened = %+v / %+v, want done/done", j.Steps[0], j.Steps[1])
 		}
 		if j.Steps[2].Tone != "progress" || j.Steps[2].StateKey != "missing_today" {
 			t.Errorf("form = %+v, want progress/missing_today", j.Steps[2])

@@ -772,7 +772,7 @@ select.g-vh {
   background: var(--brand-action);
   animation: g-pin-blink 1s steps(1) infinite;
 }
-.g-pin-cells.is-complete .g-pin-cell { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+.g-pin-cells.is-complete .g-pin-cell { border-color: var(--g-ink); background: var(--g-surface-2); color: var(--g-ink); }
 .g-pin-cells.is-bad .g-pin-cell { border-color: var(--red); }
 .g-pin-cells .g-pin-input {
   position: absolute;

@@ -24,6 +24,11 @@ def test_party_fields_use_the_stepper_hook():
 def test_pin_cells_paint_six_boxes():
     assert 'className = "g-pin-cells"' in JS
     assert "data-guest-pin-cells" in JS
+    assert "form.requestSubmit" in JS
+    assert "cf-turnstile" in JS
+    css = (APP / "static" / "guest.css").read_text(encoding="utf-8")
+    assert ".g-pin-cells.is-complete .g-pin-cell { border-color: var(--g-ink); background: var(--g-surface-2); color: var(--g-ink); }" in css
+    assert ".g-pin-cells.is-complete .g-pin-cell { border-color: var(--green)" not in css
 
 
 def test_country_search_keeps_the_real_select_as_the_control():

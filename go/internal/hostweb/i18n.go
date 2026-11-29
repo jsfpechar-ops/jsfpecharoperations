@@ -48,11 +48,32 @@ func (c Catalog) T(lang, key string, params map[string]any) string {
 	return out
 }
 
-// format fills %(name)s and %% the way Python does with a mapping. Any other
-// conversion, or a name without a value, reports false so the raw text is used.
+// format fills %(name)s, %(name)d, and %% the way Python does with a mapping,
+// and also expands {name} when name is an ASCII identifier present in params
+// (leaving unknown or non-identifier braces like JSON/CSS untouched). Any other
+// % conversion, or a %(name) without a value, reports false so raw text is used.
 func format(text string, params map[string]any) (string, bool) {
 	var b strings.Builder
 	for i := 0; i < len(text); i++ {
+		if text[i] == '{' {
+			end := i + 1
+			for end < len(text) && isIdentByte(text[end]) {
+				end++
+			}
+			if end > i+1 && end < len(text) && text[end] == '}' {
+				if value, ok := params[text[i+1:end]]; ok {
+					if value == nil {
+						b.WriteString("None")
+					} else {
+						b.WriteString(fmt.Sprint(value))
+					}
+					i = end
+					continue
+				}
+			}
+			b.WriteByte('{')
+			continue
+		}
 		if text[i] != '%' {
 			b.WriteByte(text[i])
 			continue
@@ -93,4 +114,8 @@ func format(text string, params map[string]any) (string, bool) {
 		i += closeAt + 1
 	}
 	return b.String(), true
+}
+
+func isIdentByte(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
 }

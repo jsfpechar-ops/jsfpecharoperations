@@ -84,16 +84,16 @@
     "v": "20261101-0495"
   },
   "guest-enhancements.js": {
-    "sha256": "7f25557c6f4469e00d04fa34520027e0577c6df957909f35f5feb655215874bc",
-    "v": "20261128-p3copy2"
+    "sha256": "918e88ec3ddc1c556558fe46c4e8e9aca4bd446c3c6bf816eb87f730d7cff723",
+    "v": "20261129-phonefixes1"
   },
   "guest-leon.js": {
     "sha256": "21852bc6e10f79fbe7db61806fdb9ce17ca5bf604ca3f383fa0cce1fe3a1c0cf",
     "v": "20261025-0393b"
   },
   "guest.css": {
-    "sha256": "645cea78efa925d76ef6b7adfbce5b29569e43fcf8332554ca7329fdad559d7f",
-    "v": "20261128-phase3b"
+    "sha256": "cd1cb92aff44b48dec7bb58e5bd0158a62134a2b488f3b7764c60e2715adb083",
+    "v": "20261129-phonefixes1"
   },
   "guide.js": {
     "sha256": "7bc163abd236d8032c1f7a094aadf4993774920b24b4a0817768dd27fa0cefab",
@@ -160,8 +160,8 @@
     "v": "20261025-0373"
   },
   "signature.js": {
-    "sha256": "65292c384f28eadd93ccfea10fd177deaea25a86d0bc0a646f0ecac062f42704",
-    "v": "20261113-inpass"
+    "sha256": "17875a9862ea11e2eff15d3e63759b27f0c08eba3f74f20e9cf4aa8149496a15",
+    "v": "20261129-phonefixes1"
   },
   "skeleton.css": {
     "sha256": "4685a64e9b7d3fc56680e55c6772d6d8b6c9dcaf8c9b1655ec0d17cebe70d46f",
