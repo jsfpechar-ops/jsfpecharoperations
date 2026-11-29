@@ -170,7 +170,7 @@ function initSignature() {
     if (!input) return;
     var readback = document.getElementById("birth-date-readback");
     var template = readback ? readback.getAttribute("data-template") || "" : "";
-    var locales = { cs: "cs-CZ", de: "de-DE", es: "es-ES", fr: "fr-FR", uk: "uk-UA" };
+    var locales = { cs: "cs-CZ", de: "de-DE", es: "es-ES", fr: "fr-FR", uk: "uk-UA", vi: "vi-VN" };
     var locale = (readback && locales[readback.getAttribute("data-locale")]) || "en-GB";
     var formatter = null;
     try {
@@ -707,6 +707,117 @@ function initSignature() {
     var pushed = active;
     history.replaceState({ guestWizardStep: active }, "");
 
+    var dobMessages = {
+      en: {
+        invalid: "Please enter a valid date as DD.MM.YYYY (for example 14.05.1951).",
+        future: "Date of birth cannot be in the future.",
+        afterArrival: "Date of birth cannot be after your arrival date.",
+        yearTooOld: "Year must be 1900 or later."
+      },
+      cs: {
+        invalid: "Zadejte prosím platné datum ve tvaru DD.MM.RRRR (např. 14.05.1951).",
+        future: "Datum narození nemůže být v budoucnosti.",
+        afterArrival: "Datum narození nemůže být po datu příjezdu.",
+        yearTooOld: "Rok narození musí být 1900 nebo novější."
+      },
+      de: {
+        invalid: "Bitte geben Sie ein gültiges Datum als TT.MM.JJJJ ein (z. B. 14.05.1951).",
+        future: "Das Geburtsdatum darf nicht in der Zukunft liegen.",
+        afterArrival: "Das Geburtsdatum darf nicht nach dem Anreisedatum liegen.",
+        yearTooOld: "Das Jahr muss 1900 oder später sein."
+      },
+      es: {
+        invalid: "Introduzca una fecha válida como DD.MM.AAAA (por ejemplo, 14.05.1951).",
+        future: "La fecha de nacimiento no puede ser futura.",
+        afterArrival: "La fecha de nacimiento no puede ser posterior a la fecha de llegada.",
+        yearTooOld: "El año debe ser 1900 o posterior."
+      },
+      fr: {
+        invalid: "Veuillez saisir une date valide au format JJ.MM.AAAA (ex. 14.05.1951).",
+        future: "La date de naissance ne peut pas être dans le futur.",
+        afterArrival: "La date de naissance ne peut pas être postérieure à la date d'arrivée.",
+        yearTooOld: "L'année doit être 1900 ou ultérieure."
+      },
+      uk: {
+        invalid: "Введіть дійсну дату у форматі ДД.ММ.РРРР (наприклад, 14.05.1951).",
+        future: "Дата народження не може бути в майбутньому.",
+        afterArrival: "Дата народження не може бути пізнішою за дату заїзду.",
+        yearTooOld: "Рік народження має бути 1900 або пізніший."
+      },
+      vi: {
+        invalid: "Vui lòng nhập ngày hợp lệ theo dạng DD.MM.YYYY (ví dụ 14.05.1951).",
+        future: "Ngày sinh không thể ở trong tương lai.",
+        afterArrival: "Ngày sinh không thể sau ngày đến.",
+        yearTooOld: "Năm sinh phải từ 1900 trở đi."
+      }
+    };
+
+    function dobCopy() {
+      var code = (document.documentElement.getAttribute("lang") || "en").slice(0, 2).toLowerCase();
+      return dobMessages[code] || dobMessages.en;
+    }
+
+    function setBirthDateError(input, message) {
+      var field = input.closest ? input.closest(".g-field") : null;
+      if (!field) return;
+      var existing = field.querySelector(".g-field-inline-err");
+      if (!message) {
+        if (existing) existing.remove();
+        input.classList.remove("bad");
+        input.removeAttribute("aria-invalid");
+        return;
+      }
+      if (!existing) {
+        existing = document.createElement("p");
+        existing.className = "err g-field-inline-err";
+        existing.setAttribute("role", "alert");
+        existing.id = (input.id || "birth_date") + "-inline-error";
+        field.appendChild(existing);
+      }
+      existing.textContent = message;
+      input.classList.add("bad");
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", existing.id);
+    }
+
+    function validateBirthDateInput(input) {
+      var raw = (input.value || "").trim();
+      if (!raw) return null;
+      var msg = dobCopy();
+      var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(raw);
+      if (!m) return msg.invalid;
+      var day = parseInt(m[1], 10);
+      var month = parseInt(m[2], 10);
+      var year = parseInt(m[3], 10);
+      if (year < 1900) return msg.yearTooOld;
+      if (month > 12 || day > 31) return msg.invalid;
+      var now = new Date();
+      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (day === 0 || month === 0) {
+        if (year > today.getFullYear() || (month > 0 && year === today.getFullYear() && month > today.getMonth() + 1)) {
+          return msg.future;
+        }
+        return null;
+      }
+      var d = new Date(year, month - 1, day);
+      if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+        return msg.invalid;
+      }
+      if (d > today) return msg.future;
+      var stayFrom = form.querySelector('input[name="stay_from"]');
+      if (stayFrom && /^\d{4}-\d{2}-\d{2}$/.test(stayFrom.value || "")) {
+        var sp = stayFrom.value.split("-");
+        var arr = new Date(parseInt(sp[0], 10), parseInt(sp[1], 10) - 1, parseInt(sp[2], 10));
+        if (d > arr) return msg.afterArrival;
+      }
+      return null;
+    }
+
+    var dobInput = document.getElementById("birth_date");
+    if (dobInput) {
+      dobInput.addEventListener("input", function () { setBirthDateError(dobInput, ""); });
+    }
+
     function stepIsValid(step) {
       // The pad is a canvas and the signature itself is a hidden input, so no
       // constraint ever fails here: without this the guest walks straight past
@@ -741,6 +852,15 @@ function initSignature() {
           fields[i].reportValidity();
           fields[i].focus();
           return false;
+        }
+        if (fields[i].id === "birth_date") {
+          var dobErr = validateBirthDateInput(fields[i]);
+          if (dobErr) {
+            setBirthDateError(fields[i], dobErr);
+            fields[i].focus();
+            return false;
+          }
+          setBirthDateError(fields[i], "");
         }
       }
       return true;
