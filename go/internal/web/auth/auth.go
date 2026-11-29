@@ -131,6 +131,9 @@ func (d deps) current(w http.ResponseWriter, r *http.Request, at time.Time) (*se
 		serverError(w, err)
 		return nil, false
 	}
+	if h != nil && !h.ImpersonationExpired {
+		hostweb.NoteSession(r.Context(), h.Payload, d.getenv, at)
+	}
 	return h, true
 }
 
