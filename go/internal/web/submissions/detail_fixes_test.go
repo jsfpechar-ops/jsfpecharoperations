@@ -151,7 +151,7 @@ func TestLoadDetailEncryptedDocNumberAndNullRecordErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var ownerID, aptID, resID, guestID, subID int64
+	var ownerID, aptID, resID, receiptSubID, guestID, subID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, session_version, created_at, email)
 		VALUES ('enc-sub', 'x', 'host', 1, 1, $1, 'enc-sub@example.test') RETURNING id`, stamp).Scan(&ownerID); err != nil {
 		t.Fatal(err)
@@ -164,12 +164,16 @@ func TestLoadDetailEncryptedDocNumberAndNullRecordErrors(t *testing.T) {
 		VALUES ($1, 'uid-enc-sub', '2026-11-01', '2026-11-03', 'active', 'manual', $2, $2) RETURNING id`, aptID, stamp).Scan(&resID); err != nil {
 		t.Fatal(err)
 	}
+	if err := pool.QueryRow(ctx, `INSERT INTO submission (apartment_id, created_at, mode, guest_ids, state)
+		VALUES ($1, $2, 'manual', '[]', 'accepted') RETURNING id`, aptID, stamp).Scan(&receiptSubID); err != nil {
+		t.Fatal(err)
+	}
 	if err := pool.QueryRow(ctx, `INSERT INTO guest (reservation_id, first_name, surname, nationality, doc_number, doc_number_enc, receipt_submission_id, is_lead, entered_by, created_at, updated_at)
-		VALUES ($1, 'Enc', 'Guest', 'DEU', NULL, $2, 42, 1, 'host', $3, $3) RETURNING id`, resID, encDoc, stamp).Scan(&guestID); err != nil {
+		VALUES ($1, 'Enc', 'Guest', 'DEU', NULL, $2, $3, 1, 'host', $4, $4) RETURNING id`, resID, encDoc, receiptSubID, stamp).Scan(&guestID); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO submission (apartment_id, created_at, mode, guest_ids, state, record_errors)
-		VALUES ($1, $2, 'manual', $3, 'error', '[null, "real error"]'::jsonb) RETURNING id`,
+		VALUES ($1, $2, 'manual', $3, 'error', '[null, "real error"]') RETURNING id`,
 		aptID, stamp, fmt.Sprintf("[%d]", guestID)).Scan(&subID); err != nil {
 		t.Fatal(err)
 	}
@@ -187,8 +191,8 @@ func TestLoadDetailEncryptedDocNumberAndNullRecordErrors(t *testing.T) {
 	if page.Guests[0].DocNumber != "ENC-DOC-123" {
 		t.Fatalf("DocNumber = %q, want ENC-DOC-123", page.Guests[0].DocNumber)
 	}
-	if page.Guests[0].ReceiptSubmissionID == nil || *page.Guests[0].ReceiptSubmissionID != 42 {
-		t.Fatalf("ReceiptSubmissionID = %v, want 42", page.Guests[0].ReceiptSubmissionID)
+	if page.Guests[0].ReceiptSubmissionID == nil || *page.Guests[0].ReceiptSubmissionID != receiptSubID {
+		t.Fatalf("ReceiptSubmissionID = %v, want %d", page.Guests[0].ReceiptSubmissionID, receiptSubID)
 	}
 	if len(page.RecordErrors) != 1 || page.RecordErrors[0] != "real error" {
 		t.Fatalf("RecordErrors = %#v, want [\"real error\"]", page.RecordErrors)
