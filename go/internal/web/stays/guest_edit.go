@@ -162,7 +162,9 @@ func (d guestEditDeps) enterPost(w http.ResponseWriter, r *http.Request) *guestE
 	if !hostweb.CSRF(w, r, d.getenv, at) {
 		return nil
 	}
-	_ = r.ParseForm()
+	if !parseBoundedForm(w, r, postFormMaxBytes) {
+		return nil
+	}
 	h, err := hostweb.Login(w, r, d.pool, d.getenv, at)
 	if err != nil {
 		guestEditServerError(w, err)
@@ -528,6 +530,7 @@ func guestUpdateHandler(d guestEditDeps) http.HandlerFunc {
 			payload.visaNum = guest.visaNum
 			signature = guest.signaturePNG
 		}
+		var updates map[string]any
 		if guestIsFiled(*guest) {
 			form := guestFormMap(r)
 			for _, field := range filedGuestFields {
@@ -574,22 +577,22 @@ func guestUpdateHandler(d guestEditDeps) http.HandlerFunc {
 					c.flash("flash.error.guest_filed_locked", nil))
 				return
 			}
-			payload = hostGuest{docType: payload.docType}
-			signature = guest.signaturePNG
+			updates = filedGuestUpdates(payload.docType, c.at)
+		} else {
+			preview := *guest
+			mergeHostGuest(&preview, payload)
+			preview.signaturePNG = signature
+			preview.enteredBy = "host"
+			issues := validation.GuestIssues(guestRowFromHost(preview), res.dateFrom, res.dateTo, c.at.UTC())
+			if len(validation.ErrorsOnly(issues)) > 0 {
+				c.writeHostGuestForm(w, guestFormView{
+					Reservation: *res, Guest: &preview, Issues: issues, Editing: true,
+					Lang: c.lang, CSRF: guestFormCSRF(c.r), Access: access,
+				})
+				return
+			}
+			updates, _ = guestUpdateFields(*guest, preview, signature, *res, c)
 		}
-		preview := *guest
-		mergeHostGuest(&preview, payload)
-		preview.signaturePNG = signature
-		preview.enteredBy = "host"
-		issues := validation.GuestIssues(guestRowFromHost(preview), res.dateFrom, res.dateTo, c.at.UTC())
-		if len(validation.ErrorsOnly(issues)) > 0 && !guestIsFiled(*guest) {
-			c.writeHostGuestForm(w, guestFormView{
-				Reservation: *res, Guest: &preview, Issues: issues, Editing: true,
-				Lang: c.lang, CSRF: guestFormCSRF(c.r), Access: access,
-			})
-			return
-		}
-		updates, state := guestUpdateFields(*guest, preview, signature, *res, c)
 		updated, updateErr := guestUpdateIf(r.Context(), c.pool, c.getenv, guestID, guest.submitState, updates, c.at)
 		if updateErr != nil {
 			guestEditServerError(w, updateErr)
@@ -608,7 +611,6 @@ func guestUpdateHandler(d guestEditDeps) http.HandlerFunc {
 			msg = c.flash(flashGuestsSaved, map[string]any{"filled": filled, "expected": *expected})
 		}
 		hostweb.Back(w, r, fmt.Sprintf("/guests/%d", guestID), msg, hostweb.Flash{})
-		_ = state
 	}
 }
 
@@ -629,7 +631,17 @@ func mergeHostGuest(dst *hostGuest, src hostGuest) {
 	dst.docType = src.docType
 }
 
+func filedGuestUpdates(docType string, at time.Time) map[string]any {
+	return map[string]any{
+		"doc_type":   nullIfEmpty(docType),
+		"updated_at": isoStamp(at),
+	}
+}
+
 func guestUpdateFields(stored, proposed hostGuest, signature string, res hostReservation, c *guestEditCall) (map[string]any, string) {
+	if guestIsFiled(stored) {
+		return filedGuestUpdates(proposed.docType, c.at), stored.submitState
+	}
 	updates := map[string]any{
 		"surname": proposed.surname, "first_name": proposed.firstName, "birth_date": proposed.birthDate,
 		"nationality": proposed.nationality, "doc_number": proposed.docNumber, "visa_number": proposed.visaNum,
