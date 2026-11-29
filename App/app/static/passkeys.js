@@ -11,14 +11,22 @@
     return true;
   }
   function onPage(fn) {
-    if (window.UbyHost && window.UbyHost.onPage) window.UbyHost.onPage(fn); else fn();
+    if (window.UbyHost && typeof window.UbyHost.onPage === "function") {
+      window.UbyHost.onPage(fn);
+    } else if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn);
+    } else {
+      fn();
+    }
   }
 
   var supported = !!(window.PublicKeyCredential && navigator.credentials &&
     typeof navigator.credentials.create === "function");
 
-  var meta = document.querySelector('meta[name="csrf-token"]');
-  var csrf = meta ? meta.getAttribute("content") : "";
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
+  }
 
   function toggleSupport() {
     document.querySelectorAll("[data-passkey-supported]").forEach(function (el) {
@@ -145,7 +153,7 @@
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "X-CSRF-Token": csrf
+          "X-CSRF-Token": csrfToken()
         },
         body: JSON.stringify(body || {})
       }).then(function (response) {
@@ -300,9 +308,5 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    onPage(init);
-  } else {
-    init();
-  }
+  onPage(init);
 })();

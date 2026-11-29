@@ -91,6 +91,7 @@ func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv fu
 	if h.ImpersonationExpired {
 		return nil, endExpired(w, r, pool, getenv, at, h)
 	}
+	NoteSession(ctx, h.Payload, getenv, at)
 	if !h.Impersonating {
 		pending, err := session.AcceptancePending(ctx, pool, h.Account.ID, getenv)
 		if err != nil {
