@@ -230,3 +230,101 @@ func TestNonObjectAnswerIsAnError(t *testing.T) {
 		}
 	}
 }
+
+func TestTurnstileEnforceOptIn(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want bool
+	}{
+		{
+			name: "staging enabled without enforce",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "staging",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+			},
+			want: false,
+		},
+		{
+			name: "staging enabled with enforce=1",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "staging",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+				"TURNSTILE_ENFORCE":   "1",
+			},
+			want: true,
+		},
+		{
+			name: "staging enabled with enforce=true trimmed mixed case",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "staging",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+				"TURNSTILE_ENFORCE":   "  TrUe ",
+			},
+			want: true,
+		},
+		{
+			name: "staging enabled with enforce=yes",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "staging",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+				"TURNSTILE_ENFORCE":   "YES",
+			},
+			want: true,
+		},
+		{
+			name: "staging enabled with enforce=0",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "staging",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+				"TURNSTILE_ENFORCE":   "0",
+			},
+			want: false,
+		},
+		{
+			name: "staging disabled with enforce=1",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT": "staging",
+				"TURNSTILE_ENFORCE":  "1",
+			},
+			want: false,
+		},
+		{
+			name: "production enabled without enforce",
+			env: map[string]string{
+				"UBYHOST_DEPLOYMENT":  "production",
+				"TURNSTILE_SECRET":    "secret",
+				"TURNSTILE_HOSTNAMES": "ubyhost.com",
+			},
+			want: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := FromEnv(envOf(tc.env))
+			if cfg.Required() != tc.want {
+				t.Fatalf("Required() = %v, want %v (cfg=%+v)", cfg.Required(), tc.want, cfg)
+			}
+			if Required(envOf(tc.env)) != tc.want {
+				t.Fatalf("Required(getenv) = %v, want %v", Required(envOf(tc.env)), tc.want)
+			}
+		})
+	}
+
+	// Verify actually rejects an empty token on staging when TURNSTILE_ENFORCE=1.
+	v := Verifier{Getenv: envOf(map[string]string{
+		"UBYHOST_DEPLOYMENT":  "staging",
+		"TURNSTILE_SECRET":    "secret",
+		"TURNSTILE_HOSTNAMES": "staging.ubyhost.com",
+		"TURNSTILE_ENFORCE":   "1",
+	})}
+	ok, err := v.Verify(context.Background(), httptest.NewRequest("POST", "/login", nil), "", "host_login")
+	if ok || err != nil {
+		t.Fatalf("staging with TURNSTILE_ENFORCE=1 and empty token: ok=%v err=%v, want false nil", ok, err)
+	}
+}

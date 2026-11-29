@@ -31,9 +31,13 @@ type Config struct {
 	SESRegion       string
 	AccessKeyID     string
 	SecretAccessKey string
-	Keys            *secure.MultiFernet
-	Now             func() time.Time
-	HTTPClient      *http.Client
+	// Allowlist restricts real SES delivery on non-production deployments (and
+	// optionally production when explicitly set). Entries are lowercased exact
+	// addresses ("owner@example.com") or domain suffixes ("@ubyhost.com").
+	Allowlist  []string
+	Keys       *secure.MultiFernet
+	Now        func() time.Time
+	HTTPClient *http.Client
 	// SESEndpoint overrides https://email.<region>.amazonaws.com (tests only).
 	SESEndpoint string
 	// Details fills {{guest_details}} and {{receipt_details}} at send time.
@@ -53,9 +57,36 @@ func obConfigErr(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrMailConfig, fmt.Sprintf(format, args...))
 }
 
+// parseMailAllowlist parses comma-separated exact email addresses or @domain
+// suffixes from UBYHOST_MAIL_ALLOWLIST. Invalid or empty entries are ignored
+// so a malformed env value fails closed.
+func parseMailAllowlist(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		entry := strings.ToLower(strings.TrimSpace(part))
+		if entry == "" {
+			continue
+		}
+		if strings.HasPrefix(entry, "@") {
+			domain := entry[1:]
+			if domain != "" && !strings.ContainsAny(domain, "@ \t\r\n") &&
+				!strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".") &&
+				strings.Contains(domain, ".") {
+				out = append(out, entry)
+			}
+			continue
+		}
+		if norm := obNormaliseEmail(entry); norm != "" {
+			out = append(out, norm)
+		}
+	}
+	return out
+}
+
 // ConfigFromEnv reads the mail environment and applies validate_mail_env:
-// an invalid backend, ses outside production or an incomplete ses setup is an
-// error. The data keys are loaded only when a backend is on.
+// an invalid backend, ses outside production (except staging with an explicit
+// UBYHOST_MAIL_ALLOWLIST) or an incomplete ses setup is an error. The data keys
+// are loaded only when a backend is on.
 func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Backend:         strings.ToLower(strings.TrimSpace(obDefault(getenv("UBYHOST_MAIL_BACKEND"), BackendDisabled))),
@@ -64,6 +95,7 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		SESRegion:       strings.TrimSpace(obDefault(getenv("UBYHOST_SES_REGION"), "eu-central-1")),
 		AccessKeyID:     strings.TrimSpace(getenv("UBYHOST_AWS_ACCESS_KEY_ID")),
 		SecretAccessKey: strings.TrimSpace(getenv("UBYHOST_AWS_SECRET_ACCESS_KEY")),
+		Allowlist:       parseMailAllowlist(getenv("UBYHOST_MAIL_ALLOWLIST")),
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -92,10 +124,14 @@ func (c Config) Validate() error {
 	default:
 		return obConfigErr("UBYHOST_MAIL_BACKEND is invalid (use disabled, console, or ses)")
 	}
-	if c.Backend == BackendSES && c.Deployment != "production" {
-		return obConfigErr("UBYHOST_MAIL_BACKEND=ses is only allowed on production; use console on staging")
-	}
 	if c.Backend == BackendSES {
+		if c.Deployment == "staging" {
+			if len(c.Allowlist) == 0 {
+				return obConfigErr("UBYHOST_MAIL_BACKEND=ses on staging requires UBYHOST_MAIL_ALLOWLIST")
+			}
+		} else if c.Deployment != "production" {
+			return obConfigErr("UBYHOST_MAIL_BACKEND=ses is only allowed on production (or staging with UBYHOST_MAIL_ALLOWLIST); use console locally")
+		}
 		var missing []string
 		for _, f := range []struct{ key, value string }{
 			{"UBYHOST_SES_REGION", c.SESRegion},
@@ -108,7 +144,7 @@ func (c Config) Validate() error {
 			}
 		}
 		if len(missing) > 0 {
-			return obConfigErr("production SES is selected but incomplete: %s", strings.Join(missing, ", "))
+			return obConfigErr("SES is selected but incomplete: %s", strings.Join(missing, ", "))
 		}
 	}
 	return nil

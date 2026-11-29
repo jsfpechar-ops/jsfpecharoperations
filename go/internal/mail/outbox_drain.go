@@ -228,6 +228,10 @@ func (c Config) send(ctx context.Context, pool *pgxpool.Pool, r obRow) (string, 
 	if c.Backend == BackendConsole {
 		return c.sendConsole(ctx, pool, r, p)
 	}
+	if c.Deployment != "production" && !c.AllowsRecipient(r.To) {
+		slog.Warn("staging ses blocked non-allowlisted recipient", "id", r.ID, "kind", r.Kind, "to", MaskEmail(r.To))
+		return c.sendConsole(ctx, pool, r, p)
+	}
 	body, err := c.deliveryBody(ctx, pool, p)
 	if err != nil {
 		return "", err
