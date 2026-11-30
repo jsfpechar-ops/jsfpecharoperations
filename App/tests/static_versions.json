@@ -28,8 +28,8 @@
     "v": "20261125-stays5"
   },
   "app2.css": {
-    "sha256": "b45857128defc6a1472c2cc99b246ff94df506088cb4541db04d59a3510f1f5d",
-    "v": "20261128-phase4-leon-details"
+    "sha256": "25e0a30b2d421eb5992aed19fdfa0da29ec119adfc70672190f3b04935afb182",
+    "v": "20261130-ux-fixes1"
   },
   "apple-touch-icon.png": {
     "sha256": "b599a3549c67593996839fbd820907289e39797249c1060f932b176ada48fb17",
@@ -92,8 +92,8 @@
     "v": "20261025-0393b"
   },
   "guest.css": {
-    "sha256": "cd1cb92aff44b48dec7bb58e5bd0158a62134a2b488f3b7764c60e2715adb083",
-    "v": "20261129-phonefixes1"
+    "sha256": "c122e7a25c906d41c64082610cae4fc8e823c35b605076d2e778a6eaa2dde297",
+    "v": "20261130-ux-fixes1"
   },
   "guide.js": {
     "sha256": "7bc163abd236d8032c1f7a094aadf4993774920b24b4a0817768dd27fa0cefab",
@@ -112,12 +112,12 @@
     "v": "20261025-0380"
   },
   "host.css": {
-    "sha256": "eba67c24ee7a9462edaec24988feedbdee040448cc1499a99a685c207996cea2",
-    "v": "20261108-1010a"
+    "sha256": "d0174f6a24fdc5501aa843ba73286e6997dc78d92bf449119d3208ba30e967d2",
+    "v": "20261130-ux-fixes1"
   },
   "host.js": {
-    "sha256": "07aa89e112c5471bd4ab4de56f4c8479aca936d65e58bedba9b65cdea4bf52d8",
-    "v": "20261128-turbo-flash-cleanup"
+    "sha256": "53973dc61effc29489d2d04ca25d3db629092521e7b1534d819c660812bffb32",
+    "v": "20261130-ux-fixes1"
   },
   "host2.css": {
     "sha256": "0a1cecf1a2214cb2cccef1bc67956b2124de6123a9650c64c2d2ec8c69c5aa7c",

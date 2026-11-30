@@ -193,9 +193,17 @@
   <div class="g-card g-guide-block" id="your-guide">
     <h2>{{$.T "guide.block.title"}}</h2>
     {{if .OpenOursURL}}
-      <a class="g-btn" href="{{$.Base}}/{{.OpenOursURL}}{{$.LangQ}}" data-guide-link>{{$.T "guide.block.open_ours"}}</a>
+      <a class="g-guide-cta" href="{{$.Base}}/{{.OpenOursURL}}{{$.LangQ}}" data-guide-link>
+        <span class="g-guide-cta-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span class="g-guide-cta-body"><span class="g-guide-cta-title">{{$.T "guide.block.open_ours"}}</span></span>
+        <span class="g-guide-cta-arrow" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
     {{else if .ExternalURL}}
-      <a class="g-btn" href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer" data-guide-external>{{$.T "guide.block.open_host"}} <span class="g-guide-host">{{.ExternalHost}}</span></a>
+      <a class="g-guide-cta" href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer" data-guide-external>
+        <span class="g-guide-cta-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span class="g-guide-cta-body"><span class="g-guide-cta-title">{{$.T "guide.block.open_host"}}</span><span class="g-guide-host">{{.ExternalHost}}</span></span>
+        <span class="g-guide-cta-arrow" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+      </a>
     {{end}}
     {{if and .ShowHostExtra .ExternalURL}}
       <p class="g-intro g-guide-host-extra"><a href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer">{{$.T "guide.block.host_link" "domain" .ExternalHost}}</a></p>
