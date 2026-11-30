@@ -373,7 +373,7 @@ body.host-workspace {
 .host-workspace .copy-label-stack > span { grid-area: 1 / 1; }
 .host-workspace .copy-label-stack .copy-label-confirmed { visibility: hidden; }
 .host-workspace [data-copy].is-copy-confirmed .copy-label-default { visibility: hidden; }
-.host-workspace [data-copy].is-copy-confirmed .copy-label-confirmed { visibility: visible; color: #bf4f40; }
+.host-workspace [data-copy].is-copy-confirmed .copy-label-confirmed { visibility: visible; color: inherit; }
 .host-workspace .btn-icon.is-copy-label-reserved {
   width: auto;
   min-width: 42px;
@@ -403,7 +403,8 @@ body.host-workspace {
 .host-workspace [data-copy-state-icon] svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; }
 .host-workspace [data-copy].copied [data-copy-state-icon] { opacity: 1; transform: scale(1); }
 .host-workspace [data-copy].copied [data-copy-state-icon] svg { animation: host-copy-check .3s ease forwards; }
-.host-workspace [data-copy].copied { color: #bf4f40; border-color: #ef6b58; }
+.host-workspace [data-copy].copied { color: var(--ok); border-color: var(--ok); }
+.host-workspace .btn:not(.ghost):not(.line):not(.soft)[data-copy].copied, .host-workspace .ui-btn-primary[data-copy].copied { color: var(--on-brand); border-color: transparent; }
 .host-workspace .copy-manual-recovery {
   position: relative;
   display: flex;
