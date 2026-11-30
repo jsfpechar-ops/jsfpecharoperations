@@ -37,10 +37,10 @@
 {#- Owner 2026-11-13: "Fix rejection" opened #guests, which on a phone is the
     list already on screen, so the tap did nothing. It opens the first refused
     guest's card, whose banner shows the police reason. -#}
+{% set self_ret = ('/reservations/' ~ reservation.id) if (not return_to or return_to == '/reservations') else ('/reservations/' ~ reservation.id ~ '?return_to=' ~ (return_to | urlencode)) %}
+{% set self_ret_q = self_ret | urlencode %}
 {% macro stay_cta() %}
   {% set refused_guest = (guest_rows | default([]) | map(attribute='guest') | selectattr('submit_state', 'in', ['error', 'blocked']) | first) %}
-  {% set self_ret = ('/reservations/' ~ reservation.id) if (not return_to or return_to == '/reservations') else ('/reservations/' ~ reservation.id ~ '?return_to=' ~ (return_to | urlencode)) %}
-  {% set self_ret_q = self_ret | urlencode %}
   {% set fix_href = ('/guests/' ~ refused_guest.id ~ '?return_to=' ~ self_ret_q) if refused_guest else '#guests' %}
   {% if send_controls.send_enabled %}
     {% if progress.status == 'failed' %}
