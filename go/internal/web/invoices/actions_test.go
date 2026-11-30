@@ -106,7 +106,7 @@ func TestPublicDownloadLink(t *testing.T) {
 	app, seed := newTestApp(t)
 	id, _ := app.issueFor(app.entityRow(seed.Entity), seed.Stay, nil, 1)
 	rec := app.publicGet(app.token(id, testNow), "203.0.113.5")
-	if rec.Code != 200 || rec.Header().Get("Content-Disposition") != "attachment" || rec.Header().Get("Cache-Control") != "no-store" ||
+	if rec.Code != 200 || rec.Header().Get("Content-Disposition") != `attachment; filename="faktura-2026-0001.pdf"` || rec.Header().Get("Cache-Control") != "no-store" ||
 		rec.Header().Get("X-Robots-Tag") != "noindex" || rec.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(rec.Body.String(), "%PDF") {
 		t.Fatalf("download: %d %v", rec.Code, rec.Header())
 	}

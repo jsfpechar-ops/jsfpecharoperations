@@ -29,6 +29,7 @@
     <a data-turbo="false" class="ui-btn ui-btn-primary" href="/stay-fees/{{.ApartmentID}}/pdf?month={{.MonthKey}}" download>{{t "stay_fees.download_pdf"}}</a>
     <a class="ui-btn ui-btn-secondary" href="/stay-fees/{{.ApartmentID}}?month={{.MonthKey}}&correct=1">{{t "stay_fees.correct"}}</a>
   {{else if not .Issues}}
+    <a data-turbo="false" class="ui-btn ui-btn-secondary" target="_blank" rel="noopener" href="/stay-fees/{{.ApartmentID}}/preview.pdf?month={{.MonthKey}}">{{t "stay_fees.download_pdf"}}</a>
     <form method="post" action="/stay-fees/{{.ApartmentID}}/finalize" class="inline-form">
       <input type="hidden" name="_csrf" value="{{csrf}}">
       <input type="hidden" name="month" value="{{.MonthKey}}">
@@ -143,7 +144,6 @@
   <div class="action-group">
     <a data-turbo="false" class="ui-btn ui-btn-secondary" href="/stay-fees/{{.ApartmentID}}/pdf?month={{.MonthKey}}" download>{{t "stay_fees.download_pdf"}}</a>
   </div>
-  </div>
 </section>
 {{end}}
 
@@ -197,6 +197,14 @@
 <section class="ui-section" id="fee-records" aria-labelledby="fee-records-title">
   <h2 id="fee-records-title">{{t "stay_fees.records.title"}}</h2>
   <p class="ui-sub">{{t "stay_fees.records.lede"}}</p>
+  {{$sentAt := ""}}{{$paidAt := ""}}
+  {{range .Group.Periods}}{{if .SentAt}}{{$sentAt = .SentAt}}{{end}}{{if .PaidAt}}{{$paidAt = .PaidAt}}{{end}}{{end}}
+  {{if or $sentAt $paidAt}}
+  <div class="action-group">
+    {{if $sentAt}}<span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_sent"}} · {{if ge (len $sentAt) 10}}{{slice $sentAt 0 10}}{{else}}{{$sentAt}}{{end}}</span>{{end}}
+    {{if $paidAt}}<span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_paid"}} · {{if ge (len $paidAt) 10}}{{slice $paidAt 0 10}}{{else}}{{$paidAt}}{{end}}</span>{{end}}
+  </div>
+  {{end}}
   <div class="fee-records-actions action-group">
     <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/sent" class="inline-form">
       <input type="hidden" name="_csrf" value="{{csrf}}">

@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-11-29.
+Updated: 2026-11-30.
 
 ## Go cutover (11-25)
 - PR #1319: 2040–2085 done, `parity_gate.sh` PASS. Owner: merge #1319, deploy (autopurge off week 1).
@@ -16,6 +16,7 @@ Updated: 2026-11-29.
 - TTLock (Go): 30d + DST sweep, `door_code_buffer_hours` (00025); owner: add `door_codes` to `UBYHOST_GO_JOB_KINDS`.
 - Stay journey 5-step ([2097](../tasks/2097-go-stay-journey-5step-ses-and-manual-paths.md)), check-in auto-filing ([plan](../plans/checkin-anchored-auto-filing.md), 2091–2096), Comfy UX ([plan](../plans/host-ux-comfy-refresh.md), #1335) done.
 - 2001: invoice Wolt-simple ([brief](../tasks/2001-invoice-wolt-simple.md)); 2000: no police nags without UbyPort login.
+- PDF & stay-fee/invoice next-level ([plan](../plans/pdf-and-stay-fee-next-level.md)): briefs 2098–2103 ready (post-#1319).
 - Go parity: **GATE: PASS** (#1319, 2040–2085); 2011–2018 (#1252).
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done (2029); A6 waits on Python retirement.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.

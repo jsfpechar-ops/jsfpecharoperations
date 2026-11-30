@@ -1,28 +1,15 @@
-// Package pdf draws one-page A4 documents with embedded DejaVu Sans (regular
-// and bold, the same fonts reportlab uses in App/app/invoice_pdf.py).
+// Package pdf draws A4 documents with embedded DejaVu Sans (regular and bold).
 //
-// Generic layer (reusable by other documents, for example stay-fee
-// remittance PDFs):
+// Generic layer (reusable across invoices, stay-fee hlášení, and registration forms):
 //
-//	d := pdf.NewDoc()                            // A4, bottom-left origin in points, like reportlab
+//	d := pdf.NewDoc()                            // A4, bottom-left origin in points
 //	d.Meta(title, author, creator)
-//	d.Text(x, y, s, pdf.Reg, 9, pdf.Ink)         // drawString; y is the baseline
-//	d.TextRight(x, y, s, pdf.Bold, 9, pdf.Ink)   // drawRightString
-//	y = d.Wrap(x, y, s, width, pdf.Reg, 9, pdf.Ink, 0) // simpleSplit wrap; returns the next baseline
-//	d.Width(pdf.Bold, "text", 7)                 // reportlab stringWidth
-//	d.SimpleSplit(s, pdf.Reg, 9, width)          // reportlab simpleSplit
-//	d.Rect(x, y, w, h, r, fill, stroke, lw)      // r > 0: rounded; fill/stroke may be nil
-//	d.Line(x1, y1, x2, y2, color, lw)
-//	d.Image(name, pngBytes, x, y, w, h)          // PNG with alpha
-//	d.Link(url, x1, y1, x2, y2)
-//	d.Watermark(s, pdf.Bold, 34, color, alpha, angle, cx, cy)
-//	d.Ops()                                      // the recorded draw operations (golden tests)
-//	d.Bytes()                                    // the PDF, byte-identical for identical input
-//
-// Every call is recorded as an Op first; Bytes replays the ops into gopdf. The
-// layout is therefore testable without a PDF parser: the golden files in
-// testdata hold the ops that App/app/invoice_pdf.py draws on the reportlab
-// canvas. Units are points (1 mm = MM points).
+//	d.MetaWithDate(title, author, creator, at)   // deterministic /CreationDate
+//	d.Text(x, y, s, pdf.Reg, 9, pdf.Ink)         // baseline y
+//	d.TextRight(x, y, s, pdf.Bold, 9, pdf.Ink)
+//	y = d.Wrap(x, y, s, width, pdf.Reg, 9, pdf.Ink, 0)
+//	d.QR(payload, x, y, size)                    // crisp vector QR modules
+//	d.Ops() / d.Bytes() / pdf.PagesBytes(docs...)
 package pdf
 
 import (
@@ -30,8 +17,10 @@ import (
 	_ "embed"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/signintech/gopdf"
+	"github.com/skip2/go-qrcode"
 )
 
 //go:embed fonts/DejaVuSans.ttf
@@ -40,7 +29,7 @@ var fontReg []byte
 //go:embed fonts/DejaVuSans-Bold.ttf
 var fontBold []byte
 
-// Font names, as in Python (REG, BOLD).
+// Font names (REG, BOLD).
 const (
 	Reg  = "UHSans"
 	Bold = "UHSans-Bold"
@@ -56,12 +45,10 @@ const (
 // Color is an RGB triple in 0..1.
 type Color [3]float64
 
-// RGB builds a Color from 0..255 values (the Python tokens are n/255).
+// RGB builds a Color from 0..255 values.
 func RGB(r, g, b int) Color { return Color{float64(r) / 255, float64(g) / 255, float64(b) / 255} }
 
-var (
-	regM, boldM *metrics
-)
+var regM, boldM *metrics
 
 func init() {
 	var err error
@@ -73,11 +60,12 @@ func init() {
 	}
 }
 
-// Op is one recorded draw operation. Map gives the JSON form the golden files use.
+// Op is one recorded draw operation.
 type Op struct {
-	Kind                   string // text, rect, line, image, link, watermark, meta
+	Kind                   string // text, rect, line, image, qr, link, watermark, meta
 	S, Font, Name, URL     string
 	Title, Author, Creator string
+	CreatedAt              time.Time
 	Size, X, Y, W, H, R    float64
 	X2, Y2, LW, Alpha, Ang float64
 	Fill, Stroke, Color    *Color
@@ -87,8 +75,7 @@ type Op struct {
 
 func col(c *Color) []float64 { return []float64{c[0], c[1], c[2]} }
 
-// Map is the golden-file form of the op (no image bytes; the layout tests
-// compare geometry and colours, not pixels).
+// Map is the testable JSON form of the op.
 func (o Op) Map() map[string]any {
 	m := map[string]any{"op": o.Kind}
 	switch o.Kind {
@@ -112,8 +99,10 @@ func (o Op) Map() map[string]any {
 	case "image":
 		m["name"], m["x"], m["y"], m["w"], m["h"] = o.Name, o.X, o.Y, o.W, o.H
 		if o.S != "" {
-			m["payload"] = o.S // the SPAYD text a QR image encodes
+			m["payload"] = o.S
 		}
+	case "qr":
+		m["payload"], m["x"], m["y"], m["w"], m["h"] = o.S, o.X, o.Y, o.W, o.H
 	case "link":
 		m["url"], m["x"], m["y"], m["x2"], m["y2"] = o.URL, o.X, o.Y, o.X2, o.Y2
 	case "watermark":
@@ -141,13 +130,13 @@ func fontMetrics(font string) *metrics {
 	return regM
 }
 
-// Width is reportlab's pdfmetrics.stringWidth.
+// Width is string width in points.
 func (d *Doc) Width(font, s string, size float64) float64 {
 	return fontMetrics(font).width(s, size)
 }
 
-// SimpleSplit is reportlab's simpleSplit (greedy wrap on white space; a word
-// wider than the line stays alone on its line).
+// SimpleSplit wraps text greedily on white space; unbroken tokens wider than
+// maxW (long URLs, emails, IBANs) are split rune-by-rune to prevent overflow.
 func (d *Doc) SimpleSplit(text, font string, size, maxW float64) []string {
 	sw := func(s string) float64 { return d.Width(font, s, size) }
 	var out []string
@@ -157,14 +146,23 @@ func (d *Doc) SimpleSplit(text, font string, size, maxW float64) []string {
 		w := -ws
 		for _, t := range pyFields(line) {
 			lt := sw(t)
-			if w+ws+lt <= maxW || len(cur) == 0 {
+			if w+ws+lt <= maxW {
 				cur = append(cur, t)
-				w = w + ws + lt
-			} else {
-				out = append(out, strings.Join(cur, " "))
-				cur = []string{t}
-				w = lt
+				w += ws + lt
+				continue
 			}
+			if len(cur) > 0 {
+				out = append(out, strings.Join(cur, " "))
+				cur, w = nil, -ws
+			}
+			if lt <= maxW || maxW <= 0 {
+				cur, w = []string{t}, lt
+				continue
+			}
+			chunks := splitLongToken(t, maxW, sw)
+			out = append(out, chunks[:len(chunks)-1]...)
+			last := chunks[len(chunks)-1]
+			cur, w = []string{last}, sw(last)
 		}
 		if len(cur) > 0 {
 			out = append(out, strings.Join(cur, " "))
@@ -173,23 +171,36 @@ func (d *Doc) SimpleSplit(text, font string, size, maxW float64) []string {
 	return out
 }
 
-// Meta sets title, author and creator.
+func splitLongToken(tok string, maxW float64, sw func(string) float64) []string {
+	var chunks []string
+	runes := []rune(tok)
+	for start := 0; start < len(runes); {
+		end := start + 1
+		for end < len(runes) && sw(string(runes[start:end+1])) <= maxW {
+			end++
+		}
+		chunks = append(chunks, string(runes[start:end]))
+		start = end
+	}
+	return chunks
+}
+
 func (d *Doc) Meta(title, author, creator string) {
 	d.ops = append(d.ops, Op{Kind: "meta", Title: title, Author: author, Creator: creator})
 }
 
-// Text is drawString: x is the left edge, y the baseline.
+func (d *Doc) MetaWithDate(title, author, creator string, createdAt time.Time) {
+	d.ops = append(d.ops, Op{Kind: "meta", Title: title, Author: author, Creator: creator, CreatedAt: createdAt})
+}
+
 func (d *Doc) Text(x, y float64, s, font string, size float64, c Color) {
 	d.ops = append(d.ops, Op{Kind: "text", X: x, Y: y, S: s, Font: font, Size: size, Color: &c})
 }
 
-// TextRight is drawRightString: x is the right edge.
 func (d *Doc) TextRight(x, y float64, s, font string, size float64, c Color) {
 	d.ops = append(d.ops, Op{Kind: "text", X: x, Y: y, S: s, Font: font, Size: size, Color: &c, Right: true})
 }
 
-// Wrap draws s wrapped to width, one line per leading (0 means 1.35 * size),
-// and returns the baseline of the next line (_wrap in Python).
 func (d *Doc) Wrap(x, y float64, s string, width float64, font string, size float64, c Color, leading float64) float64 {
 	if leading == 0 {
 		leading = size * 1.35
@@ -201,44 +212,40 @@ func (d *Doc) Wrap(x, y float64, s string, width float64, font string, size floa
 	return y
 }
 
-// Rect draws a rectangle (r = 0) or a rounded rectangle; fill and stroke may be nil.
 func (d *Doc) Rect(x, y, w, h, r float64, fill, stroke *Color, lw float64) {
 	d.ops = append(d.ops, Op{Kind: "rect", X: x, Y: y, W: w, H: h, R: r, Fill: fill, Stroke: stroke, LW: lw})
 }
 
-// Line draws a line with the given colour and width.
 func (d *Doc) Line(x1, y1, x2, y2 float64, c Color, lw float64) {
 	d.ops = append(d.ops, Op{Kind: "line", X: x1, Y: y1, X2: x2, Y2: y2, Color: &c, LW: lw})
 }
 
-// Image draws a PNG (alpha kept) into the box; name labels it in the ops.
 func (d *Doc) Image(name string, png []byte, x, y, w, h float64) {
 	d.ops = append(d.ops, Op{Kind: "image", Name: name, PNG: png, X: x, Y: y, W: w, H: h})
 }
 
-// Link adds a clickable external link over the box.
+// QR records a crisp vector QR code (medium EC) in the square box (x, y, size, size).
+func (d *Doc) QR(payload string, x, y, size float64) error {
+	if _, err := qrcode.New(payload, qrcode.Medium); err != nil {
+		return err
+	}
+	d.ops = append(d.ops, Op{Kind: "qr", S: payload, X: x, Y: y, W: size, H: size})
+	return nil
+}
+
 func (d *Doc) Link(url string, x1, y1, x2, y2 float64) {
 	d.ops = append(d.ops, Op{Kind: "link", URL: url, X: x1, Y: y1, X2: x2, Y2: y2})
 }
 
-// Watermark draws centred text rotated by angle degrees around (cx, cy), with
-// fill transparency alpha.
 func (d *Doc) Watermark(s, font string, size float64, c Color, alpha, angle, cx, cy float64) {
 	d.ops = append(d.ops, Op{Kind: "watermark", S: s, Font: font, Size: size, Color: &c, Alpha: alpha, Ang: angle, X: cx, Y: cy})
 }
 
-func u8(v float64) uint8 { return uint8(math.Round(v * 255)) }
-
-// Bytes replays the ops into a PDF. Creation date and ids are fixed, so the
-// same ops always give the same bytes.
+func u8(v float64) uint8              { return uint8(math.Round(v * 255)) }
 func (d *Doc) Bytes() ([]byte, error) { return PagesBytes(d) }
+func Mark() []byte                    { return markPNG }
 
-// Mark is the UbyHost mark PNG (192 px) the invoice footer draws.
-func Mark() []byte { return markPNG }
-
-// PagesBytes replays several Docs into one PDF, one A4 page per Doc (a
-// multi-page document such as the stay-fee hlášení). Meta ops of any page set
-// the document info. Like Bytes it is deterministic.
+// PagesBytes replays several Docs into one deterministic multi-page A4 PDF.
 func PagesBytes(docs ...*Doc) ([]byte, error) {
 	p := &gopdf.GoPdf{}
 	p.Start(gopdf.Config{Unit: gopdf.UnitPT, PageSize: gopdf.Rect{W: W, H: H}})
@@ -255,6 +262,9 @@ func PagesBytes(docs ...*Doc) ([]byte, error) {
 			switch o.Kind {
 			case "meta":
 				info.Title, info.Author, info.Creator = o.Title, o.Author, o.Creator
+				if !o.CreatedAt.IsZero() {
+					info.CreationDate = o.CreatedAt.UTC()
+				}
 			case "text":
 				if err := p.SetFont(o.Font, "", o.Size); err != nil {
 					return nil, err
@@ -304,6 +314,10 @@ func PagesBytes(docs ...*Doc) ([]byte, error) {
 				if err := p.ImageByHolderWithOptions(h, gopdf.ImageOptions{X: o.X, Y: H - o.Y - o.H, Rect: &gopdf.Rect{W: o.W, H: o.H}}); err != nil {
 					return nil, err
 				}
+			case "qr":
+				if err := renderVectorQR(p, o); err != nil {
+					return nil, err
+				}
 			case "link":
 				p.AddExternalLink(o.URL, o.X, H-o.Y2, o.X2-o.X, o.Y2-o.Y)
 			case "watermark":
@@ -329,10 +343,5 @@ func PagesBytes(docs ...*Doc) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// baselineOffset is how far below the gopdf cursor y the text baseline falls.
-// Zero: gopdf already places the text baseline on the requested y (checked against the content stream).
-func baselineOffset(size float64) float64 { return 0 }
-
-// wmOffset is the distance from the top of a gopdf cell to the text baseline
-// (calibrated against the content stream: the baseline lands on the requested y).
+func baselineOffset(size float64) float64        { return 0 }
 func wmOffset(font string, size float64) float64 { return size * 25.83 / 34 }
