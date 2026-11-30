@@ -747,8 +747,14 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
           window._ubyOpenStayDrawer(row);
           return;
         }
-        if (window.ubyhostSkeleton) window.ubyhostSkeleton.start();
-        window.location.assign(row.getAttribute("data-href"));
+        var href = row.getAttribute("data-href");
+        if (!href) return;
+        if (window.Turbo && typeof window.Turbo.visit === "function") {
+          window.Turbo.visit(href);
+        } else {
+          if (window.ubyhostSkeleton) window.ubyhostSkeleton.start();
+          window.location.assign(href);
+        }
       }
 
       row.addEventListener("click", function (event) {
@@ -2201,7 +2207,8 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
         goPrefix = false;
         if (routes[event.key]) {
           event.preventDefault();
-          window.location.assign(routes[event.key]);
+          if (window.Turbo && typeof window.Turbo.visit === "function") window.Turbo.visit(routes[event.key]);
+          else window.location.assign(routes[event.key]);
         }
         return;
       }
@@ -2216,7 +2223,11 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
         rows[current].focus({ preventScroll: true });
         rows[current].scrollIntoView({ block: "nearest" });
       } else if (event.key === "Enter" && current >= 0) {
-        window.location.assign(rows[current].getAttribute("data-href"));
+        var rowHref = rows[current].getAttribute("data-href");
+        if (rowHref) {
+          if (window.Turbo && typeof window.Turbo.visit === "function") window.Turbo.visit(rowHref);
+          else window.location.assign(rowHref);
+        }
       }
     };
     if (claimNode(document, "initPowerTools")) {
@@ -2789,6 +2800,18 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
       node.removeAttribute("open");
     });
   }
+  function nextTurboHistoryState(extra) {
+    var base = history.state && typeof history.state === "object" ? Object.assign({}, history.state) : {};
+    if (base.turbo && typeof base.turbo === "object") {
+      base.turbo = {
+        restorationIdentifier: base.turbo.restorationIdentifier,
+        restorationIndex: (base.turbo.restorationIndex || 0) + 1
+      };
+    }
+    if (extra) Object.assign(base, extra);
+    return base;
+  }
+
   /* 0543: an aside link to a property section (#sec-*) opens that section; a #sec-* hash opens it on load */
   function initPropSectionLinks() {
     function openSection(hash) {
@@ -2799,6 +2822,25 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
       if (node && node.tagName === "DETAILS" && node.classList.contains("prop-sec")) {
         node.open = true;
         if (target !== node && target.scrollIntoView) target.scrollIntoView();
+      }
+    }
+    function hashFromEvent(event) {
+      if (event && event.type === "hashchange" && event.newURL) {
+        try { return new URL(event.newURL).hash; } catch (_) {}
+      }
+      return window.location.hash;
+    }
+    function syncPhoneHash(event) {
+      var hash = hashFromEvent(event);
+      if (hash) {
+        openSection(hash);
+        return;
+      }
+      if (!window.matchMedia("(min-width:768px)").matches && document.querySelector("nav.prop-strip")) {
+        document.querySelectorAll("details.prop-sec[open]").forEach(function (d) {
+          if (!d.querySelector('[aria-invalid="true"], [data-section-notice]')) d.open = false;
+        });
+        window.scrollTo(0, 0);
       }
     }
     document.querySelectorAll('a[href^="#sec-"]').forEach(function (link) {
@@ -2817,21 +2859,24 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
         if (!h || h.charAt(0) !== "#") return;
         e.preventDefault();
         openSection(h);
-        try {
-          history.replaceState(null, "", window.location.pathname + window.location.search + h);
-        } catch (_) {}
+        if (window.location.hash !== h) {
+          try {
+            history.pushState(nextTurboHistoryState(), "", window.location.pathname + window.location.search + h);
+          } catch (_) {}
+        }
       });
     });
     if (window.location.hash) openSection(window.location.hash);
     if (claimNode(window, "initPropSectionLinks")) {
-      window.addEventListener("hashchange", function () { openSection(window.location.hash); });
+      window.addEventListener("hashchange", syncPhoneHash);
+      window.addEventListener("popstate", syncPhoneHash);
     }
   }
   /* 0547: the one-page property form. Restores what the removed tabs did: switch
      status text, an invalid field opens its closed section, the calendar connect
      panel opens for ?add_calendar=1 or its hash, and Save returns to the last
      opened section. */
-  var PROPERTY_RETURN_SECTION = { "sec-basics": "property", "sec-police": "reporting", "sec-fee": "reporting", "sec-messages": "guests", "sec-lock": "lock" };
+  var PROPERTY_RETURN_SECTION = { "sec-basics": "property", "sec-calendars": "property", "sec-police": "reporting", "sec-fee": "reporting", "sec-messages": "guests", "sec-guide": "guests", "sec-lock": "lock" };
   function initPropertyPage() {
     var form = document.querySelector("form#property-settings-form");
     if (form && claimNode(form, "initPropertyPage")) {
@@ -3203,19 +3248,44 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
       });
       fix.hidden = false;
     }
+    function defaultSection() {
+      var summary = document.querySelector("[data-save-summary][data-first-error]");
+      var errorEl = summary ? document.getElementById(summary.getAttribute("data-first-error")) : null;
+      var startId = layout.getAttribute("data-start-section");
+      return sectionFor(errorEl) || (startId && document.getElementById(startId)) || layout.querySelector("details.prop-sec[open]") || layout.querySelector("details.prop-sec");
+    }
+    var initialSection = null;
+    function syncFromLocation(event) {
+      if (!mq.matches) return;
+      var hash = location.hash;
+      if (event && event.type === "hashchange" && event.newURL) {
+        try { hash = new URL(event.newURL).hash; } catch (_) {}
+      }
+      var hashEl = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
+      var target = sectionFor(hashEl) || initialSection || defaultSection();
+      showSection(target);
+      if (!hash) window.scrollTo(0, 0);
+    }
     function apply() {
       layout.classList.toggle("is-tabbed", mq.matches);
       if (mq.matches) {
+        if (!initialSection) initialSection = defaultSection();
         var hashEl = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
         // a failed save starts on the first error; then the server's start section; then the first open one
-        var summary = document.querySelector("[data-save-summary][data-first-error]");
-        var errorEl = summary ? document.getElementById(summary.getAttribute("data-first-error")) : null;
-        var startId = layout.getAttribute("data-start-section");
-        var start = sectionFor(hashEl) || sectionFor(errorEl) || (startId && document.getElementById(startId)) || layout.querySelector("details.prop-sec[open]") || layout.querySelector("details.prop-sec");
+        var start = sectionFor(hashEl) || initialSection;
         showSection(start);
         // The hash is left as it is: a deep link (#stay-fee-settings, #ubyport) must survive, and a load without one stays at the top.
       }
       fixLine();
+    }
+    layout._ubySyncTab = syncFromLocation;
+    if (claimNode(window, "initPropertyTabsHistory")) {
+      var onHistory = function (event) {
+        var live = document.querySelector(".prop-layout");
+        if (live && typeof live._ubySyncTab === "function") live._ubySyncTab(event);
+      };
+      window.addEventListener("popstate", onHistory);
+      window.addEventListener("hashchange", onHistory);
     }
     apply();
     // the stay-fee stars are set by a later init, so the line is built once more after it
@@ -3246,7 +3316,16 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
         if (!sec) return;
         e.preventDefault();
         showSection(sec);
-        history.replaceState(null, "", "#" + sec.id);
+        var nextHash = "#" + sec.id;
+        if (window.location.hash !== nextHash) {
+          try {
+            history.pushState(
+              nextTurboHistoryState({ propSection: sec.id }),
+              "",
+              window.location.pathname + window.location.search + nextHash
+            );
+          } catch (_) {}
+        }
       });
     });
   }

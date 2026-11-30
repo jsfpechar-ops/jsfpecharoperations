@@ -81,9 +81,10 @@ func BuildCancelledWithGuests(appBaseURL, publicBaseURL, lang, propertyName, dat
 			mailnotify.BlockHeading(title),
 			mailnotify.BlockParagraph(cp.detail, false),
 			mailnotify.BlockActionButton(stayURL, cp.action),
-			mailnotify.BlockLink(stayURL, mailnotify.HostLinkFallback(lang)),
 		},
-		FooterLines: []any{"UbyHost", cp.footerSupport},
+		FooterLines:   []any{"UbyHost", cp.footerSupport},
+		FallbackURL:   stayURL,
+		FallbackLabel: mailnotify.HostLinkFallback(lang),
 	})
 	subject := strings.NewReplacer("%(property)s", propertyName, "%(date)s", date).Replace(cp.subject)
 	return Content{Subject: subject, Text: text, HTML: html}, nil

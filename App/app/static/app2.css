@@ -1550,15 +1550,22 @@ body.v2 .guide-page .ui-form-actions{display:flex;flex-wrap:wrap;gap:12px;align-
 body.v2 .guide-page .ui-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 body.v2 .guide-page .ui-btn-danger{background:#fff;color:var(--acc-text);border:1.5px solid var(--acc-text)}
 body.v2 .guide-page .ui-table{width:100%;border-collapse:collapse;margin:0}
-body.v2 .guide-page .ui-table th{padding:0 0 8px;text-align:left;font-size:13px;font-weight:600;color:var(--ink3)}
-body.v2 .guide-page .ui-table td{padding:12px 0;border-top:1px solid var(--line);font-size:16px;text-align:left;vertical-align:middle}
-body.v2 .guide-page .ui-table td.ui-cell-r{width:1%;padding-left:16px;white-space:nowrap}
+body.v2 .guide-page .ui-table th{padding:0 12px 8px;text-align:left;font-size:13px;font-weight:600;color:var(--ink3)}
+body.v2 .guide-page .ui-table td{padding:12px;border-top:1px solid var(--line);font-size:16px;text-align:left;vertical-align:middle}
+body.v2 .guide-page .ui-table td.ui-cell-r{width:1%;padding-left:16px;padding-right:12px;white-space:nowrap;text-align:right}
 body.v2 .guide-page .ui-table td a{display:inline-flex;align-items:center;min-height:24px;font-weight:600;color:var(--ink);text-decoration:none}
 body.v2 .guide-page .ui-table td a:hover{text-decoration:underline}
+body.v2 .guide-page .ui-table td.ui-cell-first>span.ui-sub{display:inline-block;margin:0 0 0 8px;padding:2px 8px;border-radius:999px;background:var(--side2);color:var(--ink2);font-size:12px;font-weight:500;line-height:1.4;vertical-align:middle}
 body.v2 .guide-page .ui-table td p.ui-sub{margin:4px 0 0;font-size:14px}
 body.v2 .guide-page .ui-table tr.clickable-row{cursor:pointer}
 body.v2 .guide-page .ui-table tr.clickable-row:hover td{background:var(--side2)}
-@media (min-width:1024px){body.v2 .guide-page .ui-table{width:auto;max-width:720px}}
+body.v2 .guide-page .ui-table tr.clickable-row:hover td:first-child{border-radius:8px 0 0 8px}
+body.v2 .guide-page .ui-table tr.clickable-row:hover td:last-child{border-radius:0 8px 8px 0}
+body.v2 .guide-page .ui-badge{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;vertical-align:middle}
+body.v2 .guide-page .ui-badge-action{background:var(--accs);color:var(--acc-text)}
+body.v2 .guide-page .ui-badge-attention{background:var(--warns);color:var(--warn)}
+body.v2 .guide-page .ui-badge-done{background:var(--oks);color:var(--ok)}
+body.v2 .guide-page .ui-badge-neutral{background:var(--side2);color:var(--ink2)}
 body.v2 .guide-page .ui-banner{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--side2);color:var(--ink);font-size:15px;line-height:1.5}
 body.v2 .guide-page .ui-banner svg{flex:none;width:20px;height:20px;margin-top:1px}
 body.v2 .guide-page .ui-banner .grow{flex:1 1 auto;min-width:0}
@@ -1603,7 +1610,8 @@ body.v2 .guide-page .ui-table tr.ui-row{display:flex;align-items:center;justify-
 body.v2 .guide-page .ui-table tbody tr.ui-row:first-child{border-top:0}
 body.v2 .guide-page .ui-table td{display:block;min-width:0;padding:12px 0;border:0}
 body.v2 .guide-page .ui-table td.ui-cell-first{flex:1 1 auto}
-body.v2 .guide-page .ui-table td.ui-cell-r{width:auto;padding-left:0;flex:none}
+body.v2 .guide-page .ui-table td.ui-cell-first>span.ui-sub{margin:2px 0 0}
+body.v2 .guide-page .ui-table td.ui-cell-r{width:auto;padding-left:0;padding-right:0;flex:none;text-align:right}
 body.v2 .guide-page .ui-table td a{display:flex;width:100%;min-width:44px;min-height:44px;font-size:17px}
 body.v2 .guide-page .ui-table td p.ui-sub{margin:0}
 body.v2 .guide-page dl.ui-facts>div{grid-template-columns:minmax(0,1fr)}
@@ -2354,7 +2362,7 @@ body.v2 .prop-sec .copyrow{display:flex;flex-wrap:wrap;align-items:center;gap:12
 body.v2 .prop-sec .copyrow > select#fee-copy-source{margin-bottom:0;flex:1 1 220px;min-width:0}
 @media (max-width:1023px){body.v2 .e-page table.ui-table-stack thead{display:none}}
 /* 0872 CI fixes: table header under its cell, QR download button colour, police sample link wraps, address labels align */
-body.v2 .guide-page .ui-table th.ui-cell-r{width:1%;padding-left:16px;white-space:nowrap}
+body.v2 .guide-page .ui-table th.ui-cell-r{width:1%;padding-left:16px;padding-right:12px;white-space:nowrap;text-align:right}
 body.v2 .guide-page .ui-btn-primary{color:#fff;background:var(--coral-600);border-color:var(--coral-600)}
 body.v2 .guide-page .ui-btn-primary>span{color:inherit}
 body.v2 .police-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}

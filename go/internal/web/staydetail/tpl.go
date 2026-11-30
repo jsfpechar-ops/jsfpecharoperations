@@ -49,6 +49,8 @@ var tplFuncs = map[string]any{
 	"deref_int":          derefInt,
 	"py_int":             pyInt,
 	"fix_href":           fixHref,
+	"self_return":        staySelfReturn,
+	"is_stays_return":    isStaysReturn,
 	"any_receipt":        anyReceipt,
 	"displayName":        displayName,
 }
@@ -314,11 +316,23 @@ func pyInt(p *int) any {
 	return *p
 }
 
+func staySelfReturn(reservationID int64, returnTo string) string {
+	base := fmt.Sprintf("/reservations/%d", reservationID)
+	if returnTo == "" || returnTo == "/reservations" {
+		return base
+	}
+	return base + "?return_to=" + urlencode(returnTo)
+}
+
+func isStaysReturn(returnTo string) bool {
+	return returnTo == "" || returnTo == "/reservations" || strings.HasPrefix(returnTo, "/reservations?")
+}
+
 // fixHref is stay_cta's fix_href: the first refused guest's page, else #guests.
-func fixHref(rows []GuestRow, reservationID int64) string {
+func fixHref(rows []GuestRow, reservationID int64, returnTo string) string {
 	for _, row := range rows {
 		if row.Guest.SubmitState == "error" || row.Guest.SubmitState == "blocked" {
-			return fmt.Sprintf("/guests/%d?return_to=/reservations/%d", row.Guest.ID, reservationID)
+			return fmt.Sprintf("/guests/%d?return_to=%s", row.Guest.ID, urlencode(staySelfReturn(reservationID, returnTo)))
 		}
 	}
 	return "#guests"

@@ -120,7 +120,7 @@
 {{define "apartmentdetail"}}
 {{$a := .A}}
 <div class="airbnb-header">
-  <a class="airbnb-back" href="/apartments" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <a class="airbnb-back" href="{{if .BackHref}}{{.BackHref}}{{else}}/apartments{{end}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <div class="airbnb-title-row"><h1 class="airbnb-title">{{$a.InternalName}}</h1>{{page_help "property"}}</div>
 {{if .CopyPeers}}<div class="airbnb-actions">{{template "apartmentdetail.copy" .}}</div>{{end}}
 </div>
@@ -168,7 +168,7 @@
   <button class="ui-btn ui-btn-quiet" type="submit" name="action" value="show">{{t "setup_guide.show"}}</button>
 </form>
 {{end}}
-  {{if .LeonCard}}<div class="pv"><a class="r" href="{{.Base}}/leon{{if ne .LeonCard "on"}}/setup{{end}}" data-leon-card="{{.LeonCard}}"><span>{{t "leon_page.title"}} <small>{{t "leon_page.card.hint"}}</small></span>{{t (print "leon_page.card." .LeonCard)}}</a></div>{{end}}
+  {{if .LeonCard}}<div class="pv"><a class="r" href="{{.Base}}/leon{{if ne .LeonCard "on"}}/setup?return_to={{.Base}}{{end}}" data-leon-card="{{.LeonCard}}"><span>{{t "leon_page.title"}} <small>{{t "leon_page.card.hint"}}</small></span>{{t (print "leon_page.card." .LeonCard)}}</a></div>{{end}}
 {{if not .WizardActive}}<div hidden>
 <section class="readiness">
   <div class="readiness-group">
@@ -275,7 +275,7 @@
         <p class="err-text" id="operator-message" role="alert">{{t .OpError}}</p>
         {{end}}
       </div>
-      {{if .Entities}}<div class="hint property-operator-hint"><a href="{{if $a.LegalEntityID}}/entities?edit={{$a.LegalEntityID}}{{else}}/apartments/{{$a.ID}}?view=settings&amp;section=property#operator-picker{{end}}">{{t "host.business"}} </a> {{help_tip "legal_entity_id-help" (t "apartment.form.entity.hint")}}</div>{{end}}
+      {{if .Entities}}<div class="hint property-operator-hint"><a href="{{if $a.LegalEntityID}}/entities?edit={{$a.LegalEntityID}}&amp;next={{.Base}}{{else}}/apartments/{{$a.ID}}?view=settings&amp;section=property#operator-picker{{end}}">{{t "host.business"}} </a> {{help_tip "legal_entity_id-help" (t "apartment.form.entity.hint")}}</div>{{end}}
       <div class="field" style="max-width:420px" id="alternate-controller">
         <label for="data_controller_entity_id">{{t "apartment.form.controller.alternate_label"}}</label>
         <select id="data_controller_entity_id" name="data_controller_entity_id"{{if .ControllerError}} aria-describedby="controller-message" aria-invalid="true"{{end}}>

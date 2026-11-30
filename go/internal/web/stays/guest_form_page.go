@@ -84,6 +84,9 @@ type guestFormData struct {
 	StayTo            string
 	CSRF              string
 	MetaText          string
+	ReturnTo          string
+	ReturnToStay      bool
+	HasCustomReturn   bool
 }
 
 // guestFormView is what the four handlers hand over; writeHostGuestForm turns
@@ -97,6 +100,7 @@ type guestFormView struct {
 	CSRF           string
 	Access         guestRevealAccess
 	IdentityHidden bool
+	ReturnTo       string
 }
 
 // guestVal is field_val: the guest's value, or empty when there is no guest.
@@ -426,7 +430,15 @@ func (c *guestEditCall) guestFormData(v guestFormView) (guestFormData, error) {
 		return guestFormData{}, err
 	}
 	purposes := guestPurposes(nil)
+	defaultRet := "/reservations/" + strconv.FormatInt(v.Reservation.id, 10)
+	ret := v.ReturnTo
+	if ret == "" {
+		ret = defaultRet
+	}
 	data := guestFormData{
+		ReturnTo:        ret,
+		ReturnToStay:    ret == defaultRet || strings.HasPrefix(ret, defaultRet+"?"),
+		HasCustomReturn: ret != defaultRet,
 		Reservation: guestFormRes{
 			ID:           v.Reservation.id,
 			InternalName: v.Reservation.internalName,
@@ -540,7 +552,7 @@ func (c *guestEditCall) writeHostGuestForm(w http.ResponseWriter, v guestFormVie
 		Nav:      "reservations",
 		BodyKind: "form",
 		V2:       true,
-		BackURL:  "/reservations/" + strconv.FormatInt(v.Reservation.id, 10),
+		BackURL:  data.ReturnTo,
 	}
 	env := layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}
 	if err := layout.Render(w, c.r, env, c.host, page, pages, "guest_form_admin", data); err != nil {

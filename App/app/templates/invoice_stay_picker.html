@@ -5,12 +5,12 @@
 {% from "_components.html" import field_label with context %}
 {% block title %}{{ t('invoice.new') }}{% endblock %}
 {% block meta %}{{ t('invoice.picker.lede') }}{% endblock %}
-{% block back_url %}/invoices{% endblock %}
+{% block back_url %}{{ back_href or '/invoices' }}{% endblock %}
 {% block back_label %}{{ t('nav.invoices') }}{% endblock %}
 {% block page_title %}{% endblock %}
 {% block body %}
 <div class="e-page">
-{% with href='/invoices', title=t('invoice.new') %}{% include "partials/settings_back_header.html" %}{% endwith %}
+{% with href=(back_href or '/invoices'), title=t('invoice.new') %}{% include "partials/settings_back_header.html" %}{% endwith %}
 
 <div class="ui-section">
   {% if stays %}

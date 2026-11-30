@@ -159,9 +159,10 @@ func BuildBillingInvoiceLang(appBaseURL, publicBaseURL, supportEmail, lang, numb
 			mailnotify.BlockHeading(subject),
 			mailnotify.BlockParagraph(body, false),
 			mailnotify.BlockActionPanel("", rows, &mailnotify.PanelAction{URL: link, Label: cp.action}, ""),
-			mailnotify.BlockLink(link, mailnotify.HostLinkFallback(lang)),
 		},
-		FooterLines: []any{"UbyHost", footerSupport},
+		FooterLines:   []any{"UbyHost", footerSupport},
+		FallbackURL:   link,
+		FallbackLabel: mailnotify.HostLinkFallback(lang),
 	})
 	return Content{Subject: subject, Text: text, HTML: html}
 }

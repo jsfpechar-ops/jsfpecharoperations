@@ -134,9 +134,8 @@ func BuildFilingStalled(publicBaseURL, lang, propertyName string, count int, cau
 		mailnotify.BlockHeading(cp.heading),
 		mailnotify.BlockParagraph(intro, false),
 		mailnotify.BlockActionPanel("", facts, &mailnotify.PanelAction{URL: actionURL, Label: action}, ""),
-		mailnotify.BlockLink(actionURL, mailnotify.HostLinkFallback(lang)),
 		blockSection(cp.causeLabel, reason),
-		blockNote(cp.manualLabel, cp.manualBody),
+		mailnotify.BlockFinePrint(cp.manualLabel + ": " + cp.manualBody),
 	}
 	lines := []string{intro, ""}
 	for _, f := range facts {
@@ -164,6 +163,8 @@ func BuildFilingStalled(publicBaseURL, lang, propertyName string, count int, cau
 			Preheader:     preheader,
 			Blocks:        blocks,
 			FooterLines:   []any{"UbyHost", cp.footer},
+			FallbackURL:   actionURL,
+			FallbackLabel: mailnotify.HostLinkFallback(lang),
 		}),
 	}, nil
 }

@@ -245,8 +245,6 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			} else {
 				polStep.StateKey = "failed"
 			}
-		case prog.Status == "awaiting_verification":
-			polStep.Tone, polStep.StateKey = "progress", "verify_id"
 		case prog.ReportedCount > 0 && (prog.Status == "incomplete" || (prog.ReportableCount > 0 && prog.ReportedCount < prog.ReportableCount)):
 			denom := prog.ReportableCount
 			if prog.Status == "incomplete" && prog.Expected != nil && *prog.Expected > denom {
@@ -257,7 +255,7 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			}
 			polStep.Tone, polStep.StateKey = "progress", "partial"
 			polStep.Counter = fmt.Sprintf("%d/%d", prog.ReportedCount, denom)
-		case prog.Status == "ready":
+		case prog.Status == "ready" || prog.Status == "awaiting_verification":
 			if mode == "scheduled" || mode == "immediate" {
 				polStep.Tone, polStep.StateKey, polStep.Extra = "scheduled", "scheduled", prog.ScheduledSendLabel
 			} else {
@@ -341,8 +339,6 @@ func JourneySummary(lang string, j StayJourney) (text, tone string) {
 		return catalog.T(lang, "stays.journey.summary.email_failed", nil), "bad"
 	case code.Tone == "bad":
 		return catalog.T(lang, "stays.journey.summary.code_failed", nil), "bad"
-	case hasPol && pol.StateKey == "verify_id":
-		return catalog.T(lang, "stays.journey.summary.verify_id", nil), "progress"
 	case hasPol && pol.StateKey == "ready_manual":
 		return catalog.T(lang, "stays.journey.summary.ready_manual", nil), "progress"
 	case hasPol && pol.StateKey == "partial":

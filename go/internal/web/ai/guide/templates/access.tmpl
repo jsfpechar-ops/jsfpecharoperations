@@ -1,9 +1,9 @@
 {{- /* Brief 2036: Access & guide — entry codes (up to 3), guest preview, door status. */ -}}
 {{define "access.title"}}{{end}}
-{{define "access.back_label"}}{{.Apartment.InternalName}}{{end}}
+{{define "access.back_label"}}{{.BackLabel}}{{end}}
 {{define "access"}}
 <div class="guide-page guide-form-page">
-<div class="head guide-hd"><div><a class="guide-back" href="/apartments/{{.Apartment.ID}}">{{.Apartment.InternalName}}</a><div class="heading-with-tip"><h1 class="big">{{t "access_page.title"}}{{help_tip "access-page-help" (t "access_page.help")}}</h1></div></div></div>
+<div class="head guide-hd"><div><a class="guide-back" href="{{.BackHref}}">{{.BackLabel}}</a><div class="heading-with-tip"><h1 class="big">{{t "access_page.title"}}{{help_tip "access-page-help" (t "access_page.help")}}</h1></div></div></div>
 
 {{guide_section_open "entry-codes" (t "access_page.codes.title") (help_tip "access-codes-help" (t "access_page.codes.help"))}}
 {{if not .Codes}}

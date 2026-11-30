@@ -20,6 +20,8 @@ type RenderShellParams struct {
 	PropertyHeader string
 	Blocks         []string
 	FooterLines    []any
+	FallbackURL    string
+	FallbackLabel  string
 }
 
 // NormaliseHTMLTag returns a clean lowercase language code for <html lang="...">.
@@ -45,10 +47,18 @@ func RenderShell(p RenderShellParams) string {
 	var footer strings.Builder
 	for i, line := range p.FooterLines {
 		if i > 0 {
-			footer.WriteString(`<div style="padding:4px 0 0 0;">` + footerLineHTML(line) + `</div>`)
+			footer.WriteString(`<div style="padding:3px 0 0 0;">` + footerLineHTML(line) + `</div>`)
 		} else {
 			footer.WriteString(`<div>` + footerLineHTML(line) + `</div>`)
 		}
+	}
+	if strings.TrimSpace(p.FallbackURL) != "" {
+		lbl := strings.TrimSpace(p.FallbackLabel)
+		if lbl == "" {
+			lbl = HostLinkFallback(p.Lang)
+		}
+		footer.WriteString(`<div style="padding:10px 0 0 0;font:400 11px/1.5 ` + Font + `;color:` + InkMuted + `;word-break:break-all;">` +
+			Esc(lbl) + ` <a href="` + Esc(p.FallbackURL) + `" style="color:` + InkMuted + `;text-decoration:underline;">` + Esc(p.FallbackURL) + `</a></div>`)
 	}
 	preheaderHTML := ""
 	if p.Preheader != "" {
@@ -87,8 +97,8 @@ func RenderShell(p RenderShellParams) string {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + Surface + `;border:1px solid ` + Line + `;border-radius:14px;border-collapse:separate;">
 ` + headerRow + `
 ` + strings.Join(p.Blocks, "") + `
-<tr><td style="padding:24px 24px 24px 24px;">
-<div style="border-top:1px solid ` + Line + `;padding:16px 0 0 0;font:400 13px/1.6 ` + Font + `;color:` + InkMuted + `;">
+<tr><td style="padding:20px 24px 22px 24px;">
+<div style="border-top:1px solid ` + Line + `;padding:14px 0 0 0;font:400 12px/1.5 ` + Font + `;color:` + InkMuted + `;">
 ` + footer.String() + `
 </div>
 </td></tr>
@@ -113,7 +123,17 @@ func ActionButton(url, label string) string {
 
 // BlockActionButton wraps ActionButton in a padded table row.
 func BlockActionButton(url, label string) string {
-	return `<tr><td style="padding:16px 24px 0 24px;">` + ActionButton(url, label) + `</td></tr>`
+	return `<tr><td style="padding:18px 24px 0 24px;">` + ActionButton(url, label) + `</td></tr>`
+}
+
+// BlockFinePrint renders compact, low-emphasis 12px muted helper text directly
+// beneath a CTA or at the end of the body without turning the email into a wall of text.
+func BlockFinePrint(text string) string {
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	return `<tr><td style="padding:8px 24px 0 24px;"><p style="margin:0;font:400 12px/1.5 ` +
+		Font + `;color:` + InkMuted + `;">` + Esc(text) + `</p></td></tr>`
 }
 
 // BlockActionPanel is BlockPanel with a full-area clickable ActionButton.
@@ -191,11 +211,11 @@ func BlockCodeCard(label, code, validity, warning string) string {
 func HostLinkFallback(lang string) string {
 	switch NormaliseHostMailLanguage(lang) {
 	case "cs":
-		return "Pokud tlačítko nefunguje, zkopírujte tuto adresu do prohlížeče:"
+		return "Nefunguje tlačítko? Otevřete:"
 	case "vi":
-		return "Nếu nút không hoạt động, hãy sao chép địa chỉ này vào trình duyệt của bạn:"
+		return "Nút không hoạt động? Mở:"
 	default:
-		return "If the button does not work, copy this address into your browser:"
+		return "Button not working? Open:"
 	}
 }
 
@@ -250,6 +270,37 @@ func GuestStatusPillLabel(lang, kind string) string {
 		}
 	}
 	return ""
+}
+
+// GuestCompactFooterLines renders a brief, non-redundant footer for modern
+// RenderShell guest e-mails: stay context, host contact, and powered-by line.
+func GuestCompactFooterLines(lang, propertyName string, host *Host) []any {
+	code := GuestLanguage(lang)
+	whyTmpl := map[string]string{
+		"cs": "Odesláno k pobytu: %(property)s.",
+		"de": "Gesendet für Ihren Aufenthalt in %(property)s.",
+		"es": "Enviado para su estancia en %(property)s.",
+		"fr": "Envoyé pour votre séjour à %(property)s.",
+		"uk": "Надіслано для вашого проживання в %(property)s.",
+		"en": "Sent for your stay at %(property)s.",
+	}[code]
+	lines := []any{strings.ReplaceAll(whyTmpl, "%(property)s", propertyName)}
+	if host != nil {
+		if host.Name != "" {
+			lines = append(lines, GuestText(lang, "mail_guest_footer_host_label", nil)+": "+host.Name)
+		}
+		var contact []FooterLink
+		if host.Email != "" {
+			contact = append(contact, FooterLink{Label: host.Email, Href: "mailto:" + host.Email})
+		}
+		if host.Phone != "" {
+			contact = append(contact, FooterLink{Label: host.Phone, Href: "tel:" + strings.ReplaceAll(host.Phone, " ", "")})
+		}
+		if len(contact) > 0 {
+			lines = append(lines, contact)
+		}
+	}
+	return append(lines, GuestPoweredByLine(lang))
 }
 
 // GuestPoweredByLine returns a subtle footer attribution for property-first guest e-mails.

@@ -597,7 +597,7 @@ func (s *lqServer) renderHost(w http.ResponseWriter, r *http.Request, q *lqHostR
 	}
 	p := layout.Page{
 		Title: s.lqPageTitle(q.lang, name, aptName), Nav: "apartments",
-		BodyKind: s.lqBodyKind(name), V2: true, BackURL: fmt.Sprintf("/apartments/%d/page", q.apt),
+		BodyKind: s.lqBodyKind(name), V2: true, BackURL: fmt.Sprintf("/apartments/%d/guide", q.apt),
 		Status: http.StatusOK,
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -648,7 +648,7 @@ func (s *lqServer) renderQuestion(w http.ResponseWriter, r *http.Request, q *lqH
 	}
 	p := layout.Page{
 		Title: s.lqPageTitle(q.lang, "guest_question.html", aptName), Nav: "apartments",
-		BodyKind: "form", V2: true, BackURL: fmt.Sprintf("/apartments/%d/page", q.apt), Status: status,
+		BodyKind: "form", V2: true, BackURL: fmt.Sprintf("/apartments/%d/guide/questions", q.apt), Status: status,
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	env := layout.Env{Pool: s.pool, Getenv: s.getenv, Now: q.at}
