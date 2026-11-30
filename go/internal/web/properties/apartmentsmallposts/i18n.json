@@ -31,7 +31,14 @@
   "flash.properties.timing_saved": "Načasování hlášení je uložené.",
   "police_letter.empty": "Nejdřív vložte text dopisu.",
   "police_letter.failed": "Tento text nejde přečíst. Opište údaje z dopisu.",
-  "police_letter.too_long": "Text je delší než jeden dopis. Vložte jen dopis."
+  "police_letter.filled": "Vyplněno z dopisu: %(names)s.",
+  "police_letter.too_long": "Text je delší než jeden dopis. Vložte jen dopis.",
+  "police_letter.type_rest": "Zbytek opište z dopisu: %(names)s.",
+  "setup.label.facility": "Název zařízení z dopisu",
+  "setup.label.idub": "Číslo ubytování (IDUB)",
+  "setup.label.login": "Přihlášení z dopisu od policie",
+  "setup.label.mark": "Krátký název (zkratka)",
+  "setup.label.password": "Heslo z dopisu od policie"
  },
  "en": {
   "calendar.error.name_invalid": "Use up to 100 ordinary characters.",
@@ -65,7 +72,14 @@
   "flash.properties.timing_saved": "Reporting timing saved.",
   "police_letter.empty": "Paste the letter text first.",
   "police_letter.failed": "This text could not be read. Type the values from the letter.",
-  "police_letter.too_long": "This is longer than one letter. Paste only the letter."
+  "police_letter.filled": "Filled from your letter: %(names)s.",
+  "police_letter.too_long": "This is longer than one letter. Paste only the letter.",
+  "police_letter.type_rest": "Type the rest from the letter: %(names)s.",
+  "setup.label.facility": "Facility name on the letter",
+  "setup.label.idub": "Accommodation number (IDUB)",
+  "setup.label.login": "Login from the police letter",
+  "setup.label.mark": "Short name (zkratka)",
+  "setup.label.password": "Password from the police letter"
  },
  "vi": {
   "calendar.error.name_invalid": "Dùng tối đa 100 ký tự thông thường.",
