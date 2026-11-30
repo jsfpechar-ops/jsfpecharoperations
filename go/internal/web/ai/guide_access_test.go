@@ -202,9 +202,39 @@ func TestAccessInlineValidationPreservesEntryEditOnReturnTo(t *testing.T) {
 	}
 }
 
+func TestAccessHasActiveLock(t *testing.T) {
+	cases := []struct {
+		name         string
+		lockProvider string
+		lockID       string
+		want         bool
+	}{
+		{name: "disabled empty provider with retained lock_id", lockProvider: "", lockID: "lock-1", want: false},
+		{name: "disabled whitespace provider with retained lock_id", lockProvider: "   ", lockID: "lock-1", want: false},
+		{name: "unknown provider with lock_id", lockProvider: "other", lockID: "lock-1", want: false},
+		{name: "ttlock without lock_id", lockProvider: "ttlock", lockID: "", want: false},
+		{name: "ttlock with whitespace lock_id", lockProvider: "ttlock", lockID: "   ", want: false},
+		{name: "ttlock with lock_id", lockProvider: "ttlock", lockID: "lock-1", want: true},
+		{name: "ttlock with surrounding whitespace", lockProvider: " ttlock ", lockID: " lock-1 ", want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := accessHasActiveLock(tc.lockProvider, tc.lockID); got != tc.want {
+				t.Fatalf("accessHasActiveLock(%q, %q) = %v, want %v", tc.lockProvider, tc.lockID, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestAccessLockPreview(t *testing.T) {
 	w := newGuideCardWorld(t)
-	guideTestExec(t, w.pool, `UPDATE apartment SET lock_id='lock-1' WHERE id=$1`, w.apt)
+	guideTestExec(t, w.pool, `UPDATE apartment SET lock_provider=NULL, lock_id='lock-1' WHERE id=$1`, w.apt)
+	disabledBody := guideTestDo(t, w.mux, http.MethodGet, accessPath(w), w.host, nil).Body.String()
+	if strings.Contains(disabledBody, "Apartment door code") || strings.Contains(disabledBody, "Sent by the smart lock") {
+		t.Fatal("disabled door codes with retained lock_id should not render smart-lock preview card")
+	}
+
+	guideTestExec(t, w.pool, `UPDATE apartment SET lock_provider='ttlock', lock_id='lock-1' WHERE id=$1`, w.apt)
 	body := guideTestDo(t, w.mux, http.MethodGet, accessPath(w), w.host, nil).Body.String()
 	if !strings.Contains(body, "Apartment door code") && !strings.Contains(body, "Sent by the smart lock") {
 		t.Fatal("missing lock card")

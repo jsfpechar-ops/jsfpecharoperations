@@ -38,12 +38,16 @@ type detailEntryAccess struct {
 	TypeOptions  [][]string
 }
 
+func apartmentHasActiveLock(lockProvider, lockID string) bool {
+	return strings.TrimSpace(lockProvider) == "ttlock" && strings.TrimSpace(lockID) != ""
+}
+
 func (s *Pages) detailEntryCodes(ctx context.Context, lang string, a *detailApt, add, edit string, at time.Time, getenv func(string) string) (*detailEntryAccess, error) {
 	keys, err := secure.LoadDataKeys(getenv)
 	if err != nil {
 		return nil, err
 	}
-	hasLock := strings.TrimSpace(a.LockID) != ""
+	hasLock := apartmentHasActiveLock(a.LockProvider, a.LockID)
 	label := func(key, custom string) string { return entryCodeLabel(lang, key, custom) }
 	view, err := apartmententrycode.LoadHost(ctx, s.pool, keys, a.ID, at, hasLock, label)
 	if err != nil {

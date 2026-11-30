@@ -198,6 +198,7 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 				}
 			}
 			host = h
+			hw.NoteSession(r.Context(), host.Payload, getenv, at)
 		}
 		today := stays.PragueToday(at)
 		if err := welcomeback.Check(r.Context(), pool, host.Account.ID, host.Workspace.ID, today); err != nil {

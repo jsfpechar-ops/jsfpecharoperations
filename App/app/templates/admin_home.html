@@ -108,7 +108,7 @@
   {{ ui_table_begin([(t('home.admin.customer'), ''), (t('customers.created'), ''), (t('home.admin.open'), '')], label=t('home.admin.queue.unverified')) }}
   {% for row in queue.unverified %}
   <tr class="ui-row">
-    <td class="ui-cell-first" data-card="primary" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ row.id }}">{{ row.display_name or row.username }}</a></td>
+    <td class="ui-cell-first" data-card="primary" data-label="{{ t('home.admin.customer') }}"><a data-turbo="false" href="/admin/customers/{{ row.id }}">{{ row.display_name or row.id }}</a></td>
     <td data-card="secondary" data-label="{{ t('customers.created') }}">{{ fmt_date(row.created_at) }}</td>
     <td data-card="actions" data-label=""><a class="ui-btn ui-btn-secondary ui-btn-compact" data-turbo="false" href="/admin/customers/{{ row.id }}">{{ t('home.admin.open') }}</a></td>
   </tr>

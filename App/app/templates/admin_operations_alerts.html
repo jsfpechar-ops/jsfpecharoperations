@@ -41,7 +41,7 @@
       <td class="ui-cell-first" data-card="primary" data-label="{{ t('ops.col.kind') }}">
         <div class="admin-cell-stack">
           <div class="admin-cell-head">
-            <span class="ui-badge {{ 'ui-badge-action' if row.level == 'critical' else ('ui-badge-attention' if row.level == 'warning' else 'ui-badge-neutral') }}">{{ row.level }}</span>
+            <span class="ui-badge {{ 'ui-badge-action' if row.level in ('critical', 'error') else ('ui-badge-attention' if row.level == 'warning' else 'ui-badge-neutral') }}">{{ row.level }}</span>
             {% if kind_label != kind_key %}<span>{{ kind_label }}</span>{% endif %}
           </div>
           <code class="ui-mono">{{ row.kind }}</code>

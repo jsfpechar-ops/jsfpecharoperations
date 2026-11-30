@@ -211,3 +211,17 @@ def test_admin_home_displays_mrr_and_arr_in_crowns_not_haler(accounts, monkeypat
     assert resp.status_code == 200
     assert templating._money_czk(portfolio["mrr_czk"] * 100) in resp.text
     assert templating._money_czk(portfolio["arr_czk"] * 100) in resp.text
+
+
+def test_admin_home_unverified_nameless_uses_id_fallback(accounts):
+    create, _prefix = accounts
+    client, _ = _admin_and_customer(accounts)
+    unverified_id, _ = create(
+        display_name=None, signup_at=db.utcnow(), email_verified_at=None, active=0,
+    )
+
+    resp = client.get("/admin?lang=en")
+    assert resp.status_code == 200
+    assert 'id="queue-unverified"' in resp.text
+    assert f'href="/admin/customers/{unverified_id}">{unverified_id}</a>' in resp.text
+    assert f'href="/admin/customers/{unverified_id}"></a>' not in resp.text

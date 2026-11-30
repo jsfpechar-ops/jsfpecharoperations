@@ -58,14 +58,18 @@ func (s *guideServer) accessKeys() (*secure.MultiFernet, error) {
 	return secure.LoadDataKeys(s.getenv)
 }
 
+func accessHasActiveLock(lockProvider, lockID string) bool {
+	return strings.TrimSpace(lockProvider) == "ttlock" && strings.TrimSpace(lockID) != ""
+}
+
 func (s *guideServer) accessLoad(ctx context.Context, apt int64, lang string, at time.Time) (*accessData, error) {
 	t := func(key string) string { return guideCatalog.T(lang, key, nil) }
-	var lockID, extURL string
-	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(lock_id, ''), COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, apt).
-		Scan(&lockID, &extURL); err != nil {
+	var lockProvider, lockID, extURL string
+	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(lock_provider, ''), COALESCE(lock_id, ''), COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, apt).
+		Scan(&lockProvider, &lockID, &extURL); err != nil {
 		return nil, err
 	}
-	hasLock := strings.TrimSpace(lockID) != ""
+	hasLock := accessHasActiveLock(lockProvider, lockID)
 	keys, err := s.accessKeys()
 	if err != nil {
 		return nil, err

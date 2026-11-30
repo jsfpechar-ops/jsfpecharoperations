@@ -41,15 +41,20 @@ type loadedEntryCode struct {
 	Plain       string
 }
 
+func stayHasActiveLock(lockProvider, lockID string) bool {
+	return strings.TrimSpace(lockProvider) == "ttlock" && strings.TrimSpace(lockID) != ""
+}
+
 func (d stayClaimDeps) loadEntryCodesStay(ctx context.Context, aptID int64, dateFrom, dateTo string) ([]loadedEntryCode, bool, error) {
 	if BookedLevel(dateFrom, dateTo, PragueToday(d.now)) != "booked" {
 		return nil, false, nil
 	}
-	var lockID string
-	if err := d.pool.QueryRow(ctx, `SELECT COALESCE(lock_id, '') FROM apartment WHERE id = $1`, aptID).Scan(&lockID); err != nil {
+	var lockProvider, lockID string
+	if err := d.pool.QueryRow(ctx, `SELECT COALESCE(lock_provider, ''), COALESCE(lock_id, '') FROM apartment WHERE id = $1`, aptID).
+		Scan(&lockProvider, &lockID); err != nil {
 		return nil, false, err
 	}
-	hasLock := strings.TrimSpace(lockID) != ""
+	hasLock := stayHasActiveLock(lockProvider, lockID)
 	keys, err := secure.LoadDataKeys(d.getenv)
 	if err != nil {
 		return nil, hasLock, err

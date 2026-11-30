@@ -22,7 +22,7 @@
 {{if and .Editing $G (eq $G.SubmitState "sent")}}
   <div class="ui-banner ui-banner-neutral">
     <div class="grow">
-      <strong>{{if $G.ManualFiledAt}}{{t "guest.admin.banner.filed_by_hand" "at" $G.ManualFiledAt}}{{else if $G.SubmittedAt}}{{t "guest.admin.banner.sent_title_at" "at" $G.SubmittedAt}}{{else}}{{t "guest.admin.banner.sent_title"}}{{end}}</strong>
+      <strong>{{if $G.ManualFiled}}{{t "guest.admin.banner.filed_by_hand" "at" $G.ManualFiled}}{{else if $G.SubmittedAt}}{{t "guest.admin.banner.sent_title_at" "at" $G.SubmittedAt}}{{else}}{{t "guest.admin.banner.sent_title"}}{{end}}</strong>
       <small id="filed-lock-note">{{t "guest.admin.banner.sent_help"}}</small>
     </div>
   </div>

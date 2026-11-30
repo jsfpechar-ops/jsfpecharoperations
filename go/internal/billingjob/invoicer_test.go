@@ -334,3 +334,76 @@ func normalize(t *testing.T, rows []map[string]interface{}) []map[string]interfa
 	}
 	return out
 }
+
+func TestInvoicerAuditActorAttribution(t *testing.T) {
+	pool := dbPool(t)
+	ctx := context.Background()
+	t.Setenv("UBYHOST_OPERATOR_NAME", "Operator s.r.o.")
+	t.Setenv("UBYHOST_BILLING_IBAN", "CZ6508000000192000145399")
+	t.Setenv("UBYHOST_BILLING_BANK_ACCOUNT", "19-2000145399/0800")
+	for _, q := range []string{
+		`INSERT INTO user_account (id, username, display_name, password_hash, role, must_change_password, created_at, email)
+		 VALUES (1, 'host1', 'Host 1', 'x', 'host', 0, '2026-01-01T00:00:00+00:00', 'host1@example.test'),
+		        (9, 'admin1', 'Admin 1', 'x', 'admin', 0, '2026-01-01T00:00:00+00:00', 'admin1@example.test')`,
+		`INSERT INTO billing_account (owner_user_id, status, plan, billing_interval, apartments_billed,
+		   buyer_name, buyer_street, buyer_city, buyer_zip, updated_at)
+		 VALUES (1, 'active', 'standard', 'month', 1, 'Buyer s.r.o.', 'Hlavní 1', 'Praha', '11000', '2026-11-01T00:00:00+00:00')`,
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	today := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+
+	// Zero-value actor fields preserve NULL attribution for background cron jobs.
+	cronInv := &Invoicer{Pool: pool}
+	invID, err := cronInv.IssueForPeriod(ctx, 1, "2026-11-01", "2026-11-30", today)
+	if err != nil {
+		t.Fatalf("cron IssueForPeriod: %v", err)
+	}
+
+	// Operator storno without impersonation records actor_user_id and leaves impersonator_user_id NULL.
+	adminID := int64(9)
+	opInv := &Invoicer{Pool: pool, ActorUserID: &adminID}
+	if _, err := opInv.Storno(ctx, invID, "wrong buyer", today); err != nil {
+		t.Fatalf("operator Storno: %v", err)
+	}
+
+	// Re-issue and storno while impersonating records both actor_user_id and impersonator_user_id.
+	impInv := &Invoicer{Pool: pool, ActorUserID: &adminID, ImpersonatorUserID: &adminID}
+	invID2, err := impInv.IssueForPeriod(ctx, 1, "2026-11-01", "2026-11-30", today)
+	if err != nil {
+		t.Fatalf("impersonated IssueForPeriod: %v", err)
+	}
+	if _, err := impInv.Storno(ctx, invID2, "cancel again", today); err != nil {
+		t.Fatalf("impersonated Storno: %v", err)
+	}
+
+	rows := rowsOf(t, pool,
+		`SELECT actor, action, owner_user_id, actor_user_id, impersonator_user_id
+		 FROM audit WHERE action = 'platform_invoice_issued' ORDER BY id`, nil)
+	if len(rows) != 4 {
+		t.Fatalf("got %d audit rows, want 4: %+v", len(rows), rows)
+	}
+	want := []struct {
+		actor *int64
+		imp   *int64
+	}{
+		{nil, nil},
+		{&adminID, nil},
+		{&adminID, &adminID},
+		{&adminID, &adminID},
+	}
+	for i, w := range want {
+		gotActor, _ := rows[i]["actor_user_id"].(int64)
+		_, actorPresent := rows[i]["actor_user_id"].(int64)
+		gotImp, _ := rows[i]["impersonator_user_id"].(int64)
+		_, impPresent := rows[i]["impersonator_user_id"].(int64)
+		if (w.actor == nil) == actorPresent || (w.actor != nil && gotActor != *w.actor) {
+			t.Errorf("row %d actor_user_id = %v, want %v", i, rows[i]["actor_user_id"], w.actor)
+		}
+		if (w.imp == nil) == impPresent || (w.imp != nil && gotImp != *w.imp) {
+			t.Errorf("row %d impersonator_user_id = %v, want %v", i, rows[i]["impersonator_user_id"], w.imp)
+		}
+	}
+}
