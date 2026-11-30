@@ -1,6 +1,15 @@
 # Worker job intervals
 
-These intervals apply whether Python or Go runs a kind. When `UBYHOST_SCHEDULER=go`, Go enqueues every kind on the same schedule as `App/app/scheduler.py` (`job_intervals()`). Kinds listed in `UBYHOST_GO_JOB_KINDS` are executed in `go/cmd/ubyhost-web/` (for example `register_job_guide_import.go` for `guide_import`); other kinds still run in the Python worker. The Operations page calls a job late when its last success is older than twice its interval.
+These intervals apply whether Python or Go runs a kind. **Production:** Go
+enqueues and executes every scheduled kind (`UBYHOST_SCHEDULER=go`; lists in
+`ENVIRONMENT.md`). Handlers live in `go/cmd/ubyhost-web/register_job_*.go`.
+The unified `jobs.Run` poller also claims on-demand kinds registered with
+`registerAlwaysJob` — today `workspace_export` (five-minute poll; not listed in
+`UBYHOST_GO_JOB_KINDS`). The Operations page calls a job late when its last
+success is older than twice its interval.
+
+**Mixed-stack rollback:** kinds not in `UBYHOST_GO_JOB_KINDS` still run in the
+Python worker when that stack is up.
 
 | Job | Every | Why |
 |---|---|---|
@@ -17,5 +26,6 @@ These intervals apply whether Python or Go runs a kind. When `UBYHOST_SCHEDULER=
 | `retention` | daily | Retention deletions run once a day. |
 | `stay_fee_mail`, `billing_snapshot` | daily | Billing jobs run once a day. |
 | `stripe_sweep` | daily | Payment expiry and webhook dedupe; skipped (no schedule) when `UBYHOST_PAYMENTS_RETIRED=1`. `billing_snapshot` keeps running. |
+| `workspace_export` | 5 min | Host workspace ZIP after deletion is scheduled (`registerAlwaysJob`); polls the job queue without a scheduler trigger. Go only. |
 
 Change a value here and in `job_intervals()` together. `App/tests/test_scheduler.py` checks the three values set on 2026-10-31.

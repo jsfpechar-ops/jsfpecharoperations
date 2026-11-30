@@ -23,9 +23,20 @@ you need when something has gone wrong and the answer is not in either.
 
 ## Scheduled jobs
 
-Registered by `App/app/scheduler.py:start()` on a single `BackgroundScheduler`
-running in the web process, in `Europe/Prague`. All of them are skipped entirely
-when `UBYHOST_ENABLE_SCHEDULER=0`.
+**Production (Go cutover):** with `UBYHOST_SCHEDULER=go`, `go/internal/scheduler`
+enqueues rows on the same Europe/Prague intervals as the historic Python
+`App/app/scheduler.py:start()` schedule. `go/cmd/ubyhost-web` runs
+`jobs.Run` as one in-process poller for every kind in `UBYHOST_GO_JOB_KINDS`
+(must match `UBYHOST_JOB_QUEUE_KINDS`). The operator console lists each kind's
+last success; it calls a job late when that time is older than twice its
+interval ([interval table](context/job-ownership.md)). On-demand kinds registered
+with `registerAlwaysJob` (today `workspace_export`) poll every five minutes even
+when omitted from those env lists. Set `UBYHOST_ENABLE_SCHEDULER=0` to disable
+all scheduled enqueue and polling.
+
+**Historic Python path:** a separate `worker` container ran
+`BackgroundScheduler`; kept here only where behavior below still names Python
+modules.
 
 | Job id | Interval | What it does |
 | --- | --- | --- |

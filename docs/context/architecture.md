@@ -10,10 +10,9 @@
 **Production** (`deploy/lightsail/`)
 
 - Lightsail 8 GB, Docker Compose (`deploy/lightsail/docker-compose.yml`) running:
-  - `ubyhost`: web, uvicorn, 2 workers, port 8080.
-  - `worker`: scheduler.
-  - `caddy`.
-  - `mock-ubyport`.
+  - `ubyhost-go` (profile `go`): Go web on 8081, in-process scheduler and job poller when `UBYHOST_SCHEDULER=go`.
+  - `postgres`, `caddy`, optional `mock-ubyport`.
+  - Legacy `ubyhost` / `worker` (Python) retired after brief 1782; SQLite data frozen for rollback only.
 - Cloudflare proxy in front, with origin certs.
 - Optional host subdomain: `site_urls.py` validates the app/public split and canonical login redirects; public guest links and passkey RP ID stay on the root host. See [deployment](../APP_SUBDOMAIN.md).
 - Staging: Render `ubyhost-staging` with mock UbyPort (`render.yaml`).
