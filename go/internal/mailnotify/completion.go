@@ -99,7 +99,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		preheader = completionGuestText(lang, "mail_completion_preheader", nil)
 	}
 	note := completionGuestText(lang, "mail_completion_note", nil)
-	footer := append(GuestFooterLines(lang, in.PropertyName, in.Host), GuestPoweredByLine(lang))
+	footer := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 
 	// Slot 1: clear completion badge + heading + intro (scannable for both guest and CC'd host).
 	blocks := []string{
@@ -164,7 +164,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	}
 	if len(in.EntryCodes) > 0 {
 		noteCodes := completionGuestText(lang, "mail_completion_entry_codes_note", nil)
-		blocks = append(blocks, BlockParagraph(noteCodes, true))
+		blocks = append(blocks, BlockFinePrint(noteCodes))
 		textLines = append(textLines, "", noteCodes)
 	}
 
@@ -206,7 +206,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	}
 
 	// Slot 7: closing note. (HostURL intentionally omitted from guest-facing completion e-mail.)
-	blocks = append(blocks, BlockParagraph(note, true))
+	blocks = append(blocks, BlockFinePrint(note))
 	textLines = append(textLines, "", note)
 
 	lines := append(textLines, "", "--")

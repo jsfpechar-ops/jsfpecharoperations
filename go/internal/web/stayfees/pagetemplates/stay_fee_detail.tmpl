@@ -230,7 +230,7 @@
         {{range .Lines}}
         <li class="fee-line">
           <div>
-            <a href="/reservations/{{.ReservationID}}">{{.Name}}</a>
+            <a href="/reservations/{{.ReservationID}}?return_to={{$root.FeeReturn}}">{{.Name}}</a>
             <div class="ui-sub">{{.StayFrom}} – {{.StayTo}} · {{tp "stay_fees.nights" .Nights}}</div>
             {{if .Facts}}<div class="ui-sub" data-fee-guest-facts>{{.Facts}}</div>{{end}}
           </div>

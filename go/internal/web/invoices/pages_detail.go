@@ -49,6 +49,7 @@ type detailData struct {
 	Items             []detailItem
 	BaseTotal         string
 	VATTotal          string
+	BackHref          string
 }
 
 // invoiceGet routes GET /invoices/{id}: "<n>.pdf" is the PDF download,
@@ -170,7 +171,8 @@ func (c *call) detail(id int64) error {
 		}
 		d.Items = append(d.Items, di)
 	}
-	page := layout.Page{Title: d.Heading, Nav: "invoices", BodyKind: "detail", V2: true, BackURL: "/invoices", TurboCache: "cache"}
+	d.BackHref = invoiceReturnTo(c.r, "/invoices")
+	page := layout.Page{Title: d.Heading, Nav: "invoices", BodyKind: "detail", V2: true, BackURL: d.BackHref, TurboCache: "cache"}
 	return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoice_detail", d)
 }
 

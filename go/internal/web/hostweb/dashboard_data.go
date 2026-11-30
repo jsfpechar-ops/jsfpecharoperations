@@ -649,9 +649,9 @@ func barTone(row stays.Row) string {
 		return "overdue"
 	}
 	switch status {
-	case "failed", "incomplete", "awaiting_verification":
+	case "failed", "incomplete":
 		return "action"
-	case "ready":
+	case "ready", "awaiting_verification":
 		if !isDemoStay(row.Reservation) {
 			return "ready"
 		}

@@ -156,7 +156,10 @@
     if (state.scale === "month") params.delete("cal_scale"); else params.set("cal_scale", state.scale);
     if (state.property) params.set("cal_property", state.property); else params.delete("cal_property");
     const search = params.toString();
-    history.replaceState(null, "", location.pathname + (search ? "?" + search : "") + location.hash);
+    const nextURL = location.pathname + (search ? "?" + search : "") + location.hash;
+    if (nextURL !== location.pathname + location.search + location.hash) {
+      history.replaceState(history.state, "", nextURL);
+    }
   }
   function setMessage(text, retry = false, href = "", linkLabel = labels.open) {
     message.replaceChildren();

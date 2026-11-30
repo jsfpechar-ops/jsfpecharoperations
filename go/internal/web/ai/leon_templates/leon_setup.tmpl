@@ -7,7 +7,7 @@
 {{define "leon.open"}}
 <div class="settings-lane ui-page-narrow">
 <div class="airbnb-header">
-  <a class="airbnb-back" href="/apartments/{{.ApartmentID}}/leon" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <a class="airbnb-back" href="{{.BackHref}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <h1 class="airbnb-title">{{t "leon_setup.heading"}}</h1>
 </div>
 <div class="setup-wizard wiz-page" data-leon-setup data-leon-setup-step="{{.Step}}">

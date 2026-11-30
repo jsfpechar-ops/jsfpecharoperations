@@ -22,7 +22,10 @@
     if (!readOnly) {
       const url = new URL(location.href);
       url.searchParams.set("from", data.from); url.searchParams.set("to", data.to);
-      history.replaceState(null, "", url.pathname + url.search + url.hash);
+      const nextURL = url.pathname + url.search + url.hash;
+      if (nextURL !== location.pathname + location.search + location.hash) {
+        history.replaceState(history.state, "", nextURL);
+      }
     }
   }
   root.addEventListener("calendar:loaded", event => applySnapshot(event.detail));

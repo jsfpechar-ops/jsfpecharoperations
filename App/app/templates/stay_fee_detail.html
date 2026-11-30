@@ -230,7 +230,7 @@
         {% for line in lines %}
         <li class="fee-line">
           <div>
-            <a href="/reservations/{{ line.reservation_id }}">{{ line.name }}</a>
+            <a href="/reservations/{{ line.reservation_id }}?return_to={{ fee_return | urlencode }}">{{ line.name }}</a>
             <div class="ui-sub">{{ line.stay_from }} – {{ line.stay_to }} · {{ tp('stay_fees.nights', line.nights) }}</div>
             {% set fee_parts = [] %}
             {% if line.birth_display and identity_visible(line.guest_id) %}{% set _ = fee_parts.append(t('stay.detail.guests.born') ~ ' ' ~ line.birth_display) %}{% endif %}

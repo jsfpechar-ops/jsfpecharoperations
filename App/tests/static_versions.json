@@ -24,12 +24,12 @@
     "v": "20261109-1200"
   },
   "app.js": {
-    "sha256": "c98d192d915d761495ed1b5c0214491cd951ef83256de39e8d01cd2381919536",
-    "v": "20261125-stays5"
+    "sha256": "ce30e2f07a097a2118dc8315305f61b51c7878ab68ba2e54bf88d3c32cd0d9dc",
+    "v": "20261130-back1"
   },
   "app2.css": {
-    "sha256": "b45857128defc6a1472c2cc99b246ff94df506088cb4541db04d59a3510f1f5d",
-    "v": "20261128-phase4-leon-details"
+    "sha256": "2f10e9ad2f00a81ce69d985bdafbc37eed860e70e0b85bbb31f316788765f17a",
+    "v": "20261130-guide-table"
   },
   "apple-touch-icon.png": {
     "sha256": "b599a3549c67593996839fbd820907289e39797249c1060f932b176ada48fb17",
@@ -48,8 +48,8 @@
     "v": "20261104-0916"
   },
   "cleaning.js": {
-    "sha256": "f9c50c0da3bf5723db6e331f2baa7c8566c004ce163d47c0ada430d228e0ea9c",
-    "v": "20261106-0963"
+    "sha256": "f3096a64e2d182b67c9f419f629cbbc38143e221d39f86a35d10e7d8a47a1f41",
+    "v": "20261130-back1"
   },
   "command.css": {
     "sha256": "87586ec608380d557607985a7bc968c245b0ca38709bd8835952c28894c809f8",
@@ -68,8 +68,8 @@
     "v": "20261126-ux-polish"
   },
   "dashboard-calendar.js": {
-    "sha256": "46bfe38a7d7b1f244d9b6bbf27532fb81945de7a3977cf7955797c593d8fc5ac",
-    "v": "20261126-ux-polish"
+    "sha256": "70d7149fe5eda36e0f4704afb49b421207e2484191df445ff6c91760acfbc986",
+    "v": "20261130-back1"
   },
   "docs/ubyport-ws-credential-sample.pdf": {
     "sha256": "0c147cf9c5dd5326612bc4668c5bce853cf300171ca62e3a0bab688c09b75fe6",

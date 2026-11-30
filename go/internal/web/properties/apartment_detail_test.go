@@ -202,7 +202,7 @@ func TestApartmentDetailPage(t *testing.T) {
 		`<details class="prop-sec" id="sec-basics"><summary>`,
 		`<input type="text" id="internal_name" name="internal_name" value="Loft &lt;A&gt;" required`,
 		`<option value="130101" selected>Alpha Co</option>`, `<option value="130102">Beta &amp; Sons &lt;s.r.o.&gt;</option>`,
-		`<a href="/entities?edit=130101">Business &amp; legal details </a>`,
+		`<a href="/entities?edit=130101&amp;next=%2fapartments%2f130201">Business &amp; legal details </a>`,
 		`<option value="">Same as operator</option>`,
 		`<option value="14" selected>14:00</option>`, `<option value="10" selected>10:00</option>`,
 		`id="addr_street" name="addr_street" autocomplete="off" value="Vinohradská" maxlength="48"`, `data-ruian-suggest`,
@@ -569,7 +569,7 @@ func TestApartmentDetailLeon(t *testing.T) {
 	body := adGet(adMux(pool, nil), "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "off by the switch", body, nil, []string{`data-leon-card`})
 	body = adGet(adMux(pool, on), "/apartments/130201", 130001, 0, "en").Body.String()
-	adCheck(t, "off", body, []string{`<a class="r" href="/apartments/130201/leon/setup" data-leon-card="off">`}, nil)
+	adCheck(t, "off", body, []string{`<a class="r" href="/apartments/130201/leon/setup?return_to=%2fapartments%2f130201" data-leon-card="off">`}, nil)
 	mustExec(t, pool, `UPDATE apartment SET leon_enabled = 1, leon_terms_version = 'old' WHERE id = $1`, adLoft)
 	body = adGet(adMux(pool, on), "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "terms", body, []string{`data-leon-card="terms"`}, nil)

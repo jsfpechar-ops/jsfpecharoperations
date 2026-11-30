@@ -106,6 +106,10 @@ func authParagraph15(text string) string {
 
 // authShell delegates to the unified mailnotify.RenderShell with the host UbyHost header.
 func authShell(publicBaseURL, lang, title, preheader string, blocks, footer []string) string {
+	return authShellWithFallback(publicBaseURL, lang, title, preheader, blocks, footer, "", "")
+}
+
+func authShellWithFallback(publicBaseURL, lang, title, preheader string, blocks, footer []string, fallbackURL, fallbackLabel string) string {
 	fl := make([]any, len(footer))
 	for i, s := range footer {
 		fl[i] = s
@@ -117,6 +121,8 @@ func authShell(publicBaseURL, lang, title, preheader string, blocks, footer []st
 		Preheader:     preheader,
 		Blocks:        blocks,
 		FooterLines:   fl,
+		FallbackURL:   fallbackURL,
+		FallbackLabel: fallbackLabel,
 	})
 }
 
@@ -134,17 +140,15 @@ func BuildSignupVerify(publicBaseURL, operatorEmail, lang, workspace, username, 
 	intro := authText(lang, "mail.signup_verify.intro", "%(workspace)s", workspace)
 	action := authText(lang, "mail.signup_verify.action")
 	expiry := authText(lang, "mail.signup_verify.expiry")
-	fallback := authText(lang, "mail_link_fallback")
 	footer := authFooter(lang, operatorEmail)
 	text := strings.Join(append([]string{intro, "", action + ": " + link, "", expiry, "", "--"}, footer...), "\n")
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
 		mailnotify.BlockActionButton(link, action),
-		authParagraph15(expiry),
-		blockLink(link, fallback),
+		mailnotify.BlockFinePrint(expiry),
 	}
-	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}
+	return Content{Subject: subject, Text: text, HTML: authShellWithFallback(publicBaseURL, lang, heading, intro, blocks, footer, link, mailnotify.HostLinkFallback(lang))}
 }
 
 // BuildSignupExists is build_signup_exists: the "you already have an
@@ -163,7 +167,7 @@ func BuildSignupExists(publicBaseURL, appBaseURL, operatorEmail, lang string) Co
 		blockHeading(heading),
 		blockParagraph(intro, false),
 		mailnotify.BlockActionButton(link, action),
-		authParagraph15(help),
+		mailnotify.BlockFinePrint(help),
 	}
 	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}
 }

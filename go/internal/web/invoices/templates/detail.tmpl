@@ -6,7 +6,7 @@
 {{define "invoice_detail"}}
 <div class="e-page">
 <div class="airbnb-header">
-  <a class="airbnb-back" href="/invoices" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <a class="airbnb-back" href="{{if .BackHref}}{{.BackHref}}{{else}}/invoices{{end}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <h1 class="airbnb-title">{{.Heading}}</h1>
 </div>
 
@@ -34,7 +34,7 @@
             <button class="ui-btn ui-btn-secondary" type="submit" data-confirm data-confirm-message="{{t "invoice.send_confirm" "email" .Invoice.BuyerEmail}}">{{t "invoice.send"}}</button>
           </form>
           {{end}}
-          {{if .Invoice.ReservationID}}<a class="ui-btn ui-btn-secondary" href="/reservations/{{.StayID}}">{{t "invoice.context.open_stay"}}</a>{{end}}
+          {{if .Invoice.ReservationID}}<a class="ui-btn ui-btn-secondary" href="/reservations/{{.StayID}}?return_to=/invoices/{{.Invoice.ID}}">{{t "invoice.context.open_stay"}}</a>{{end}}
           <a class="ui-btn ui-btn-quiet" href="{{.SettingsHref}}">{{t "host.invoice_settings"}}</a>
         </div>
       </div>
