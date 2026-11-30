@@ -983,16 +983,16 @@
     <a class="ui-btn ui-btn-secondary ui-btn-compact" href="{{$ec.AccessURL}}">{{t "property_page.entry_codes.full_page"}}</a></div>
 {{if not $ec.Codes}}
 {{if and $ec.Form $ec.Form.Open $ec.Form.IsNew}}
-<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form">
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
 <div class="field"><label for="entry-code-type">{{t "property_page.entry_codes.field.type"}}</label>
 <select id="entry-code-type" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
-<div class="field"><label for="entry-custom-label">{{t "property_page.entry_codes.field.name"}}</label>
-<input id="entry-custom-label" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help"><p class="hint" id="entry-custom-label-help">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help"><p class="hint" id="entry-custom-label-help">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-code-value">{{t "property_page.entry_codes.field.code"}}</label>
-<input id="entry-code-value" name="code" maxlength="32" autocomplete="off" required class="mono"></div>
+<input id="entry-code-value" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
 <div class="field"><label for="entry-valid-until">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
 <div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
@@ -1006,17 +1006,17 @@
 {{range $ec.Codes}}
 <div class="entry-code-card">
 {{if and $ec.Form $ec.Form.Open (eq $ec.Form.Position .Position)}}
-<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form">
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="position" value="{{.Position}}">
 <input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
 <div class="field"><label for="entry-code-type-{{.Position}}">{{t "property_page.entry_codes.field.type"}}</label>
 <select id="entry-code-type-{{.Position}}" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
-<div class="field"><label for="entry-custom-label-{{.Position}}">{{t "property_page.entry_codes.field.name"}}</label>
-<input id="entry-custom-label-{{.Position}}" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-{{.Position}}"><p class="hint" id="entry-custom-label-help-{{.Position}}">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label-{{.Position}}">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label-{{.Position}}" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-{{.Position}}"><p class="hint" id="entry-custom-label-help-{{.Position}}">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-code-value-{{.Position}}">{{t "property_page.entry_codes.field.code"}}</label>
-<input id="entry-code-value-{{.Position}}" name="code" maxlength="32" autocomplete="off" required class="mono"></div>
+<input id="entry-code-value-{{.Position}}" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
 <div class="field"><label for="entry-valid-until-{{.Position}}">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until-{{.Position}}" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
 <div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
@@ -1042,16 +1042,16 @@
 </div>
 {{end}}
 {{if and $ec.Form $ec.Form.Open $ec.Form.IsNew}}
-<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form entry-codes-form-new">
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form entry-codes-form-new" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
 <div class="field"><label for="entry-code-type-new">{{t "property_page.entry_codes.field.type"}}</label>
 <select id="entry-code-type-new" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
-<div class="field"><label for="entry-custom-label-new">{{t "property_page.entry_codes.field.name"}}</label>
-<input id="entry-custom-label-new" name="custom_label" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-new"><p class="hint" id="entry-custom-label-help-new">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label-new">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label-new" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-new"><p class="hint" id="entry-custom-label-help-new">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-code-value-new">{{t "property_page.entry_codes.field.code"}}</label>
-<input id="entry-code-value-new" name="code" maxlength="32" autocomplete="off" required class="mono"></div>
+<input id="entry-code-value-new" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
 <div class="field"><label for="entry-valid-until-new">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until-new" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
 <div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
