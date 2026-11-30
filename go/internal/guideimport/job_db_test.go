@@ -441,3 +441,33 @@ func TestRunOneSkipsAlreadyClaimedRow(t *testing.T) {
 		t.Errorf("status = %q, want running", got)
 	}
 }
+
+// PR #1386: Booking + Airbnb queued together run in one ProcessQueue pass (parallel
+// Apify fetches) instead of waiting for the hourly tick on the second row.
+func TestProcessQueueRunsBookingAndAirbnbTogether(t *testing.T) {
+	pool := testPool(t)
+	seed(t, pool)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 13, 10, 5, 0, 0, time.UTC)
+	if _, err := pool.Exec(ctx, `INSERT INTO guide_import (id, apartment_id, source, url, status, created_at) VALUES (2, 7, 'airbnb', 'https://www.airbnb.com/rooms/1', 'queued', '2026-11-13T10:00:00+00:00')`); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	fetch := fetchFunc(func(_ context.Context, source, _ string) (map[string]any, error) {
+		calls++
+		return map[string]any{"source": source, "name": "Flat", "description": "Quiet flat.", "checkIn": "15:00"}, nil
+	})
+	j := &Job{Pool: pool, Apify: fetch, AI: &fakeAI{}, Cfg: Config{Token: "t", MonthlyRuns: 40}, Now: func() time.Time { return now }}
+	n, err := j.ProcessQueue(ctx, 3)
+	if err != nil || n != 2 {
+		t.Fatalf("n=%d err=%v, want 2", n, err)
+	}
+	if calls != 2 {
+		t.Fatalf("Apify fetch calls = %d, want 2 (parallel booking+airbnb)", calls)
+	}
+	for _, id := range []int{1, 2} {
+		if got := str(t, pool, "SELECT status FROM guide_import WHERE id = $1", id); got != "done" {
+			t.Errorf("row %d status %q, want done", id, got)
+		}
+	}
+}

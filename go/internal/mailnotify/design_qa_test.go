@@ -145,6 +145,31 @@ func TestGuestEmailsDesignQAAllLanguages(t *testing.T) {
 	}
 }
 
+// PR #1385: claim link belongs in the primary CTA and quiet 11px footer fallback,
+// not as a duplicate terracotta URL in the body.
+func TestClaimMailQuietFallbackFooter(t *testing.T) {
+	link := "https://ubyhost.com/l/token123/1/claim"
+	c := BuildClaim("https://ubyhost.com", ClaimInput{
+		Lang:         "en",
+		PropertyName: "Old Town Loft",
+		Dates:        "05.05.2026 – 08.05.2026",
+		Link:         link,
+		Host:         &Host{Name: "Prague Stays", Email: "host@example.test"},
+	})
+	marker := `font:400 11px/1.5`
+	if !strings.Contains(c.HTML, marker) {
+		t.Fatal("claim html missing muted fallback footer block")
+	}
+	idx := strings.Index(c.HTML, marker)
+	if !strings.Contains(c.HTML[idx:], link) {
+		t.Fatal("claim html missing fallback URL in footer")
+	}
+	body := c.HTML[:idx]
+	if strings.Count(body, link) != 1 {
+		t.Fatalf("claim link in body (before footer) count = %d, want 1 (CTA button only)", strings.Count(body, link))
+	}
+}
+
 func TestReminderHostDesignQAAllLanguages(t *testing.T) {
 	expected := 2
 	for _, lang := range []string{"cs", "en", "vi"} {
