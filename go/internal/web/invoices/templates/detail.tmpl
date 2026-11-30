@@ -21,6 +21,7 @@
       <div class="stay-command-actions">
         <div class="ui-btn-group">
           <a data-turbo="false" class="ui-btn ui-btn-primary" href="/invoices/{{.Invoice.ID}}.pdf">{{t "invoice.detail.download"}}</a>
+          <a data-turbo="false" class="ui-btn ui-btn-secondary" href="/invoices/{{.Invoice.ID}}.isdoc">ISDOC</a>
           {{if .CanMarkPaid}}
           <form method="post" action="/invoices/{{.Invoice.ID}}/paid" class="inline">
             <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -59,6 +60,24 @@
       <div class="detail-metric">
         <div class="metric-label">{{t "invoice.detail.paid_recorded"}}</div>
         <div class="metric-value small-value">{{.PaidRecorded}}</div>
+      </div>
+      {{end}}
+      {{if .EmailedRecorded}}
+      <div class="detail-metric">
+        <div class="metric-label">{{t "invoice.send"}}</div>
+        <div class="metric-value small-value">{{.EmailedRecorded}}</div>
+      </div>
+      {{end}}
+      {{if .CorrectsID}}
+      <div class="detail-metric">
+        <div class="metric-label">{{t "invoices.col.number"}}</div>
+        <div class="metric-value small-value"><a href="/invoices/{{.CorrectsID}}">{{.CorrectsNumber}}</a></div>
+      </div>
+      {{end}}
+      {{if .CorrectedByID}}
+      <div class="detail-metric">
+        <div class="metric-label">{{t "invoices.filter.corrections"}}</div>
+        <div class="metric-value small-value"><a href="/invoices/{{.CorrectedByID}}">{{.CorrectedByNumber}}</a></div>
       </div>
       {{end}}
     </div>
