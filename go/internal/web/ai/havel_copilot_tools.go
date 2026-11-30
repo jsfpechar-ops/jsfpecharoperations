@@ -84,6 +84,8 @@ func HavelCopilotTools() []aigateway.ToolDef {
 			Description: "Search UbyHost's official guide for how-to steps, rules, and explanations.",
 			Parameters:  json.RawMessage(`{"type":"object","required":["query"],"properties":{"query":{"type":"string"}}}`),
 		},
+		LeonCopilotTools()[0],
+		LeonCopilotTools()[1],
 		{
 			Name:        "propose_action_plan",
 			Description: "Prepare a 1 to 4 step executable Action Plan Card for the host to review and confirm. Nothing executes until the host clicks Confirm. Allowed step types: Tier 1 (create_stay, update_stay, create_cleaning, dismiss_cleaning, prepare_invoice_draft, prepare_stay_fee_draft, sync_calendars, update_property_notes, resolve_alert, show_guest_link) and Tier 2 (cancel_stay, regenerate_pin, queue_door_code, revoke_door_code). To chain a newly created stay into a later step in the same plan, set reservation_id to \"from_step_1\".",
@@ -129,7 +131,11 @@ func ExecuteCopilotTool(ctx context.Context, tc *CopilotToolContext, call aigate
 	case "propose_action_plan":
 		out, err = toolProposeActionPlan(ctx, tc, args)
 	default:
-		return aigateway.ToolResult{ToolCallID: call.ID, Name: call.Name, Content: `{"error":"unknown_tool"}`, IsError: true}
+		if lout, handled, lerr := ExecuteLeonCopilotTool(ctx, tc, call.Name, args); handled {
+			out, err = lout, lerr
+		} else {
+			return aigateway.ToolResult{ToolCallID: call.ID, Name: call.Name, Content: `{"error":"unknown_tool"}`, IsError: true}
+		}
 	}
 	if err != nil {
 		msg, _ := json.Marshal(map[string]any{"error": err.Error()})

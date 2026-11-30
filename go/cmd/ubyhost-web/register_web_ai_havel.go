@@ -16,22 +16,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 func init() { registerRoutes(registerWebAIHavel) }
 
 // registerWebAIHavel adds the Havel routes (legacy + Copilot streaming/actions)
-// and Leon setup routes. It must not touch the pool or the network at startup.
+// and Leon setup routes, all backed by the universal Go AI Gateway.
 func registerWebAIHavel(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
+	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
 	deps := ai.HavelDeps{
 		Pool:  pool,
 		Env:   ai.HavelEnv(os.LookupEnv),
 		Now:   time.Now,
-		Model: anthropic.NewService(pool, anthropic.ConfigFromEnv(os.LookupEnv)),
+		Model: gw.Structured(),
 	}
-	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
 	routes := append(ai.HavelRoutes(deps), ai.HavelCopilotRoutes(deps, gw)...)
 	routes = append(routes, ai.LeonRoutes(deps)...)
 	for _, route := range routes {

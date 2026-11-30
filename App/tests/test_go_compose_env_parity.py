@@ -41,6 +41,8 @@ NOT_PASSED = {
     "UBYHOST_AI_MODEL_",
     "UBYHOST_AI_PROTOCOL_",
     "UBYHOST_AI_FALLBACK",
+    # local stdio CLI only (go/cmd/ubyhost-mcp), not passed to ubyhost-go web container
+    "UBYHOST_MCP_OWNER_ID",
 }
 
 
