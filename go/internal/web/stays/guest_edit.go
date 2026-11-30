@@ -507,7 +507,7 @@ func guestEditGetHandler(d guestEditDeps) http.HandlerFunc {
 			Reservation: *res, Guest: guest, Issues: issues, Editing: true,
 			Lang: c.lang, CSRF: guestFormCSRF(c.r), Access: access,
 			IdentityHidden: !guestIdentityVisible(access, guestID),
-			ReturnTo: guestQueryReturnTo(r, res.id),
+			ReturnTo:       guestQueryReturnTo(r, res.id),
 		})
 	}
 }
