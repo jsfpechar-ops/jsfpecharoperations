@@ -170,8 +170,7 @@ func (c Config) BuildLifecycleLang(kind, unsubscribeURL, lang string) (Content, 
 		mailnotify.BlockParagraph(cp.intro, false),
 		mailnotify.BlockParagraph(cp.next, false),
 		mailnotify.BlockActionButton(actionURL, cp.action),
-		mailnotify.BlockLink(actionURL, mailnotify.HostLinkFallback(lang)),
-		mailnotify.BlockParagraph(signoff, true),
+		mailnotify.BlockFinePrint(signoff),
 	}
 	return Content{
 		Subject: cp.subject,
@@ -183,6 +182,8 @@ func (c Config) BuildLifecycleLang(kind, unsubscribeURL, lang string) (Content, 
 			Preheader:     cp.intro,
 			Blocks:        blocks,
 			FooterLines:   footerLines,
+			FallbackURL:   actionURL,
+			FallbackLabel: mailnotify.HostLinkFallback(lang),
 		}),
 	}, nil
 }

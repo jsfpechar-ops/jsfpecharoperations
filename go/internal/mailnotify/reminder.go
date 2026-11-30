@@ -152,7 +152,7 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 	note := GuestText(lang, noteKey, nil)
 	device := GuestText(lang, "mail_reminder_guest_device", nil)
 	fallback := GuestText(lang, "mail_link_fallback", nil)
-	footerLines := append(GuestFooterLines(lang, in.PropertyName, in.Host), GuestPoweredByLine(lang))
+	footerLines := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 	oneReminder := noteLabel + ": " + note
 
 	var blocks []string
@@ -163,9 +163,7 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 		BlockHeading(GuestText(lang, headingKey, nil)),
 		BlockParagraph(intro, false),
 		BlockActionButton(in.StayURL, action),
-		BlockParagraph(device, true),
-		BlockLink(in.StayURL, fallback),
-		BlockParagraph(oneReminder, true),
+		BlockFinePrint(device+" "+note),
 	)
 	sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary, false)
 	if len(sec.Blocks) > 0 {
@@ -196,6 +194,8 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 			PropertyHeader: in.PropertyName,
 			Blocks:         blocks,
 			FooterLines:    footerLines,
+			FallbackURL:    in.StayURL,
+			FallbackLabel:  fallback,
 		}),
 	}
 }
@@ -288,12 +288,11 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 		BlockHeading(heading),
 		BlockParagraph(intro, false),
 		BlockActionButton(in.StayURL, action),
-		BlockLink(in.StayURL, fallback),
 	)
 	if in.Claimed {
-		blocks = append(blocks, BlockFact(assignedLabel, assignedValue))
+		blocks = append(blocks, BlockFinePrint(assignedLabel+": "+assignedValue))
 	}
-	blocks = append(blocks, BlockSection(nextLabel, nextSteps))
+	blocks = append(blocks, BlockFinePrint(nextSteps))
 
 	lines := []string{intro, ""}
 	if in.Claimed {
@@ -318,6 +317,8 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 			Preheader:     preheader,
 			Blocks:        blocks,
 			FooterLines:   []any{"UbyHost", footer},
+			FallbackURL:   in.StayURL,
+			FallbackLabel: fallback,
 		}),
 	}
 }

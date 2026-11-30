@@ -28,25 +28,25 @@ var guestQuestionByLang = map[string]guestQuestionCopy{
 		pill:    "Guest question",
 		subject: "A guest at %s has a question for you",
 		heading: "A guest has a question",
-		intro:   "A guest at %s asked something your guest guide does not answer yet. Leon (AI) told the guest you will reply. Answer in UbyHost; the guest sees it on the guide page.",
+		intro:   "A guest at %s asked something not in your guide yet. Reply in UbyHost and they will see it right away.",
 		action:  "Answer the question",
-		footer:  "You get this mail once per batch of open questions. Further questions wait for you in the app.",
+		footer:  "Sent once per batch of open questions.",
 	},
 	"cs": {
 		pill:    "Dotaz hosta",
 		subject: "Host v ubytování %s má pro vás dotaz",
 		heading: "Host má dotaz",
-		intro:   "Host v ubytování %s se zeptal na něco, co zatím není v průvodci ubytováním. Leon (AI) hostovi napsal, že odpovíte. Odpovězte v UbyHostu a host uvidí odpověď přímo na stránce průvodce.",
+		intro:   "Host v ubytování %s se zeptal na něco, co zatím není v průvodci. Odpovězte v UbyHostu a uvidí to hned na stránce.",
 		action:  "Odpovědět na dotaz",
-		footer:  "Tento e-mail posíláme jednou za sadu otevřených dotazů. Další dotazy na vás čekají v aplikaci.",
+		footer:  "Posíláme jednou za sadu otevřených dotazů.",
 	},
 	"vi": {
 		pill:    "Câu hỏi từ khách",
 		subject: "Khách tại %s có câu hỏi cho bạn",
 		heading: "Khách có một câu hỏi",
-		intro:   "Một vị khách tại %s đã hỏi điều mà cẩm nang khách của bạn chưa trả lời. Leon (AI) đã báo khách rằng bạn sẽ phản hồi. Hãy trả lời trong UbyHost để khách thấy ngay trên trang hướng dẫn.",
+		intro:   "Khách tại %s vừa hỏi điều chưa có trong cẩm nang. Trả lời trong UbyHost để khách thấy ngay trên trang hướng dẫn.",
 		action:  "Trả lời câu hỏi",
-		footer:  "Bạn nhận e-mail này một lần cho mỗi nhóm câu hỏi đang mở. Các câu hỏi tiếp theo sẽ hiển thị trong ứng dụng.",
+		footer:  "Gửi một lần cho mỗi nhóm câu hỏi đang mở.",
 	},
 }
 
@@ -76,7 +76,6 @@ func BuildGuestQuestionHostMailLang(publicBaseURL, lang, propertyName, questions
 		mailnotify.BlockHeading(cp.heading),
 		mailnotify.BlockParagraph(intro, false),
 		mailnotify.BlockActionButton(questionsURL, cp.action),
-		mailnotify.BlockLink(questionsURL, mailnotify.HostLinkFallback(lang)),
 	}
 	html := mailnotify.RenderShell(mailnotify.RenderShellParams{
 		Lang:          lang,
@@ -85,6 +84,8 @@ func BuildGuestQuestionHostMailLang(publicBaseURL, lang, propertyName, questions
 		PublicBaseURL: publicBaseURL,
 		Blocks:        blocks,
 		FooterLines:   []any{"UbyHost", cp.footer},
+		FallbackURL:   questionsURL,
+		FallbackLabel: mailnotify.HostLinkFallback(lang),
 	})
 	return GuestQuestionHostMail{Subject: subject, Text: text, HTML: html}
 }
