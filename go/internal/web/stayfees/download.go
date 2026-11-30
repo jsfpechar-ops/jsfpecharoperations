@@ -1,17 +1,16 @@
 package stayfees
 
-// Brief 1583: the two sealed PDF downloads of App/app/routes/stay_fees.py,
-// stay_fee_pdf_download (936-977) and stay_fee_pdfs_zip (733-773). Both serve
-// the stored encrypted PDF (stay_fee_filing.pdf_bytes: decrypt pdf_enc, empty
-// when the column is NULL). They mirror CSVHandler in handlers.go.
+// Stay-fee sealed PDF download and monthly ZIP bundle.
+// Both serve stored encrypted PDFs (stay_fee_filing.pdf_enc) after full validation
+// and in-memory buffering so a decryption failure never produces a truncated 200 ZIP.
 
 import (
 	"archive/zip"
-	"bufio"
+	"bytes"
 	"errors"
-	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,19 +20,26 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 )
 
-// pdfBytes is stay_fee_filing.pdf_bytes: nothing for a NULL or empty column,
-// else the decrypted blob. A token that does not decrypt is Python's 500.
-func (c *call) pdfBytes(filingID int64) ([]byte, error) {
+func safeFilenamePart(s, fallback string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return fallback
+	}
+	return b.String()
+}
+
+func (c *call) pdfBytesWithKeys(filingID int64, keys *secure.MultiFernet) ([]byte, error) {
 	var enc []byte
 	if err := c.pool.QueryRow(c.r.Context(), `SELECT pdf_enc FROM stay_fee_filing WHERE id = $1`, filingID).Scan(&enc); err != nil {
 		return nil, err
 	}
 	if len(enc) == 0 {
 		return nil, nil
-	}
-	keys, err := secure.LoadDataKeys(c.getenv)
-	if err != nil {
-		return nil, err
 	}
 	data, err := keys.Decrypt(string(enc), 0, c.at)
 	if err != nil {
@@ -42,7 +48,14 @@ func (c *call) pdfBytes(filingID int64) ([]byte, error) {
 	return data, nil
 }
 
-// lastQuery is request.query_params.get: the last value of a repeated key.
+func (c *call) pdfBytes(filingID int64) ([]byte, error) {
+	keys, err := secure.LoadDataKeys(c.getenv)
+	if err != nil {
+		return nil, err
+	}
+	return c.pdfBytesWithKeys(filingID, keys)
+}
+
 func lastQuery(r *http.Request, key string) string {
 	if q := r.URL.Query()[key]; len(q) > 0 {
 		return q[len(q)-1]
@@ -50,11 +63,10 @@ func lastQuery(r *http.Request, key string) string {
 	return ""
 }
 
-// PDFHandler serves GET /stay-fees/{apartment_id}/pdf (stay_fee_pdf_download).
+// PDFHandler serves GET /stay-fees/{apartment_id}/pdf.
 func PDFHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
 	d := deps{pool, getenv, now}
 	return func(w http.ResponseWriter, r *http.Request) {
-		// The FastAPI route lists GET only: HEAD is a 405 before any dependency.
 		if r.Method == http.MethodHead {
 			methodNotAllowed(w, http.MethodGet)
 			return
@@ -110,22 +122,29 @@ func PDFHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.
 			c.fail(err)
 			return
 		}
+		if len(data) == 0 {
+			c.fail(errors.New("stay_fee_filing pdf_enc is empty"))
+			return
+		}
 		detail := "apartment_id=" + strconv.FormatInt(apt.ID, 10) + " period=" + row.PeriodKey +
 			" total=" + strconv.Itoa(row.TotalDueCZK)
 		if err := c.audit("stay_fee_pdf", detail); err != nil {
 			c.fail(err)
 			return
 		}
+		periodPart := safeFilenamePart(row.PeriodKey, monthKey(selected))
+		vsPart := safeFilenamePart(stayfee.VSOf(full), strconv.FormatInt(apt.ID, 10))
 		w.Header().Set("Content-Type", "application/pdf")
-		w.Header().Set("Content-Disposition", `attachment; filename="hlaseni-poplatek-z-pobytu-`+row.PeriodKey+"-"+stayfee.VSOf(full)+`.pdf"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="hlaseni-poplatek-z-pobytu-`+periodPart+"-"+vsPart+`.pdf"`)
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(data)
 	}
 }
 
-// PDFsZipHandler serves GET /stay-fees/pdfs.zip (stay_fee_pdfs_zip): every
-// saved report of one month in one ZIP, the same bytes as each PDF button.
+// PDFsZipHandler serves GET /stay-fees/pdfs.zip: every saved report with a
+// stored PDF for one month, buffered completely before writing HTTP 200.
 func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
 	d := deps{pool, getenv, now}
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +161,6 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 		if m, ok := parseMonth(lastQuery(r, "month")); ok {
 			month = m
 		}
-		// A month after this one falls back to the default month (no redirect).
 		if month.After(defMonth) {
 			month = defMonth
 		}
@@ -169,8 +187,13 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 			return
 		}
 		type pdfEntry struct {
-			rowID int64
-			name  string
+			name string
+			data []byte
+		}
+		keys, err := secure.LoadDataKeys(c.getenv)
+		if err != nil {
+			c.fail(err)
+			return
 		}
 		var entries []pdfEntry
 		names := map[string]bool{}
@@ -183,20 +206,47 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 			if row == nil {
 				continue
 			}
+			data, err := c.pdfBytesWithKeys(row.ID, keys)
+			if err != nil {
+				c.fail(err)
+				return
+			}
+			if len(data) == 0 {
+				continue
+			}
 			apt, err := stayfee.LoadApartment(ctx, pool, id)
 			if err != nil {
 				c.fail(err)
 				return
 			}
-			name := "hlaseni-poplatek-z-pobytu-" + row.PeriodKey + "-" + stayfee.VSOf(apt) + "-" + strconv.FormatInt(id, 10) + ".pdf"
+			periodPart := safeFilenamePart(row.PeriodKey, monthKey(month))
+			vsPart := safeFilenamePart(stayfee.VSOf(apt), "")
+			name := "hlaseni-poplatek-z-pobytu-" + periodPart + "-" + vsPart + "-" + strconv.FormatInt(id, 10) + ".pdf"
 			if names[name] {
 				continue
 			}
 			names[name] = true
-			entries = append(entries, pdfEntry{rowID: row.ID, name: name})
+			entries = append(entries, pdfEntry{name: name, data: data})
 		}
 		if len(entries) == 0 {
 			c.back("/stay-fees?month="+monthKey(month), hostweb.Flash{}, c.flash("flash.stay_fees.not_saved", nil))
+			return
+		}
+		var buf bytes.Buffer
+		archive := zip.NewWriter(&buf)
+		for _, e := range entries {
+			entry, err := archive.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Deflate, Modified: c.at})
+			if err != nil {
+				c.fail(err)
+				return
+			}
+			if _, err := entry.Write(e.data); err != nil {
+				c.fail(err)
+				return
+			}
+		}
+		if err := archive.Close(); err != nil {
+			c.fail(err)
 			return
 		}
 		if err := c.audit("stay_fee_pdf_zip", "month="+monthKey(month)+" files="+strconv.Itoa(len(entries))); err != nil {
@@ -205,43 +255,14 @@ func PDFsZipHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 		}
 		w.Header().Set("Content-Type", "application/zip")
 		w.Header().Set("Content-Disposition", `attachment; filename="poplatek-z-pobytu-`+monthKey(month)+`.zip"`)
+		w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
-		bw := bufio.NewWriter(w)
-		archive := zip.NewWriter(bw)
-		for _, e := range entries {
-			data, err := c.pdfBytes(e.rowID)
-			if err != nil {
-				log.Printf("stayfees pdfs zip read failed: %v", err)
-				return
-			}
-			entry, err := archive.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Deflate, Modified: c.at})
-			if err != nil {
-				log.Printf("stayfees pdfs zip header failed: %v", err)
-				return
-			}
-			if _, err := entry.Write(data); err != nil {
-				log.Printf("stayfees pdfs zip write failed: %v", err)
-				return
-			}
-		}
-		if err := archive.Close(); err != nil {
-			log.Printf("stayfees pdfs zip close failed: %v", err)
-			return
-		}
-		if err := bw.Flush(); err != nil {
-			log.Printf("stayfees pdfs zip flush failed: %v", err)
-			return
-		}
-		if fl, ok := w.(http.Flusher); ok {
-			fl.Flush()
-		}
+		_, _ = w.Write(buf.Bytes())
 	}
 }
 
-// DownloadRoutes are the two PDF routes of brief 1583. The ZIP pattern is a
-// literal segment, so it wins over a "GET /stay-fees/{apartment_id}" detail
-// page registered next to it.
+// DownloadRoutes are the stay-fee PDF routes.
 func DownloadRoutes(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) []Route {
 	return []Route{
 		{"GET /stay-fees/pdfs.zip", PDFsZipHandler(pool, getenv, now)},

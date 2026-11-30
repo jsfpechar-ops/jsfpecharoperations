@@ -138,10 +138,9 @@ func TestPDFDownload(t *testing.T) {
 		t.Errorf("quarterly: %d %q %q", rec.Code, rec.Header().Get("Content-Disposition"), rec.Body.String())
 	}
 
-	// A seal without a stored PDF downloads as an empty file (pdf_bytes returns b""),
-	// even for a property whose fee was switched off since.
+	// A seal without a stored PDF fails cleanly instead of serving a 0-byte 200 PDF.
 	rec = e.get("host1", "/stay-fees/13/pdf?month=2026-10")
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("empty seal: %d %q", rec.Code, rec.Body.String())
 	}
 
@@ -253,10 +252,9 @@ func TestPDFsZip(t *testing.T) {
 		}
 	}
 	entries, methods := readZip(t, rec.Body.Bytes())
-	// Order is internal_name, id: "Byt B" (12), "Byt C" (13, no stored PDF), "Byt Q" (17, quarter seal).
+	// Order is internal_name, id: "Byt B" (12), "Byt Q" (17, quarter seal); empty pdf_enc (13) is skipped.
 	want := []zipEntry{
 		{"hlaseni-poplatek-z-pobytu-2026-10-12-12.pdf", pdfOne},
-		{"hlaseni-poplatek-z-pobytu-2026-10--13.pdf", ""},
 		{"hlaseni-poplatek-z-pobytu-2026-Q4-17-17.pdf", pdfQuart},
 	}
 	if len(entries) != len(want) {
@@ -271,7 +269,7 @@ func TestPDFsZip(t *testing.T) {
 		}
 	}
 	a := e.audits()
-	if len(a) != 1 || a[0] != (dlAudit{"host1@example.test", "stay_fee_pdf_zip", "month=2026-10 files=3"}) {
+	if len(a) != 1 || a[0] != (dlAudit{"host1@example.test", "stay_fee_pdf_zip", "month=2026-10 files=2"}) {
 		t.Errorf("audit %v", a)
 	}
 
@@ -303,11 +301,10 @@ func TestPDFsZip(t *testing.T) {
 	if n := len(e.audits()); n != 4 {
 		t.Errorf("want 4 audit rows (1 + 3 current-month ZIPs), got %d", n)
 	}
-	// A seal in August is the monthly one of apartment 12 (filing 3, no PDF) and Q3 of 17.
+	// A seal in August includes Q3 of 17 (filing 3 of 12 has no stored PDF).
 	rec = e.get("host1", "/stay-fees/pdfs.zip?month=2026-08")
 	entries, _ = readZip(t, rec.Body.Bytes())
-	if len(entries) != 2 || entries[0].name != "hlaseni-poplatek-z-pobytu-2026-08-12-12.pdf" ||
-		entries[1].name != "hlaseni-poplatek-z-pobytu-2026-Q3-17-17.pdf" || !strings.Contains(entries[1].body, "Q3") {
+	if len(entries) != 1 || entries[0].name != "hlaseni-poplatek-z-pobytu-2026-Q3-17-17.pdf" || !strings.Contains(entries[0].body, "Q3") {
 		t.Errorf("August entries %v", entries)
 	}
 }
