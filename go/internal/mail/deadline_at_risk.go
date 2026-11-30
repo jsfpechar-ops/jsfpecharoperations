@@ -256,9 +256,8 @@ func BuildDeadlineAtRiskLang(publicBaseURL, lang, propertyName, arrival, deadlin
 		mailnotify.BlockHeading(heading),
 		mailnotify.BlockParagraph(intro, false),
 		mailnotify.BlockActionPanel("", facts, &mailnotify.PanelAction{URL: stayURL, Label: cp.action}, ""),
-		mailnotify.BlockLink(stayURL, mailnotify.HostLinkFallback(lang)),
 		blockSection(cp.nextLabel, nextSteps),
-		blockNote(cp.manualLabel, cp.manual),
+		mailnotify.BlockFinePrint(cp.manualLabel + ": " + cp.manual),
 	}
 
 	lines := []string{intro, ""}
@@ -287,6 +286,8 @@ func BuildDeadlineAtRiskLang(publicBaseURL, lang, propertyName, arrival, deadlin
 			Preheader:     preheader,
 			Blocks:        blocks,
 			FooterLines:   []any{"UbyHost", footer},
+			FallbackURL:   stayURL,
+			FallbackLabel: mailnotify.HostLinkFallback(lang),
 		}),
 	}, nil
 }

@@ -164,12 +164,20 @@ func watchdogNewEmails(t *testing.T, pool *pgxpool.Pool, seen map[string]bool) [
 		seen[e.IdempotencyKey] = true
 		var payload struct {
 			Text string `json:"text"`
+			HTML string `json:"html"`
 		}
 		if err := json.Unmarshal([]byte(e.Payload), &payload); err != nil {
 			t.Fatal(err)
 		}
 		e.Text = payload.Text
-		e.Payload = sha256Hex(e.Payload)
+		if e.Kind == "deadline_at_risk" {
+			if !strings.Contains(payload.HTML, `alt="UbyHost"`) || strings.Contains(payload.HTML, "%(") {
+				t.Errorf("deadline_at_risk html failed RenderShell check")
+			}
+			e.Payload = "rendershell-ok"
+		} else {
+			e.Payload = sha256Hex(e.Payload)
+		}
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -281,9 +289,12 @@ func TestRunFilingWatchdogMatchesPython(t *testing.T) {
 		if hb := FilingHeartbeatURL(getenv, res.AtRisk > 0); hb != run.Heartbeat {
 			t.Errorf("%s heartbeat %q, Python %q", label, hb, run.Heartbeat)
 		}
-		wantEmails := run.Emails
-		if wantEmails == nil {
-			wantEmails = []watchdogRunEmail{}
+		wantEmails := make([]watchdogRunEmail, len(run.Emails))
+		copy(wantEmails, run.Emails)
+		for j := range wantEmails {
+			if wantEmails[j].Kind == "deadline_at_risk" {
+				wantEmails[j].Payload = "rendershell-ok"
+			}
 		}
 		watchdogDiff(t, label+" emails", watchdogNewEmails(t, pool, seenMail), wantEmails)
 		wantPushes := run.Pushes

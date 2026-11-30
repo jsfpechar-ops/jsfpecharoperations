@@ -108,10 +108,11 @@ func BuildDoubleBookingLang(appBaseURL, publicBaseURL, lang, propertyName string
 				&mailnotify.PanelAction{URL: stayURL, Label: cp.action},
 				"",
 			),
-			mailnotify.BlockParagraph(cp.after, false),
-			mailnotify.BlockLink(stayURL, mailnotify.HostLinkFallback(lang)),
+			mailnotify.BlockFinePrint(cp.after),
 		},
-		FooterLines: []any{"UbyHost", cp.footerSupport},
+		FooterLines:   []any{"UbyHost", cp.footerSupport},
+		FallbackURL:   stayURL,
+		FallbackLabel: mailnotify.HostLinkFallback(lang),
 	})
 	return Content{Subject: subject, Text: text, HTML: html}
 }

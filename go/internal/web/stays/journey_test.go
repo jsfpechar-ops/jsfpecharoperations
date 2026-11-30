@@ -128,7 +128,7 @@ func TestBuildJourney_FiveStepAndManualPaths(t *testing.T) {
 			t.Errorf("bounced opened = %+v, want waiting (only email red)", bounced.Steps[1])
 		}
 		sum, tone := JourneySummary("en", bounced)
-		if tone != "bad" || !strings.Contains(sum, "Magic link email failed") {
+		if tone != "bad" || !strings.Contains(sum, "Guest email failed") {
 			t.Errorf("bounced summary = (%q, %q)", sum, tone)
 		}
 	})
@@ -180,7 +180,7 @@ func TestBuildJourney_FiveStepAndManualPaths(t *testing.T) {
 			t.Fatalf("police = %+v, want scheduled/scheduled/11.06. 15:00", pol)
 		}
 		sum, tone := JourneySummary("cs", j)
-		if tone != "scheduled" || sum != "Naplánováno · 11.06. 15:00" {
+		if tone != "scheduled" || sum != "Odešle se · 11.06. 15:00" {
 			t.Fatalf("summary = (%q, %q), want scheduled timestamp", sum, tone)
 		}
 	})
@@ -265,12 +265,30 @@ func TestBuildJourney_FiveStepAndManualPaths(t *testing.T) {
 		}
 	})
 
-	t.Run("awaiting_verification shows amber verify_id", func(t *testing.T) {
-		sig := JourneySignal{ClaimState: "claimed", FilesUbyPort: true}
-		prog := Progress{Filled: 1, Expected: ptrInt(1), ReportableCount: 1, Status: "awaiting_verification"}
-		j := BuildJourney(baseRes, prog, sig, checkInDay)
-		if j.Steps[3].Tone != "progress" || j.Steps[3].StateKey != "verify_id" {
-			t.Fatalf("police = %+v, want progress/verify_id", j.Steps[3])
+	t.Run("awaiting_verification follows automation mode because ID check is optional", func(t *testing.T) {
+		sigAuto := JourneySignal{ClaimState: "claimed", FilesUbyPort: true, AutomationMode: "scheduled"}
+		progAuto := Progress{
+			Filled: 1, Expected: ptrInt(1), ReportableCount: 1,
+			Status: "awaiting_verification", ScheduledSendLabel: "11.06. 15:00",
+		}
+		jAuto := BuildJourney(baseRes, progAuto, sigAuto, checkInDay)
+		if jAuto.Steps[3].Tone != "scheduled" || jAuto.Steps[3].StateKey != "scheduled" || jAuto.Steps[3].Extra != "11.06. 15:00" {
+			t.Fatalf("scheduled police = %+v, want scheduled/scheduled/11.06. 15:00", jAuto.Steps[3])
+		}
+		sumAuto, toneAuto := JourneySummary("en", jAuto)
+		if toneAuto != "scheduled" || sumAuto != "Auto-files · 11.06. 15:00" {
+			t.Fatalf("scheduled summary = (%q, %q), want Auto-files timestamp", sumAuto, toneAuto)
+		}
+
+		sigMan := JourneySignal{ClaimState: "claimed", FilesUbyPort: true, AutomationMode: "manual"}
+		progMan := Progress{Filled: 1, Expected: ptrInt(1), ReportableCount: 1, Status: "awaiting_verification"}
+		jMan := BuildJourney(baseRes, progMan, sigMan, checkInDay)
+		if jMan.Steps[3].Tone != "progress" || jMan.Steps[3].StateKey != "ready_manual" {
+			t.Fatalf("manual police = %+v, want progress/ready_manual", jMan.Steps[3])
+		}
+		sumMan, toneMan := JourneySummary("en", jMan)
+		if toneMan != "progress" || sumMan != "Ready to file" {
+			t.Fatalf("manual summary = (%q, %q), want Ready to file", sumMan, toneMan)
 		}
 	})
 
@@ -330,11 +348,11 @@ func TestRenderJourneyStripBarSummaryAndLegend(t *testing.T) {
 		t.Fatalf("privacy violation: email address leaked into strip: %s", strip)
 	}
 	bar := string(RenderJourneyBar("en", j))
-	if !strings.Contains(bar, `class="stay-journey-bar"`) || !strings.Contains(bar, `href="/housebook"`) || !strings.Contains(bar, `scheduled · 11.06. 15:00`) {
+	if !strings.Contains(bar, `class="stay-journey-bar"`) || !strings.Contains(bar, `href="/housebook"`) || !strings.Contains(bar, `auto-files · 11.06. 15:00`) {
 		t.Fatalf("unexpected bar html: %s", bar)
 	}
 	summary := string(RenderJourneySummary("en", j))
-	if !strings.Contains(summary, `data-tone="scheduled"`) || !strings.Contains(summary, `Scheduled · 11.06. 15:00`) {
+	if !strings.Contains(summary, `data-tone="scheduled"`) || !strings.Contains(summary, `Auto-files · 11.06. 15:00`) {
 		t.Fatalf("unexpected summary html: %s", summary)
 	}
 	legend := string(RenderJourneyLegend("cs"))

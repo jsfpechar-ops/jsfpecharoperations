@@ -91,7 +91,6 @@ func billingServiceContentLang(appBaseURL, publicBaseURL, supportEmail, lang, pi
 	} else {
 		blocks = append(blocks, mailnotify.BlockActionButton(link, action))
 	}
-	blocks = append(blocks, mailnotify.BlockLink(link, mailnotify.HostLinkFallback(lang)))
 
 	html := mailnotify.RenderShell(mailnotify.RenderShellParams{
 		PublicBaseURL: publicBaseURL,
@@ -100,6 +99,8 @@ func billingServiceContentLang(appBaseURL, publicBaseURL, supportEmail, lang, pi
 		Preheader:     body,
 		Blocks:        blocks,
 		FooterLines:   []any{"UbyHost", footerSupport},
+		FallbackURL:   link,
+		FallbackLabel: mailnotify.HostLinkFallback(lang),
 	})
 	return Content{Subject: subject, Text: text, HTML: html}
 }
