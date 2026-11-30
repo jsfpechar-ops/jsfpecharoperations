@@ -90,7 +90,10 @@ GUIDE_STRINGS = {
         "guide.nav.payments": "Payments",
         "guide.payments.body": "Payments lists the payment requests you sent to guests and whether each is paid. To ask for a payment, open a stay and choose Request payment.",
         "guide.nav.havel": "Havel (AI)",
-        "guide.havel.body": "Havel answers questions about UbyHost. Pick a topic or type your question. Check anything about filing deadlines against this guide.",
+        "guide.havel.body": "Havel (AI) is your docked UbyHost copilot. Open it from Ask Havel in the sidebar or press Ctrl+J (Cmd+J on a Mac). Havel can inspect your stays, properties, invoices, stay fees, cleaning, alerts, calendars, door codes and Leon guest questions.",
+        "guide.havel.actions": "Havel can prepare single or multi-step Action Plan Cards: add or edit stays and cleaning, refresh calendars, update operational property notes, show guest links, rotate PINs, manage door codes and prepare pre-filled invoice or stay-fee drafts. Nothing changes until you click Confirm. Police filing, final invoice issuing, account deletion, security changes and raw guest ID numbers stay manual.",
+        "guide.havel.privacy": "Saved Havel chats expire automatically after 30 days and you can delete any chat at once from Recent chats. Secrets, passwords, payment cards, IBANs and personal ID numbers are scrubbed before requests leave UbyHost. Both Havel and Leon run through UbyHost's AI gateway and work with any configured AI provider.",
+        "guide.havel.mcp": "Connect external AI assistants such as Claude Desktop or Cursor through the UbyHost MCP server (/mcp with a workspace Bearer token, or the local ubyhost-mcp CLI). External agents share the same read tools, confirmation flow and hard safety blocks as Havel.",
         "guide.nav.demo": "Demo data",
 
         "guide.overview.body": "The Dashboard lists the stays that need you first, then stays waiting for guests, upcoming arrivals and finished stays. The four tiles count what needs action, what waits for guests, what is ready to send and what is overdue.",
@@ -176,7 +179,7 @@ GUIDE_STRINGS = {
         "guide.settings.deletion": "When your account is scheduled for deletion, a banner at the top of every page shows the date, 30 days ahead. You get an e-mail then and a reminder 7 days before. Until that date you can still sign in and work as usual. Download everything (ZIP) in the banner gives you the guest register as CSV, every guest's signed registration form, the police receipts, your invoices and your saved stay-fee filings (PDF and CSV). On the deletion date everything in the account is permanently deleted; records you must keep by law are then yours to keep.",
 
         "guide.faster.search": "Press Ctrl+K (Cmd+K on a Mac) or / to search pages, properties, stays and reports.",
-        "guide.faster.shortcuts": "Press ? for keyboard shortcuts: g d Dashboard, g s Stays, g r Police reports, g h Guest register, j and k to move between rows, Enter to open one.",
+        "guide.faster.shortcuts": "Press Ctrl+J (Cmd+J on a Mac) to open Havel (AI), or ? for keyboard shortcuts: g d Dashboard, g s Stays, g r Police reports, g h Guest register, j and k to move between rows, Enter to open one.",
 
         "guide.faq.link_q": "A guest says the link does not work.",
         "guide.faq.link_a": "Check they have the current PIN under Guest links. Their stay is offered from the arrival day minus two days. If someone else claimed it, open the stay and press Unlink this e-mail under Guests.",
@@ -478,7 +481,10 @@ GUIDE_STRINGS = {
         "guide.nav.payments": "Platby",
         "guide.payments.body": "V Platbách vidíte žádosti o platbu, které jste poslali hostům, a zda jsou zaplacené. Platbu vyžádáte na detailu pobytu volbou Požádat o platbu.",
         "guide.nav.havel": "Havel (AI)",
-        "guide.havel.body": "Havel odpovídá na otázky o UbyHost. Vyberte téma nebo napište otázku. Termíny hlášení si ověřte v této nápovědě.",
+        "guide.havel.body": "Havel (AI) je vestavěný asistent UbyHostu v bočním panelu. Otevřete ho tlačítkem Zeptat se Havla v menu nebo zkratkou Ctrl+J (Cmd+J na Macu). Havel umí zkontrolovat vaše pobyty, ubytování, faktury, poplatky z pobytu, úklid, upozornění, kalendáře, kódy zámků i dotazy hostů z Leona.",
+        "guide.havel.actions": "Havel umí připravit jednotlivé i vícekrokové návrhy akcí: přidat či upravit pobyt a úklid, obnovit kalendáře, upravit provozní poznámky ubytování, zobrazit odkaz pro hosty, vytvořit nový PIN, spravovat kódy zámků a předvyplnit návrh faktury nebo poplatků z pobytu. Nic se nezmění bez vašeho potvrzení. Policejní hlášení, finální vystavení faktury, smazání účtu, změny zabezpečení ani čísla dokladů hostů Havel nikdy neprovádí.",
+        "guide.havel.privacy": "Uložené chaty s Havlem se automaticky mažou po 30 dnech a kdykoli je můžete ihned smazat v Nedávných chatech. Hesla, API klíče, platební karty, IBANy a rodná čísla se před odesláním automaticky odstraňují. Havel i Leon běží přes AI bránu UbyHostu s libovolným nastaveným poskytovatelem AI.",
+        "guide.havel.mcp": "Přes UbyHost MCP server (/mcp s Bearer tokenem pracovního prostoru nebo lokální nástroj ubyhost-mcp) můžete připojit externí AI asistenty jako Claude Desktop nebo Cursor. Externí agenti mají stejná pravidla oprávnění, potvrzování i bezpečnostní omezení jako Havel.",
         "guide.nav.demo": "Ukázková data",
 
         "guide.overview.body": "Přehled ukazuje nejdřív pobyty, které potřebují vás, pak pobyty čekající na hosty, nadcházející příjezdy a hotové pobyty. Čtyři dlaždice počítají, co vyžaduje akci, co čeká na hosty, co je připraveno k odeslání a co je po termínu.",
@@ -564,7 +570,7 @@ GUIDE_STRINGS = {
         "guide.settings.deletion": "Když je smazání účtu naplánované, v horní části každé stránky se zobrazí banner s datem, 30 dní dopředu. Hned dostanete e-mail a 7 dní předem připomínku. Do té doby se můžete dál přihlašovat a normálně pracovat. Tlačítkem Stáhnout vše (ZIP) v banneru získáte knihu hostů v CSV, podepsaný registrační formulář každého hosta, doručenky z policie, faktury a uložená hlášení k poplatku z pobytu (PDF a CSV). V den smazání se vše z účtu trvale smaže; doklady, které musíte podle zákona uchovat, pak uchováváte sami.",
 
         "guide.faster.search": "Stiskněte Ctrl+K (na Macu Cmd+K) nebo / a hledejte stránky, ubytování, pobyty a hlášení.",
-        "guide.faster.shortcuts": "Stiskněte ? pro klávesové zkratky: g d Přehled, g s Pobyty, g r Hlášení policii, g h Kniha hostů, j a k pro pohyb mezi řádky, Enter pro otevření.",
+        "guide.faster.shortcuts": "Stiskněte Ctrl+J (Cmd+J na Macu) pro otevření Havla (AI), nebo ? pro klávesové zkratky: g d Přehled, g s Pobyty, g r Hlášení policii, g h Kniha hostů, j a k pro pohyb mezi řádky, Enter pro otevření.",
 
         "guide.faq.link_q": "Host říká, že odkaz nefunguje.",
         "guide.faq.link_a": "Ověřte, že má aktuální PIN z Odkazů pro hosty. Pobyt se nabízí od dvou dnů před příjezdem. Pokud ho převzal někdo jiný, otevřete pobyt a v části Hosté stiskněte Odpojit tento e-mail.",
