@@ -252,6 +252,22 @@ type editPage struct {
 	Homes    []home
 	Error    string
 	TimesURL string
+	BackHref string
+}
+
+func cleaningBackHref(r *http.Request) string {
+	q := r.URL.Query()
+	if raw, ok := lastOf(q, "return_to"); ok && raw != "" && !strings.ContainsAny(raw, "\r\n\\") && !strings.Contains(raw, "://") {
+		if raw == "/cleaning" || strings.HasPrefix(raw, "/cleaning?") {
+			return raw
+		}
+	}
+	if raw, ok := lastOf(q, "cal_property"); ok && raw != "" {
+		if _, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			return "/cleaning?cal_property=" + raw
+		}
+	}
+	return "/cleaning"
 }
 
 // eventView is the part of the cleaning_event row the editor shows.
@@ -273,7 +289,11 @@ func (s *hostServer) editor(w http.ResponseWriter, r *http.Request, h *session.H
 	lang := hostweb.Lang(r)
 	times := "/apartments/"
 	if v.ApartmentID != "" {
-		times = "/apartments/" + v.ApartmentID + "?view=settings&section=property#arrival-departure"
+		timesRet := "/cleaning/new"
+		if ev != nil {
+			timesRet = "/cleaning/events/" + strconv.FormatInt(ev.ID, 10) + "/edit"
+		}
+		times = "/apartments/" + v.ApartmentID + "?view=settings&section=property&return_to=" + url.QueryEscape(timesRet) + "#arrival-departure"
 	}
 	title := ct(lang, "add")
 	if ev != nil {
@@ -281,7 +301,7 @@ func (s *hostServer) editor(w http.ResponseWriter, r *http.Request, h *session.H
 	}
 	title += suffix
 	s.page(w, r, h, at, status, title, "cleaning_edit", "list",
-		editPage{Lang: lang, Event: ev, Values: v, Homes: homes, Error: errKey, TimesURL: times})
+		editPage{Lang: lang, Event: ev, Values: v, Homes: homes, Error: errKey, TimesURL: times, BackHref: cleaningBackHref(r)})
 }
 
 func init() { hostAdd("GET /cleaning/new", (*hostServer).newEvent) }
@@ -346,8 +366,9 @@ func (s *hostServer) editEvent() http.HandlerFunc {
 
 // propertiesPage is what cleaning_properties.tmpl reads.
 type propertiesPage struct {
-	Lang  string
-	Homes []home
+	Lang     string
+	Homes    []home
+	BackHref string
 }
 
 func init() { hostAdd("GET /cleaning/properties", (*hostServer).chooseProperty) }
@@ -366,6 +387,6 @@ func (s *hostServer) chooseProperty() http.HandlerFunc {
 			return
 		}
 		lang := hostweb.Lang(r)
-		s.page(w, r, h, at, 0, ct(lang, "settings")+suffix, "cleaning_properties", "list", propertiesPage{Lang: lang, Homes: homes})
+		s.page(w, r, h, at, 0, ct(lang, "settings")+suffix, "cleaning_properties", "list", propertiesPage{Lang: lang, Homes: homes, BackHref: cleaningBackHref(r)})
 	}
 }

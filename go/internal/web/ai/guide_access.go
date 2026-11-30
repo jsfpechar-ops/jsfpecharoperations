@@ -44,6 +44,7 @@ type accessForm = apartmententrycode.SaveForm
 type accessData struct {
 	Apartment           *guideApartment
 	Base, GuideBase     string
+	BackHref, BackLabel string
 	Codes               []accessCode
 	Preview             []accessPreviewLine
 	PreviewExternalHost string
@@ -132,11 +133,22 @@ func (s *guideServer) accessPage(w http.ResponseWriter, r *http.Request) {
 	data.Apartment = a
 	data.Base = base
 	data.GuideBase = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/guide"
-	data.Form = accessOpenForm(r, data.Codes)
+	backHref := "/apartments/" + strconv.FormatInt(a.ID, 10)
+	if raw := guideQueryValue(r, "return_to"); raw != "" && !strings.ContainsAny(raw, "\r\n\\") && !strings.Contains(raw, "://") {
+		if raw == backHref || strings.HasPrefix(raw, backHref+"/") || strings.HasPrefix(raw, backHref+"?") || strings.HasPrefix(raw, backHref+"#") {
+			backHref = raw
+		}
+	}
+	data.BackHref = backHref
+	data.BackLabel = a.InternalName
 	t := func(key string) string { return guideCatalog.T(q.lang, key, nil) }
+	if backHref == data.GuideBase || strings.HasPrefix(backHref, data.GuideBase+"?") || strings.HasPrefix(backHref, data.GuideBase+"#") {
+		data.BackLabel = t("guest_guide.title")
+	}
+	data.Form = accessOpenForm(r, data.Codes)
 	page := layout.Page{
 		Title:    t("access_page.title") + " · " + a.InternalName + " · UbyHost",
-		BodyKind: "form", V2: true, BackURL: "/apartments/" + strconv.FormatInt(a.ID, 10),
+		BodyKind: "form", V2: true, BackURL: backHref,
 	}
 	s.render(w, q, "access", page, http.StatusOK, data)
 }

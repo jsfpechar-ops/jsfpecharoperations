@@ -115,7 +115,7 @@ def test_detail_links_stay_settings_and_payment_fact(world):
     client = world["client"]
     invoice_id = _issue(world, paid=True)
     html = client.get(f"/invoices/{invoice_id}").text
-    assert f'href="/reservations/{world["stay"]}"' in html
+    assert f'href="/reservations/{world["stay"]}?return_to=/invoices/{invoice_id}"' in html
     assert f"/entities?edit={world['entity']}&amp;next=/invoices/{invoice_id}#entity-invoice" in html
     assert "/invoices/settings?entity=" not in html
     assert "Paid on" in html

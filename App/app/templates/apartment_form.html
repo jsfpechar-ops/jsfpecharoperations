@@ -23,7 +23,7 @@
 {% set base_url = '/apartments/' ~ apartment.id %}
 {# 0534: one scroll page, no tabs. Each section is a plain details; ?view= and ?section= pick what is open without JavaScript. #}
 {% set header_actions %}{% if copy_property_peers %}{% with copy_action=base_url, copy_section=settings_section|default('') %}{% include "_copy_settings_dialog.html" %}{% endwith %}{% endif %}{% endset %}
-{% with href='/apartments', title=apartment.internal_name, help=page_help('property'), actions=header_actions %}{% include "partials/settings_back_header.html" %}{% endwith %}
+{% with href=(back_href or '/apartments'), title=apartment.internal_name, help=page_help('property'), actions=header_actions %}{% include "partials/settings_back_header.html" %}{% endwith %}
 {% set prop_addr = [((apartment.addr_street or '') ~ ' ' ~ (apartment.addr_house_no or '')) | trim, apartment.addr_obec or ''] | select | join(', ') %}
 {% if prop_addr and prop_addr.strip() %}<div class="sub prop-phone-sub">{{ prop_addr }}</div>{% endif %}
 {% include "_property_editor.html" %}

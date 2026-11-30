@@ -21,9 +21,9 @@ import (
 
 // sharesPage is what cleaning_shares.tmpl reads.
 type sharesPage struct {
-	Lang, ShareURL, Error string
-	Homes                 []home
-	Shares                []shareRow
+	Lang, ShareURL, Error, BackHref string
+	Homes                           []home
+	Shares                          []shareRow
 }
 
 type shareRow struct {
@@ -78,7 +78,7 @@ func (s *hostServer) renderShares(w http.ResponseWriter, r *http.Request, h *ses
 		url = hostweb.PublicBase(s.getenv) + "/cleaning/shared/" + token
 	}
 	s.page(w, r, h, at, status, ct(lang, "share")+suffix, "cleaning_shares", "list",
-		sharesPage{Lang: lang, ShareURL: url, Error: errKey, Homes: homes, Shares: shares})
+		sharesPage{Lang: lang, ShareURL: url, Error: errKey, BackHref: cleaningBackHref(r), Homes: homes, Shares: shares})
 }
 
 func init() { hostAdd("GET /cleaning/shares", (*hostServer).shareSettings) }

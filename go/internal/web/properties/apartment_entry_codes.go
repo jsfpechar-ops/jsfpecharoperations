@@ -2,6 +2,7 @@ package properties
 
 import (
 	"context"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -58,7 +59,7 @@ func (s *Pages) detailEntryCodes(ctx context.Context, lang string, a *detailApt,
 	return &detailEntryAccess{
 		PostURL:   base + "/access",
 		ReturnTo:  base + "?view=settings&section=lock#sec-lock",
-		AccessURL: base + "/access",
+		AccessURL: base + "/access?return_to=" + url.QueryEscape(base+"#sec-lock"),
 		Codes:     view.Codes, Preview: view.Preview, PreviewEmpty: view.PreviewEmpty,
 		CanAdd: view.CanAdd, HasLock: view.HasLock, Active: view.ActiveCount,
 		Form: form, TypeOptions: view.TypeOptions,

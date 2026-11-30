@@ -168,7 +168,7 @@ func TestHostNewEvent(t *testing.T) {
 	mustContain(t, "new", body,
 		`action="/cleaning/events"`, `value="2026-05-20"`, `<option value="12" selected>Beta</option>`,
 		`<option value="11" >Alfa</option>`, `<title>Add cleaning · UbyHost</title>`,
-		`href="/apartments/12?view=settings&amp;section=property#arrival-departure"`)
+		`href="/apartments/12?view=settings&amp;section=property&amp;return_to=%2Fcleaning%2Fnew#arrival-departure"`)
 	mustLack(t, "new", body, `name="revision"`, `Cizi`, `Gama`, `cleaning-remove`)
 	rec = e.get(i64(1), "/cleaning/new", "")
 	mustContain(t, "new default", rec.Body.String(), `value="2026-05-10"`, `href="/apartments/"`)
