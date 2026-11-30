@@ -57,6 +57,7 @@ Append-only.
 - 2026-11-15 [legal] Register lists Mistral AI and Anthropic (conditional); no "EU only"/"not stored" without ZDR or EU endpoint | 1792
 - 2026-11-15 [ai] Shared Havel/Leon budget, abuse caps; Havel no-go; nameless lookups; host mail in host language | owner
 - 2026-11-17 [dep] ČÚZK: local unlogged table, pg_trgm (1700c). Python golden filing only ([go-first](go-first.md)) | owner. 1702d-e Go | orch
+- 2026-11-30 [ai] In-process Go AI Gateway (`go/internal/aigateway`) for any provider/API key (Anthropic, OpenAI-compat, Gemini, custom) with DLP, SSRF guard & failover; Havel Copilot: 4-tier permissions, draft-only invoices/stay-fees, 30d Postgres threads (`00030`), docked split-drawer UX | owner
 - 2026-11-17/18 [product] Autopilot A2 hide Payments; preflight Q4 zero open; `UBYHOST_PAYMENTS_HIDDEN=1` OK | owner
 - 2026-11-20 [product] Payments and Booking site off host nav; `UBYHOST_PAYMENTS_HIDDEN` gates routes, row actions, jobs | owner
 - 2026-11-17 [workflow] Stays Go-only, show-more append, Stays Turbo cache only|owner

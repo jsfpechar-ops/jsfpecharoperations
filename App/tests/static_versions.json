@@ -99,6 +99,14 @@
     "sha256": "7bc163abd236d8032c1f7a094aadf4993774920b24b4a0817768dd27fa0cefab",
     "v": "20261104-0916"
   },
+  "havel-copilot.css": {
+    "sha256": "a463697be084bab66a7be2ad4c6f1f4dcc202104a6012762cdcd938a721c4d58",
+    "v": "20261130-copilot6"
+  },
+  "havel-copilot.js": {
+    "sha256": "f102aeae694e1c29bbec350b0f7c6914b5295f33165b89c5e28d8f98c70f3d50",
+    "v": "20261130-copilot6"
+  },
   "havel.js": {
     "sha256": "09f4456d656c18fbb01f01e6e2ece47fccdef1a787217142d2bfa5fe6fb07b0b",
     "v": "20261111-1200a"
