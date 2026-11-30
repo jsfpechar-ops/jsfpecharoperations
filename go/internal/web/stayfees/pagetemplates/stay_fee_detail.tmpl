@@ -29,6 +29,7 @@
     <a data-turbo="false" class="ui-btn ui-btn-primary" href="/stay-fees/{{.ApartmentID}}/pdf?month={{.MonthKey}}" download>{{t "stay_fees.download_pdf"}}</a>
     <a class="ui-btn ui-btn-secondary" href="/stay-fees/{{.ApartmentID}}?month={{.MonthKey}}&correct=1">{{t "stay_fees.correct"}}</a>
   {{else if not .Issues}}
+    <a data-turbo="false" class="ui-btn ui-btn-secondary" target="_blank" rel="noopener" href="/stay-fees/{{.ApartmentID}}/preview.pdf?month={{.MonthKey}}">{{t "stay_fees.download_pdf"}}</a>
     <form method="post" action="/stay-fees/{{.ApartmentID}}/finalize" class="inline-form">
       <input type="hidden" name="_csrf" value="{{csrf}}">
       <input type="hidden" name="month" value="{{.MonthKey}}">
@@ -143,7 +144,6 @@
   <div class="action-group">
     <a data-turbo="false" class="ui-btn ui-btn-secondary" href="/stay-fees/{{.ApartmentID}}/pdf?month={{.MonthKey}}" download>{{t "stay_fees.download_pdf"}}</a>
   </div>
-  </div>
 </section>
 {{end}}
 
@@ -198,16 +198,26 @@
   <h2 id="fee-records-title">{{t "stay_fees.records.title"}}</h2>
   <p class="ui-sub">{{t "stay_fees.records.lede"}}</p>
   <div class="fee-records-actions action-group">
-    <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/sent" class="inline-form">
-      <input type="hidden" name="_csrf" value="{{csrf}}">
-      <input type="hidden" name="month" value="{{.MonthKey}}">
-      <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_sent"}}</button>
-    </form>
-    <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/paid" class="inline-form">
-      <input type="hidden" name="_csrf" value="{{csrf}}">
-      <input type="hidden" name="month" value="{{.MonthKey}}">
-      <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_paid"}}</button>
-    </form>
+    {{$sentAt := ""}}{{$paidAt := ""}}
+    {{range .Group.Periods}}{{if .SentAt}}{{$sentAt = .SentAt}}{{end}}{{if .PaidAt}}{{$paidAt = .PaidAt}}{{end}}{{end}}
+    {{if $sentAt}}
+      <span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_sent"}} · {{if ge (len $sentAt) 10}}{{slice $sentAt 0 10}}{{else}}{{$sentAt}}{{end}}</span>
+    {{else}}
+      <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/sent" class="inline-form">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="month" value="{{.MonthKey}}">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_sent"}}</button>
+      </form>
+    {{end}}
+    {{if $paidAt}}
+      <span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_paid"}} · {{if ge (len $paidAt) 10}}{{slice $paidAt 0 10}}{{else}}{{$paidAt}}{{end}}</span>
+    {{else}}
+      <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/paid" class="inline-form">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="month" value="{{.MonthKey}}">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_paid"}}</button>
+      </form>
+    {{end}}
   </div>
 </section>
 {{end}}
