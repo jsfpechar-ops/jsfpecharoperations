@@ -21,8 +21,8 @@ func issueRoutes(d deps) []Route {
 	}
 }
 
-// previewInvoice is _preview_view: the draft as the view invoice_pdf.render
-// takes. The number and variable symbol are dashes, the country name is empty.
+// previewInvoice builds the draft view for pdf.RenderPages, including BuyerCountry
+// so previews for foreign guests match issued PDFs.
 func previewInvoice(d draft) pdf.Invoice {
 	return pdf.Invoice{
 		Number: "—", VS: "—", Kind: d.Kind, VATStatus: d.VATStatus, IssueDate: d.IssueDate, DUZP: d.DUZP,
@@ -31,7 +31,8 @@ func previewInvoice(d draft) pdf.Invoice {
 		SellerRegistry: d.Seller.Registry, SellerBankAccount: d.Seller.BankAccount, SellerIBAN: d.Seller.IBAN,
 		SellerBIC: d.Seller.BIC, SellerEmail: d.Seller.Email, SellerPhone: d.Seller.Phone,
 		BuyerName: d.Buyer.Name, BuyerStreet: d.Buyer.Street, BuyerCity: d.Buyer.City, BuyerZip: d.Buyer.Zip,
-		BuyerICO: d.Buyer.ICO, BuyerDIC: d.Buyer.DIC, StayLabel: d.StayLabel, TotalHaler: d.TotalHaler,
+		BuyerCountryName: bundledCountryName(d.Buyer.Country, d.Lang),
+		BuyerICO:     d.Buyer.ICO, BuyerDIC: d.Buyer.DIC, StayLabel: d.StayLabel, TotalHaler: d.TotalHaler,
 	}
 }
 
@@ -113,12 +114,15 @@ func (d deps) previewHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dr := buildDraft(*p.entity, r.PostForm, pragueDay(c.at), p.stay)
-	blob, err := pdf.Render(previewInvoice(dr), previewItems(dr), dr.Lang, true, false)
+	blob, err := pdf.RenderPages(previewInvoice(dr), previewItems(dr), dr.Lang, true)
 	if err != nil {
 		c.fail(err)
 		return
 	}
-	writePDF(w, blob, map[string]string{"Content-Disposition": `inline; filename="nahled-faktura.pdf"`})
+	writePDF(w, blob, map[string]string{
+		"Content-Disposition": `inline; filename="nahled-faktura.pdf"`,
+		"Cache-Control":       "no-store",
+	})
 }
 
 func hasFillKey(c *call) bool {
@@ -195,15 +199,6 @@ func (c *call) issue() error {
 	}
 	dr := buildDraft(*p.entity, c.r.PostForm, pragueDay(c.at), p.stay)
 	issues := validateForIssue(dr)
-	if len(issues) == 0 {
-		long, err := pdf.TooLong(previewInvoice(dr), previewItems(dr), dr.Lang)
-		if err != nil {
-			return err
-		}
-		if long {
-			issues = []issue{{"note", "invoice.err.too_long"}}
-		}
-	}
 	if len(issues) > 0 {
 		errs := make([]string, len(issues))
 		for i, is := range issues {

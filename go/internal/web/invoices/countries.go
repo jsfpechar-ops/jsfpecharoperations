@@ -55,6 +55,34 @@ func bundled() (map[string]map[string]string, []map[string]string, error) {
 	return byCode, list, nil
 }
 
+// bundledCountryName resolves an ISO-3 country code to its localized display
+// name from the bundled list without requiring a database query.
+func bundledCountryName(code, lang string) string {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if code == "" {
+		return ""
+	}
+	byCode, _, err := bundled()
+	if err != nil {
+		return code
+	}
+	row, ok := byCode[code]
+	if !ok {
+		return code
+	}
+	key := "en"
+	if lang == "cs" {
+		key = "cs"
+	}
+	if v := row[key]; v != "" {
+		return v
+	}
+	if v := row["en"]; v != "" {
+		return v
+	}
+	return code
+}
+
 // CountryOptions is codelists.nationality_options(lang) (_all_countries).
 func CountryOptions(ctx context.Context, pool *pgxpool.Pool, lang string) ([]CountryOption, error) {
 	return countryOptions(ctx, pool, lang)

@@ -110,6 +110,19 @@ func readDownloadToken(ctx context.Context, d deps, token string, now time.Time)
 	return data.I, nil
 }
 
+func safeInvoiceFilename(num string) string {
+	var b strings.Builder
+	for _, r := range num {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "faktura.pdf"
+	}
+	return "faktura-" + b.String() + ".pdf"
+}
+
 // publicDownload is invoice_download: GET /invoice/d/{token}. The token in the
 // e-mail is the only credential the recipient has; 30 requests an hour per
 // visitor.
@@ -139,8 +152,10 @@ func (d deps) publicDownload(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	var number string
+	_ = d.pool.QueryRow(ctx, `SELECT COALESCE(number, '') FROM invoice WHERE id = $1`, id).Scan(&number)
 	writePDF(w, blob, map[string]string{
-		"Content-Disposition": "attachment",
+		"Content-Disposition": `attachment; filename="` + safeInvoiceFilename(number) + `"`,
 		"Cache-Control":       "no-store",
 		"X-Robots-Tag":        "noindex",
 	})
