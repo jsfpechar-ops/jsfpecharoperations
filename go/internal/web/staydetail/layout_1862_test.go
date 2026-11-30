@@ -24,8 +24,8 @@ func TestLayout1862Both(t *testing.T) {
 			`<a class="row-menu-item ph-hide" href="/guide#guests"`,
 			`class="card stay-rows"`,
 			`action="/reservations/7/submit"`,
-			`<a class="btn ghost ph-hide" href="/invoices/new?reservation_id=7">`,
-			`<a class="row-menu-item ph-only" href="/invoices/new?reservation_id=7"`,
+			`<a class="btn ghost ph-hide" href="/invoices/new?reservation_id=7&amp;return_to=%2freservations%2f7">`,
+			`<a class="row-menu-item ph-only" href="/invoices/new?reservation_id=7&amp;return_to=%2freservations%2f7"`,
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("archived=%v: missing %s", archived, want)
@@ -97,6 +97,24 @@ func TestLayout1862Archived(t *testing.T) {
 		}
 		if strings.Contains(normal, m) {
 			t.Errorf("normal: unexpected %s", m)
+		}
+	}
+}
+
+func TestStayDetailReturnToPropagation(t *testing.T) {
+	v := view1862(false)
+	v.ReturnTo = "/"
+	out := renderStay(t, v)
+	for _, want := range []string{
+		`<a class="airbnb-back" href="/"`,
+		`<div class="crumb"><a href="/">Back</a>`,
+		`name="return_to" value="/reservations/7?return_to=/"`,
+		`href="/guests/11?return_to=%2freservations%2f7%3freturn_to%3d%2f"`,
+		`href="/apartments/3?return_to=%2freservations%2f7%3freturn_to%3d%2f"`,
+		`href="/invoices/new?reservation_id=7&amp;return_to=%2freservations%2f7%3freturn_to%3d%2f"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ReturnTo=/: missing %s", want)
 		}
 	}
 }
