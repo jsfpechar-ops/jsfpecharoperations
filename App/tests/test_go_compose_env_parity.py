@@ -36,6 +36,11 @@ NOT_PASSED = {
     # per-key vars are listed; these are string prefixes in code, not env keys
     "UBYHOST_AI_KEY_DAILY_USD_",
     "UBYHOST_AI_MONTHLY_USD_",
+    "UBYHOST_AI_API_KEY_",
+    "UBYHOST_AI_BASE_URL_",
+    "UBYHOST_AI_MODEL_",
+    "UBYHOST_AI_PROTOCOL_",
+    "UBYHOST_AI_FALLBACK",
 }
 
 

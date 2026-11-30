@@ -53,8 +53,8 @@ func TestCopilotToolsAndTier3HardBlocks(t *testing.T) {
 	tc := &CopilotToolContext{OwnerID: 1, Lang: "en", Today: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
 	for _, blocked := range []string{"file_ubyport", "submit_ubyport", "issue_invoice", "finalize_stay_fee", "delete_account", "change_password", "read_guest_passport"} {
 		res := ExecuteCopilotTool(context.Background(), tc, aigateway.ToolCall{
-			ID:   "c1",
-			Name: "propose_action_plan",
+			ID:        "c1",
+			Name:      "propose_action_plan",
 			Arguments: json.RawMessage(`{"summary":"test","steps":[{"type":"` + blocked + `","params":{}}]}`),
 		})
 		if !res.IsError {

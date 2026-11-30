@@ -434,10 +434,10 @@ func (c Config) resolveOne(name, feature string, isPrimary bool) (ProviderConfig
 	}
 
 	prices := preset.Prices
-	if v, ok := c.parsePrice("UBYHOST_AI_PRICE_IN"); ok {
+	if v, ok := c.parsePrice("UBYHOST_AI_PRICE_INPUT"); ok {
 		prices.Input = v
 	}
-	if v, ok := c.parsePrice("UBYHOST_AI_PRICE_OUT"); ok {
+	if v, ok := c.parsePrice("UBYHOST_AI_PRICE_OUTPUT"); ok {
 		prices.Output = v
 	}
 	if v, ok := c.parsePrice("UBYHOST_AI_PRICE_CACHE_READ"); ok {

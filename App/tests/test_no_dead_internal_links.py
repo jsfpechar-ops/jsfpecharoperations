@@ -200,6 +200,9 @@ def test_every_internal_link_and_form_target_resolves(world):
     assert not bad_targets, bad_targets
 
 
+GO_ONLY_JS_ROUTES = {"/havel/stream", "/havel/threads"}
+
+
 def test_js_literal_paths_name_existing_routes():
     """Whole paths written in the host scripts exist (fragments built with + are skipped)."""
     missing = []
@@ -209,6 +212,8 @@ def test_js_literal_paths_name_existing_routes():
             if "+" in code or "endsWith(" in code or "*=" in code:
                 continue
             for literal in re.findall(r"[\"'](/[a-z][\w./-]*)(?:[?#][^\"']*)?[\"']", code):
+                if literal in GO_ONLY_JS_ROUTES:
+                    continue
                 if not any(_route_exists(literal, m) for m in ("GET", "POST")):
                     missing.append((script.name, number, literal))
     assert not missing, missing

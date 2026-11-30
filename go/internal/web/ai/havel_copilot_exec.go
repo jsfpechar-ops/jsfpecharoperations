@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 )
 
 // Tier-3 operations are hard-blocked at the Go execution boundary regardless
@@ -464,7 +466,7 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		return HavelStepResult{
 			Type: typ, OK: true, Label: fmt.Sprintf("Draft invoice ready for stay #%d", rid),
 			Detail: "Pre-filled with your details. Review and click Issue when ready.",
-			URL: draftURL, NavigateTo: draftURL,
+			URL:    draftURL, NavigateTo: draftURL,
 			Data: map[string]any{"reservation_id": rid, "draft_values": params},
 		}
 
@@ -562,20 +564,8 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing reservation_id")
 		}
-		var aptID int64
-		var lockID, df, dt string
-		if err := pool.QueryRow(ctx,
-			`SELECT r.apartment_id, COALESCE(a.lock_id,''), substr(r.date_from,1,10), substr(r.date_to,1,10)
-			 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
-			 WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID,
-		).Scan(&aptID, &lockID, &df, &dt); err != nil || lockID == "" {
-			return fail("no smart lock linked to this stay's property")
-		}
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO door_code (reservation_id, apartment_id, lock_id, state, valid_from, valid_to, created_at, updated_at)
-			 VALUES ($1, $2, $3, 'pending', $4, $5, $6, $6)`, rid, aptID, lockID, df+"T14:00:00Z", dt+"T11:00:00Z", ts,
-		); err != nil {
-			return fail("could not queue door code")
+		if err := doorcodes.QueuePending(ctx, pool, ownerID, rid, ts); err != nil {
+			return fail(err.Error())
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_queue_door_code", fmt.Sprintf("reservation=%d", rid), ts)
 		return HavelStepResult{Type: typ, OK: true, Label: fmt.Sprintf("Door code queued for stay #%d", rid), URL: fmt.Sprintf("/reservations/%d", rid)}
@@ -585,12 +575,8 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing reservation_id")
 		}
-		tag, err := pool.Exec(ctx,
-			`UPDATE door_code SET state = 'revoking', updated_at = $3
-			 WHERE reservation_id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)
-			 AND state IN ('issued','pending')`, rid, ownerID, ts)
-		if err != nil || tag.RowsAffected() == 0 {
-			return fail("no active door code found for this stay")
+		if err := doorcodes.MarkRevoking(ctx, pool, ownerID, rid, ts); err != nil {
+			return fail(err.Error())
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_revoke_door_code", fmt.Sprintf("reservation=%d", rid), ts)
 		return HavelStepResult{Type: typ, OK: true, Label: fmt.Sprintf("Door code revocation queued for stay #%d", rid), URL: fmt.Sprintf("/reservations/%d", rid)}

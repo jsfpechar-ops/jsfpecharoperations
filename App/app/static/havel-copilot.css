@@ -5,7 +5,7 @@
 .host-workspace .havel-side-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
   width: 100%; box-sizing: border-box; min-height: var(--control-h);
-  padding: var(--space-2) var(--space-3); margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3); margin: 0 0 var(--space-4, 16px);
   border: 1px solid var(--line); border-radius: var(--input-radius, 10px);
   background: var(--surface); color: var(--ink); font: inherit;
   font-size: var(--size-14, 14px); font-weight: 600; cursor: pointer; text-decoration: none;
@@ -41,30 +41,34 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
   }
   body.host-workspace .havel-dialog.havel-copilot-drawer {
     --havel-w: 400px; position: fixed; inset: 0 0 0 auto; width: var(--havel-w); max-width: 44vw;
-    height: 100dvh; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line);
+    height: 100dvh; margin: 0; padding: 0; border: 0;
     background: var(--surface); box-shadow: -8px 0 24px rgba(20, 20, 18, 0.06); z-index: var(--z-popover, 60);
     opacity: 1; translate: none; transition: none;
   }
   body.host-workspace .havel-dialog.havel-copilot-drawer[open] {
     opacity: 1; translate: none;
   }
-  body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet {
-    height: 100dvh; max-height: 100dvh; border-radius: 0; box-shadow: none; background: var(--surface); padding: var(--space-4);
+  body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet,
+  body.host-workspace .havel-dialog.havel-copilot-drawer:has(.havel-thread > .havel-msg:not(.havel-greeting)) .ui-sheet {
+    height: 100dvh; max-height: 100dvh; border-radius: 0; border-left: 1px solid var(--line); box-shadow: none; background: var(--surface); padding: var(--space-4);
     opacity: 1;
   }
   body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet-handle { display: none; }
 }
 
-/* Tablet slide-over right drawer (768px - 1023px) */
+/* Tablet slide-over right drawer (768px - 1023px): clears bottom nav.tabs */
 @media (min-width: 768px) and (max-width: 1023px) {
   body.host-workspace .havel-dialog.havel-copilot-drawer {
-    position: fixed; inset: 0 0 0 auto; width: min(400px, 92vw); height: 100dvh; margin: 0;
-    border-left: 1px solid var(--line); background: var(--surface);
-    box-shadow: -12px 0 32px rgba(20, 20, 18, 0.14); z-index: var(--z-popover, 60);
+    position: fixed; inset: 0 0 calc(var(--tabbar-h, 56px) + var(--tabbar-safe, 28px)) auto; width: min(400px, 92vw);
+    height: calc(100dvh - var(--tabbar-h, 56px) - var(--tabbar-safe, 28px)); margin: 0; padding: 0; border: 0;
+    background: var(--surface); box-shadow: -12px 0 32px rgba(20, 20, 18, 0.14); z-index: var(--z-popover, 60);
     opacity: 1; translate: none; transition: none;
   }
-  body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet {
-    height: 100dvh; max-height: 100dvh; border-radius: 0; background: var(--surface); opacity: 1;
+  body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet,
+  body.host-workspace .havel-dialog.havel-copilot-drawer:has(.havel-thread > .havel-msg:not(.havel-greeting)) .ui-sheet {
+    height: calc(100dvh - var(--tabbar-h, 56px) - var(--tabbar-safe, 28px));
+    max-height: calc(100dvh - var(--tabbar-h, 56px) - var(--tabbar-safe, 28px));
+    border-radius: 0; border-left: 1px solid var(--line); background: var(--surface); opacity: 1;
   }
 }
 
@@ -157,6 +161,10 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
 .host-workspace .havel-thread:has(.havel-msg-host) .havel-quick-actions { display: none; }
 .host-workspace .havel-quick-chip {
   min-height: var(--control-h, 40px); padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: var(--radius-pill); border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--size-13, 13px); font-weight: 500; cursor: pointer; text-align: left;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
 }
+@media (max-width: 1023px) {
+  .host-workspace .havel-quick-chip { min-height: 44px; }
+}
+.host-workspace .havel-meta.havel-status { font-size: 13px; }
 .host-workspace .havel-quick-chip:hover { background: var(--sand-50, var(--surface-2)); border-color: var(--line-strong, var(--line)); }

@@ -64,11 +64,11 @@ func TestConfigSupportsAnyProviderAndKey(t *testing.T) {
 		{
 			name: "arbitrary custom provider with custom base url and auth header",
 			env: map[string]string{
-				"UBYHOST_AI_FEATURES":    "havel",
-				"UBYHOST_AI_PROVIDER":    "mycorp",
-				"UBYHOST_MYCORP_API_KEY": "corp-secret",
+				"UBYHOST_AI_FEATURES":     "havel",
+				"UBYHOST_AI_PROVIDER":     "mycorp",
+				"UBYHOST_MYCORP_API_KEY":  "corp-secret",
 				"UBYHOST_MYCORP_BASE_URL": "https://llm.mycorp.example/v1",
-				"UBYHOST_MYCORP_MODEL":   "corp-model-v2",
+				"UBYHOST_MYCORP_MODEL":    "corp-model-v2",
 			},
 			feature:   "havel",
 			wantProv:  "mycorp",

@@ -291,10 +291,10 @@ func toolGetStayDetail(ctx context.Context, tc *CopilotToolContext, args map[str
 		"expected_guests": expected, "registered_guests": regTotal,
 		"foreign_guests": foreignCount, "reported_guests": reported, "failed_guests": failed,
 		"has_guest_email": guestEmail != "", "host_note": clipRunes(hostNote, 160),
-		"invoice": map[string]any{"exists": invID > 0, "id": invID, "number": invNum},
-		"door_code": map[string]any{"state": dcState, "valid_from": dcFrom, "valid_to": dcTo, "last_error": clipRunes(dcErr, 120)},
+		"invoice":             map[string]any{"exists": invID > 0, "id": invID, "number": invNum},
+		"door_code":           map[string]any{"state": dcState, "valid_from": dcFrom, "valid_to": dcTo, "last_error": clipRunes(dcErr, 120)},
 		"scheduled_cleanings": cleanCount,
-		"url": fmt.Sprintf("/reservations/%d", rid),
+		"url":                 fmt.Sprintf("/reservations/%d", rid),
 	}, nil
 }
 
@@ -400,11 +400,11 @@ func toolGetInvoiceReadiness(ctx context.Context, tc *CopilotToolContext, args m
 		"date_from": df, "date_to": dt, "nights": calcNights(df, dt),
 		"status": st, "source": src,
 		"already_invoiced": existingID > 0, "existing_invoice_id": existingID, "existing_invoice_number": existingNum,
-		"legal_entities": entities,
+		"legal_entities":               entities,
 		"last_accommodation_price_czk": float64(lastHaler) / 100.0,
-		"lead_guest_name": leadName,
-		"has_guest_email": guestEmail != "",
-		"draft_url": fmt.Sprintf("/invoices/new?reservation_id=%d", rid),
+		"lead_guest_name":              leadName,
+		"has_guest_email":              guestEmail != "",
+		"draft_url":                    fmt.Sprintf("/invoices/new?reservation_id=%d", rid),
 	}, nil
 }
 

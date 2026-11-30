@@ -97,16 +97,20 @@
 
   function syncDockClass() {
     var p = panelEl();
-    document.body.classList.toggle("havel-docked", !!(p && p.open && DESKTOP.matches));
-    try { sessionStorage.setItem(DOCK_KEY, p && p.open ? "1" : "0"); } catch (e) {}
+    var isOpen = !!(p && p.open);
+    document.body.classList.toggle("havel-docked", isOpen && DESKTOP.matches);
+    try {
+      if (isOpen) sessionStorage.setItem(DOCK_KEY, "1");
+      else if (sessionStorage.getItem(DOCK_KEY) !== null) sessionStorage.removeItem(DOCK_KEY);
+    } catch (e) {}
   }
 
   function unlockComposer() {
     var r = rootEl();
     if (!r) return;
     var f = r.querySelector("[data-havel-form]");
-    if (f) { f.hidden = false; f.removeAttribute("data-havel-locked"); }
     var ta = r.querySelector("#havel-message");
+    if (f && ta) { f.hidden = false; f.removeAttribute("data-havel-locked"); }
     if (ta) { ta.setAttribute("maxlength", "3000"); ta.setAttribute("placeholder", tr("placeholder")); }
   }
 

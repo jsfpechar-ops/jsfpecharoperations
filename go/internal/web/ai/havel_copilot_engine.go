@@ -29,18 +29,18 @@ type CopilotGateway interface {
 
 // CopilotEvent is emitted to the browser over SSE during one Copilot turn.
 type CopilotEvent struct {
-	Type       string               `json:"type"` // thread | tool_start | tool_done | delta | proposal | done | error
-	ThreadID   int64                `json:"thread_id,omitempty"`
-	Title      string               `json:"title,omitempty"`
-	Tool       string               `json:"tool,omitempty"`
-	ToolLabel  string               `json:"tool_label,omitempty"`
-	Delta      string               `json:"delta,omitempty"`
-	ReplyHTML  string               `json:"reply_html,omitempty"`
-	ReplyText  string               `json:"reply_text,omitempty"`
-	Proposal   *HavelActionProposal `json:"proposal,omitempty"`
-	Provider   string               `json:"provider,omitempty"`
-	Model      string               `json:"model,omitempty"`
-	Error      string               `json:"error,omitempty"`
+	Type      string               `json:"type"` // thread | tool_start | tool_done | delta | proposal | done | error
+	ThreadID  int64                `json:"thread_id,omitempty"`
+	Title     string               `json:"title,omitempty"`
+	Tool      string               `json:"tool,omitempty"`
+	ToolLabel string               `json:"tool_label,omitempty"`
+	Delta     string               `json:"delta,omitempty"`
+	ReplyHTML string               `json:"reply_html,omitempty"`
+	ReplyText string               `json:"reply_text,omitempty"`
+	Proposal  *HavelActionProposal `json:"proposal,omitempty"`
+	Provider  string               `json:"provider,omitempty"`
+	Model     string               `json:"model,omitempty"`
+	Error     string               `json:"error,omitempty"`
 }
 
 // CopilotContext describes the host's current screen and active workspace entity.

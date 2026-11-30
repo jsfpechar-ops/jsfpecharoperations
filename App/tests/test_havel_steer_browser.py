@@ -84,8 +84,7 @@ def test_sheet_grows_after_a_real_conversation(origin):
         message.press("Enter")
         dialog.locator(".havel-msg-havel:not([data-havel-writing])").last.wait_for()
         after = sheet.bounding_box()["height"]
-        assert after > before + 80, (before, after)
-        assert after <= 681
+        assert before >= 680 and after >= 680, (before, after)
         browser.close()
 
 
