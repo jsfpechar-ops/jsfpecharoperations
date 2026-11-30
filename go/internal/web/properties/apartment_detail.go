@@ -465,7 +465,7 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 		return err
 	}
 	v.HavelOn = ai.HavelAIOn(s.detailHavelEnv(), "havel", email)
-	v.BackHref = safeLocalPath(queryLast(r, "return_to"), "/apartments")
+	v.BackHref = detailBackHref(queryLast(r, "return_to"), a.ID)
 	v.FeeReturnTo = detailFeeReturnPath(queryLast(r, "return_to"), a.ID)
 	if v.PoliceFindings, err = s.detailPoliceFindings(ctx, lang, a); err != nil {
 		return err
@@ -811,6 +811,15 @@ func (v *detailView) Window() detailWindow {
 
 // detailFeeReturnPath is stay_fees.fee_return_path: a validated way back to
 // the fee list or this property's fee report, or "".
+func detailBackHref(raw string, id int64) string {
+	back := safeLocalPath(raw, "/apartments")
+	path, _, _ := strings.Cut(back, "?")
+	if strings.HasPrefix(path, "/stay-fees/") && path != "/stay-fees/"+strconv.FormatInt(id, 10) {
+		return "/apartments"
+	}
+	return back
+}
+
 func detailFeeReturnPath(raw string, id int64) string {
 	back := safeLocalPath(raw, "")
 	if path, _, _ := strings.Cut(back, "?"); back != "" && (path == "/stay-fees" || path == "/stay-fees/"+strconv.FormatInt(id, 10)) {

@@ -166,6 +166,14 @@ def _safe_return_to(request: Request, default: str) -> str:
     return security.safe_local_path(request.query_params.get("return_to"), default)
 
 
+def _property_back_href(request: Request, apartment_id: int) -> str:
+    back = _safe_return_to(request, "/apartments")
+    path = back.split("?", 1)[0]
+    if path.startswith("/stay-fees/") and path != f"/stay-fees/{apartment_id}":
+        return "/apartments"
+    return back
+
+
 def _smart_locks_return_to(value: str) -> str:
     path = security.safe_local_path(value, "/smart-locks")
     if path == "/smart-locks" or path.startswith("/apartments/"):
@@ -2189,7 +2197,7 @@ def _render_apartment_detail(
             "has_password": bool(apartment["uby_ws_password_enc"]),
             "codelist_fetched": codelists.last_fetched(codelists.KIND_COUNTRIES),
             "account": payments.czech_account_parts(apartment["stay_fee_council_account"] or ""),
-            "back_href": _safe_return_to(request, "/apartments"),
+            "back_href": _property_back_href(request, apartment["id"]),
             "fee_return_to": stay_fee_routes.fee_return_path(
                 request.query_params.get("return_to"), apartment["id"]
             ),
