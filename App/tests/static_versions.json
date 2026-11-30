@@ -28,8 +28,8 @@
     "v": "20261125-stays5"
   },
   "app2.css": {
-    "sha256": "25e0a30b2d421eb5992aed19fdfa0da29ec119adfc70672190f3b04935afb182",
-    "v": "20261130-ux-fixes1"
+    "sha256": "21a9c10bb9a75cacf69e0526a8f522db32dc68b0362316975176b7e05a694a6e",
+    "v": "20261130-ux-fixes2"
   },
   "apple-touch-icon.png": {
     "sha256": "b599a3549c67593996839fbd820907289e39797249c1060f932b176ada48fb17",
@@ -84,16 +84,16 @@
     "v": "20261101-0495"
   },
   "guest-enhancements.js": {
-    "sha256": "918e88ec3ddc1c556558fe46c4e8e9aca4bd446c3c6bf816eb87f730d7cff723",
-    "v": "20261129-phonefixes1"
+    "sha256": "6d39068816c9409a01e823a1ef483cef52d673ac2702cfb2f510576245b01892",
+    "v": "20261130-ux-fixes2"
   },
   "guest-leon.js": {
     "sha256": "21852bc6e10f79fbe7db61806fdb9ce17ca5bf604ca3f383fa0cce1fe3a1c0cf",
     "v": "20261025-0393b"
   },
   "guest.css": {
-    "sha256": "c122e7a25c906d41c64082610cae4fc8e823c35b605076d2e778a6eaa2dde297",
-    "v": "20261130-ux-fixes1"
+    "sha256": "a29f1745e433b211c5109ce20f5a6690cad575a5d2fc3bb9acdbf95821564512",
+    "v": "20261130-ux-fixes2"
   },
   "guide.js": {
     "sha256": "7bc163abd236d8032c1f7a094aadf4993774920b24b4a0817768dd27fa0cefab",

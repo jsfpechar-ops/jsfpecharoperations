@@ -261,22 +261,28 @@
       var id = btn.getAttribute("data-guest-copy");
       var el = id ? document.getElementById(id) : null;
       if (!el) return;
+      var originalLabel = btn.textContent;
+      var confirmCopied = function () {
+        btn.textContent = btn.getAttribute("data-copied-label") || originalLabel;
+        btn.classList.add("is-copied");
+        window.clearTimeout(btn._guestCopyTimer);
+        btn._guestCopyTimer = window.setTimeout(function () {
+          btn.classList.remove("is-copied");
+          btn.textContent = originalLabel;
+        }, 1600);
+      };
       btn.addEventListener("click", function () {
         var text = el.textContent || "";
         if (!text) return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () {
-            btn.textContent = btn.getAttribute("data-copied-label") || btn.textContent;
-          }).catch(function () {});
+          navigator.clipboard.writeText(text).then(confirmCopied).catch(function () {});
         } else {
           var area = document.createElement("textarea");
           area.value = text;
           document.body.appendChild(area);
           area.select();
           try {
-            if (document.execCommand("copy")) {
-              btn.textContent = btn.getAttribute("data-copied-label") || btn.textContent;
-            }
+            if (document.execCommand("copy")) confirmCopied();
           } catch (e) {}
           document.body.removeChild(area);
         }
