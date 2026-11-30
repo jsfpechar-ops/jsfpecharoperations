@@ -166,6 +166,17 @@ func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, []
 		if _, err := tx.Exec(ctx, `DELETE FROM audit WHERE owner_user_id = $1`, ownerID); err != nil {
 			return err
 		}
+		for _, htbl := range []string{"havel_action_proposal", "havel_message", "havel_thread"} {
+			var reg *string
+			if err := tx.QueryRow(ctx, `SELECT to_regclass($1)::text`, "public."+htbl).Scan(&reg); err != nil {
+				return err
+			}
+			if reg != nil {
+				if _, err := tx.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE owner_user_id = $1`, htbl), ownerID); err != nil {
+					return err
+				}
+			}
+		}
 		if err := welcomeback.Forget(ctx, tx, ownerID); err != nil {
 			return err
 		}

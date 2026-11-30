@@ -33,6 +33,7 @@ EXEMPT = {
     "guest_inbox.status": "CHECK of 3 values, no writer yet (1834); brief 1837 replaces this with a Go TRANSITIONS table and pin test.",
     "guest_question.status": "CHECK of 3 values, one writer.",
     "guide_item.state": "CHECK, one writer (guide facts).",
+    "havel_action_proposal.status": "Go-only Havel Copilot action proposal lifecycle (go/internal/web/ai); pinned in Go unit tests.",
     "ical_feed.last_status": "Result of the last fetch, overwritten every poll; no transitions.",
     "invoice.vat_status": "Snapshot of the seller's VAT status at issue; never changes.",
     "legal_entity.vat_status": "Fact about the company set by the host, not a lifecycle.",
