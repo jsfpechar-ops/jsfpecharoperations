@@ -11,7 +11,7 @@
 {{define "entities"}}
 {{host_alerts}}
 <div class="airbnb-header">
-  <a class="airbnb-back" href="/settings" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <a class="airbnb-back" href="{{if .NextPath}}{{.NextPath}}{{else}}/settings{{end}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <h1 class="airbnb-title">{{if .TitleHead}}{{.TitleHead}} {{end}}<span class="tip-nowrap">{{.TitleLast}}{{help_tip "entities-lede-help" (t "entities.lede")}}</span></h1>
 </div>
 {{template "lists.onboarding_banner" .Banner}}

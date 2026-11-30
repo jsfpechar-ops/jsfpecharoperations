@@ -2189,6 +2189,7 @@ def _render_apartment_detail(
             "has_password": bool(apartment["uby_ws_password_enc"]),
             "codelist_fetched": codelists.last_fetched(codelists.KIND_COUNTRIES),
             "account": payments.czech_account_parts(apartment["stay_fee_council_account"] or ""),
+            "back_href": _safe_return_to(request, "/apartments"),
             "fee_return_to": stay_fee_routes.fee_return_path(
                 request.query_params.get("return_to"), apartment["id"]
             ),

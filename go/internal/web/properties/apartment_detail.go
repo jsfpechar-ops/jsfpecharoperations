@@ -135,6 +135,7 @@ type detailView struct {
 	Purposes       []detailPurpose
 	HasPassword    bool
 	HavelOn        bool
+	BackHref       string
 	FeeReturnTo    string
 	Fee            detailFee
 	Hours          []int
@@ -464,6 +465,7 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 		return err
 	}
 	v.HavelOn = ai.HavelAIOn(s.detailHavelEnv(), "havel", email)
+	v.BackHref = safeLocalPath(queryLast(r, "return_to"), "/apartments")
 	v.FeeReturnTo = detailFeeReturnPath(queryLast(r, "return_to"), a.ID)
 	if v.PoliceFindings, err = s.detailPoliceFindings(ctx, lang, a); err != nil {
 		return err

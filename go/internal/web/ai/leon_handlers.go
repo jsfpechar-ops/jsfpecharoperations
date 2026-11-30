@@ -12,6 +12,7 @@ import (
 	"embed"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
@@ -134,11 +135,15 @@ func (d HavelDeps) leonEntry(w http.ResponseWriter, r *http.Request) {
 		havelServerError(w, err)
 		return
 	}
+	retQ := ""
+	if raw := HavelSafeLocalPath(r.URL.Query().Get("return_to"), ""); raw != "" {
+		retQ = "?return_to=" + url.QueryEscape(raw)
+	}
 	if c.apt.Enabled && LeonTermsCurrent(*c.apt) && f.Live {
 		c.back("/apartments/" + strconv.FormatInt(c.id, 10) + "/leon")
 		return
 	}
-	c.back(c.base() + "/" + LeonSetupStep(*c.apt, f.Live))
+	c.back(c.base() + "/" + LeonSetupStep(*c.apt, f.Live) + retQ)
 }
 
 // --- GET /apartments/{id}/leon/setup/{step} (setup_step_page and _step_page, lines 62-99) -----
@@ -244,9 +249,10 @@ func (c *leonCall) stepPage(step, asked string, answer *LeonAnswer) {
 	}
 	done := map[string]bool{"guide": f.Live, "terms": LeonTermsCurrent(*c.apt), "switch_on": c.apt.Enabled}
 	termsOK := LeonTermsCurrent(*c.apt)
-	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, TermsCurrent: termsOK, LeonFacts: f, Asked: asked, Answer: answer}
+	backHref := HavelSafeLocalPath(c.r.URL.Query().Get("return_to"), leonPage)
+	v := LeonView{ApartmentID: c.id, ApartmentName: c.apt.Name, Step: step, Total: len(steps), BackHref: backHref, State: state, LeonEnabled: c.apt.Enabled, GuidePublished: pub, TermsCurrent: termsOK, LeonFacts: f, Asked: asked, Answer: answer}
 	if step == "try" {
-		v.BackHref = leonPage
+		v.BackHref = backHref
 		v.Number = len(steps) + 1
 		v.Icon, v.Tone = leonStepIcons["try"][0], leonStepIcons["try"][1]
 		v.CountLabel = c.leonT("leon_setup.try.lede")
