@@ -433,6 +433,115 @@
     }
   });
   onPage(updateDoorCodeWindows);
+
+  // Entry codes: show Custom label only when "Other" is selected.
+  function syncEntryCodeForm(form) {
+    var sel = form.querySelector('select[name="code_type"]');
+    var field = form.querySelector('[data-entry-custom-label-field]');
+    if (!sel || !field) return;
+    var isOther = sel.value === 'other';
+    form.setAttribute('data-code-type', sel.value || '');
+    field.hidden = !isOther;
+    var input = field.querySelector('input[name="custom_label"]');
+    if (input) input.required = isOther;
+  }
+  onPage(function () {
+    document.querySelectorAll('[data-entry-codes-form]').forEach(function (form) {
+      syncEntryCodeForm(form);
+      if (!claimOnce(form, 'entry-codes-form')) return;
+      var sel = form.querySelector('select[name="code_type"]');
+      if (sel) sel.addEventListener('change', function () { syncEntryCodeForm(form); });
+    });
+  });
+
+  // Guest guide import: immediate submit spinner + live status poll with auto-refresh.
+  var guideImportPollTimer = null;
+  function stopGuideImportPoll() {
+    if (guideImportPollTimer !== null) {
+      window.clearInterval(guideImportPollTimer);
+      guideImportPollTimer = null;
+    }
+  }
+  onPage(function () {
+    document.querySelectorAll('[data-guide-import-form]').forEach(function (form) {
+      if (!claimOnce(form, 'guide-import-form')) return;
+      form.addEventListener('submit', function () {
+        var btn = form.querySelector('button[type="submit"]');
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        if (!btn.querySelector('.ui-spinner')) {
+          var sp = document.createElement('span');
+          sp.className = 'ui-spinner ui-spinner-sm';
+          sp.setAttribute('aria-hidden', 'true');
+          btn.prepend(sp);
+        }
+      });
+    });
+
+    stopGuideImportPoll();
+    var box = document.querySelector('[data-guide-import-poll]');
+    if (!box) return;
+    var url = box.getAttribute('data-guide-import-poll');
+    if (!url) return;
+    var inFlight = false;
+    var reloadPage = function () {
+      stopGuideImportPoll();
+      if (window.Turbo && typeof window.Turbo.visit === 'function') {
+        window.Turbo.visit(window.location.href, { action: 'replace' });
+      } else {
+        window.location.reload();
+      }
+    };
+    var updateRows = function (imports) {
+      if (!Array.isArray(imports)) return;
+      var labelFor = {
+        queued: box.getAttribute('data-label-running') || 'Importing',
+        running: box.getAttribute('data-label-running') || 'Importing',
+        done: box.getAttribute('data-label-drafting') || 'Fetched, drafting cards',
+        used: box.getAttribute('data-label-done') || 'Fetched',
+        failed: box.getAttribute('data-label-failed') || 'Did not work'
+      };
+      imports.forEach(function (item) {
+        var row = box.querySelector('tr[data-import-source="' + item.source + '"]');
+        if (!row || row.getAttribute('data-import-status') === item.status) return;
+        row.setAttribute('data-import-status', item.status);
+        var badge = row.querySelector('.ui-badge');
+        if (badge && labelFor[item.status]) badge.textContent = labelFor[item.status];
+      });
+    };
+    var poll = function () {
+      if (document.hidden || inFlight || !box.isConnected) return;
+      inFlight = true;
+      fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          inFlight = false;
+          if (!data || !box.isConnected) return;
+          updateRows(data.imports);
+          if (!data.active) reloadPage();
+        })
+        .catch(function () { inFlight = false; });
+    };
+    guideImportPollTimer = window.setInterval(poll, 2500);
+    if (claimOnce(document, 'guide-import-poll-cleanup')) {
+      document.addEventListener('turbo:before-cache', stopGuideImportPoll);
+      document.addEventListener('turbo:before-render', stopGuideImportPoll);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && document.querySelector('[data-guide-import-poll]')) {
+          var liveBox = document.querySelector('[data-guide-import-poll]');
+          var liveUrl = liveBox && liveBox.getAttribute('data-guide-import-poll');
+          if (!liveUrl) return;
+          fetch(liveUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) {
+              if (data && !data.active) reloadPage();
+            })
+            .catch(function () {});
+        }
+      });
+    }
+  });
 })();
 
   // 1857: phone "Show more" on Stays appends the next page in place.

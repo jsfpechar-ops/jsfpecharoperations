@@ -11,7 +11,7 @@ font-family:var(--font-sans);color:var(--ink);font-size:14px}
 body.v2 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* v2 form controls (shared, generic) */
 :where(body.v2 label){display:block;font-size:13px;color:var(--ink2)}
-:where(body.v2 input[type=text],body.v2 input[type=number],body.v2 input[type=email],body.v2 input[type=password],body.v2 input[type=tel],body.v2 input[type=url],body.v2 input[type=date],body.v2 input[type=time],body.v2 input[type=search],body.v2 select,body.v2 textarea){margin-top:4px;border:1px solid #dcdcd7;border-radius:8px;padding:9px 10px;background:var(--s);color:var(--ink);font:inherit;width:100%;box-sizing:border-box}
+:where(body.v2 input:not([type]),body.v2 input[type=text],body.v2 input[type=number],body.v2 input[type=email],body.v2 input[type=password],body.v2 input[type=tel],body.v2 input[type=url],body.v2 input[type=date],body.v2 input[type=time],body.v2 input[type=datetime-local],body.v2 input[type=search],body.v2 select,body.v2 textarea){margin-top:4px;border:1px solid #dcdcd7;border-radius:8px;padding:9px 10px;background:var(--s);color:var(--ink);font:inherit;width:100%;box-sizing:border-box}
 :where(body.v2 .hint){font-size:12px;color:var(--ink3)}
 :where(body.v2 .err-text){color:var(--bad)}
 :where(body.v2 .field){display:block;margin-bottom:12px}
@@ -626,9 +626,9 @@ body.v2 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;ov
 @media (min-width:1024px){body.v2 .stay-top,body.v2 .actbar{display:none}}
 @media (max-width:1023px){.host-stay-detail .stay-head-cta{display:none}}
 /* shared (v2): copy buttons swap their label for "Copied" in place (app.js copy-label-stack) */
-body.v2 .copy-label-stack{display:inline-grid;vertical-align:baseline}
+body.v2 .copy-label-stack{display:inline-grid;place-items:center;vertical-align:baseline}
 body.v2 .copy-label-stack>span{grid-area:1/1}
-body.v2 .copy-label-confirmed{visibility:hidden}
+body.v2 .copy-label-confirmed{visibility:hidden;color:inherit}
 body.v2 [data-copy].is-copy-confirmed .copy-label-default{visibility:hidden}
 body.v2 [data-copy].is-copy-confirmed .copy-label-confirmed{visibility:visible}
 .host-stay-detail .stay-head-actions .sub{margin:0}
@@ -664,7 +664,10 @@ body.v2 [data-copy-state-icon] {
 body.v2 [data-copy-state-icon] svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; }
 body.v2 [data-copy].copied [data-copy-state-icon] { opacity: 1; transform: scale(1); }
 body.v2 [data-copy].copied [data-copy-state-icon] svg { animation: host-copy-check .3s ease forwards; }
-body.v2 [data-copy].copied { color: #bf4f40; border-color: #ef6b58; }
+body.v2 [data-copy].copied { color: var(--ok); border-color: var(--ok); }
+body.v2 .btn:not(.ghost):not(.line):not(.soft)[data-copy].copied,
+body.v2 .ui-btn-primary[data-copy].copied,
+body.v2 .ui-btn:not(.ui-btn-secondary):not(.ui-btn-quiet)[data-copy].copied { color: var(--on-brand); border-color: transparent; }
 @media (prefers-reduced-motion: reduce){body.v2 [data-copy-state-icon],body.v2 [data-copy-state-icon] svg{animation:none !important;transition:none !important}}
 @keyframes host-copy-check{to{stroke-dashoffset:0}}
 /* 0529: phone ⋮ menu sits in the top row (right, next to the copy round button); one render, placed by CSS */
@@ -3972,6 +3975,16 @@ body.v2 .guide-publish-msg{flex:1 1 200px;margin:0}
 body.v2 .guide-publish-msg p{margin:0;line-height:1.5}
 body.v2 .guide-publish-form{flex:0 0 auto;margin:0}
 body.v2 .guide-import-fold{margin-bottom:16px}
+body.v2 .guide-import-fold .guide-import-progress,body.v2 .guide-import-progress{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font-size:14px;line-height:1.45}
+body.v2 .guide-import-progress>.ui-spinner{margin-top:2px}
+body.v2 .guide-import-progress>span:last-child{flex:1 1 auto;min-width:0}
+@media (max-width:767px){body.v2 .guide-page .guide-import-fold .ui-table tr.ui-row{flex-wrap:wrap;gap:4px 12px;padding:10px 0}body.v2 .guide-page .guide-import-fold .ui-table td{padding:0}}
+body.v2 .guide-import-state.is-loading{display:inline-flex;align-items:center;gap:8px}
+body.v2 .ui-spinner{display:inline-block;flex:none;width:16px;height:16px;border:2px solid var(--border-strong);border-top-color:var(--acc);border-radius:50%;animation:uby-spin .75s linear infinite}
+body.v2 .ui-spinner-sm{width:13px;height:13px;border-width:2px}
+@keyframes uby-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){body.v2 .ui-spinner{animation:none;border-top-color:var(--border-strong)}}
+html.has-js body.v2 [data-entry-codes-form]:not([data-code-type="other"]) [data-entry-custom-label-field]{display:none}
 body.v2 .guide-more-topics{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--s)}
 body.v2 .guide-more-topics>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 body.v2 .guide-more-topics>summary::-webkit-details-marker{display:none}

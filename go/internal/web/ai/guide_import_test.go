@@ -136,3 +136,65 @@ func TestGuideRunsThisMonthIsUTC(t *testing.T) {
 		}
 	}
 }
+
+func TestGuideImportKickAndStatusRoute(t *testing.T) {
+	pool := guideTestPool(t)
+	owner := guideSeedUser(t, pool, "host1", "host")
+	stranger := guideSeedUser(t, pool, "stranger", "host")
+	apt := guideSeedApartment(t, pool, owner, "Flat")
+	on := map[string]string{"UBYHOST_APIFY_TOKEN": "t"}
+	mux := guideTestMux(pool, on)
+
+	kicked := 0
+	SetGuideImportKick(func() { kicked++ })
+	t.Cleanup(func() { SetGuideImportKick(nil) })
+
+	base := "/apartments/" + itoa64(apt) + "/guide"
+	rec := guideTestDo(t, mux, "POST", base+"/import", owner, url.Values{
+		"booking_url": {"https://www.booking.com/hotel/cz/vivus-3.cs.html"},
+	})
+	if rec.Code != 303 {
+		t.Fatalf("import POST status = %d", rec.Code)
+	}
+	if kicked != 1 {
+		t.Fatalf("kick count = %d, want 1", kicked)
+	}
+
+	// Stranger cannot read import status.
+	if rec := guideTestDo(t, mux, "GET", base+"/import/status", stranger, nil); rec.Code != 404 {
+		t.Fatalf("stranger status = %d, want 404", rec.Code)
+	}
+
+	// Owner sees active=true and busy=true while queued.
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if rec.Code != 200 {
+		t.Fatalf("owner status = %d %s", rec.Code, rec.Body.String())
+	}
+	var got guideImportStatusPayload
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode status json: %v", err)
+	}
+	if !got.Busy || !got.Active || len(got.Imports) != 1 || got.Imports[0].Status != "queued" {
+		t.Fatalf("queued payload = %+v", got)
+	}
+
+	// While drafting (status=done): busy=false, active=true so polling continues.
+	guideTestExec(t, pool, `UPDATE guide_import SET status = 'done' WHERE apartment_id = $1`, apt)
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode done json: %v", err)
+	}
+	if got.Busy || !got.Active {
+		t.Fatalf("done payload = %+v, want busy=false active=true", got)
+	}
+
+	// Finished (status=used): active=false so page reloads automatically.
+	guideTestExec(t, pool, `UPDATE guide_import SET status = 'used' WHERE apartment_id = $1`, apt)
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode used json: %v", err)
+	}
+	if got.Busy || got.Active {
+		t.Fatalf("used payload = %+v, want busy=false active=false", got)
+	}
+}

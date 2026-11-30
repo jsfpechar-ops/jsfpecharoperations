@@ -8,10 +8,12 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -21,8 +23,32 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 )
 
+var (
+	guideImportKickMu sync.RWMutex
+	guideImportKickFn func()
+)
+
+// SetGuideImportKick registers a background trigger invoked after a host queues
+// guide imports so fetching and drafting begin immediately instead of waiting
+// for the hourly fallback scheduler.
+func SetGuideImportKick(fn func()) {
+	guideImportKickMu.Lock()
+	guideImportKickFn = fn
+	guideImportKickMu.Unlock()
+}
+
+func triggerGuideImportKick() {
+	guideImportKickMu.RLock()
+	fn := guideImportKickFn
+	guideImportKickMu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 func init() {
 	guideAdd("POST", "/apartments/{id}/guide/import", (*guideServer).importPost)
+	guideAdd("GET", "/apartments/{id}/guide/import/status", (*guideServer).importStatus)
 }
 
 // guideMaxURLLength is guest_guide_import.MAX_URL_LENGTH.
@@ -287,5 +313,66 @@ func (s *guideServer) importPost(w http.ResponseWriter, r *http.Request) {
 		guideFail(w, err)
 		return
 	}
+	triggerGuideImportKick()
 	q.back(w, target, q.flash("flash.guest_guide.import_queued", nil), hostweb.Flash{})
+}
+
+type guideImportStatusItem struct {
+	Source      string `json:"source"`
+	Status      string `json:"status"`
+	CreatedDay  string `json:"created_day"`
+	MergeFailed bool   `json:"merge_failed"`
+}
+
+type guideImportStatusPayload struct {
+	Busy    bool                    `json:"busy"`
+	Active  bool                    `json:"active"`
+	Drafts  int64                   `json:"drafts"`
+	Imports []guideImportStatusItem `json:"imports"`
+}
+
+// importStatus is GET /apartments/{id}/guide/import/status: lightweight JSON
+// poll endpoint so the Guest guide page reflects live progress and reloads
+// automatically when fetching and drafting complete.
+func (s *guideServer) importStatus(w http.ResponseWriter, r *http.Request) {
+	q, ok := s.enter(w, r)
+	if !ok {
+		return
+	}
+	a, ok := s.home(w, q)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	rows, err := s.imports(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	drafts, err := s.draftedCount(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	out := guideImportStatusPayload{
+		Drafts:  drafts,
+		Imports: make([]guideImportStatusItem, 0, len(rows)),
+	}
+	for _, row := range rows {
+		if row.Status == "queued" || row.Status == "running" {
+			out.Busy = true
+			out.Active = true
+		} else if row.Status == "done" {
+			out.Active = true
+		}
+		out.Imports = append(out.Imports, guideImportStatusItem{
+			Source:      row.Source,
+			Status:      row.Status,
+			CreatedDay:  row.CreatedDay,
+			MergeFailed: row.MergeFailed,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(out)
 }

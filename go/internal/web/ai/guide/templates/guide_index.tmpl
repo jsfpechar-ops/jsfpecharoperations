@@ -3,10 +3,13 @@
 {{define "guide_index.back_label"}}{{.Apartment.InternalName}}{{end}}
 {{define "guide.import_inner"}}
 {{if .ImportOn}}
-{{if .ImportBusy}}{{ui_banner "neutral" (t "guest_guide.import.running")}}{{end}}
+<div data-guide-import{{if .ImportActive}} data-guide-import-poll="{{.Base}}/import/status"{{end}} data-label-running="{{t "guest_guide.import.state.running"}}" data-label-drafting="{{t "guest_guide.import.state.drafting"}}" data-label-done="{{t "guest_guide.import.state.done"}}" data-label-failed="{{t "guest_guide.import.state.failed"}}">
+{{if .ImportActive}}
+<div class="guide-import-progress" role="status" aria-live="polite"><span class="ui-spinner" aria-hidden="true"></span><span>{{t "guest_guide.import.running"}}</span></div>
+{{end}}
 {{if .ImportDrafts}}<p class="ui-sub">{{t "guest_guide.import.drafted" "n" .ImportDrafts}}</p>{{end}}
 {{if and (gt .ImportLeft 0) (not .ImportBusy)}}
-<form method="post" action="{{.Base}}/import">
+<form method="post" action="{{.Base}}/import" data-guide-import-form>
 <input type="hidden" name="_csrf" value="{{csrf}}">
 {{if .WantBooking}}{{ui_field "guide-import-booking" (t "guest_guide.import.booking_url") (kv "name" "booking_url" "type" "url" "placeholder" "https://www.booking.com/hotel/cz/..." "attrs" (safe `maxlength="2048" inputmode="url" autocomplete="off"`))}}{{end}}
 {{if .WantAirbnb}}{{ui_field "guide-import-airbnb" (t "guest_guide.import.airbnb_url") (kv "name" "airbnb_url" "type" "url" "placeholder" "https://www.airbnb.com/rooms/..." "attrs" (safe `maxlength="2048" inputmode="url" autocomplete="off"`))}}{{end}}
@@ -18,13 +21,14 @@
 {{if .Imports}}
 {{ui_table_begin (guide_pairs (t "guest_guide.import.col.source") "" (t "guest_guide.import.col.state") "r") (t "guest_guide.import.title")}}
 {{range .Imports}}
-<tr class="ui-row">
+<tr class="ui-row" data-import-source="{{.Source}}" data-import-status="{{.Status}}">
   <td class="ui-cell-first" data-card="primary">{{t (printf "guest_guide.import.source.%s" .Source)}}<span class="ui-sub"> {{.CreatedDay}}</span>{{if .MergeFailed}}<p class="ui-sub">{{t "guest_guide.import.merge_failed"}}</p>{{end}}</td>
-  <td class="ui-cell-r" data-card="badge">{{if or (eq .Status "queued") (eq .Status "running")}}{{ui_badge "action" (t "guest_guide.import.state.running")}}{{else if eq .Status "failed"}}{{ui_badge "attention" (t "guest_guide.import.state.failed")}}{{else if eq .Status "done"}}{{ui_badge "action" (t "guest_guide.import.state.drafting")}}{{else}}{{ui_badge "done" (t "guest_guide.import.state.done")}}{{end}}</td>
+  <td class="ui-cell-r" data-card="badge">{{if or (eq .Status "queued") (eq .Status "running")}}<span class="guide-import-state is-loading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>{{ui_badge "action" (t "guest_guide.import.state.running")}}</span>{{else if eq .Status "failed"}}{{ui_badge "attention" (t "guest_guide.import.state.failed")}}{{else if eq .Status "done"}}<span class="guide-import-state is-loading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>{{ui_badge "action" (t "guest_guide.import.state.drafting")}}</span>{{else}}{{ui_badge "done" (t "guest_guide.import.state.done")}}{{end}}</td>
 </tr>
 {{end}}
 {{ui_table_end}}
 {{end}}
+</div>
 {{end}}
 {{end}}
 {{define "guide_index.card_rows"}}
@@ -104,7 +108,7 @@
 {{guide_section_close}}
 
 {{if .ImportOn}}
-<details class="guide-import-fold ui-section" id="import"{{if or .ImportBusy (gt .ImportDrafts 0)}} open{{end}}>
+<details class="guide-import-fold ui-section" id="import"{{if or .ImportActive (gt .ImportDrafts 0)}} open{{end}}>
 <summary><h2 class="guide-more-title">{{t "guest_guide.import.title"}}</h2></summary>
 {{template "guide.import_inner" .}}
 </details>
