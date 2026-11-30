@@ -2,7 +2,7 @@
 {{define "cleaning.title"}}{{end}}
 {{define "cleaning.head"}}<link rel="stylesheet" data-turbo-track="reload" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-responsive.css?v=20261126-2093">{{end}}
 {{define "cleaning"}}
-<div class="head cleaning-head"><div><h1 class="big">{{ct $.Lang "title"}}</h1><p class="sub cleaning-phone">{{if .ShowBackToAll}}{{.PropertyName}}{{else}}{{ct $.Lang "subtitle_short"}}{{end}}</p></div><div class="cleaning-actions"><a class="btn soft" href="/cleaning/new" data-calendar-add data-cal-create-type="cleaning">+ {{ct $.Lang "add"}}</a><a class="btn soft" href="/cleaning/properties">{{ct $.Lang "settings"}}</a></div><a class="btn" href="/cleaning/shares">{{ct $.Lang "share_cleaner"}}</a></div>
+<div class="head cleaning-head"><div><h1 class="big">{{ct $.Lang "title"}}</h1><p class="sub cleaning-phone">{{if .ShowBackToAll}}{{.PropertyName}}{{else}}{{ct $.Lang "subtitle_short"}}{{end}}</p></div><div class="cleaning-actions"><a class="btn soft" href="/cleaning/new{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}" data-calendar-add data-cal-create-type="cleaning">+ {{ct $.Lang "add"}}</a><a class="btn soft" href="/cleaning/properties{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "settings"}}</a></div><a class="btn" href="/cleaning/shares{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "share_cleaner"}}</a></div>
 <div class="cleaning-page">
 {{if .Notice}}<p class="cleaning-notice" role="status">{{ct $.Lang .Notice}}</p>{{end}}
 {{if .ShowPicker}}

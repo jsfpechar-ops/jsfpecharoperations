@@ -5,7 +5,7 @@
 {% from "_components.html" import field_label, help_tip, choice_card with context %}
 {% block title %}{{ t('invoice.new') }}{% endblock %}
 {% block meta %}{{ t('invoices.lede') }}{% endblock %}
-{% block back_url %}/invoices{% endblock %}
+{% block back_url %}{{ back_href or '/invoices' }}{% endblock %}
 {% block back_label %}{{ t('nav.invoices') }}{% endblock %}
 {% block body %}
 
