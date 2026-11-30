@@ -32,7 +32,7 @@ func previewInvoice(d draft) pdf.Invoice {
 		SellerBIC: d.Seller.BIC, SellerEmail: d.Seller.Email, SellerPhone: d.Seller.Phone,
 		BuyerName: d.Buyer.Name, BuyerStreet: d.Buyer.Street, BuyerCity: d.Buyer.City, BuyerZip: d.Buyer.Zip,
 		BuyerCountryName: bundledCountryName(d.Buyer.Country, d.Lang),
-		BuyerICO:     d.Buyer.ICO, BuyerDIC: d.Buyer.DIC, StayLabel: d.StayLabel, TotalHaler: d.TotalHaler,
+		BuyerICO:         d.Buyer.ICO, BuyerDIC: d.Buyer.DIC, StayLabel: d.StayLabel, TotalHaler: d.TotalHaler,
 	}
 }
 

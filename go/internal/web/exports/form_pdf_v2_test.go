@@ -9,21 +9,21 @@ import (
 
 func TestRegistrationFormV2EliminatesNoneAndUsesPragueTime(t *testing.T) {
 	g := row{
-		"uby_name":     "Chata U Lesa",
-		"uby_idub":     "123456",
-		"surname":      "Müller",
-		"first_name":   "Hans",
-		"birth_date":   "1985-05-12",
-		"nationality":  "DEU",
-		"doc_number":   "C01X00T47",
-		"visa_number":  nil,
-		"note":         nil,
-		"res_street":   "Hauptstrasse 1",
-		"res_city":     "Berlin",
-		"res_country":  "DEU",
-		"purpose":      "10",
-		"stay_from":    "2026-08-15",
-		"stay_to":      "2026-08-18",
+		"uby_name":    "Chata U Lesa",
+		"uby_idub":    "123456",
+		"surname":     "Müller",
+		"first_name":  "Hans",
+		"birth_date":  "1985-05-12",
+		"nationality": "DEU",
+		"doc_number":  "C01X00T47",
+		"visa_number": nil,
+		"note":        nil,
+		"res_street":  "Hauptstrasse 1",
+		"res_city":    "Berlin",
+		"res_country": "DEU",
+		"purpose":     "10",
+		"stay_from":   "2026-08-15",
+		"stay_to":     "2026-08-18",
 	}
 	// 23:30 UTC on Aug 15 is 01:30 CEST on Aug 16 in Europe/Prague.
 	at := time.Date(2026, 8, 15, 23, 30, 0, 0, time.UTC)

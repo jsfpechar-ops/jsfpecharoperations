@@ -28,28 +28,28 @@ type isdocOrigRef struct {
 }
 
 type isdocDoc struct {
-	XMLName                    xml.Name              `xml:"Invoice"`
-	Xmlns                      string                `xml:"xmlns,attr"`
-	Version                    string                `xml:"version,attr"`
-	DocumentType               int                   `xml:"DocumentType"`
-	ID                         string                `xml:"ID"`
-	UUID                       string                `xml:"UUID"`
-	IssuingSystem              string                `xml:"IssuingSystem"`
-	IssueDate                  string                `xml:"IssueDate"`
-	TaxPointDate               string                `xml:"TaxPointDate,omitempty"`
-	VATApplicable              bool                  `xml:"VATApplicable"`
-	ElectronicPossibilityAgree bool                  `xml:"ElectronicPossibilityAgreementReference,omitempty"`
-	Note                       string                `xml:"Note,omitempty"`
-	LocalCurrencyCode          string                `xml:"LocalCurrencyCode"`
-	CurrRate                   string                `xml:"CurrRate"`
-	RefCurrRate                string                `xml:"RefCurrRate"`
-	OriginalDocumentReferences *isdocOrigDocRefs     `xml:"OriginalDocumentReferences,omitempty"`
-	AccountingSupplierParty    isdocPartyWrapper     `xml:"AccountingSupplierParty"`
-	AccountingCustomerParty    isdocPartyWrapper     `xml:"AccountingCustomerParty"`
-	InvoiceLines               isdocLines            `xml:"InvoiceLines"`
-	TaxTotal                   isdocTaxTotal         `xml:"TaxTotal"`
-	LegalMonetaryTotal         isdocMonetaryTotal    `xml:"LegalMonetaryTotal"`
-	PaymentMeans               *isdocPaymentMeans    `xml:"PaymentMeans,omitempty"`
+	XMLName                    xml.Name           `xml:"Invoice"`
+	Xmlns                      string             `xml:"xmlns,attr"`
+	Version                    string             `xml:"version,attr"`
+	DocumentType               int                `xml:"DocumentType"`
+	ID                         string             `xml:"ID"`
+	UUID                       string             `xml:"UUID"`
+	IssuingSystem              string             `xml:"IssuingSystem"`
+	IssueDate                  string             `xml:"IssueDate"`
+	TaxPointDate               string             `xml:"TaxPointDate,omitempty"`
+	VATApplicable              bool               `xml:"VATApplicable"`
+	ElectronicPossibilityAgree bool               `xml:"ElectronicPossibilityAgreementReference,omitempty"`
+	Note                       string             `xml:"Note,omitempty"`
+	LocalCurrencyCode          string             `xml:"LocalCurrencyCode"`
+	CurrRate                   string             `xml:"CurrRate"`
+	RefCurrRate                string             `xml:"RefCurrRate"`
+	OriginalDocumentReferences *isdocOrigDocRefs  `xml:"OriginalDocumentReferences,omitempty"`
+	AccountingSupplierParty    isdocPartyWrapper  `xml:"AccountingSupplierParty"`
+	AccountingCustomerParty    isdocPartyWrapper  `xml:"AccountingCustomerParty"`
+	InvoiceLines               isdocLines         `xml:"InvoiceLines"`
+	TaxTotal                   isdocTaxTotal      `xml:"TaxTotal"`
+	LegalMonetaryTotal         isdocMonetaryTotal `xml:"LegalMonetaryTotal"`
+	PaymentMeans               *isdocPaymentMeans `xml:"PaymentMeans,omitempty"`
 }
 
 type isdocOrigDocRefs struct {
@@ -114,15 +114,15 @@ type isdocLines struct {
 }
 
 type isdocLine struct {
-	ID                           string              `xml:"ID"`
-	InvoicedQuantity             isdocQty            `xml:"InvoicedQuantity"`
-	LineExtensionAmount          string              `xml:"LineExtensionAmount"`
-	LineExtensionAmountTaxIncl   string              `xml:"LineExtensionAmountTaxInclusive"`
-	LineExtensionTaxAmount       string              `xml:"LineExtensionTaxAmount"`
-	UnitPrice                    string              `xml:"UnitPrice"`
-	UnitPriceTaxInclusive        string              `xml:"UnitPriceTaxInclusive"`
-	ClassifiedTaxCategory        isdocTaxCategory    `xml:"ClassifiedTaxCategory"`
-	Item                         isdocItemDesc       `xml:"Item"`
+	ID                         string           `xml:"ID"`
+	InvoicedQuantity           isdocQty         `xml:"InvoicedQuantity"`
+	LineExtensionAmount        string           `xml:"LineExtensionAmount"`
+	LineExtensionAmountTaxIncl string           `xml:"LineExtensionAmountTaxInclusive"`
+	LineExtensionTaxAmount     string           `xml:"LineExtensionTaxAmount"`
+	UnitPrice                  string           `xml:"UnitPrice"`
+	UnitPriceTaxInclusive      string           `xml:"UnitPriceTaxInclusive"`
+	ClassifiedTaxCategory      isdocTaxCategory `xml:"ClassifiedTaxCategory"`
+	Item                       isdocItemDesc    `xml:"Item"`
 }
 
 type isdocQty struct {
@@ -146,16 +146,16 @@ type isdocTaxTotal struct {
 }
 
 type isdocTaxSubTotal struct {
-	TaxableAmount                   string           `xml:"TaxableAmount"`
-	TaxAmount                       string           `xml:"TaxAmount"`
-	TaxInclusiveAmount              string           `xml:"TaxInclusiveAmount"`
-	AlreadyClaimedTaxableAmount     string           `xml:"AlreadyClaimedTaxableAmount"`
-	AlreadyClaimedTaxAmount         string           `xml:"AlreadyClaimedTaxAmount"`
-	AlreadyClaimedTaxInclusive      string           `xml:"AlreadyClaimedTaxInclusiveAmount"`
-	DifferenceTaxableAmount         string           `xml:"DifferenceTaxableAmount"`
-	DifferenceTaxAmount             string           `xml:"DifferenceTaxAmount"`
-	DifferenceTaxInclusiveAmount    string           `xml:"DifferenceTaxInclusiveAmount"`
-	TaxCategory                     isdocTaxCategory `xml:"TaxCategory"`
+	TaxableAmount                string           `xml:"TaxableAmount"`
+	TaxAmount                    string           `xml:"TaxAmount"`
+	TaxInclusiveAmount           string           `xml:"TaxInclusiveAmount"`
+	AlreadyClaimedTaxableAmount  string           `xml:"AlreadyClaimedTaxableAmount"`
+	AlreadyClaimedTaxAmount      string           `xml:"AlreadyClaimedTaxAmount"`
+	AlreadyClaimedTaxInclusive   string           `xml:"AlreadyClaimedTaxInclusiveAmount"`
+	DifferenceTaxableAmount      string           `xml:"DifferenceTaxableAmount"`
+	DifferenceTaxAmount          string           `xml:"DifferenceTaxAmount"`
+	DifferenceTaxInclusiveAmount string           `xml:"DifferenceTaxInclusiveAmount"`
+	TaxCategory                  isdocTaxCategory `xml:"TaxCategory"`
 }
 
 type isdocMonetaryTotal struct {
@@ -175,9 +175,9 @@ type isdocPaymentMeans struct {
 }
 
 type isdocPayment struct {
-	PaidAmount      string            `xml:"PaidAmount"`
+	PaidAmount       string           `xml:"PaidAmount"`
 	PaymentMeansCode int              `xml:"PaymentMeansCode"`
-	Details         *isdocPayDetails  `xml:"Details,omitempty"`
+	Details          *isdocPayDetails `xml:"Details,omitempty"`
 }
 
 type isdocPayDetails struct {
