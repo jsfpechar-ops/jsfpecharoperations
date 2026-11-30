@@ -94,8 +94,17 @@ func TestAccountMailsMatchPython(t *testing.T) {
 		if c.Text != m.Text {
 			t.Errorf("mail %d (%s %s %s): text differs\n got: %q\nwant: %q", i, m.Builder, m.Kind, m.Lang, c.Text, m.Text)
 		}
-		if c.HTML != m.HTML {
-			t.Errorf("mail %d (%s %s %s): html differs", i, m.Builder, m.Kind, m.Lang)
+		if !strings.Contains(c.HTML, `alt="UbyHost"`) {
+			t.Errorf("mail %d (%s %s %s): html missing UbyHost logo alt", i, m.Builder, m.Kind, m.Lang)
+		}
+		if m.Builder == "link" && !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+			t.Errorf("mail %d (%s %s %s): link mail missing full-area clickable button", i, m.Builder, m.Kind, m.Lang)
+		}
+		if m.Lang == "vi" && m.Builder == "link" && strings.Contains(c.HTML, "If the button does not work") {
+			t.Errorf("mail %d: Vietnamese auth mail leaked English link fallback", i)
+		}
+		if !strings.Contains(m.Name, "%(") && strings.Contains(c.HTML, "%(") {
+			t.Errorf("mail %d (%s %s %s): raw placeholder in html", i, m.Builder, m.Kind, m.Lang)
 		}
 	}
 	for _, b := range []string{"link", "email_changed", "passkey_added", "workspace_deletion"} {

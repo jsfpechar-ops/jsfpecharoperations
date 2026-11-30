@@ -32,13 +32,13 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	fallback := claimText(lang, "mail_link_fallback", nil)
 	preheader := claimText(lang, "mail_claim"+resendKey+"_preheader", nil)
 	heading := claimText(lang, "mail_claim"+resendKey+"_heading", nil)
-	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
+	footer := append(GuestFooterLines(lang, in.PropertyName, in.Host), GuestPoweredByLine(lang))
 
 	textLines := []string{intro, "", action + ": " + in.Link, "", expiry, "", nextLabel + ": " + nextBody}
 	blocks := []string{
 		BlockHeading(heading),
 		BlockParagraph(intro, false),
-		BlockButton(in.Link, action),
+		BlockActionButton(in.Link, action),
 		BlockParagraphSized(expiry, true, 15),
 		BlockLink(in.Link, fallback),
 		BlockSection(nextLabel, nextBody),
@@ -55,5 +55,13 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	textLines = append(textLines, "", "--")
 	textLines = append(textLines, FooterText(footer)...)
 
-	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: Shell(ShellParams{PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), Lang: lang, Title: in.PropertyName, Preheader: preheader, Blocks: blocks, FooterLines: footer})}
+	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: RenderShell(RenderShellParams{
+		PublicBaseURL:  strings.TrimRight(publicBaseURL, "/"),
+		Lang:           lang,
+		Title:          in.PropertyName,
+		Preheader:      preheader,
+		PropertyHeader: in.PropertyName,
+		Blocks:         blocks,
+		FooterLines:    footer,
+	})}
 }

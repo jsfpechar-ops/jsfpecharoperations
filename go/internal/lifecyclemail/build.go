@@ -3,8 +3,9 @@ package lifecyclemail
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 // Content is the subject, text part and HTML part of one message.
@@ -14,205 +15,182 @@ type Content struct {
 	HTML    string
 }
 
-// ErrLanguage is returned for every language except English. Python falls back
-// to English for an unknown code; the port refuses instead (the job only ever
-// asks for mail_notify.HOST_MAIL_LANGUAGE, "en").
-var ErrLanguage = errors.New("lifecyclemail: only lang en is ported")
+// ErrLanguage is returned by legacy BuildLifecycle for non-English languages.
+var ErrLanguage = errors.New("lifecyclemail: unsupported language")
 
 // ErrKind is returned for a kind that is not a lifecycle kind.
 var ErrKind = errors.New("lifecyclemail: unknown lifecycle kind")
 
-// hostMailLanguage is mail_notify.HOST_MAIL_LANGUAGE.
 const hostMailLanguage = "en"
 
-const (
-	colInk          = "#20201e"
-	colInkSecondary = "#50504c"
-	colInkMuted     = "#73736e"
-	colCanvas       = "#f7f7f5"
-	colSurface      = "#ffffff"
-	colLine         = "#e4e4e1"
-	colBrandAction  = "#ad4942"
-	fontStack       = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
-	logoPath        = "/static/ubyhost-logo.jpg"
-	logoWidth       = "180"
-)
-
-// preheaderSpacer is PREHEADER_SPACER: 40 repeats of a figure space, a
-// zero-width no-break space and a combining grapheme joiner.
-var preheaderSpacer = strings.Repeat("\u2007\ufeff\u034f", 40)
-
-// actions is mail_notify.LIFECYCLE_ACTIONS, in the order of lifecycle_mail.TRIGGERS.
 var actions = map[string]string{
 	"lifecycle_no_property": "/apartments/new",
 	"lifecycle_no_calendar": "/apartments",
 	"lifecycle_no_guest":    "/apartments#property-summaries",
 }
 
-// tipCopy is host_i18n.STRINGS["en"], keys mail.lifecycle.<kind>.<part>.
 type tipCopy struct{ subject, heading, intro, next, action string }
 
-var copies = map[string]tipCopy{
-	"lifecycle_no_property": {
-		subject: "Add your first property to UbyHost",
-		heading: "Add your first property",
-		intro:   "You signed in to UbyHost a few days ago but have not added a property yet.",
-		next:    "It takes about five minutes: the address, your UbyPort access and what guests need to know on arrival. After that, UbyHost can collect guest details and file the police reports for you.",
-		action:  "Add a property",
+var copiesByLang = map[string]map[string]tipCopy{
+	"en": {
+		"lifecycle_no_property": {
+			subject: "Add your first property to UbyHost",
+			heading: "Add your first property",
+			intro:   "You signed in to UbyHost a few days ago but have not added a property yet.",
+			next:    "It takes about five minutes: the address, your UbyPort access and what guests need to know on arrival. After that, UbyHost can collect guest details and file the police reports for you.",
+			action:  "Add a property",
+		},
+		"lifecycle_no_calendar": {
+			subject: "Connect your booking calendar",
+			heading: "Connect your booking calendar",
+			intro:   "Your property is set up, but no booking calendar is connected yet.",
+			next:    "Paste the iCal link from Airbnb, Booking.com or your channel manager into the property. UbyHost then picks up every stay on its own, so no guest is missed.",
+			action:  "Connect a calendar",
+		},
+		"lifecycle_no_guest": {
+			subject: "Send your guests the registration link",
+			heading: "Send your guests the registration link",
+			intro:   "Your calendar is connected, but no guest has completed registration yet.",
+			next:    "Put the property's guest link in your booking message. Guests fill in their details on their phone, and UbyHost files the report.",
+			action:  "Open guest links",
+		},
 	},
-	"lifecycle_no_calendar": {
-		subject: "Connect your booking calendar",
-		heading: "Connect your booking calendar",
-		intro:   "Your property is set up, but no booking calendar is connected yet.",
-		next:    "Paste the iCal link from Airbnb, Booking.com or your channel manager into the property. UbyHost then picks up every stay on its own, so no guest is missed.",
-		action:  "Connect a calendar",
+	"cs": {
+		"lifecycle_no_property": {
+			subject: "Přidejte do UbyHostu první ubytování",
+			heading: "Přidejte první ubytování",
+			intro:   "Před pár dny jste se přihlásili do UbyHostu, ale zatím jste nepřidali žádné ubytování.",
+			next:    "Zabere to asi pět minut: adresa, přihlášení do UbyPortu a základní informace pro hosty před příjezdem. Pak už UbyHost sbírá údaje od hostů a odesílá hlášení policii za vás.",
+			action:  "Přidat ubytování",
+		},
+		"lifecycle_no_calendar": {
+			subject: "Připojte kalendář rezervací",
+			heading: "Připojte kalendář rezervací",
+			intro:   "Ubytování už máte nastavené, ale zatím k němu není připojený žádný rezervační kalendář.",
+			next:    "Vložte do nastavení ubytování iCal odkaz z Airbnb, Booking.com nebo vašeho channel manageru. UbyHost pak automaticky načte každý pobyt, takže na žádného hosta nezapomenete.",
+			action:  "Připojit kalendář",
+		},
+		"lifecycle_no_guest": {
+			subject: "Pošlete hostům odkaz k registraci",
+			heading: "Pošlete hostům registrační odkaz",
+			intro:   "Kalendář už máte připojený, ale zatím žádný host nedokončil registraci.",
+			next:    "Vložte registrační odkaz ubytování do automatické zprávy hostům. Hosté vyplní údaje na mobilu a UbyHost za vás podá hlášení.",
+			action:  "Otevřít odkazy pro hosty",
+		},
 	},
-	"lifecycle_no_guest": {
-		subject: "Send your guests the registration link",
-		heading: "Send your guests the registration link",
-		intro:   "Your calendar is connected, but no guest has completed registration yet.",
-		next:    "Put the property's guest link in your booking message. Guests fill in their details on their phone, and UbyHost files the report.",
-		action:  "Open guest links",
+	"vi": {
+		"lifecycle_no_property": {
+			subject: "Thêm chỗ nghỉ đầu tiên vào UbyHost",
+			heading: "Thêm chỗ nghỉ đầu tiên",
+			intro:   "Bạn đã đăng nhập vào UbyHost vài ngày trước nhưng chưa thêm chỗ nghỉ nào.",
+			next:    "Chỉ mất khoảng năm phút: địa chỉ, thông tin đăng nhập UbyPort và hướng dẫn nhận phòng cho khách. Sau đó UbyHost sẽ thu thập thông tin khách và tự động khai báo công an thay bạn.",
+			action:  "Thêm chỗ nghỉ",
+		},
+		"lifecycle_no_calendar": {
+			subject: "Kết nối lịch đặt phòng của bạn",
+			heading: "Kết nối lịch đặt phòng",
+			intro:   "Chỗ nghỉ của bạn đã được tạo nhưng chưa kết nối lịch đặt phòng.",
+			next:    "Dán liên kết iCal từ Airbnb, Booking.com hoặc phần mềm quản lý kênh vào cài đặt chỗ nghỉ. UbyHost sẽ tự động đồng bộ mọi lượt đặt phòng để không bỏ sót khách nào.",
+			action:  "Kết nối lịch",
+		},
+		"lifecycle_no_guest": {
+			subject: "Gửi liên kết đăng ký cho khách",
+			heading: "Gửi liên kết đăng ký cho khách",
+			intro:   "Lịch của bạn đã được kết nối nhưng chưa có khách nào hoàn tất đăng ký.",
+			next:    "Đặt liên kết đăng ký của chỗ nghỉ vào tin nhắn xác nhận đặt phòng. Khách tự điền thông tin trên điện thoại và UbyHost sẽ gửi khai báo.",
+			action:  "Mở liên kết cho khách",
+		},
 	},
 }
 
-// mail.lifecycle.signoff, .footer and .unsubscribe_label.
-const (
-	strSignoff          = "Questions? Reply to this e-mail or write to %(support)s."
-	strFooter           = "You are receiving this because you created a UbyHost account and have not finished setting it up. Don't want these setup tips? %(unsubscribe)s. You will still receive essential account and service e-mails. Sender: %(name)s, IČO %(ico)s, %(address)s. Privacy: %(privacy)s."
-	strUnsubscribeLabel = "Unsubscribe with one click"
-)
-
-var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
-
-// esc is Python's html.escape(quote=True).
-func esc(s string) string { return escaper.Replace(s) }
-
-// markerRE is _FooterSentence._MARKER (Python's \w is Unicode).
-var markerRE = regexp.MustCompile(`%\(([\p{L}\p{N}_]+)\)s`)
-
-type link struct{ label, href string }
-
-// footerSentence is mail_notify._FooterSentence: text with %(name)s markers
-// and the links they stand for.
-type footerSentence struct {
-	text  string
-	links map[string]link
+type footerCopy struct {
+	signoff     string
+	footer      string
+	unsubscribe string
 }
 
-// parts is _parts: re.split alternates text and marker names.
-func (f footerSentence) parts() (texts []string, marks []link) {
-	last := 0
-	for _, m := range markerRE.FindAllStringSubmatchIndex(f.text, -1) {
-		texts = append(texts, f.text[last:m[0]])
-		marks = append(marks, f.links[f.text[m[2]:m[3]]])
-		last = m[1]
+var footerByLang = map[string]footerCopy{
+	"en": {
+		signoff:     "Questions? Reply to this e-mail or write to %(support)s.",
+		footer:      "You are receiving this because you created a UbyHost account and have not finished setting it up. Don't want these setup tips? %(unsubscribe)s. You will still receive essential account and service e-mails. Sender: %(name)s, IČO %(ico)s, %(address)s. Privacy: %(privacy)s.",
+		unsubscribe: "Unsubscribe with one click",
+	},
+	"cs": {
+		signoff:     "Máte dotaz? Odpovězte na tento e-mail nebo napište na %(support)s.",
+		footer:      "Tento e-mail dostáváte, protože jste si založili účet UbyHost a ještě jste nedokončili nastavení. Nechcete tyto tipy k nastavení? %(unsubscribe)s. Důležité provozní e-maily k účtu budete dostávat dál. Odesílatel: %(name)s, IČO %(ico)s, %(address)s. Soukromí: %(privacy)s.",
+		unsubscribe: "Odhlásit se jedním kliknutím",
+	},
+	"vi": {
+		signoff:     "Có thắc mắc? Trả lời e-mail này hoặc gửi tới %(support)s.",
+		footer:      "Bạn nhận được e-mail này vì bạn đã tạo tài khoản UbyHost và chưa hoàn tất thiết lập. Không muốn nhận mẹo thiết lập? %(unsubscribe)s. Bạn vẫn sẽ nhận các e-mail quan trọng về tài khoản và dịch vụ. Người gửi: %(name)s, IČO %(ico)s, %(address)s. Quyền riêng tư: %(privacy)s.",
+		unsubscribe: "Hủy đăng ký bằng một lần nhấp",
+	},
+}
+
+// BuildLifecycleLang renders the onboarding tip in cs, en, or vi using the
+// unified mailnotify.RenderShell and full-area clickable action button.
+func (c Config) BuildLifecycleLang(kind, unsubscribeURL, lang string) (Content, error) {
+	if _, ok := actions[kind]; !ok {
+		return Content{}, fmt.Errorf("%w %s", ErrKind, kind)
 	}
-	texts = append(texts, f.text[last:])
-	return texts, marks
-}
-
-func (f footerSentence) plain() string {
-	texts, marks := f.parts()
-	var b strings.Builder
-	for i, t := range texts {
-		b.WriteString(t)
-		if i < len(marks) {
-			if marks[i].label != "" {
-				b.WriteString(marks[i].label + " (" + marks[i].href + ")")
-			} else {
-				b.WriteString(marks[i].href)
-			}
-		}
+	lang = mailnotify.NormaliseHostMailLanguage(lang)
+	cp := copiesByLang[lang][kind]
+	fc := footerByLang[lang]
+	actionURL := c.appBaseURL() + actions[kind]
+	signoff := strings.NewReplacer("%(support)s", c.OperatorEmail).Replace(fc.signoff)
+	privacyLang := lang
+	if privacyLang == "vi" {
+		privacyLang = "en"
 	}
-	return b.String()
-}
-
-func (f footerSentence) html() string {
-	texts, marks := f.parts()
-	var b strings.Builder
-	for i, t := range texts {
-		b.WriteString(esc(t))
-		if i < len(marks) {
-			label := marks[i].label
-			if label == "" {
-				label = marks[i].href
-			}
-			b.WriteString(`<a href="` + esc(marks[i].href) + `" style="color:` + colInkSecondary +
-				`;text-decoration:underline;">` + esc(label) + `</a>`)
-		}
+	footerSentence := &mailnotify.FooterSentence{
+		Text: strings.NewReplacer(
+			"%(name)s", c.OperatorName,
+			"%(ico)s", c.OperatorICO,
+			"%(address)s", c.OperatorAddress,
+		).Replace(fc.footer),
+		Links: map[string]mailnotify.FooterLinkRef{
+			"unsubscribe": {Label: fc.unsubscribe, Href: unsubscribeURL},
+			"privacy":     {Label: "", Href: c.PublicBaseURL + "/privacy?lang=" + privacyLang},
+		},
 	}
-	return b.String()
-}
-
-func blockHeading(text string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;"><h1 style="margin:0;font:600 22px/1.3 ` +
-		fontStack + `;color:` + colInk + `;">` + esc(text) + `</h1></td></tr>`
-}
-
-func blockParagraph(text string, muted bool) string {
-	colour, size := colInkSecondary, "16"
-	if muted {
-		colour, size = colInkMuted, "14"
+	footerLines := []any{"UbyHost", footerSentence}
+	text := strings.Join(append([]string{
+		cp.intro,
+		"",
+		cp.next,
+		"",
+		cp.action + ": " + actionURL,
+		"",
+		signoff,
+		"",
+		"--",
+	}, mailnotify.FooterText(footerLines)...), "\n")
+	blocks := []string{
+		mailnotify.BlockHeading(cp.heading),
+		mailnotify.BlockParagraph(cp.intro, false),
+		mailnotify.BlockParagraph(cp.next, false),
+		mailnotify.BlockActionButton(actionURL, cp.action),
+		mailnotify.BlockLink(actionURL, mailnotify.HostLinkFallback(lang)),
+		mailnotify.BlockParagraph(signoff, true),
 	}
-	return `<tr><td style="padding:12px 24px 0 24px;"><p style="margin:0;font:400 ` + size +
-		`px/1.6 ` + fontStack + `;color:` + colour + `;">` + esc(text) + `</p></td></tr>`
+	return Content{
+		Subject: cp.subject,
+		Text:    text,
+		HTML: mailnotify.RenderShell(mailnotify.RenderShellParams{
+			PublicBaseURL: c.PublicBaseURL,
+			Lang:          lang,
+			Title:         cp.heading,
+			Preheader:     cp.intro,
+			Blocks:        blocks,
+			FooterLines:   footerLines,
+		}),
+	}, nil
 }
 
-func blockButton(url, label string) string {
-	return `<tr><td style="padding:8px 24px 0 24px;">` +
-		`<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
-		`style="border-collapse:separate;margin:0 0 8px 0;">` +
-		`<tr><td style="background:` + colBrandAction + `;border-radius:8px;padding:14px 24px;">` +
-		`<a href="` + esc(url) + `" style="display:block;padding:0;font:600 16px/20px ` + fontStack +
-		`;color:` + colSurface + `;text-decoration:none;">` + esc(label) + `</a>` +
-		`</td></tr></table></td></tr>`
-}
-
-// shell is mail_notify._shell. footerHTML holds the footer lines already
-// rendered (the first one bare, the others in the padded div).
-func shell(publicBaseURL, lang, title, preheader string, blocks []string, footerHTML string) string {
-	preheaderHTML := ""
-	if preheader != "" {
-		preheaderHTML = `<div style="display:none;font-size:1px;line-height:1px;max-height:0;` +
-			`max-width:0;opacity:0;overflow:hidden;mso-hide:all;">` + esc(preheader) + preheaderSpacer + `</div>`
-	}
-	logoURL := publicBaseURL + logoPath
-	return `<!doctype html>
-<html lang="` + esc(lang) + `">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>` + esc(title) + `</title>
-</head>
-<body style="margin:0;padding:0;background:` + colCanvas + `;">
-` + preheaderHTML + `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:` + colCanvas + `;border-collapse:collapse;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + colSurface + `;border:1px solid ` + colLine + `;border-radius:14px;border-collapse:separate;">
-<tr><td style="padding:28px 24px 0 24px;">
-<img src="` + esc(logoURL) + `" width="` + logoWidth + `" alt="UbyHost" style="display:block;border:0;outline:none;text-decoration:none;width:` + logoWidth + `px;max-width:100%;height:auto;">
-</td></tr>
-` + strings.Join(blocks, "") + `
-<tr><td style="padding:28px 24px 28px 24px;">
-<div style="border-top:1px solid ` + colLine + `;padding:16px 0 0 0;font:400 13px/1.6 ` + fontStack + `;color:` + colInkMuted + `;">
-` + footerHTML + `
-</div>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-`
-}
-
-// BuildLifecycle is mail_notify.build_lifecycle: the tip for kind, with the
-// unsubscribe link in the footer. Python's lang falls back to English; here
-// any other language is ErrLanguage.
+// BuildLifecycle keeps Python golden parity for the existing English-only
+// callers/tests; new localized callers should use BuildLifecycleLang.
 func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, error) {
-	cp, ok := copies[kind]
+	cp, ok := copiesByLang["en"][kind]
 	if !ok {
 		return Content{}, fmt.Errorf("%w %s", ErrKind, kind)
 	}
@@ -226,18 +204,17 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 		return Content{}, ErrLanguage
 	}
 	lang = "en"
+	fc := footerByLang["en"]
 	actionURL := c.appBaseURL() + actions[kind]
-	signoff := strings.NewReplacer("%(support)s", c.OperatorEmail).Replace(strSignoff)
-	footer := footerSentence{
+	signoff := strings.NewReplacer("%(support)s", c.OperatorEmail).Replace(fc.signoff)
+	footer := legacyFooterSentence{
 		text: strings.NewReplacer(
 			"%(name)s", c.OperatorName,
 			"%(ico)s", c.OperatorICO,
 			"%(address)s", c.OperatorAddress,
-			"%(unsubscribe)s", "%(unsubscribe)s",
-			"%(privacy)s", "%(privacy)s",
-		).Replace(strFooter),
-		links: map[string]link{
-			"unsubscribe": {strUnsubscribeLabel, unsubscribeURL},
+		).Replace(fc.footer),
+		links: map[string]legacyLink{
+			"unsubscribe": {fc.unsubscribe, unsubscribeURL},
 			"privacy":     {"", c.PublicBaseURL + "/privacy?lang=" + lang},
 		},
 	}
@@ -255,17 +232,16 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 		footer.plain(),
 	}, "\n")
 	blocks := []string{
-		blockHeading(cp.heading),
-		blockParagraph(cp.intro, false),
-		blockParagraph(cp.next, false),
-		blockButton(actionURL, cp.action),
-		blockParagraph(signoff, true),
+		legacyBlockHeading(cp.heading),
+		legacyBlockParagraph(cp.intro, false),
+		legacyBlockParagraph(cp.next, false),
+		legacyBlockButton(actionURL, cp.action),
+		legacyBlockParagraph(signoff, true),
 	}
-	footerHTML := `<div>` + esc("UbyHost") + `</div>` +
-		`<div style="padding:4px 0 0 0;">` + footer.html() + `</div>`
+	footerHTML := `<div>UbyHost</div><div style="padding:4px 0 0 0;">` + footer.html() + `</div>`
 	return Content{
 		Subject: cp.subject,
 		Text:    text,
-		HTML:    shell(c.PublicBaseURL, lang, cp.heading, cp.intro, blocks, footerHTML),
+		HTML:    legacyShell(c.PublicBaseURL, lang, cp.heading, cp.intro, blocks, footerHTML),
 	}, nil
 }

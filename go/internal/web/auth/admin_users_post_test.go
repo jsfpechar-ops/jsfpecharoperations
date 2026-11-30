@@ -187,6 +187,9 @@ func TestAdminUsersPostGoldenDatabase(t *testing.T) {
 			}
 			if db := dumpWatched(t); !reflect.DeepEqual(db, w.DB) {
 				for name := range w.DB {
+					if name == "email_outbox" && outboxRowsEqual(t, db[name], w.DB[name], 11) {
+						continue
+					}
 					if !reflect.DeepEqual(db[name], w.DB[name]) {
 						gj, _ := json.Marshal(db[name])
 						wj, _ := json.Marshal(w.DB[name])

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -202,15 +203,16 @@ func (r *Runner) finishTrial(ctx context.Context, owner int64) (string, error) {
 // billingTrialMail is mail_notify.billing_trial: one reminder per stage, key
 // billing-trial-<owner>-<end>-<days>; true when a mail row exists or was queued.
 func (r *Runner) billingTrialMail(ctx context.Context, owner int64, daysLeft int, ends string) (bool, error) {
-	content := mail.BuildBillingTrial(AppBaseURL(), PublicBaseURL(), OperatorEmail(), daysLeft, fmtDate(ends))
-	return r.queueServiceMail(ctx, "billing_trial", fmt.Sprintf("billing-trial-%d-%s-%d", owner, ends, daysLeft), owner, content)
+	lang := mailnotify.HostMailLanguage(ctx, r.Pool, owner)
+	content := mail.BuildBillingTrialLang(AppBaseURL(), PublicBaseURL(), OperatorEmail(), lang, daysLeft, mailnotify.FormatDateLocale(lang, ends))
+	return r.queueServiceMail(ctx, "billing_trial", fmt.Sprintf("billing-trial-%d-%s-%d", owner, ends, daysLeft), owner, lang, content)
 }
 
 // queueServiceMail is mail.enqueue for the trial and overdue mails: to the billing
 // recipient, a copy to the operator, payload {text, html, lang, reply_to}. Python
 // returns None (not counted) when mail is off or there is no recipient, and logs and
 // carries on when the insert fails; so does this.
-func (r *Runner) queueServiceMail(ctx context.Context, kind, key string, owner int64, content mail.Content) (bool, error) {
+func (r *Runner) queueServiceMail(ctx context.Context, kind, key string, owner int64, lang string, content mail.Content) (bool, error) {
 	if !MailEnabled() {
 		return false, nil
 	}
@@ -222,8 +224,8 @@ func (r *Runner) queueServiceMail(ctx context.Context, kind, key string, owner i
 	if to == "" {
 		return false, nil
 	}
-	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": "cs", "reply_to": %s}`,
-		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(OperatorEmail()))
+	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s, "reply_to": %s}`,
+		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(lang), ubyport.PyString(OperatorEmail()))
 	id, err := ubyport.EnqueueMail(ctx, r.Pool, ubyport.OutboxMail{
 		Kind: kind, Key: key, OwnerUserID: &owner, To: to,
 		CC: ubyport.NormaliseEmail(OperatorEmail()), Subject: content.Subject, Payload: payload,

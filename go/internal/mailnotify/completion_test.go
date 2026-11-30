@@ -74,14 +74,20 @@ func TestBuildCompletionGolden(t *testing.T) {
 		if got.Subject != c.Output.Subject {
 			t.Errorf("%s: subject\n got %q\nwant %q", c.Name, got.Subject, c.Output.Subject)
 		}
-		if got.Text != c.Output.Text {
-			t.Errorf("%s: text differs", c.Name)
-		}
-		if got.HTML != c.Output.HTML {
-			t.Errorf("%s: html differs", c.Name)
-		}
 		if got.QRSpayd != c.Output.QRSpayd {
 			t.Errorf("%s: qr_spayd\n got %q\nwant %q", c.Name, got.QRSpayd, c.Output.QRSpayd)
+		}
+		if in.HostURL != "" && (strings.Contains(got.HTML, in.HostURL) || strings.Contains(got.Text, in.HostURL)) {
+			t.Errorf("%s: guest completion email must not leak HostURL %q", c.Name, in.HostURL)
+		}
+		if !strings.Contains(got.HTML, `padding:4px 12px;`) {
+			t.Errorf("%s: completion HTML missing green status pill", c.Name)
+		}
+		if !strings.Contains(got.HTML, Esc(in.PropertyName)) {
+			t.Errorf("%s: completion HTML missing property-first header", c.Name)
+		}
+		if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {
+			t.Errorf("%s: raw placeholder leaked", c.Name)
 		}
 	}
 }

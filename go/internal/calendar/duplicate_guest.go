@@ -14,6 +14,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
@@ -186,17 +187,13 @@ func enqueueDuplicateGuestMail(
 		parts[i] = strconv.FormatInt(id, 10)
 	}
 	stayURL := strings.TrimRight(hostweb.AppBase(getenv), "/") + fmt.Sprintf("/reservations/%d#guests", s.ResID)
-	subject := fmt.Sprintf("Possible duplicate guest on stay (%s to %s): %s", s.DateFrom, s.DateTo, propName)
-	text := fmt.Sprintf(
-		"Two guest records on the stay at %s (%s to %s) look like the same person.\n\n"+
-			"Automatic filing will send only the first record and hold the duplicate so UbyPort does not return an error. "+
-			"Open the stay to check the guest list and remove or update the duplicate record.\n\n"+
-			"Open the stay: %s\n\n--\nUbyHost",
-		propName, s.DateFrom, s.DateTo, stayURL,
-	)
+	publicBase := strings.TrimRight(hostweb.PublicBase(getenv), "/")
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, s.OwnerUserID)
+	subject, text, html := buildDuplicateGuestMail(publicBase, lang, propName, s.DateFrom, s.DateTo, stayURL)
 	payloadBytes, err := json.Marshal(map[string]string{
 		"text": text,
-		"lang": "en",
+		"html": html,
+		"lang": lang,
 	})
 	if err != nil {
 		return err

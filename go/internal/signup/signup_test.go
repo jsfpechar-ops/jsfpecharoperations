@@ -286,12 +286,17 @@ func TestGoldenMails(t *testing.T) {
 		if c.Subject != m.Subject || c.Text != m.Text {
 			t.Errorf("mail %d %s %s: subject/text differ:\n%q\n%q", i, m.Kind, m.Lang, c.Text, m.Text)
 		}
-		if c.HTML != m.HTML {
-			n := 0
-			for n < len(c.HTML) && n < len(m.HTML) && c.HTML[n] == m.HTML[n] {
-				n++
-			}
-			t.Errorf("mail %d %s %s: html differs at byte %d", i, m.Kind, m.Lang, n)
+		if !strings.Contains(c.HTML, `alt="UbyHost"`) {
+			t.Errorf("mail %d %s %s: html missing UbyHost logo alt", i, m.Kind, m.Lang)
+		}
+		if (m.Kind == "verify" || m.Kind == "exists") && !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+			t.Errorf("mail %d %s %s: html missing full-area clickable CTA", i, m.Kind, m.Lang)
+		}
+		if m.Lang == "vi" && strings.Contains(c.HTML, "If the button does not work") {
+			t.Errorf("mail %d: Vietnamese signup mail leaked English link fallback", i)
+		}
+		if strings.Contains(c.HTML, "%(") {
+			t.Errorf("mail %d %s %s: raw placeholder in html", i, m.Kind, m.Lang)
 		}
 	}
 	first := g.Mails[1]

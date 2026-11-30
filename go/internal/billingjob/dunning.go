@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 type dunningCounts struct{ overdue, reminded, paused, settled int }
@@ -138,7 +139,8 @@ func (r *Runner) dunning(ctx context.Context, today time.Time) (dunningCounts, e
 // billingOverdueMail is mail_notify.billing_overdue: one mail per invoice and
 // stage, key billing-overdue-<invoice>-<stage>.
 func (r *Runner) billingOverdueMail(ctx context.Context, inv overdueInvoice, stage string, today time.Time) (bool, error) {
-	content := mail.BuildBillingOverdue(AppBaseURL(), PublicBaseURL(), OperatorEmail(), stage, inv.number,
-		floorDiv(inv.totalHaler, 100), fmtDate(day10(inv.due)), fmtDate(today.Format(isoDate)))
-	return r.queueServiceMail(ctx, "billing_overdue", fmt.Sprintf("billing-overdue-%d-%s", inv.id, stage), inv.owner, content)
+	lang := mailnotify.HostMailLanguage(ctx, r.Pool, inv.owner)
+	content := mail.BuildBillingOverdueLang(AppBaseURL(), PublicBaseURL(), OperatorEmail(), lang, stage, inv.number,
+		floorDiv(inv.totalHaler, 100), mailnotify.FormatDateLocale(lang, day10(inv.due)), mailnotify.FormatDateLocale(lang, today.Format(isoDate)))
+	return r.queueServiceMail(ctx, "billing_overdue", fmt.Sprintf("billing-overdue-%d-%s", inv.id, stage), inv.owner, lang, content)
 }

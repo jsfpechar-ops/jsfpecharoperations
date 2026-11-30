@@ -7,12 +7,14 @@ package ubyport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 var errNotifyDoubleBooking = errors.New("notify: double-booking mail not queued")
@@ -77,12 +79,15 @@ func QueueDoubleBookingMail(ctx context.Context, pool *pgxpool.Pool, getenv func
 	if appBase == "" {
 		appBase = publicBase
 	}
-	content := mail.BuildDoubleBooking(appBase, publicBase, property,
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, owner)
+	content := mail.BuildDoubleBookingLang(appBase, publicBase, lang, property,
 		mail.StaySpan{From: b.FirstFrom, To: b.FirstTo, Source: b.FirstSource},
 		mail.StaySpan{From: b.SecondFrom, To: b.SecondTo, Source: b.SecondSource},
 		b.SecondID)
 	secondID := b.SecondID
 	apartmentID := b.ApartmentID
+	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s}`,
+		PyString(content.Text), PyString(content.HTML), PyString(lang))
 	return EnqueueMail(ctx, pool, OutboxMail{
 		Kind:          "double_booking",
 		Key:           b.Key,
@@ -93,5 +98,6 @@ func QueueDoubleBookingMail(ctx context.Context, pool *pgxpool.Pool, getenv func
 		Subject:       content.Subject,
 		Text:          content.Text,
 		HTML:          content.HTML,
+		Payload:       payload,
 	})
 }

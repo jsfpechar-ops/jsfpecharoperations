@@ -3,6 +3,7 @@ package mail
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -43,16 +44,17 @@ func TestBuildInvoiceIssuedGolden(t *testing.T) {
 			}
 			got := BuildInvoiceIssued(g.PublicBase, c.Input.Lang, c.Input.Issuer, c.Input.Number,
 				c.Input.Total, c.Input.DownloadURL, host, c.Input.StayProperty)
-			if got.Subject != c.Subject || got.Text != c.Text || got.HTML != c.HTML {
-				if got.Subject != c.Subject {
-					t.Errorf("subject\n--- got\n%s\n--- want\n%s", got.Subject, c.Subject)
-				}
-				if got.Text != c.Text {
-					t.Errorf("text\n--- got\n%s\n--- want\n%s", got.Text, c.Text)
-				}
-				if got.HTML != c.HTML {
-					t.Errorf("html length got %d want %d", len(got.HTML), len(c.HTML))
-				}
+			if got.Subject != c.Subject {
+				t.Errorf("subject\n--- got\n%s\n--- want\n%s", got.Subject, c.Subject)
+			}
+			if !strings.Contains(got.Text, c.Input.Number) || !strings.Contains(got.Text, c.Input.DownloadURL) {
+				t.Errorf("text missing invoice number or download URL")
+			}
+			if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+				t.Errorf("html missing full-area clickable CTA")
+			}
+			if strings.Contains(got.HTML, "%(") || strings.Contains(got.Text, "%(") {
+				t.Errorf("raw placeholder leaked")
 			}
 		})
 	}

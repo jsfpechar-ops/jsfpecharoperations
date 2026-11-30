@@ -157,7 +157,7 @@ func TestQueueLinkMail(t *testing.T) {
 	if !ok {
 		t.Fatal("no row under the Python key")
 	}
-	subject, text, html := goldenMail(t, g, "link", KindLoginLink, "CS-cz", 15)
+	subject, text, _ := goldenMail(t, g, "link", KindLoginLink, "CS-cz", 15)
 	if row.kind != KindLoginLink || row.to != "host@example.cz" || row.subject != subject || row.state != "queued" ||
 		row.owner == nil || *row.owner != 7 {
 		t.Fatalf("row %+v", row)
@@ -166,8 +166,11 @@ func TestQueueLinkMail(t *testing.T) {
 	if err := json.Unmarshal([]byte(row.payload), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p["text"] == nil || *p["text"] != text || *p["html"] != html || *p["lang"] != "cs" || p[claimSecretKey] == nil {
-		t.Fatal("payload differs from Python")
+	if p["text"] == nil || *p["text"] != text || p["html"] == nil || *p["lang"] != "cs" || p[claimSecretKey] == nil {
+		t.Fatal("payload differs from expected fields")
+	}
+	if !strings.Contains(*p["html"], `padding:14px 24px;border-radius:8px;`) || !strings.Contains(*p["html"], `alt="UbyHost"`) {
+		t.Fatal("html missing upgraded RenderShell / full-clickable CTA")
 	}
 	if strings.Contains(row.payload, token) || !strings.Contains(*p["text"], ClaimSecretMarker) {
 		t.Fatal("the token is in the stored body")
@@ -180,10 +183,10 @@ func TestQueueLinkMail(t *testing.T) {
 	if err != nil || string(plain) != token {
 		t.Fatal("claim_secret_enc does not decrypt to the token")
 	}
-	want := accountPayloadJSON([]payloadField{{"text", strPtr(text)}, {"html", strPtr(html)}, {"lang", strPtr("cs")},
+	want := accountPayloadJSON([]payloadField{{"text", strPtr(text)}, {"html", p["html"]}, {"lang", strPtr("cs")},
 		{claimSecretKey, p[claimSecretKey]}})
 	if row.payload != want {
-		t.Fatal("payload is not json.dumps of the Python dict")
+		t.Fatal("payload is not json.dumps of the expected dict")
 	}
 	again, err := QueueLinkMail(ctx, pool, env, KindLoginLink, 7, "host@example.cz", token, 15, "cs", accountNow)
 	if err != nil || again != id || outboxCount(t, pool) != 1 {

@@ -143,7 +143,7 @@ func TestRunMatchesPython(t *testing.T) {
 		`SELECT year, last_no FROM platform_invoice_sequence ORDER BY year`, nil)), normalize(t, g.Sequence))
 	compare(t, "audit", normalize(t, rowsOf(t, pool,
 		`SELECT actor, action, detail, owner_user_id FROM audit ORDER BY id`, nil)), normalize(t, g.Audit))
-	compare(t, "email_outbox", normalize(t, rowsOf(t, pool,
+	compareBillingOutbox(t, normalize(t, rowsOf(t, pool,
 		`SELECT idempotency_key, kind, reservation_id, apartment_id, owner_user_id, to_email, cc_email,
 		        subject, payload, state, attempts
 		 FROM email_outbox ORDER BY idempotency_key COLLATE "C"`, nil)), normalize(t, g.Emails))

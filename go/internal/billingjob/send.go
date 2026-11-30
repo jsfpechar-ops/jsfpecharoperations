@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -44,11 +45,12 @@ func (v *Invoicer) Send(ctx context.Context, invoiceID int64) error {
 	if to == "" {
 		return nil
 	}
-	content := mail.BuildBillingInvoice(AppBaseURL(), PublicBaseURL(), OperatorEmail(),
-		number, vs, floorDiv(totalHaler, 100), fmtDate(due), fmtDateRange(periodFrom, periodTo))
+	lang := mailnotify.HostMailLanguage(ctx, v.Pool, *owner)
+	content := mail.BuildBillingInvoiceLang(AppBaseURL(), PublicBaseURL(), OperatorEmail(), lang,
+		number, vs, floorDiv(totalHaler, 100), mailnotify.FormatDateLocale(lang, due), mailnotify.FormatDateRangeLocale(lang, periodFrom, periodTo))
 	payload := fmt.Sprintf(
-		`{"text": %s, "html": %s, "lang": "cs", "reply_to": %s, "platform_invoice_id": %d, "attachment_name": %s}`,
-		ubyport.PyString(content.Text), ubyport.PyString(content.HTML),
+		`{"text": %s, "html": %s, "lang": %s, "reply_to": %s, "platform_invoice_id": %d, "attachment_name": %s}`,
+		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(lang),
 		ubyport.PyString(OperatorEmail()), invoiceID, ubyport.PyString(number+".pdf"))
 	_, err = ubyport.EnqueueMail(ctx, v.Pool, ubyport.OutboxMail{
 		Kind: "billing_invoice", Key: fmt.Sprintf("billing-invoice-%d", invoiceID),

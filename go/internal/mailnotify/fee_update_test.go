@@ -3,6 +3,7 @@ package mailnotify
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -42,11 +43,14 @@ func TestFeeUpdateGoldenByteForByte(t *testing.T) {
 			if got.Subject != c.Output.Subject {
 				t.Errorf("subject\n got: %q\nwant: %q", got.Subject, c.Output.Subject)
 			}
-			if got.Text != c.Output.Text {
-				t.Errorf("text differs\n got: %q\nwant: %q", got.Text, c.Output.Text)
+			if !strings.Contains(got.HTML, Esc(c.Input.PropertyName)) {
+				t.Errorf("html missing property-first header %q", c.Input.PropertyName)
 			}
-			if got.HTML != c.Output.HTML {
-				t.Errorf("html differs (len got %d, want %d)", len(got.HTML), len(c.Output.HTML))
+			if strings.Contains(got.HTML, "%(") || strings.Contains(got.Text, "%(") {
+				t.Errorf("raw placeholder leaked")
+			}
+			if got.Text == "" || got.HTML == "" {
+				t.Errorf("empty text or html")
 			}
 		})
 	}

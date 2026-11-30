@@ -66,9 +66,16 @@ func (d deps) startSession(w http.ResponseWriter, r *http.Request, account *sess
 		return "", err
 	}
 	ctx := r.Context()
-	if _, err := d.pool.Exec(ctx, `UPDATE user_account SET last_login_at = $1 WHERE id = $2`,
-		session.UTCNow(at), account.ID); err != nil {
-		return "", err
+	if explicitLang := explicitLoginLanguage(r); explicitLang != "" {
+		if _, err := d.pool.Exec(ctx, `UPDATE user_account SET last_login_at = $1, lang = $2 WHERE id = $3`,
+			session.UTCNow(at), explicitLang, account.ID); err != nil {
+			return "", err
+		}
+	} else {
+		if _, err := d.pool.Exec(ctx, `UPDATE user_account SET last_login_at = $1 WHERE id = $2`,
+			session.UTCNow(at), account.ID); err != nil {
+			return "", err
+		}
 	}
 	if err := d.audit(ctx, nil, at, action, "method="+method, account.Username, ptr(account.ID)); err != nil {
 		return "", err
@@ -96,7 +103,7 @@ func (d deps) finishLogin(w http.ResponseWriter, r *http.Request, account *sessi
 // resolve_language(request, default=PUBLIC_DEFAULT_LANGUAGE), that is the
 // last ?lang=, then the ubyhost_lang cookie, each through supported_language,
 // else Czech.
-func loginLanguage(r *http.Request) string {
+func explicitLoginLanguage(r *http.Request) string {
 	query := ""
 	if vals := r.URL.Query()["lang"]; len(vals) > 0 {
 		query = vals[len(vals)-1]
@@ -105,6 +112,13 @@ func loginLanguage(r *http.Request) string {
 		if lang := supportedLanguage(v); lang != "" {
 			return lang
 		}
+	}
+	return ""
+}
+
+func loginLanguage(r *http.Request) string {
+	if lang := explicitLoginLanguage(r); lang != "" {
+		return lang
 	}
 	return publicDefaultLanguage
 }

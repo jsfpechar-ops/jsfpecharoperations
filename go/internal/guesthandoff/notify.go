@@ -15,6 +15,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -78,13 +79,16 @@ func OnNewQuestion(ctx context.Context, pool *pgxpool.Pool, getenv func(string) 
 		return
 	}
 	url := hostweb.AppBase(getenv) + questionsURL(aptID)
-	content := mail.BuildGuestQuestionHostMail(hostweb.PublicBase(getenv), name, url)
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, ownerID)
+	content := mail.BuildGuestQuestionHostMailLang(hostweb.PublicBase(getenv), lang, name, url)
 	key := fmt.Sprintf("%s:%d:%d", MailKind, aptID, questionID)
 	owner := int64(0)
 	if ownerID != nil {
 		owner = *ownerID
 	}
 	apt := aptID
+	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s}`,
+		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(lang))
 	_, err = ubyport.EnqueueMail(ctx, pool, ubyport.OutboxMail{
 		Kind:        MailKind,
 		Key:         key,
@@ -94,7 +98,7 @@ func OnNewQuestion(ctx context.Context, pool *pgxpool.Pool, getenv func(string) 
 		Subject:     content.Subject,
 		Text:        content.Text,
 		HTML:        content.HTML,
-		Payload:     "",
+		Payload:     payload,
 	})
 	if err != nil {
 		log.Printf("guesthandoff: question %d enqueue: %v", questionID, err)

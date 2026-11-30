@@ -4717,6 +4717,11 @@
     "name": "guest_details_mail",
     "not_null": true,
     "type": "bigint"
+   },
+   {
+    "name": "lang",
+    "not_null": false,
+    "type": "text"
    }
   ],
   "webauthn_challenge": [
