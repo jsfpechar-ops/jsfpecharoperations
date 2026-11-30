@@ -18,8 +18,12 @@ import (
 
 func init() {
 	registerJob("guide_import", 60, func(pool *pgxpool.Pool) jobs.Handler {
-		ai := anthropic.NewService(pool, anthropic.ConfigFromEnv(os.LookupEnv))
-		job := guideimport.New(pool, guideimport.ConfigFromEnv(os.LookupEnv), ai)
-		return func(ctx context.Context) (int, error) { return job.Run(ctx) }
+		return func(ctx context.Context) (int, error) {
+			guideImportRunMu.Lock()
+			defer guideImportRunMu.Unlock()
+			ai := anthropic.NewService(pool, anthropic.ConfigFromEnv(os.LookupEnv))
+			job := guideimport.New(pool, guideimport.ConfigFromEnv(os.LookupEnv), ai)
+			return job.Run(ctx)
+		}
 	})
 }

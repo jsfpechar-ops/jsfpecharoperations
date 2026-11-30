@@ -234,6 +234,7 @@ type guideIndexData struct {
 	ImportOn         bool
 	ImportLeft       int
 	ImportBusy       bool
+	ImportActive     bool
 	ImportDrafts     int64
 	WantBooking      bool
 	WantAirbnb       bool
@@ -349,6 +350,9 @@ func (s *guideServer) buildIndex(w http.ResponseWriter, r *http.Request, q *guid
 	for _, row := range d.Imports {
 		if row.Status == "queued" || row.Status == "running" {
 			d.ImportBusy = true
+			d.ImportActive = true
+		} else if row.Status == "done" {
+			d.ImportActive = true
 		}
 	}
 	if d.ImportDrafts, err = s.draftedCount(ctx, a.ID); err != nil {
