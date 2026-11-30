@@ -197,27 +197,25 @@
 <section class="ui-section" id="fee-records" aria-labelledby="fee-records-title">
   <h2 id="fee-records-title">{{t "stay_fees.records.title"}}</h2>
   <p class="ui-sub">{{t "stay_fees.records.lede"}}</p>
+  {{$sentAt := ""}}{{$paidAt := ""}}
+  {{range .Group.Periods}}{{if .SentAt}}{{$sentAt = .SentAt}}{{end}}{{if .PaidAt}}{{$paidAt = .PaidAt}}{{end}}{{end}}
+  {{if or $sentAt $paidAt}}
+  <div class="action-group">
+    {{if $sentAt}}<span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_sent"}} · {{if ge (len $sentAt) 10}}{{slice $sentAt 0 10}}{{else}}{{$sentAt}}{{end}}</span>{{end}}
+    {{if $paidAt}}<span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_paid"}} · {{if ge (len $paidAt) 10}}{{slice $paidAt 0 10}}{{else}}{{$paidAt}}{{end}}</span>{{end}}
+  </div>
+  {{end}}
   <div class="fee-records-actions action-group">
-    {{$sentAt := ""}}{{$paidAt := ""}}
-    {{range .Group.Periods}}{{if .SentAt}}{{$sentAt = .SentAt}}{{end}}{{if .PaidAt}}{{$paidAt = .PaidAt}}{{end}}{{end}}
-    {{if $sentAt}}
-      <span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_sent"}} · {{if ge (len $sentAt) 10}}{{slice $sentAt 0 10}}{{else}}{{$sentAt}}{{end}}</span>
-    {{else}}
-      <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/sent" class="inline-form">
-        <input type="hidden" name="_csrf" value="{{csrf}}">
-        <input type="hidden" name="month" value="{{.MonthKey}}">
-        <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_sent"}}</button>
-      </form>
-    {{end}}
-    {{if $paidAt}}
-      <span class="ui-badge ui-badge-done" data-tone="green">{{t "stay_fees.records.mark_paid"}} · {{if ge (len $paidAt) 10}}{{slice $paidAt 0 10}}{{else}}{{$paidAt}}{{end}}</span>
-    {{else}}
-      <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/paid" class="inline-form">
-        <input type="hidden" name="_csrf" value="{{csrf}}">
-        <input type="hidden" name="month" value="{{.MonthKey}}">
-        <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_paid"}}</button>
-      </form>
-    {{end}}
+    <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/sent" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="month" value="{{.MonthKey}}">
+      <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_sent"}}</button>
+    </form>
+    <form method="post" action="/stay-fees/{{.ApartmentID}}/filings/{{.FilingID}}/paid" class="inline-form">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="month" value="{{.MonthKey}}">
+      <button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.records.mark_paid"}}</button>
+    </form>
   </div>
 </section>
 {{end}}
