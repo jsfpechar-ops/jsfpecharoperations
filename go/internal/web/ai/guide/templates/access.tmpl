@@ -12,7 +12,7 @@
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 {{ui_select "access-type" (t "access_page.field.type") .TypeOptions (kv "name" "code_type" "selected" .Form.CodeType)}}
-<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}</div>
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" .Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" .Base)}}</div>
@@ -40,7 +40,7 @@
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="position" value="{{.Position}}">
 {{ui_select "access-type" (t "access_page.field.type") $.TypeOptions (kv "name" "code_type" "selected" $.Form.CodeType)}}
-<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" $.Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}</div>
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" $.Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" $.Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" $.Base)}}</div>
@@ -63,7 +63,7 @@
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 {{ui_select "access-type" (t "access_page.field.type") .TypeOptions (kv "name" "code_type" "selected" .Form.CodeType)}}
-<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}</div>
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" .Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" .Base)}}</div>

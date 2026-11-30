@@ -63,6 +63,7 @@
           <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{t "stay.detail.guests.pdf"}}</a>
           <form method="post" action="/guests/{{.Guest.ID}}/archive" class="row-menu-form"
                 data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
             <input type="hidden" name="return_to" value="/reservations/{{$id}}">
             <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
           </form>
