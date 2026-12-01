@@ -45,7 +45,7 @@ const filesWithUbyhostSQL = `(COALESCE(TRIM(a.uby_idub), '') != '' ` +
 // watchStaysSQL is the stays the watch reads: live, on an active apartment,
 // not the demo stay (0100). The order only makes runs repeatable.
 const watchStaysSQL = `SELECT r.id, r.apartment_id, a.internal_name, r.date_from, r.date_to,
-	r.declared_guests, r.expected_guests_override, r.lead_reduced_guests,
+	COALESCE(r.source, ''), r.declared_guests, r.expected_guests_override, r.lead_reduced_guests,
 	CASE WHEN ` + filesWithUbyhostSQL + ` THEN 1 ELSE 0 END = 1
 	FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 	WHERE r.status = 'active' AND r.archived_at IS NULL AND a.active = 1
@@ -66,6 +66,14 @@ func CheckDeadlines(ctx context.Context, pool *pgxpool.Pool, getenv func(string)
 		return 0, err
 	}
 	stays, err := watchStays(ctx, pool, owner)
+	if err != nil {
+		return 0, err
+	}
+	aptMeta, err := LoadAptActivityMeta(ctx, pool, owner)
+	if err != nil {
+		return 0, err
+	}
+	dismissed, err := LoadDismissedAlertKeys(ctx, pool, owner)
 	if err != nil {
 		return 0, err
 	}
@@ -98,7 +106,7 @@ func CheckDeadlines(ctx context.Context, pool *pgxpool.Pool, getenv func(string)
 			return raised, err
 		}
 		p := progress(stay, guests, validationToday)
-		n, err := watchStay(ctx, pool, stay, p, start, now, today)
+		n, err := watchStay(ctx, pool, stay, p, start, now, today, aptMeta[stay.propertyID], dismissed)
 		if err != nil {
 			return raised, err
 		}
@@ -117,10 +125,12 @@ func watchStays(ctx context.Context, pool *pgxpool.Pool, owner *int64) ([]stayRo
 	var out []stayRow
 	for rows.Next() {
 		var s stayRow
+		var src string
 		if err := rows.Scan(&s.id, &s.propertyID, &s.property, &s.dateFrom, &s.dateTo,
-			&s.declared, &s.override, &s.reduced, &s.filesWithUbyhost); err != nil {
+			&src, &s.declared, &s.override, &s.reduced, &s.filesWithUbyhost); err != nil {
 			return nil, err
 		}
+		s.source = &src
 		out = append(out, s)
 	}
 	return out, rows.Err()
@@ -196,33 +206,64 @@ func watchTitle(stay stayRow) string {
 	return stay.property + " · " + dates
 }
 
-// watchStay raises or resolves the two cards of one readable stay and returns
-// 1 when it raised a deadline alert.
-func watchStay(ctx context.Context, pool *pgxpool.Pool, stay stayRow, p progressResult, start, now, today time.Time) (int, error) {
+func staySource(stay stayRow) string {
+	if stay.source == nil {
+		return ""
+	}
+	return *stay.source
+}
+
+type watchStayDecision struct {
+	raiseMismatch  bool
+	mismatchDetail string
+	raiseDeadline  bool
+	deadlineLevel  string
+	deadlineDetail string
+	deadlineParams ubyport.AlertParams
+}
+
+func evaluateWatchStay(stay stayRow, p progressResult, start, now, today time.Time, meta AptActivityMeta, dismissed map[string]bool) watchStayDecision {
+	var dec watchStayDecision
 	id := strconv.FormatInt(stay.id, 10)
 	key := "deadline:" + id
 	mismatchKey := "headcount_mismatch:" + id
 	settled := p.status == "reported" || p.status == "not_required"
-	title := watchTitle(stay)
-	aptID, resID := stay.propertyID, stay.id
-	// Once the stay has started, a shortfall is said as such, so it is chased.
-	if !settled && p.expected != nil && p.filled < *p.expected && start.Before(today) {
-		detail := "Waiting for guest forms · " + strconv.Itoa(p.filled) + "/" + strconv.Itoa(*p.expected)
-		if err := ubyport.RaiseAlert(ctx, pool, "warning", "headcount_mismatch", title, detail,
-			mismatchKey, &aptID, &resID, nil, nil); err != nil {
-			return 0, err
-		}
-	} else if err := ubyport.ResolveAlert(ctx, pool, mismatchKey); err != nil {
-		return 0, err
+	stayDismissed := dismissed[StayDismissedKey(stay.id)]
+	src := staySource(stay)
+
+	// Once the stay has started, a shortfall is said as such, so it is chased
+	// unless suppressed by the calm-notification policy.
+	supMismatch, _ := ShouldSuppressEmptyStay(EmptyStayPolicyInput{
+		Filled:    p.filled,
+		Source:    src,
+		DateFrom:  stay.dateFrom,
+		DateTo:    stay.dateTo,
+		Today:     today,
+		Meta:      meta,
+		Dismissed: stayDismissed || dismissed[mismatchKey],
+	})
+	if !supMismatch && !settled && p.expected != nil && p.filled < *p.expected && start.Before(today) {
+		dec.raiseMismatch = true
+		dec.mismatchDetail = "Waiting for guest forms · " + strconv.Itoa(p.filled) + "/" + strconv.Itoa(*p.expected)
 	}
+
 	// 1171: no UbyPort login on the property, so UbyHost files nothing here
 	// and no deadline alert is due; an open one is cleared.
-	if settled || !stay.filesWithUbyhost {
-		return 0, ubyport.ResolveAlert(ctx, pool, key)
+	supDeadline, _ := ShouldSuppressEmptyStay(EmptyStayPolicyInput{
+		Filled:    p.filled,
+		Source:    src,
+		DateFrom:  stay.dateFrom,
+		DateTo:    stay.dateTo,
+		Today:     today,
+		Meta:      meta,
+		Dismissed: stayDismissed || dismissed[key],
+	})
+	if settled || !stay.filesWithUbyhost || supDeadline {
+		return dec
 	}
 	level := deadlines.Urgency(start, now)
 	if level != "overdue" && level != "urgent" {
-		return 0, ubyport.ResolveAlert(ctx, pool, key)
+		return dec
 	}
 	expected := "?"
 	if p.expected != nil {
@@ -235,10 +276,43 @@ func watchStay(ctx context.Context, pool *pgxpool.Pool, stay stayRow, p progress
 		if strings.HasPrefix(countdown, "overdue") {
 			countdown = "O" + countdown[1:]
 		}
-		alertLevel, detail = "critical", countdown+" · "+counts
+		detail = countdown + " · " + counts
+		// Severity rule: red critical ONLY when submitted guests exist (Rule 1).
+		// Empty stays on active properties remain amber warning.
+		if p.filled > 0 {
+			alertLevel = "critical"
+		}
 	}
-	if err := ubyport.RaiseAlert(ctx, pool, alertLevel, "deadline", title, detail,
-		key, &aptID, &resID, nil, nil); err != nil {
+	dec.raiseDeadline = true
+	dec.deadlineLevel = alertLevel
+	dec.deadlineDetail = detail
+	dec.deadlineParams = ubyport.AlertParams{"filled": p.filled}
+	return dec
+}
+
+// watchStay raises or resolves the two cards of one readable stay and returns
+// 1 when it raised a deadline alert.
+func watchStay(ctx context.Context, pool *pgxpool.Pool, stay stayRow, p progressResult, start, now, today time.Time, meta AptActivityMeta, dismissed map[string]bool) (int, error) {
+	id := strconv.FormatInt(stay.id, 10)
+	key := "deadline:" + id
+	mismatchKey := "headcount_mismatch:" + id
+	title := watchTitle(stay)
+	aptID, resID := stay.propertyID, stay.id
+
+	dec := evaluateWatchStay(stay, p, start, now, today, meta, dismissed)
+	if dec.raiseMismatch {
+		if err := ubyport.RaiseAlert(ctx, pool, "warning", "headcount_mismatch", title, dec.mismatchDetail,
+			mismatchKey, &aptID, &resID, nil, nil); err != nil {
+			return 0, err
+		}
+	} else if err := ubyport.ResolveAlert(ctx, pool, mismatchKey); err != nil {
+		return 0, err
+	}
+	if !dec.raiseDeadline {
+		return 0, ubyport.ResolveAlert(ctx, pool, key)
+	}
+	if err := ubyport.RaiseAlert(ctx, pool, dec.deadlineLevel, "deadline", title, dec.deadlineDetail,
+		key, &aptID, &resID, nil, dec.deadlineParams); err != nil {
 		return 0, err
 	}
 	return 1, nil

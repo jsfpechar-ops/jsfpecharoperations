@@ -32,6 +32,21 @@ func TestBuildLifecycleLangAllLocales(t *testing.T) {
 			if !strings.Contains(c.Text, "https://ubyhost.com/unsub/abc") {
 				t.Errorf("%s %s: text missing unsubscribe URL", lang, kind)
 			}
+			if strings.Contains(c.Subject, "\u2014") || strings.Contains(c.Text, "\u2014") || strings.Contains(c.HTML, "\u2014") {
+				t.Errorf("%s %s: em dash found", lang, kind)
+			}
 		}
 	}
+}
+
+func TestLifecycleNoGuestTriggerDelayIs7Days(t *testing.T) {
+	for _, tr := range triggers {
+		if tr.kind == "lifecycle_no_guest" {
+			if tr.days != 7 {
+				t.Fatalf("lifecycle_no_guest trigger days = %d, want 7", tr.days)
+			}
+			return
+		}
+	}
+	t.Fatal("lifecycle_no_guest trigger not found")
 }

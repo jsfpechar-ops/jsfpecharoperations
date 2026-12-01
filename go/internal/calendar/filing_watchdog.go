@@ -71,7 +71,7 @@ const watchdogAtRiskSQL = `SELECT r.id, r.date_from, r.at_risk_mailed_at,
 
 // watchdogUnknownSQL is the watched stays with no live guest that arrived
 // between $2 and $1 (ISO dates, compared as text as Python does).
-const watchdogUnknownSQL = `SELECT r.id, r.date_from, r.at_risk_mailed_at,
+const watchdogUnknownSQL = `SELECT r.id, r.date_from, COALESCE(r.date_to, ''), COALESCE(r.source, ''), r.at_risk_mailed_at,
 	r.apartment_id, a.internal_name, a.legal_entity_id, a.owner_user_id,
 	COALESCE(u.username, '')
 	FROM reservation r
@@ -242,13 +242,36 @@ func AtRiskStays(ctx context.Context, pool *pgxpool.Pool, lookupEnv func(string)
 	return found, nil
 }
 
+func unknownStayEligible(resID int64, source, dateFrom, dateTo string, today time.Time, meta AptActivityMeta, dismissed map[string]bool) bool {
+	suppressed, _ := ShouldSuppressEmptyStay(EmptyStayPolicyInput{
+		Filled:    0,
+		Source:    source,
+		DateFrom:  dateFrom,
+		DateTo:    dateTo,
+		Today:     today,
+		Meta:      meta,
+		Dismissed: dismissed[StayDismissedKey(resID)] || dismissed["deadline:"+strconv.FormatInt(resID, 10)],
+	})
+	return !suppressed
+}
+
 // UnknownRiskStays is unknown_risk_stays: watched stays with no live guest
 // whose guests have arrived (arrival today or earlier in Prague) and whose
 // deadline, run from the stay's own arrival, is less than 24 hours away or
 // passed at most seven days ago. Soonest deadline first; NoGuests is set.
+// Pre-live properties, iCal backfills, past >7d stays, and dismissed stays are
+// excluded by the shared calm-notification policy.
 func UnknownRiskStays(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([]WatchdogStay, error) {
 	local := deadlines.LocalNow(at)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	aptMeta, err := LoadAptActivityMeta(ctx, pool, nil)
+	if err != nil {
+		return nil, err
+	}
+	dismissed, err := LoadDismissedAlertKeys(ctx, pool, nil)
+	if err != nil {
+		return nil, err
+	}
 	// The deadline is at most a few working days after arrival; this bounds the scan.
 	earliest := today.AddDate(0, 0, -7-21)
 	rows, err := pool.Query(ctx, watchdogUnknownSQL, today.Format("2006-01-02"), earliest.Format("2006-01-02"))
@@ -258,10 +281,14 @@ func UnknownRiskStays(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([]
 	var found []WatchdogStay
 	for rows.Next() {
 		var s WatchdogStay
-		if err := rows.Scan(&s.ReservationID, &s.DateFrom, &s.MailedAt, &s.ApartmentID, &s.Property,
+		var dateTo, source string
+		if err := rows.Scan(&s.ReservationID, &s.DateFrom, &dateTo, &source, &s.MailedAt, &s.ApartmentID, &s.Property,
 			&s.LegalEntityID, &s.OwnerUserID, &s.Workspace); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if !unknownStayEligible(s.ReservationID, source, s.DateFrom, dateTo, today, aptMeta[s.ApartmentID], dismissed) {
+			continue
 		}
 		head := s.DateFrom
 		if len(head) > 10 {

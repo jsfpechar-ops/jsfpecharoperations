@@ -39,7 +39,7 @@ type trigger struct {
 var triggers = []trigger{
 	{"lifecycle_no_property", 3},
 	{"lifecycle_no_calendar", 3},
-	{"lifecycle_no_guest", 14},
+	{"lifecycle_no_guest", 7},
 }
 
 const (

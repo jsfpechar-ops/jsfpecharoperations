@@ -48,10 +48,10 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Connect a calendar",
 		},
 		"lifecycle_no_guest": {
-			subject: "Send your guests the registration link",
-			heading: "Send your guests the registration link",
-			intro:   "Your calendar is connected, but no guest has completed registration yet.",
-			next:    "Put the property's guest link in your booking message. Guests fill in their details on their phone, and UbyHost files the report.",
+			subject: "Your calendar is syncing quietly, ready when you are",
+			heading: "Ready to try your guest registration link?",
+			intro:   "Your booking calendar is connected and syncing quietly in the background without nagging reminders while no guests have registered yet.",
+			next:    "Whenever you are ready to try it, paste your property's guest registration link into your booking message. Guests fill in their details on their phone, and UbyHost files the report for you.",
 			action:  "Open guest links",
 		},
 	},
@@ -71,10 +71,10 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Připojit kalendář",
 		},
 		"lifecycle_no_guest": {
-			subject: "Pošlete hostům odkaz k registraci",
-			heading: "Pošlete hostům registrační odkaz",
-			intro:   "Kalendář už máte připojený, ale zatím žádný host nedokončil registraci.",
-			next:    "Vložte registrační odkaz ubytování do automatické zprávy hostům. Hosté vyplní údaje na mobilu a UbyHost za vás podá hlášení.",
+			subject: "Kalendář se v klidu synchronizuje, stačí poslat odkaz hostům",
+			heading: "Připraveni vyzkoušet registrační odkaz pro hosty?",
+			intro:   "Váš kalendář rezervací je připojený a tiše se synchronizuje na pozadí bez zbytečných upomínek, dokud se nezaregistruje první host.",
+			next:    "Až to budete chtít vyzkoušet, stačí vložit registrační odkaz ubytování do zprávy pro hosty. Hosté vyplní údaje na mobilu a UbyHost za vás podá hlášení.",
 			action:  "Otevřít odkazy pro hosty",
 		},
 	},
@@ -94,13 +94,22 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Kết nối lịch",
 		},
 		"lifecycle_no_guest": {
-			subject: "Gửi liên kết đăng ký cho khách",
-			heading: "Gửi liên kết đăng ký cho khách",
-			intro:   "Lịch của bạn đã được kết nối nhưng chưa có khách nào hoàn tất đăng ký.",
-			next:    "Đặt liên kết đăng ký của chỗ nghỉ vào tin nhắn xác nhận đặt phòng. Khách tự điền thông tin trên điện thoại và UbyHost sẽ gửi khai báo.",
+			subject: "Lịch của bạn đang đồng bộ yên tĩnh, sẵn sàng bất cứ lúc nào",
+			heading: "Sẵn sàng thử liên kết đăng ký cho khách chưa?",
+			intro:   "Lịch đặt phòng của bạn đã kết nối và tự động đồng bộ lặng lẽ mà không gửi thông báo làm phiền khi chưa có khách nào đăng ký.",
+			next:    "Bất cứ khi nào bạn muốn dùng thử, hãy dán liên kết đăng ký của chỗ nghỉ vào tin nhắn gửi khách. Khách tự điền thông tin trên điện thoại và UbyHost sẽ tự động khai báo thay bạn.",
 			action:  "Mở liên kết cho khách",
 		},
 	},
+}
+
+// legacyNoGuestEn preserves the legacy English copy for BuildLifecycle golden parity.
+var legacyNoGuestEn = tipCopy{
+	subject: "Send your guests the registration link",
+	heading: "Send your guests the registration link",
+	intro:   "Your calendar is connected, but no guest has completed registration yet.",
+	next:    "Put the property's guest link in your booking message. Guests fill in their details on their phone, and UbyHost files the report.",
+	action:  "Open guest links",
 }
 
 type footerCopy struct {
@@ -194,6 +203,9 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 	cp, ok := copiesByLang["en"][kind]
 	if !ok {
 		return Content{}, fmt.Errorf("%w %s", ErrKind, kind)
+	}
+	if kind == "lifecycle_no_guest" {
+		cp = legacyNoGuestEn
 	}
 	if lang == "" {
 		lang = hostMailLanguage

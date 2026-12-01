@@ -104,6 +104,24 @@ func remindFixture(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
+// remindMarkAptLive marks apartment 1 as having prior guest claim activity so
+// the calm-notification policy allows empty-stay check-in reminders.
+func remindMarkAptLive(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx := context.Background()
+	stamp := "2026-10-01T09:00:00+00:00"
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO reservation (id, apartment_id, source, uid, date_from, date_to, declared_guests, status, archived_at, created_at, updated_at)
+		   VALUES (999, 1, 'ical', 'uid-prior', '2026-10-01', '2026-10-02', 1, 'active', $1, $1, $1)`, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO reservation_claim (reservation_id, state, email, email_masked, lang, claimed_at, created_at, updated_at)
+		   VALUES (999, 'claimed', 'prior@example.test', 'p***@example.test', 'en', $1, $1, $1)`, stamp); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // remindStay inserts one active reservation; claimState "" means no claim row.
 func remindStay(t *testing.T, pool *pgxpool.Pool, id int64, dateFrom, source, claimState string) {
 	t.Helper()
@@ -195,6 +213,7 @@ func TestRemindersHostCheckinAlertRaisedThenResolved(t *testing.T) {
 	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
 	pool := remindTestPool(t)
 	remindFixture(t, pool)
+	remindMarkAptLive(t, pool)
 	remindStay(t, pool, 20, "2026-11-15", "ical", "")
 	ctx := context.Background()
 	key := "guest_incomplete_checkin:20"
@@ -231,18 +250,19 @@ func TestRemindersHostEarlyVariantSkipsAlert(t *testing.T) {
 	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
 	pool := remindTestPool(t)
 	remindFixture(t, pool)
+	remindMarkAptLive(t, pool)
 	remindStay(t, pool, 30, "2026-11-16", "ical", "")
 	evening := time.Date(2026, 11, 15, 17, 30, 0, 0, time.UTC) // 18:30 Prague
 	sum, err := SweepReminders(context.Background(), pool, evening)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum["host_early"] != 1 || sum["host"] != 0 {
-		t.Fatalf("early summary: %v", sum)
+	// Calm policy: empty stays (filled == 0) do not fire redundant day-before host emails.
+	if sum["host_early"] != 0 || sum["host"] != 0 {
+		t.Fatalf("early summary for empty stay: %v", sum)
 	}
-	out := remindOutbox(t, pool)
-	if len(out) != 1 || !strings.HasPrefix(out[0], "reminder_host:day_before:30:2026-11-16 host@example.test ") {
-		t.Fatalf("early host mail: %v", out)
+	if out := remindOutbox(t, pool); len(out) != 0 {
+		t.Fatalf("empty stay must not queue day_before host mail: %v", out)
 	}
 	if open, _ := remindAlertOpen(t, pool, "guest_incomplete_checkin:30"); open != 0 {
 		t.Fatal("early variant must not raise the check-in alert")
@@ -311,7 +331,7 @@ func TestRemindersPayloadMatchesBuilders(t *testing.T) {
 	pool := remindTestPool(t)
 	remindFixture(t, pool)
 	remindStay(t, pool, 10, "2026-11-16", "ical", claimStateClaimed)
-	remindStay(t, pool, 30, "2026-11-16", "ical", "")
+	remindStay(t, pool, 30, "2026-11-15", "ical", "")
 	evening := time.Date(2026, 11, 15, 17, 30, 0, 0, time.UTC) // 18:30 Prague
 	if _, err := SweepReminders(context.Background(), pool, evening); err != nil {
 		t.Fatal(err)
@@ -367,18 +387,19 @@ func TestRemindersPayloadMatchesBuilders(t *testing.T) {
 	}
 
 	wantHost := mailnotify.BuildReminderHost("https://example.test", mailnotify.ReminderHostInput{
-		Lang:         "en",
-		PropertyName: "Harbour Flat",
-		Date:         "16.11.2026",
-		Assigned:     "",
-		StayURL:      "https://example.test/reservations/30#now",
-		Claimed:      false,
-		Filled:       0,
-		Expected:     ptr(2),
-		Tomorrow:     true,
+		Lang:           mailnotify.DefaultHostMailLanguage,
+		PropertyName:   "Harbour Flat",
+		Date:           mailnotify.FormatDateLocale(mailnotify.DefaultHostMailLanguage, "2026-11-15"),
+		Assigned:       "",
+		StayURL:        "https://example.test/reservations/30#now",
+		Claimed:        false,
+		Filled:         0,
+		Expected:       ptr(2),
+		CheckInStarted: true,
+		CheckInHour:    15,
 	})
 	remindAssertContent(t, "host", host.subject, host.payload, wantHost)
-	if host.payload["lang"] != "en" {
+	if host.payload["lang"] != mailnotify.DefaultHostMailLanguage {
 		t.Errorf("host payload lang: %v", host.payload)
 	}
 	if _, has := host.payload["reply_to"]; has {
