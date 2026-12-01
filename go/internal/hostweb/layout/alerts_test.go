@@ -170,4 +170,3 @@ func TestBuildAlertStackSuppressesCurrentReservation(t *testing.T) {
 		t.Fatalf("expected reservation 42 alert to still show on /, got %+v", onDash)
 	}
 }
-

@@ -5,20 +5,13 @@
 <aside class="side" id="app-sidebar">
   <div class="ui-brand"><a class="logo" href="/" aria-label="UbyHost"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span></a></div>
   {% if ubyport_env != 'prod' %}<span class="env-badge ui-env {{ ubyport_env }}" title="{{ t('env.where_reports_go') }}">{{ t('env.' ~ ubyport_env) }}</span>{% endif %}
-  {% if current_user %}
-  <div class="org">
-    <i>{{ (workspace_user.display_name or workspace_user.username)[:1] | upper }}</i>
-    <div>{{ workspace_user.display_name or workspace_user.username }}
-      <small>{% if apartments is defined %}{{ tp('nav.property_count', apartments | length) }}{% else %}{{ t('nav.account') }}{% endif %}</small>
-    </div>
-  </div>
-  {% endif %}
   <button class="search" type="button" data-command-open style="width:auto;margin-bottom:14px;justify-content:space-between">
     <span style="display:flex;align-items:center;gap:8px">{{ icon('search', 16) }}{{ t('host.search') }}</span>
     <kbd data-command-shortcut style="font-size:11px;background:#fff;border-radius:5px;padding:1px 6px;color:var(--ink3)"><span class="kbd-pc">Ctrl K</span><span class="kbd-mac">⌘ K</span></kbd>
   </button>
   <nav class="side-nav" aria-label="{{ t('a11y.main_navigation') }}">
     <a class="nav{{ ' on' if nav == 'dashboard' }}" href="/" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>{{ icon('layout-dashboard', 18) }}{{ t('nav.overview') }}{% if nav_badge is defined and nav_badge %}<span class="badge">{{ nav_badge }}</span>{% endif %}</a>
+    <a class="nav{{ ' on' if nav == 'calendar' }}" href="/?cal_view=calendar" {% if nav == 'calendar' %}aria-current="page"{% endif %}>{{ icon('calendar-days', 18) }}{{ t('nav.calendar') }}</a>
     <a class="nav{{ ' on' if stays_nav }}" href="/reservations" {% if stays_nav %}aria-current="page"{% endif %}>{{ icon('users', 18) }}{{ t('nav.stays') }}</a>
     <a class="nav{{ ' on' if properties_nav }}" href="/apartments" {% if properties_nav %}aria-current="page"{% endif %}>{{ icon('house', 18) }}{{ t('nav.properties') }}</a>
     <a class="nav{{ ' on' if nav == 'cleaning' }}" href="/cleaning" {% if nav == 'cleaning' %}aria-current="page"{% endif %}>{{ icon('sparkles', 18) }}{{ t('nav.cleaning') }}</a>
@@ -26,10 +19,16 @@
   </nav>
   {% if current_user %}
   {% set me_name = workspace_user.display_name or workspace_user.username %}
+  {% if havel_on %}
+  <a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>
+    <span class="side-havel-ic" aria-hidden="true">{{ icon('sparkles', 18) }}</span>
+    <span class="side-havel-copy"><strong>{{ t('havel.name') }}</strong><small>{{ t('nav.ask_havel') }}</small></span>
+  </a>
+  {% endif %}
   <details class="me-menu host-account" data-host-account>
     <summary class="me" aria-label="{{ t('nav.account') }}: {{ me_name }}">
       <i>{{ me_name[:1] | upper }}</i>
-      <div>{{ me_name }}<small>{{ t('nav.account') }}</small></div>
+      <div>{{ me_name }}<small>{% if apartments is defined %}{{ tp('nav.property_count', apartments | length) }}{% else %}{{ t('nav.account') }}{% endif %}</small></div>
     </summary>
     <div class="me-menu-list" role="menu">
       <a role="menuitem" class="{{ 'on' if nav == 'settings' }}" href="/settings" {% if nav == 'settings' %}aria-current="page"{% endif %}>{{ icon('settings', 18) }}{{ t('nav.settings') }}</a>
