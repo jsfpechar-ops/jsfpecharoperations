@@ -12,7 +12,7 @@
     {{end}}
     {{if .ScheduledSendAt}}<span class="police-deadline-row" data-scheduled-send-at><small class="police-deadline">{{t "stay.scheduled_send_at" "when" .ScheduledSendAt}}</small></span>{{end}}
   {{if and .HandFiling.Candidates (not $inactive)}}
-  <details class="card stay-filing ph-hide" id="file-by-hand">
+  <details class="stay-filing ph-hide" id="file-by-hand">
     <summary><span class="stay-row-ic" aria-hidden="true">{{icon "check" 18}}</span><span class="stay-row-t"><b>{{t "stay.hand_filing.open"}}</b></span></summary>
     <p class="ui-sub">{{t "stay.hand_filing.lede"}} <a href="/guide#manual-filing">{{t "guide.reporting.manual_filing_title"}}</a></p>
     <form method="post" action="/reservations/{{$id}}/filed-by-hand" class="settings-grid">
@@ -82,7 +82,7 @@
 <section class="stay-rows-group ph-hide">
 <h2 class="sec">{{t "stays.table.stay"}}</h2>
 <div class="card stay-rows">
-<details class="card stay-settings ph-hide" id="stay-quick-edit">
+<details class="stay-settings ph-hide" id="stay-quick-edit">
   <summary><span class="stay-row-ic" aria-hidden="true">{{icon "pencil" 18}}</span><span class="stay-row-t"><b>{{t "stay.detail.settings.title"}}</b></span></summary>
   <p class="ui-sub">{{t "stay.detail.settings.lede"}} <a href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication">{{t "stay.detail.settings.guest_links"}}</a>.</p>
   <h3 class="inline-edit-title">{{t "stay.detail.inline.title"}}</h3>
