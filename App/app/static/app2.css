@@ -913,13 +913,6 @@ body.v2 .guest-btns{display:contents}
     body.v2 :is(.ui-menu-panel.is-open, .ui-menu-panel:not([hidden]), .host-account[open] .host-account-menu, .host-filter-panel:not(.is-collapsed)) { opacity: 0; translate: 0 calc(var(--space-1) * -1); }
   }
 
-  /* Page to page: a short cross-fade; the rail, top bar and tab bar hold still. */
-  @view-transition { navigation: auto; }
-  ::view-transition-group(*) { animation-duration: var(--motion-2); animation-timing-function: var(--ease-standard); }
-  @media (prefers-reduced-motion: reduce) {
-    @view-transition { navigation: none; }
-    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  }
 }
 @media (prefers-reduced-motion: reduce) { body.v2 *, body.v2 *::before, body.v2 *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
 /* 0722: phone-only hides (below 1024 px); desktop unchanged. */
