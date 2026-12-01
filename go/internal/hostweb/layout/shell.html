@@ -448,9 +448,17 @@
         </span>
       {{if .ActionHref}}</a>{{else}}</div>{{end}}
       {{if .Dismiss}}
+      {{if .GroupIDsCSV}}
+      <form method="post" action="/alerts/dismiss-group" data-notification-dismiss>
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="ids" value="{{.GroupIDsCSV}}">
+        <button type="submit" aria-label="{{t "a11y.dismiss_notification"}}">&times;</button>
+      </form>
+      {{else}}
       <form method="post" action="/alerts/{{.ID}}/dismiss" data-notification-dismiss>
         <button type="submit" aria-label="{{t "a11y.dismiss_notification"}}">&times;</button>
       </form>
+      {{end}}
       {{end}}
     </article>
   {{end}}

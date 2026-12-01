@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -311,5 +312,30 @@ func TestMenuPage(t *testing.T) {
 	}
 	if rec = getAs(t, mux, "/menu", 0, 0, nil); rec.Code != http.StatusSeeOther {
 		t.Errorf("signed out: %d", rec.Code)
+	}
+}
+
+func TestParseAlertIDsCSV(t *testing.T) {
+	if got := parseAlertIDsCSV(""); len(got) != 0 {
+		t.Fatalf("empty input: got %v, want empty", got)
+	}
+	got := parseAlertIDsCSV(" 12, 15, 12, -3, 0, abc, 19 ")
+	want := []int64{12, 15, 19}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("idx %d: got %d, want %d", i, got[i], want[i])
+		}
+	}
+	// Cap at maxDismissGroupIDs (200).
+	parts := make([]string, 250)
+	for i := range parts {
+		parts[i] = strconv.Itoa(i + 1)
+	}
+	capped := parseAlertIDsCSV(strings.Join(parts, ","))
+	if len(capped) != maxDismissGroupIDs {
+		t.Fatalf("capped len = %d, want %d", len(capped), maxDismissGroupIDs)
 	}
 }

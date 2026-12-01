@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -294,17 +295,18 @@ func (c Config) sendOne(ctx context.Context, pool *pgxpool.Pool, userID int64, k
 	if err != nil || !won {
 		return 0, err
 	}
+	hostLang := mailnotify.HostMailLanguage(ctx, pool, userID)
 	queued := 0
 	for _, address := range addresses {
-		link, err := c.UnsubscribeURL(userID, address, hostMailLanguage)
+		link, err := c.UnsubscribeURL(userID, address, hostLang)
 		if err != nil {
 			return queued, errDB
 		}
-		content, err := c.BuildLifecycle(kind, link, hostMailLanguage)
+		content, err := c.BuildLifecycleLang(kind, link, hostLang)
 		if err != nil {
 			return queued, err
 		}
-		payload := pyPayload(content.Text, content.HTML, hostMailLanguage, c.OperatorEmail, link)
+		payload := pyPayload(content.Text, content.HTML, hostLang, c.OperatorEmail, link)
 		if c.enqueue(ctx, pool, kind, fmt.Sprintf("lifecycle:%s:%d:%s", kind, userID, address),
 			address, content.Subject, payload, userID) {
 			queued++

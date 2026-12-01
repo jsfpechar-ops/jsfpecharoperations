@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	hw "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
@@ -208,7 +209,8 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 		lang := hw.Lang(r)
 		var (
 			data         DashboardData
-			aptMeta      map[int64]aptNudgeMeta
+			aptMeta      map[int64]calendar.AptActivityMeta
+			dismissed    map[string]bool
 			nudgeSnoozed bool
 		)
 		err = runBounded(r.Context(), 2,
@@ -217,7 +219,7 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			},
 			func(ctx context.Context) error {
 				var err error
-				data, aptMeta, nudgeSnoozed, err = loadDashboardParallel(ctx, pool, getenv, host.Workspace.ID, at, calView, lang)
+				data, aptMeta, dismissed, nudgeSnoozed, err = loadDashboardParallel(ctx, pool, getenv, host.Workspace.ID, at, calView, lang)
 				return err
 			},
 		)
@@ -225,7 +227,7 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		data.NyLines, data.NyCount = calmNeedsYouLines(data.Rows, today, data.Lang, data.SetupBanner, data.filesByStay, aptMeta, nudgeSnoozed)
+		data.NyLines, data.NyCount = calmNeedsYouLines(data.Rows, today, data.Lang, data.SetupBanner, data.filesByStay, aptMeta, dismissed, nudgeSnoozed)
 		page := layout.Page{
 			Title:      dashStrings.T(lang, "dashboard.title", nil),
 			Nav:        "dashboard",
