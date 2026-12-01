@@ -6,8 +6,32 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 )
+
+// AgenticCopilotTools returns read-only operational spine tools (canonical
+// exceptions, live Zero-Touch Rate funnel, and deterministic UbyPort readiness)
+// shared by Havel Copilot and the UbyHost MCP server.
+func AgenticCopilotTools() []aigateway.ToolDef {
+	return []aigateway.ToolDef{
+		{
+			Name:        "list_exceptions",
+			Description: "List open operational exceptions across alerts, Leon guest questions, and failed door codes using the canonical 12-code severity & fixer model.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"limit":{"type":"integer"}}}`),
+		},
+		{
+			Name:        "get_zero_touch_summary",
+			Description: "Return the live Zero-Touch Rate (percentage of stays completing registration, filing, and access with zero host intervention) and funnel metrics over the requested window.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"window_days":{"type":"integer","description":"Lookback window in days (default 30, max 365)."}}}`),
+		},
+		{
+			Name:        "check_filing_readiness",
+			Description: "Deterministically evaluate whether a stay is ready for UbyPort reporting (statutory 3-working-day deadline, hard -6h cap, credentials, guest completeness, and exact blockers).",
+			Parameters:  json.RawMessage(`{"type":"object","required":["reservation_id"],"properties":{"reservation_id":{"type":"integer"}}}`),
+		},
+	}
+}
 
 // LeonCopilotTools returns read tools giving Havel Copilot and the UbyHost MCP
 // visibility into Leon guest questions and property guide cards.
@@ -35,6 +59,21 @@ func ExecuteLeonCopilotTool(ctx context.Context, tc *CopilotToolContext, name st
 	case "list_property_guide_cards":
 		out, err := toolListPropertyGuideCards(ctx, tc, args)
 		return out, true, err
+	case "list_exceptions":
+		lim := argInt(args, "limit", 25, 1, 100)
+		res, err := actions.ListExceptions(ctx, tc.Pool, actions.Actor{Type: actions.ActorHavel, OwnerUserID: tc.OwnerID}, lim)
+		return res.Data, true, err
+	case "get_zero_touch_summary":
+		days := argInt(args, "window_days", 30, 1, 365)
+		res, err := actions.GetZeroTouchSummary(ctx, tc.Pool, actions.Actor{Type: actions.ActorHavel, OwnerUserID: tc.OwnerID}, days, tc.Now)
+		return res.Data, true, err
+	case "check_filing_readiness":
+		rid, ok := argInt64(args, "reservation_id")
+		if !ok {
+			return nil, true, fmt.Errorf("reservation_id is required")
+		}
+		res, err := actions.CheckFilingReadiness(ctx, tc.Pool, actions.Actor{Type: actions.ActorHavel, OwnerUserID: tc.OwnerID}, rid, tc.Now)
+		return res.Data, true, err
 	default:
 		return nil, false, nil
 	}
