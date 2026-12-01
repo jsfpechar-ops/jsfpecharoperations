@@ -51,38 +51,6 @@
     "sha256": "6c9a077a345f17b4901f73a1c4d6fc1079b2e9e1ce57084a964b85fcd50f3667",
     "v": "20261201-nav-speed2"
   },
-  "comfy-dashboard.css": {
-    "sha256": "b4747d9905bcb33007d6a40758a01560314d49f68fdfdb9f656d667e9d3f6cc0",
-    "v": "20261127-2097"
-  },
-  "comfy-journey.css": {
-    "sha256": "96e2008b8145522d35d535b2161ed8a674fe9f9f21cdcb1373ded4ee13541b97",
-    "v": "20261127-2097"
-  },
-  "comfy-notifications.css": {
-    "sha256": "ead3082353cd63a935b49413ba4849ffddd189875bcfa4a5a3031320adbc7a11",
-    "v": "20261126-2102"
-  },
-  "comfy-phone.css": {
-    "sha256": "5d48a0f83f25958ee38f8b7b971036032b8d2f5da96f47a3f6160c2d43f5a921",
-    "v": "20261127-2097"
-  },
-  "comfy-polish.css": {
-    "sha256": "e44b8cfce82c79e46acbc42e7f6d5bd658afb3d82ce9c5fb7945d22f22beec99",
-    "v": "20261128-tabs"
-  },
-  "comfy-responsive.css": {
-    "sha256": "f844a42f7ce3edc7496ea236158136469afef458e04a6815f8d7dd0092e4aad6",
-    "v": "20261126-2093"
-  },
-  "comfy-stays.css": {
-    "sha256": "e03947233c2c4d3d649361ea5d7f6952fa6db2717ed5cfe367c75cf218c0797a",
-    "v": "20261126-2102"
-  },
-  "comfy.css": {
-    "sha256": "6868b8bb18842e983539c7c1fa8fd6932d4f126b3646c86142dce46500c9f66a",
-    "v": "20261126-2088"
-  },
   "command.css": {
     "sha256": "87586ec608380d557607985a7bc968c245b0ca38709bd8835952c28894c809f8",
     "v": "20261103-0935"
