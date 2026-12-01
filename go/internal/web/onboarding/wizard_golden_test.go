@@ -432,7 +432,7 @@ func wizardRunGolden(t *testing.T, path string) {
 // TestWizardEntryMatchesPython: GET /apartments/{id}/setup, the step
 // redirects and the calendar and guest link pages (brief 1599).
 func TestWizardEntryMatchesPython(t *testing.T) {
-	wizardRunGolden(t, "testdata/wizard_golden_entry.json")
+	wizardRunGoldenWith2092(t, "testdata/wizard_golden_entry.json")
 }
 
 var (

@@ -3,6 +3,14 @@
 {{end}}
 {{define "body"}}
 <section class="auth-card">
+  {{if .SelectionSummary.HasPlan}}
+  <div class="signup-pill signup-pill-plan">
+    <span>{{.E .SelectionSummary.Text}}</span>
+    <a class="signup-pill-change" href="{{.E .SelectionSummary.ChangeURL}}">{{.T "signup.selection.change"}}</a>
+  </div>
+  {{else}}
+  <p class="signup-pill signup-pill-trust">{{.T "signup.trust_pill"}}</p>
+  {{end}}
   <h1 class="auth-title">{{.T "signup.title"}}</h1>
   <p class="auth-lede">{{.T "signup.lede"}}</p>
 

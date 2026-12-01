@@ -1,31 +1,92 @@
-{{/* Port of App/app/templates/setup_wizard/calendar.html. Brief 1599. feed_draft and feed_errors come only
-     from the Python POST /apartments/{id}/feeds re-render, so here the form is always the empty one. */}}
+{{/* B7: Step 3 Guided Calendar — visual platform picker cards, 3-bullet guides, layman URL guard. */}}
 {{define "wizard_help"}}{{help_tip "wiz-why-calendar" (t "why.calendar")}}{{end}}
 {{define "wizard_content"}}
+{{if gt .Facts.Feeds 0}}
+<div class="wiz-cal-connected" role="status" data-cal-connected>
+  <span>✓ {{t "wizard.cal.connected" "count" .Facts.Feeds}}</span>
+  <a class="ui-btn ui-btn-secondary" href="{{.NextReturnTo}}">{{t "wizard.cal.continue"}}</a>
+</div>
+{{end}}
 <form method="post" action="/apartments/{{.Apt.ID}}/feeds" class="setup-wizard-form" id="calendar-add">
   <input type="hidden" name="_csrf" value="{{csrf}}">
   <input type="hidden" name="return_to" value="{{.NextReturnTo}}">
   <input type="hidden" name="setup_step" value="calendar">
-  <div class="field">
-    <label for="label">{{t "calendar.platform_label"}}<span class="req-star" aria-hidden="true">*</span></label>
-    <select id="label" name="label" required>
-      <option value="" disabled selected>{{t "calendar.choose_platform"}}</option>
-      {{range .Platforms}}
-      <option value="{{.Key}}">{{if .Name}}{{.Name}}{{else}}{{t "calendar.platform.other"}}{{end}}</option>
-      {{end}}
-    </select>
+
+  <fieldset class="wiz-cal-picker">
+    <legend>{{t "wizard.cal.picker_legend"}}<span class="req-star" aria-hidden="true">*</span></legend>
+    <div class="wiz-cal-grid">
+      <label class="wiz-cal-card">
+        <input type="radio" name="label" value="airbnb" checked required>
+        <span>
+          <span class="wiz-cal-card-title">{{t "wizard.cal.card.airbnb"}}</span>
+          <span class="wiz-cal-card-sub">{{t "wizard.cal.card.airbnb_sub"}}</span>
+        </span>
+      </label>
+      <label class="wiz-cal-card">
+        <input type="radio" name="label" value="booking" required>
+        <span>
+          <span class="wiz-cal-card-title">{{t "wizard.cal.card.booking"}}</span>
+          <span class="wiz-cal-card-sub">{{t "wizard.cal.card.booking_sub"}}</span>
+        </span>
+      </label>
+      <label class="wiz-cal-card">
+        <input type="radio" name="label" value="other" required>
+        <span>
+          <span class="wiz-cal-card-title">{{t "wizard.cal.card.other"}}</span>
+          <span class="wiz-cal-card-sub">{{t "wizard.cal.card.other_sub"}}</span>
+        </span>
+      </label>
+      <label class="wiz-cal-card">
+        <input type="radio" name="label" value="later" required>
+        <span>
+          <span class="wiz-cal-card-title">{{t "wizard.cal.card.later"}}</span>
+          <span class="wiz-cal-card-sub">{{t "wizard.cal.card.later_sub"}}</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="wiz-cal-guide" data-cal-guide="airbnb">
+    <strong>{{t "wizard.cal.guide.airbnb_title"}}</strong>
+    <ol>
+      <li>{{t "wizard.cal.guide.airbnb_1"}}</li>
+      <li>{{t "wizard.cal.guide.airbnb_2"}}</li>
+      <li>{{t "wizard.cal.guide.airbnb_3"}}</li>
+    </ol>
   </div>
-  <div class="field calendar-other-platform">
-    <label for="label_other">{{t "calendar.other_label"}}</label>
-    <input type="text" id="label_other" name="label_other" maxlength="80" value="">
+  <div class="wiz-cal-guide" data-cal-guide="booking" hidden>
+    <strong>{{t "wizard.cal.guide.booking_title"}}</strong>
+    <ol>
+      <li>{{t "wizard.cal.guide.booking_1"}}</li>
+      <li>{{t "wizard.cal.guide.booking_2"}}</li>
+      <li>{{t "wizard.cal.guide.booking_3"}}</li>
+    </ol>
   </div>
-  <div class="field">
-    {{field_label "url" (t "apartment.form.calendars.url_label") (t "apartment.form.calendars.url_hint") false "/guide#stays" true}}
-    <input type="url" id="url" name="url" required value="" placeholder="{{t "apartment.form.calendars.url_ph"}}">
+  <div class="wiz-cal-guide" data-cal-guide="other" hidden>
+    <strong>{{t "wizard.cal.guide.other_title"}}</strong>
+    <ol>
+      <li>{{t "wizard.cal.guide.other_1"}}</li>
+      <li>{{t "wizard.cal.guide.other_2"}}</li>
+      <li>{{t "wizard.cal.guide.other_3"}}</li>
+    </ol>
   </div>
-  <div class="field">
-    <label for="own_name">{{t "apartment.form.calendars.own_name_label"}} <span class="opt">{{t "common.optional"}}</span></label>
-    <input type="text" id="own_name" name="own_name" maxlength="100" value="">
+
+  <p class="setup-wizard-instruction" data-cal-later-hint hidden>{{t "wizard.cal.later_hint"}}</p>
+
+  <div data-cal-url-fields>
+    <div class="field calendar-other-platform" data-cal-other-field>
+      <label for="label_other">{{t "calendar.other_label"}}</label>
+      <input type="text" id="label_other" name="label_other" maxlength="80" value="">
+    </div>
+    <div class="field">
+      {{field_label "url" (t "apartment.form.calendars.url_label") (t "apartment.form.calendars.url_hint") false "/guide#stays" true}}
+      <input type="url" id="url" name="url" required value="" placeholder="{{t "apartment.form.calendars.url_ph"}}">
+      <p class="wiz-cal-warn" data-cal-url-guard role="alert" hidden>{{t "wizard.cal.url_guard"}}</p>
+    </div>
+    <div class="field">
+      <label for="own_name">{{t "apartment.form.calendars.own_name_label"}} <span class="opt">{{t "common.optional"}}</span></label>
+      <input type="text" id="own_name" name="own_name" maxlength="100" value="">
+    </div>
   </div>
 </form>
 {{end}}

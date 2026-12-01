@@ -95,6 +95,9 @@ func ProductHandler(d Deps) http.HandlerFunc {
 		cfg := loadConfig(d.Getenv)
 		p := newPG("/jak-to-funguje", resolveLang(r, d.SignedIn), cfg)
 		p.Active, p.SwitchPath = "how", "/jak-to-funguje"
+		if cfg.SignupEnabled {
+			p.SignupHref = "/signup?lang=" + p.Lang
+		}
 		p.headLinks(r)
 		p.SignupHref = resolveSignupHref(cfg, d.Getenv, routeLang(r), r.URL.Query(), "product", "how_it_works")
 		renderPage(w, r, cfg, "product", p)

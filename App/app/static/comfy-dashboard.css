@@ -261,3 +261,300 @@ body.v2 .card.cal {
 body.v2 .card.cal .cgrid {
   grid-template-columns: 152px repeat(14, minmax(46px, 1fr));
 }
+
+/* B8: Welcome Launch card (0 properties) */
+.dash-welcome {
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.dash-welcome-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dash-welcome-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.dash-welcome-sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+.dash-welcome-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.dash-welcome-tile {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--canvas-subtle);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.dash-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.dash-welcome-secondary {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+
+.dash-welcome-secondary:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 767.98px) {
+  .dash-welcome-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* B8: 4-Milestone Launchpad card (>= 1 property) */
+.dash-launchpad {
+  padding: var(--space-5);
+  margin: 0 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dash-launchpad-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dash-launchpad-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-launchpad-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dash-launchpad-progress {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--st-neutral-bg);
+  color: var(--st-neutral-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.dash-launchpad-dismiss-form {
+  margin: 0;
+}
+
+.dash-launchpad-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dash-launchpad-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.dash-launchpad-item.is-done {
+  background: var(--canvas-subtle);
+  color: var(--ink-secondary);
+}
+
+.dash-launchpad-item.is-next {
+  border-color: var(--border-strong);
+  background: var(--sand-50);
+}
+
+.dash-launchpad-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  flex: 0 0 auto;
+}
+
+.dash-launchpad-item.is-done .dash-launchpad-mark {
+  background: var(--st-done-bg);
+  color: var(--st-done-ink);
+}
+
+.dash-launchpad-circle {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border-strong);
+  display: block;
+}
+
+.dash-launchpad-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.dash-launchpad-item.is-done .dash-launchpad-label {
+  color: var(--ink-secondary);
+}
+
+.dash-launchpad-done {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--st-done-ink);
+  white-space: nowrap;
+}
+
+.dash-launchpad-link {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-launchpad-link:hover {
+  text-decoration: underline;
+}
+
+/* B8: Calm green one-time milestone celebration banner */
+.dash-celebration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+  border: 1px solid var(--green-300);
+  border-radius: var(--radius-md);
+  background: var(--st-done-bg);
+  color: var(--st-done-ink);
+}
+
+.dash-celebration-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--green-dot);
+}
+
+.dash-celebration-text {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--st-done-ink);
+}
+
+.dash-celebration-form {
+  margin: 0;
+}
+
+.dash-celebration-dismiss {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--green-300);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--st-done-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dash-celebration-dismiss:hover {
+  background: var(--sand-50);
+}
+
+/* B8: Quiet sidebar trial countdown pill (neutral surface, amber dot <= 7d) */
+.trial-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.trial-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.trial-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--st-neutral-dot);
+  flex: 0 0 auto;
+}
+
+.trial-pill.is-urgent .trial-pill-dot {
+  background: var(--st-attention-dot);
+}
+
+.trial-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

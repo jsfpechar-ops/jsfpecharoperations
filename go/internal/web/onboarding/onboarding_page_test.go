@@ -269,6 +269,21 @@ func TestOnboardingPageMatchesPython(t *testing.T) {
 			got = append(got, line)
 		}
 		body := rec.Body.String()
+		// B5: empty-workspace pages render the quick-start welcome callout linking
+		// to /welcome/property before <header class="onboarding-intro">. Verify
+		// the callout is present, then strip its lines before comparing the rest
+		// against the frozen pre-B5 Python golden.
+		if start := onboardingLineIndex(got, "<div class=onboarding-welcome-callout>"); start >= 0 {
+			if !strings.Contains(body, `data-welcome-callout`) || !strings.Contains(body, `href="/welcome/property"`) {
+				t.Errorf("%s: welcome callout missing expected quick-start link", c.Name)
+			}
+			if end := onboardingLineIndex(got[start:], "<header class=onboarding-intro>"); end > 0 {
+				got = append(got[:start], got[start+end:]...)
+			} else {
+				t.Errorf("%s: missing <header class=onboarding-intro> after welcome callout", c.Name)
+				continue
+			}
+		}
 		area := body[strings.Index(body, `<section class="onboarding-welcome"`):]
 		area = area[:strings.Index(area, `class="onboarding-foot"`)+strings.Index(area[strings.Index(area, `class="onboarding-foot"`):], `</div>`)]
 		if forms := strings.Count(area, `<form method="post"`); forms == 0 || strings.Count(area, `name="_csrf"`) != forms {
@@ -353,4 +368,13 @@ func TestOnboardingPageTemplateKeys(t *testing.T) {
 			}
 		}
 	}
+}
+
+func onboardingLineIndex(lines []string, want string) int {
+	for i, line := range lines {
+		if line == want {
+			return i
+		}
+	}
+	return -1
 }

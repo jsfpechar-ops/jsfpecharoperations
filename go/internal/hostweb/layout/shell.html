@@ -28,7 +28,7 @@
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261127-2093a">
   {{else}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
-  <link rel="stylesheet" data-turbo-track="reload" href="/static/app.css?v=20261109-1200">
+  <link rel="stylesheet" data-turbo-track="reload" href="/static/app.css?v=20261201-growth">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/components.css?v=20261103-0930">
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
   {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261130-copilot7">{{end}}
@@ -300,6 +300,12 @@
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
   {{if .SignedIn}}
+  {{with .Billing}}{{if .ShowTrialPill}}
+  <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+    <span class="trial-pill-dot" aria-hidden="true"></span>
+    <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+  </a>
+  {{end}}{{end}}
   {{if .HavelOn}}
   <a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>
     <span class="side-havel-ic" aria-hidden="true">{{icon "sparkles" 18}}</span>
@@ -355,6 +361,12 @@
       {{if .HavelOn}}<a class="host-help" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 20}}<span>{{t "nav.ask_havel"}}</span></a>{{end}}
       <a class="host-help host-help-guide" href="/guide" title="{{t "nav.guide"}}"{{if eq .Nav "guide"}} aria-current="page"{{end}}>{{icon "book-open" 20}}<span>{{t "nav.guide"}}</span></a>
     </nav>
+    {{with .Billing}}{{if .ShowTrialPill}}
+    <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+      <span class="trial-pill-dot" aria-hidden="true"></span>
+      <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+    </a>
+    {{end}}{{end}}
     <details class="host-account" data-host-account>
       <summary aria-label="{{t "nav.account"}}: {{.WorkspaceName}}">
         <span class="sidebar-user-avatar" aria-hidden="true">{{.Initial}}</span>
@@ -406,6 +418,7 @@
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
+      {{with .Billing}}{{if .ShowTrialPill}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       {{if .HavelOn}}<a class="ui-menu-item" href="/havel" data-havel-more>{{icon "message-circle-question" 16}}{{t "nav.ask_havel"}}</a>{{end}}
       <a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>

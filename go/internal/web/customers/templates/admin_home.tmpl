@@ -7,6 +7,25 @@
 
 {{if .Stats}}{{ui_stats .Stats}}{{end}}
 
+{{if .Funnel.Show}}
+<section class="ui-section-card" id="admin-activation-funnel" aria-labelledby="admin-funnel-title">
+  <div class="ui-section-h">
+    <h2 id="admin-funnel-title">{{t "admin.funnel.title"}}</h2>
+    <span class="ui-badge ui-badge-neutral">{{t "admin.funnel.window"}}</span>
+  </div>
+  <div class="ui-stats">
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.Signups}}</b><span>{{t "admin.funnel.signups"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.Verified}}</b><span>{{t "admin.funnel.verified"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.FirstProperty}}</b><span>{{t "admin.funnel.first_property"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.CalendarOrStay}}</b><span>{{t "admin.funnel.calendar_or_stay"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.UbyPortConnected}}</b><span>{{t "admin.funnel.ubyport_connected"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.FirstRealGuest}}</b><span>{{t "admin.funnel.first_real_guest"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.PaidStandard}}</b><span>{{t "admin.funnel.paid_standard"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.PaidMax}}</b><span>{{t "admin.funnel.paid_max"}}</span></div>
+  </div>
+</section>
+{{end}}
+
 {{if and (not .Problems) .QueuesEmpty}}
 <section class="admin-all-clear" role="status" id="today-clear">
   <p>{{t "admin.today.clear"}}</p>

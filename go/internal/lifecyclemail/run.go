@@ -20,58 +20,6 @@ import (
 // errDB is every database failure: the cause can carry an address, so it is dropped.
 var errDB = errors.New("lifecyclemail: database error")
 
-const (
-	// maxLateDays is MAX_LATE_DAYS.
-	maxLateDays = 30
-	// sendHourLocal is SEND_HOUR_LOCAL.
-	sendHourLocal = 9
-	// LastRunKey is LAST_RUN_KEY, the settings row holding the last local day run.
-	LastRunKey = "lifecycle_mail_last_day"
-	// suppressionScope is SUPPRESSION_SCOPE.
-	suppressionScope = "onboarding"
-)
-
-// trigger is one entry of TRIGGERS: the kind and the days after its anchor.
-type trigger struct {
-	kind string
-	days int
-}
-
-var triggers = []trigger{
-	{"lifecycle_no_property", 3},
-	{"lifecycle_no_calendar", 3},
-	{"lifecycle_no_guest", 7},
-}
-
-const (
-	firstLogin = "COALESCE((SELECT MIN(au.at) FROM audit au WHERE au.owner_user_id = u.id " +
-		"AND au.action IN ('login', 'two_factor_login')), u.last_login_at)"
-	firstProperty = "(SELECT MIN(a.created_at) FROM apartment a WHERE a.owner_user_id = u.id)"
-	firstCalendar = "(SELECT MIN(f.created_at) FROM ical_feed f JOIN apartment a ON a.id = f.apartment_id " +
-		"WHERE a.owner_user_id = u.id AND f.last_status = 'ok')"
-)
-
-// rule is one _RULES entry: the anchor timestamp and the condition that makes the tip moot.
-type rule struct{ anchor, moot string }
-
-var rules = map[string]rule{
-	"lifecycle_no_property": {
-		firstLogin,
-		"NOT EXISTS (SELECT 1 FROM apartment a WHERE a.owner_user_id = u.id)",
-	},
-	"lifecycle_no_calendar": {
-		firstProperty,
-		"NOT EXISTS (SELECT 1 FROM ical_feed f JOIN apartment a ON a.id = f.apartment_id " +
-			"WHERE a.owner_user_id = u.id AND f.active = 1)",
-	},
-	"lifecycle_no_guest": {
-		firstCalendar,
-		"NOT EXISTS (SELECT 1 FROM reservation r JOIN apartment a ON a.id = r.apartment_id " +
-			"WHERE a.owner_user_id = u.id AND r.registration_completed_at IS NOT NULL " +
-			"AND COALESCE(r.source, '') != 'demo')",
-	},
-}
-
 // iso is _iso: UTC, whole seconds, "+00:00".
 func iso(moment time.Time) string {
 	return moment.UTC().Truncate(time.Second).Format("2006-01-02T15:04:05") + "+00:00"
@@ -187,10 +135,11 @@ func Candidates(ctx context.Context, pool *pgxpool.Pool, kind string, now time.T
 			"AND u.deletion_due_at IS NULL AND COALESCE(u.onboarding_emails_opt_out, 0) = 0 "+
 			"AND NOT EXISTS (SELECT 1 FROM lifecycle_mail_sent m "+
 			"WHERE m.user_account_id = u.id AND m.kind = $1) "+
+			"AND (SELECT COUNT(*) FROM lifecycle_mail_sent m WHERE m.user_account_id = u.id) < $4 "+
 			"AND "+r.moot+" "+
 			"AND "+r.anchor+" <= $2 AND "+r.anchor+" >= $3 "+
 			"ORDER BY u.id LIMIT 500",
-		kind, dueBefore, tooLateBefore)
+		kind, dueBefore, tooLateBefore, maxTotalTips)
 	if err != nil {
 		return nil, errDB
 	}
@@ -267,10 +216,51 @@ func (c Config) enqueue(ctx context.Context, pool *pgxpool.Pool, kind, key, to, 
 	return id != 0
 }
 
+func firstApartmentID(ctx context.Context, pool *pgxpool.Pool, ownerUserID int64) (int64, error) {
+	var id int64
+	err := pool.QueryRow(ctx,
+		`SELECT id FROM apartment WHERE owner_user_id = $1 AND archived_at IS NULL ORDER BY active DESC, id ASC LIMIT 1`,
+		ownerUserID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, errDB
+	}
+	return id, nil
+}
+
+func canSendMore(ctx context.Context, pool *pgxpool.Pool, userID int64, kind string) (bool, error) {
+	var total int
+	if err := pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM lifecycle_mail_sent WHERE user_account_id = $1`, userID).Scan(&total); err != nil {
+		return false, errDB
+	}
+	if total >= maxTotalTips {
+		return false, nil
+	}
+	if kind == "lifecycle_no_guest" || kind == "lifecycle_no_ubyport" {
+		var tip3 int
+		if err := pool.QueryRow(ctx,
+			`SELECT COUNT(*) FROM lifecycle_mail_sent WHERE user_account_id = $1 AND kind IN ('lifecycle_no_guest', 'lifecycle_no_ubyport')`,
+			userID).Scan(&tip3); err != nil {
+			return false, errDB
+		}
+		if tip3 > 0 {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // sendOne is send_one: queue kind to every contact address of the account.
 func (c Config) sendOne(ctx context.Context, pool *pgxpool.Pool, userID int64, kind string) (int, error) {
 	opted, err := IsOptedOut(ctx, pool, userID)
 	if err != nil || opted {
+		return 0, err
+	}
+	allowed, err := canSendMore(ctx, pool, userID, kind)
+	if err != nil || !allowed {
 		return 0, err
 	}
 	contacts, err := WorkspaceContactEmails(ctx, pool, userID)
@@ -291,22 +281,29 @@ func (c Config) sendOne(ctx context.Context, pool *pgxpool.Pool, userID int64, k
 		// Nowhere to send yet. No marker, so a later run can still reach them.
 		return 0, nil
 	}
+	var firstAptID int64
+	if kind != "lifecycle_no_property" {
+		firstAptID, err = firstApartmentID(ctx, pool, userID)
+		if err != nil {
+			return 0, err
+		}
+	}
 	won, err := claim(ctx, pool, userID, kind)
 	if err != nil || !won {
 		return 0, err
 	}
-	hostLang := mailnotify.HostMailLanguage(ctx, pool, userID)
+	lang := mailnotify.HostMailLanguage(ctx, pool, userID)
 	queued := 0
 	for _, address := range addresses {
-		link, err := c.UnsubscribeURL(userID, address, hostLang)
+		link, err := c.UnsubscribeURL(userID, address, lang)
 		if err != nil {
 			return queued, errDB
 		}
-		content, err := c.BuildLifecycleLang(kind, link, hostLang)
+		content, err := c.BuildLifecycleForApartmentLang(kind, link, lang, firstAptID)
 		if err != nil {
 			return queued, err
 		}
-		payload := pyPayload(content.Text, content.HTML, hostLang, c.OperatorEmail, link)
+		payload := pyPayload(content.Text, content.HTML, lang, c.OperatorEmail, link)
 		if c.enqueue(ctx, pool, kind, fmt.Sprintf("lifecycle:%s:%d:%s", kind, userID, address),
 			address, content.Subject, payload, userID) {
 			queued++

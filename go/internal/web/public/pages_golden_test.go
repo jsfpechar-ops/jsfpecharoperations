@@ -205,7 +205,7 @@ var pagePrints = map[string]bool{
 	"Lang": true, "SwitchPath": true, "Code": true, "Href": true, "PHKeyJS": true, "PHHostJS": true, "PHAssetsJS": true,
 	"CTA": true, "RatesJSON": true, "WebPageJSON": true, "PricingFAQJSON": true,
 	"SignupHref": true, "Weekdays": true,
-	"StdMonth": true, "MaxMonth": true, "StdYear": true, "MaxYear": true, "TTLockMonth": true, "Band": true, "Tick": true,
+	"StdMonth": true, "MaxMonth": true, "StdYear": true, "MaxYear": true, "StdStrike": true, "MaxStrike": true, "TTLockMonth": true, "Band": true, "Tick": true,
 }
 
 func TestPagesEveryActionEscapes(t *testing.T) {

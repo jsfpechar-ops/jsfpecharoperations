@@ -198,3 +198,51 @@ func TestGuideImportKickAndStatusRoute(t *testing.T) {
 		t.Fatalf("used payload = %+v, want busy=false active=false", got)
 	}
 }
+
+func TestGuideAIPlanTierPolicy(t *testing.T) {
+	cases := []struct {
+		name        string
+		billingOn   bool
+		hasAccount  bool
+		status      string
+		plan        string
+		importCount int
+		wantMax     bool
+		wantAllowed bool
+	}{
+		{"billing off allows unlimited", false, true, "active", "standard", 5, false, true},
+		{"no billing_account allows unlimited", true, false, "", "", 5, false, true},
+		{"trialing allows unlimited", true, true, "trialing", "standard", 3, false, true},
+		{"max active allows unlimited", true, true, "active", "max", 10, true, true},
+		{"standard active first starter import allowed", true, true, "active", "standard", 0, false, true},
+		{"standard active second import blocked", true, true, "active", "standard", 1, false, false},
+		{"standard active many imports blocked", true, true, "active", "standard", 4, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotMax, gotAllowed := evalGuideAIPlanTier(tc.billingOn, tc.hasAccount, tc.status, tc.plan, tc.importCount)
+			if gotMax != tc.wantMax || gotAllowed != tc.wantAllowed {
+				t.Errorf("evalGuideAIPlanTier(%v,%v,%q,%q,%d) = (%v,%v), want (%v,%v)",
+					tc.billingOn, tc.hasAccount, tc.status, tc.plan, tc.importCount,
+					gotMax, gotAllowed, tc.wantMax, tc.wantAllowed)
+			}
+		})
+	}
+
+	// Billing disabled helper call without DB succeeds and allows.
+	isMax, count, allowed, err := GuideAIPlanTier(context.Background(), nil, func(string) string { return "" }, 42)
+	if err != nil || isMax || count != 0 || !allowed {
+		t.Fatalf("GuideAIPlanTier(billing off) = (%v,%d,%v,%v), want (false,0,true,nil)", isMax, count, allowed, err)
+	}
+
+	// Upgrade notes exist in CS, EN, VI, point to /predplatne, mention Max, and contain no em dashes.
+	for _, lang := range []string{"cs", "en", "vi"} {
+		note := GuideAIUpgradeNote(lang)
+		if !strings.Contains(note, "/predplatne") || !strings.Contains(note, "Max") {
+			t.Errorf("GuideAIUpgradeNote(%q) missing /predplatne or Max: %q", lang, note)
+		}
+		if strings.Contains(note, "—") {
+			t.Errorf("GuideAIUpgradeNote(%q) contains forbidden em dash: %q", lang, note)
+		}
+	}
+}

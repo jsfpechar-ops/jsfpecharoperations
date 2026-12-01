@@ -127,6 +127,12 @@ def _open_police_section(page) -> None:
     )
 
 
+def _open_wizard_automation_details(page) -> None:
+    page.evaluate(
+        "() => { const d = document.querySelector('details.wiz-police-auto-details'); if (d) d.open = true; }"
+    )
+
+
 def test_checkin_autofiling_pages_pass_layout_lint(go_web, go_cookie, autofiling_world):
     w = autofiling_world
     paths = {
@@ -171,21 +177,21 @@ def test_checkin_autofiling_geometry_and_tooltips(go_web, go_cookie, autofiling_
                     "property-police",
                     f"/apartments/{w['apt_scheduled']}?view=settings&section=police#sec-police",
                     ("automation-scheduled-help", "automation-immediate-help", "automation-manual-help"),
-                    True,
+                    _open_police_section,
                 ),
                 (
                     "wizard-police",
                     f"/apartments/{w['apt_scheduled']}/setup/police",
                     ("wizard-scheduled-help", "wizard-immediate-help", "wizard-manual-help"),
-                    False,
+                    _open_wizard_automation_details,
                 ),
             ]
-            for label, path, tip_ids, needs_open in card_pages:
+            for label, path, tip_ids, opener in card_pages:
                 resp = page.goto(f"{base}{path}")
                 assert resp and resp.status == 200
                 page.wait_for_load_state("networkidle")
-                if needs_open:
-                    _open_police_section(page)
+                if opener:
+                    opener(page)
                 settle_motion(page)
 
                 overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")

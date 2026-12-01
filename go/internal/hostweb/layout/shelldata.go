@@ -34,11 +34,32 @@ type billingRow struct {
 	PeriodEnd   string `json:"period_end"`
 }
 
-// billingLine is billing_trial.banner's dict.
+// billingLine is billing_trial.banner's dict plus sidebar trial countdown state.
 type billingLine struct {
-	Kind    string
-	Warning bool
-	Date    string
+	Kind          string
+	Warning       bool
+	Date          string
+	TrialDaysLeft int
+	TrialUrgent   bool
+	ShowTrialPill bool
+}
+
+// trialCountdown computes the Europe/Prague days remaining on an active trial
+// (clamped >= 0) and whether the quiet sidebar trial pill should show an amber
+// dot (final 7 days and no plan chosen yet).
+func trialCountdown(on bool, acc billingRow, today time.Time) (daysLeft int, urgent bool, show bool) {
+	if !on || acc.Status != "trialing" || strings.TrimSpace(acc.TrialEndsAt) == "" {
+		return 0, false, false
+	}
+	ends, err := time.Parse("2006-01-02", first(acc.TrialEndsAt, 10))
+	if err != nil {
+		return 0, false, false
+	}
+	left := int(ends.Sub(today).Hours() / 24)
+	if left < 0 {
+		left = 0
+	}
+	return left, left <= 7 && strings.TrimSpace(acc.Plan) == "", true
 }
 
 // billingBanner is billing_trial.banner for the workspace's row. today is the
@@ -58,7 +79,15 @@ func billingBanner(on bool, acc billingRow, today time.Time) *billingLine {
 			return nil
 		}
 		left := int(ends.Sub(today).Hours() / 24)
-		return &billingLine{Kind: "trial", Warning: left <= 3, Date: ends.Format("02.01.2006")}
+		daysLeft, urgent, showPill := trialCountdown(on, acc, today)
+		return &billingLine{
+			Kind:          "trial",
+			Warning:       left <= 3,
+			Date:          ends.Format("02.01.2006"),
+			TrialDaysLeft: daysLeft,
+			TrialUrgent:   urgent,
+			ShowTrialPill: showPill,
+		}
 	case "overdue", "paused":
 		return &billingLine{Kind: acc.Status, Warning: true}
 	case "canceling":

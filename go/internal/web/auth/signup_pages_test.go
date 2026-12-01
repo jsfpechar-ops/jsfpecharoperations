@@ -305,7 +305,8 @@ func TestSignupPagesMatchPython(t *testing.T) {
 						v = d.againView(r, secret, in, key, status, field, nowMS)
 					} else {
 						signupCheckRegister(t, want.Register, signupRegisterInput(r, in, getenv))
-						v = signupView{Template: "signup_sent.html", Email: in.Email}
+						backHref := signupHref(secret, in.Lang, in.Attr, signupSelection(r.PostForm), nowMS)
+						v = signupView{Template: "signup_sent.html", Email: in.Email, BackHref: backHref}
 					}
 				}
 			case "GET /signup/verify":
@@ -344,11 +345,17 @@ func TestSignupPagesMatchPython(t *testing.T) {
 					t.Errorf("cookies %+v, want %+v", gotCookies, want.SetCookies)
 				}
 			}
+			got := signupNormalize(rec.Body.String())
+			if os.Getenv("UPDATE_SIGNUP_GOLDENS") == "1" {
+				if err := os.WriteFile("testdata/signup/"+c.Name+".html", []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			page, err := os.ReadFile("testdata/signup/" + c.Name + ".html")
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, exp := signupNormalize(rec.Body.String()), strings.TrimSpace(string(page))
+			exp := strings.TrimSpace(string(page))
 			if got != exp {
 				i := 0
 				for i < len(got) && i < len(exp) && got[i] == exp[i] {
@@ -511,9 +518,9 @@ func TestSignupDatabase(t *testing.T) {
 		t.Fatalf("verify forged %d", rec.Code)
 	}
 
-	// Confirm: 303 to "/", the session cookie then the language, the audit row.
+	// Confirm: 303 to "/welcome", the session cookie then the language, the audit row.
 	rec = do("POST", "/signup/verify", "lang=en", [][2]string{{"t", token}}, nil)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/welcome" {
 		t.Fatalf("confirm %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	lines := rec.Header().Values("Set-Cookie")
@@ -588,5 +595,178 @@ func TestSignupDatabase(t *testing.T) {
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `class="cf-turnstile"`) ||
 		count(`SELECT COUNT(*) FROM rate_limit_event`) != before {
 		t.Fatalf("turnstile %d", rec.Code)
+	}
+}
+
+func TestSignupSelectionSummary(t *testing.T) {
+	cases := []struct {
+		name string
+		lang string
+		sel  [][2]string
+		want signupSelectionSummary
+	}{
+		{
+			name: "no_plan",
+			lang: "cs",
+			sel:  [][2]string{{"interval", "year"}},
+			want: signupSelectionSummary{},
+		},
+		{
+			name: "cs_max_2_year_ttlock",
+			lang: "cs",
+			sel:  [][2]string{{"plan", "max"}, {"interval", "year"}, {"ttlock", "1"}, {"apartments", "2"}},
+			want: signupSelectionSummary{
+				HasPlan:   true,
+				Text:      "Vybráno: Max · 2 apartmány · ročně · + TTLock · 30 dní zdarma",
+				ChangeURL: "/cenik?lang=cs",
+			},
+		},
+		{
+			name: "cs_standard_5_month",
+			lang: "cs",
+			sel:  [][2]string{{"plan", "standard"}, {"interval", "month"}, {"apartments", "5"}},
+			want: signupSelectionSummary{
+				HasPlan:   true,
+				Text:      "Vybráno: Standard · 5 apartmánů · měsíčně · 30 dní zdarma",
+				ChangeURL: "/cenik?lang=cs",
+			},
+		},
+		{
+			name: "en_standard_1_year",
+			lang: "en",
+			sel:  [][2]string{{"plan", "standard"}, {"interval", "year"}, {"apartments", "1"}},
+			want: signupSelectionSummary{
+				HasPlan:   true,
+				Text:      "Selected: Standard · 1 apartment · yearly · 30 days free",
+				ChangeURL: "/cenik?lang=en",
+			},
+		},
+		{
+			name: "vi_max_3_month",
+			lang: "vi",
+			sel:  [][2]string{{"plan", "max"}, {"interval", "month"}, {"apartments", "3"}},
+			want: signupSelectionSummary{
+				HasPlan:   true,
+				Text:      "Đã chọn: Max · 3 căn hộ · theo tháng · 30 ngày miễn phí",
+				ChangeURL: "/cenik?lang=vi",
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildSelectionSummary(tc.lang, tc.sel)
+			if got != tc.want {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSignupInboxOpener(t *testing.T) {
+	cases := map[string]struct {
+		url      string
+		provider string
+	}{
+		"host@seznam.cz":      {"https://email.seznam.cz/", "Seznam Email"},
+		"host@email.cz":       {"https://email.seznam.cz/", "Seznam Email"},
+		"host@post.cz":        {"https://email.seznam.cz/", "Seznam Email"},
+		"host@gmail.com":      {"https://mail.google.com/", "Gmail"},
+		"host@googlemail.com": {"https://mail.google.com/", "Gmail"},
+		"host@outlook.com":    {"https://outlook.live.com/mail/", "Outlook"},
+		"host@outlook.cz":     {"https://outlook.live.com/mail/", "Outlook"},
+		"host@hotmail.com":    {"https://outlook.live.com/mail/", "Outlook"},
+		"host@live.com":       {"https://outlook.live.com/mail/", "Outlook"},
+		"host@icloud.com":     {"https://www.icloud.com/mail", "iCloud Mail"},
+		"host@me.com":         {"https://www.icloud.com/mail", "iCloud Mail"},
+		"host@centrum.cz":     {"https://mail.centrum.cz/", "Centrum Mail"},
+		"host@atlas.cz":       {"https://mail.centrum.cz/", "Centrum Mail"},
+		"host@volny.cz":       {"https://mail.centrum.cz/", "Centrum Mail"},
+	}
+	for email, want := range cases {
+		got := signupInboxForEmail(email)
+		if got == nil || got.URL != want.url || got.Provider != want.provider {
+			t.Errorf("signupInboxForEmail(%q) = %+v, want %+v", email, got, want)
+		}
+	}
+	for _, unknown := range []string{"host@example.cz", "not-an-email", "host@"} {
+		if got := signupInboxForEmail(unknown); got != nil {
+			t.Errorf("signupInboxForEmail(%q) = %+v, want nil", unknown, got)
+		}
+	}
+}
+
+func TestSignupFrictionlessUIAndRules(t *testing.T) {
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	env := map[string]string{
+		"UBYHOST_SECRET_KEY":    "test-secret-key-for-signup-b4-1234",
+		"UBYHOST_PUBLIC_SIGNUP": "1",
+	}
+	getenv := func(k string) string { return env[k] }
+	d := deps{getenv: getenv, now: func() time.Time { return at }}
+	csrf := signupCSRFFor(t, env["UBYHOST_SECRET_KEY"], "nonce-b4", at)
+
+	for _, lang := range []string{"cs", "en", "vi"} {
+		// 1. GET /signup without plan: trust pill + dedicated signup hero.
+		r := signupRequest(t, "GET", "/signup", "lang="+lang, nil, map[string]string{"ubyhost_csrf": "nonce-b4"}, csrf)
+		v := d.signupFormView(r, env["UBYHOST_SECRET_KEY"], signup.Attribution(env["UBYHOST_SECRET_KEY"], r.URL.Query(), true, at.UnixMilli()), nil, r.URL.Query(), at.UnixMilli())
+		rec := httptest.NewRecorder()
+		if err := renderSignup(rec, r, getenv, at, false, v); err != nil {
+			t.Fatalf("render signup %s: %v", lang, err)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "—") {
+			t.Errorf("signup %s contains em dash", lang)
+		}
+		if strings.Contains(body, "<style") || strings.Contains(body, `style="`) {
+			t.Errorf("signup %s contains inline style", lang)
+		}
+		if !strings.Contains(body, "signup-pill-trust") || !strings.Contains(body, "signup-hero-reassurance") {
+			t.Errorf("signup %s missing trust pill or signup hero", lang)
+		}
+		if strings.Contains(body, `name="marketing_opt_in" value="1" checked`) {
+			t.Errorf("signup %s has marketing_opt_in checked by default", lang)
+		}
+
+		// 2. GET /signup with plan selection: plan summary pill + change link.
+		rPlan := signupRequest(t, "GET", "/signup", "lang="+lang+"&plan=max&apartments=2&interval=year&ttlock=1", nil, map[string]string{"ubyhost_csrf": "nonce-b4"}, csrf)
+		vPlan := d.signupFormView(rPlan, env["UBYHOST_SECRET_KEY"], signup.Attribution(env["UBYHOST_SECRET_KEY"], rPlan.URL.Query(), true, at.UnixMilli()), nil, rPlan.URL.Query(), at.UnixMilli())
+		recPlan := httptest.NewRecorder()
+		if err := renderSignup(recPlan, rPlan, getenv, at, false, vPlan); err != nil {
+			t.Fatalf("render signup plan %s: %v", lang, err)
+		}
+		bodyPlan := recPlan.Body.String()
+		if !strings.Contains(bodyPlan, "signup-pill-plan") || !strings.Contains(bodyPlan, `/cenik?lang=`+lang) {
+			t.Errorf("signup plan %s missing plan pill or /cenik link", lang)
+		}
+
+		// 3. signup_sent with seznam.cz: inbox opener + edit/resend link preserving selection + 3-step preview.
+		back := signupHref(env["UBYHOST_SECRET_KEY"], lang, map[string]string{"utm_source": "google"}, [][2]string{{"plan", "max"}}, at.UnixMilli())
+		recSent := httptest.NewRecorder()
+		if err := renderSignup(recSent, r, getenv, at, false, signupView{Template: "signup_sent.html", Email: "jana@seznam.cz", BackHref: back}); err != nil {
+			t.Fatalf("render signup_sent %s: %v", lang, err)
+		}
+		bodySent := recSent.Body.String()
+		if strings.Contains(bodySent, "—") || strings.Contains(bodySent, "<style") || strings.Contains(bodySent, `style="`) {
+			t.Errorf("signup_sent %s violates copy/style rules", lang)
+		}
+		if !strings.Contains(bodySent, `href="https://email.seznam.cz/"`) || !strings.Contains(bodySent, `rel="noopener noreferrer"`) {
+			t.Errorf("signup_sent %s missing Seznam inbox opener", lang)
+		}
+		if !strings.Contains(bodySent, "signup-sent-steps") || !strings.Contains(bodySent, "signup-sent-note") {
+			t.Errorf("signup_sent %s missing next steps or footnote", lang)
+		}
+		if !strings.Contains(bodySent, "plan=max") || !strings.Contains(bodySent, "utm_source=google") {
+			t.Errorf("signup_sent %s edit/resend link lost selection or attribution", lang)
+		}
+
+		// 4. signup_verify: warm copy + no em dash or inline styles.
+		recVerify := httptest.NewRecorder()
+		if err := renderSignup(recVerify, r, getenv, at, false, signupVerifyView("tok123", false, "", 0)); err != nil {
+			t.Fatalf("render signup_verify %s: %v", lang, err)
+		}
+		bodyVerify := recVerify.Body.String()
+		if strings.Contains(bodyVerify, "—") || strings.Contains(bodyVerify, "<style") || strings.Contains(bodyVerify, `style="`) {
+			t.Errorf("signup_verify %s violates copy/style rules", lang)
+		}
 	}
 }

@@ -75,3 +75,37 @@ func TestQuoteRejectsBadInput(t *testing.T) {
 		t.Error("discount above 100 accepted")
 	}
 }
+
+func TestQuoteOptionAMaxRates(t *testing.T) {
+	// 1 apt Max: 149+80 = 229/mo, 1190+718 = 1908/yr (159/mo equiv).
+	q1m, err := Quote(1, "max", "month", false, false, 0)
+	if err != nil || q1m.Total != 229 || q1m.Max != 80 {
+		t.Fatalf("1 apt max month: %+v %v", q1m, err)
+	}
+	q1y, err := Quote(1, "max", "year", false, false, 0)
+	if err != nil || q1y.Total != 1908 || q1y.Max != 718 || Monthly(q1y.Total, "year") != 159 {
+		t.Fatalf("1 apt max year: %+v %v", q1y, err)
+	}
+	// Marginal Band 2 (5th apt): 119+59 = 178/mo, 950+570 = 1520/yr.
+	q4m, _ := Quote(4, "max", "month", false, false, 0)
+	q5m, _ := Quote(5, "max", "month", false, false, 0)
+	if q5m.Total-q4m.Total != 178 {
+		t.Errorf("band 2 max month marginal = %d, want 178", q5m.Total-q4m.Total)
+	}
+	q4y, _ := Quote(4, "max", "year", false, false, 0)
+	q5y, _ := Quote(5, "max", "year", false, false, 0)
+	if q5y.Total-q4y.Total != 1520 {
+		t.Errorf("band 2 max year marginal = %d, want 1520", q5y.Total-q4y.Total)
+	}
+	// Marginal Band 3 (10th apt): 99+39 = 138/mo, 790+370 = 1160/yr.
+	q9m, _ := Quote(9, "max", "month", false, false, 0)
+	q10m, _ := Quote(10, "max", "month", false, false, 0)
+	if q10m.Total-q9m.Total != 138 {
+		t.Errorf("band 3 max month marginal = %d, want 138", q10m.Total-q9m.Total)
+	}
+	q9y, _ := Quote(9, "max", "year", false, false, 0)
+	q10y, _ := Quote(10, "max", "year", false, false, 0)
+	if q10y.Total-q9y.Total != 1160 {
+		t.Errorf("band 3 max year marginal = %d, want 1160", q10y.Total-q9y.Total)
+	}
+}

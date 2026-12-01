@@ -2250,7 +2250,7 @@
    "result": {
     "carry_czk": 0,
     "months": 0,
-    "period_total_after": 624,
+    "period_total_after": 687,
     "period_total_before": 447,
     "supplementary_czk": 0,
     "when": "now"
@@ -2550,7 +2550,7 @@
     "carry_czk": 0,
     "months": 0,
     "period_total_after": 447,
-    "period_total_before": 624,
+    "period_total_before": 687,
     "supplementary_czk": 0,
     "when": "next_period"
    },
@@ -6422,7 +6422,7 @@
     "carry_czk": 0,
     "invoice_id": null,
     "months": 0,
-    "period_total_after": 624,
+    "period_total_after": 687,
     "period_total_before": 447,
     "supplementary_czk": 0,
     "when": "now"

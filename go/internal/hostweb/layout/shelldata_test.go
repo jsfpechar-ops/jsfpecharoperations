@@ -241,3 +241,64 @@ func TestCSRFCookieLivesThirtyDays(t *testing.T) {
 		t.Fatalf("csrf cookie max age %v %v", cookie, err)
 	}
 }
+
+func TestTrialCountdownAndPillRendering(t *testing.T) {
+	today := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+
+	days, urgent, show := trialCountdown(true, billingRow{Status: "trialing", TrialEndsAt: "2026-11-27T00:00:00"}, today)
+	if !show || days != 14 || urgent {
+		t.Fatalf("14d trial = days:%d urgent:%v show:%v, want 14 false true", days, urgent, show)
+	}
+
+	days, urgent, show = trialCountdown(true, billingRow{Status: "trialing", TrialEndsAt: "2026-11-20"}, today)
+	if !show || days != 7 || !urgent {
+		t.Fatalf("7d trial without plan = days:%d urgent:%v show:%v, want 7 true true", days, urgent, show)
+	}
+
+	days, urgent, show = trialCountdown(true, billingRow{Status: "trialing", Plan: "standard", TrialEndsAt: "2026-11-18"}, today)
+	if !show || days != 5 || urgent {
+		t.Fatalf("5d trial with plan = days:%d urgent:%v show:%v, want 5 false true", days, urgent, show)
+	}
+
+	days, urgent, show = trialCountdown(true, billingRow{Status: "trialing", TrialEndsAt: "2026-11-10"}, today)
+	if !show || days != 0 || !urgent {
+		t.Fatalf("expired trial must clamp to 0 = days:%d urgent:%v show:%v", days, urgent, show)
+	}
+
+	if _, _, show = trialCountdown(false, billingRow{Status: "trialing", TrialEndsAt: "2026-11-20"}, today); show {
+		t.Fatal("billing off must hide trial pill")
+	}
+	if _, _, show = trialCountdown(true, billingRow{Status: "active", TrialEndsAt: "2026-11-20"}, today); show {
+		t.Fatal("active status must hide trial pill")
+	}
+
+	fsys := fstest.MapFS{"p.html": {Data: []byte(`{{define "p"}}body{{end}}`)}}
+	tpl := MustParse(nil, fsys, "p.html")
+	env := Env{Getenv: envOf(map[string]string{"UBYHOST_BILLING_ENABLED": "1"}), Now: time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)}
+
+	// Neutral pill (> 7 days left) in V2 sidebar, EN.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_lang", Value: "en"})
+	sh := shell{SignedIn: true, WorkspaceName: "Host", Billing: billingRow{Status: "trialing", TrialEndsAt: "2026-11-27"}}
+	if err := render(rec, req, env, sh, "tok", Page{Title: "T", Nav: "dashboard", V2: true}, tpl, "p", nil); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `class="trial-pill" href="/predplatne" data-trial-pill`) || !strings.Contains(body, "Trial · 14 days left") {
+		t.Fatalf("expected neutral 14d trial pill in EN V2 sidebar")
+	}
+
+	// Urgent pill (<= 7 days left, no plan) in CS.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_lang", Value: "cs"})
+	sh.Billing.TrialEndsAt = "2026-11-18"
+	if err := render(rec, req, env, sh, "tok", Page{Title: "T", Nav: "dashboard", V2: true}, tpl, "p", nil); err != nil {
+		t.Fatal(err)
+	}
+	body = rec.Body.String()
+	if !strings.Contains(body, `class="trial-pill is-urgent" href="/predplatne" data-trial-pill`) || !strings.Contains(body, "Zkušební doba · zbývá 5 dní") {
+		t.Fatalf("expected urgent 5d trial pill in CS V2 sidebar")
+	}
+}

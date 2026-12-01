@@ -1,0 +1,88 @@
+{{define "welcome.head"}}
+<link rel="stylesheet" data-turbo-track="reload" href="/static/onboarding-wizard.css?v=20261201-b5">
+<script src="/static/welcome_step1.js?v=20261201-b5" defer data-turbo-track="reload"></script>
+{{end}}
+{{define "welcome.title"}}{{end}}
+{{define "welcome"}}
+<div class="welcome-page" data-welcome-page>
+  <section class="welcome-hero">
+    <h1 class="welcome-headline">{{t "welcome.headline"}}</h1>
+    {{if .TrialEndCZ}}
+    <p class="welcome-trial" data-welcome-trial>{{t "welcome.trial" "date" .TrialEndCZ}}</p>
+    {{end}}
+    <p class="welcome-reassurance">{{t "welcome.reassurance"}}</p>
+
+    <div class="welcome-strip-block">
+      <h2 class="welcome-strip-title">{{t "welcome.strip.title"}}</h2>
+      <ol class="welcome-strip">
+        <li class="welcome-tile">
+          <span class="welcome-tile-num" aria-hidden="true">1</span>
+          <span class="welcome-tile-label">{{t "welcome.strip.1"}}</span>
+        </li>
+        <li class="welcome-tile">
+          <span class="welcome-tile-num" aria-hidden="true">2</span>
+          <span class="welcome-tile-label">{{t "welcome.strip.2"}}</span>
+        </li>
+        <li class="welcome-tile">
+          <span class="welcome-tile-num" aria-hidden="true">3</span>
+          <span class="welcome-tile-label">{{t "welcome.strip.3"}}</span>
+        </li>
+        <li class="welcome-tile">
+          <span class="welcome-tile-num" aria-hidden="true">4</span>
+          <span class="welcome-tile-label">{{t "welcome.strip.4"}}</span>
+        </li>
+      </ol>
+    </div>
+
+    <div class="welcome-cta-row">
+      <a class="ui-btn ui-btn-primary" href="/welcome/property" data-welcome-start>{{t "welcome.cta.primary"}}</a>
+      <button class="ui-btn ui-btn-secondary" type="button" data-welcome-tour-open hidden>{{t "welcome.cta.tour"}}</button>
+    </div>
+
+    <details class="welcome-tour-fallback" data-welcome-tour-fallback>
+      <summary>{{t "welcome.cta.tour"}}</summary>
+      <p class="welcome-reassurance">{{t "welcome.tour.subtitle"}}</p>
+      <ol class="welcome-tour-list">
+        <li><strong>{{t "welcome.tour.step1.title"}}</strong>: {{t "welcome.tour.step1.body"}}</li>
+        <li><strong>{{t "welcome.tour.step2.title"}}</strong>: {{t "welcome.tour.step2.body"}}</li>
+        <li><strong>{{t "welcome.tour.step3.title"}}</strong>: {{t "welcome.tour.step3.body"}}</li>
+        <li><strong>{{t "welcome.tour.step4.title"}}</strong>: {{t "welcome.tour.step4.body"}}</li>
+      </ol>
+    </details>
+  </section>
+
+  <dialog class="welcome-tour-dialog" data-welcome-tour-dialog aria-labelledby="welcome-tour-heading">
+    <div class="welcome-tour-dialog-inner">
+      <header class="welcome-tour-dialog-head">
+        <div>
+          <h2 id="welcome-tour-heading">{{t "welcome.tour.title"}}</h2>
+          <p class="welcome-reassurance">{{t "welcome.tour.subtitle"}}</p>
+        </div>
+        <button class="ui-btn ui-btn-quiet" type="button" data-welcome-tour-close aria-label="{{t "welcome.tour.close"}}">✕</button>
+      </header>
+      <ol class="welcome-tour-steps">
+        <li>
+          <span class="welcome-tile-num" aria-hidden="true">1</span>
+          <div><strong>{{t "welcome.tour.step1.title"}}</strong><span>{{t "welcome.tour.step1.body"}}</span></div>
+        </li>
+        <li>
+          <span class="welcome-tile-num" aria-hidden="true">2</span>
+          <div><strong>{{t "welcome.tour.step2.title"}}</strong><span>{{t "welcome.tour.step2.body"}}</span></div>
+        </li>
+        <li>
+          <span class="welcome-tile-num" aria-hidden="true">3</span>
+          <div><strong>{{t "welcome.tour.step3.title"}}</strong><span>{{t "welcome.tour.step3.body"}}</span></div>
+        </li>
+        <li>
+          <span class="welcome-tile-num" aria-hidden="true">4</span>
+          <div><strong>{{t "welcome.tour.step4.title"}}</strong><span>{{t "welcome.tour.step4.body"}}</span></div>
+        </li>
+      </ol>
+      <footer class="welcome-tour-dialog-foot">
+        <button class="ui-btn ui-btn-secondary" type="button" data-welcome-tour-close>{{t "welcome.tour.close"}}</button>
+        <a class="ui-btn ui-btn-primary" href="/welcome/property">{{t "welcome.tour.start"}}</a>
+      </footer>
+    </div>
+  </dialog>
+</div>
+{{end}}

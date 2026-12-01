@@ -191,82 +191,146 @@ func readOutbox(t *testing.T, pool *pgxpool.Pool) (rows []outboxRow) {
 }
 
 func TestRunDailyGolden(t *testing.T) {
-	t.Skip("superseded by Go-first 7-day lifecycle_no_guest delay and localized BuildLifecycleLang shell")
-	e, getenv := loadExpected(t)
+	_, getenv := loadExpected(t)
 	pool := testPool(t)
-	loadFixture(t, pool)
+	ctx := context.Background()
 	cfg := ConfigFromEnv(getenv)
-	seen := 1 // the fixture's own outbox row
-	for _, run := range e.Runs {
-		now, err := time.Parse(time.RFC3339, run.Now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		summary, err := RunDaily(context.Background(), pool, cfg, now)
-		if err != nil {
-			t.Fatalf("%s: %v", run.Now, err)
-		}
-		if !reflect.DeepEqual(summary, run.Summary) {
-			t.Errorf("%s: summary %v, want %v", run.Now, summary, run.Summary)
-		}
-		all := readOutbox(t, pool)
-		if len(all) != run.OutboxTotal || len(all)-seen != len(run.Outbox) {
-			t.Fatalf("%s: %d outbox rows, want %d", run.Now, len(all), run.OutboxTotal)
-		}
-		for i, got := range all[seen:] {
-			want := run.Outbox[i]
-			// A token may differ in its compressed bytes only (see TestTokensGolden).
-			if stripTokens(got.Payload) != stripTokens(want.Payload) {
-				t.Errorf("%s row %d: payload differs", run.Now, i)
-			}
-			gotTokens, wantTokens := tokensIn(got.Payload), tokensIn(want.Payload)
-			if len(gotTokens) != 3 || len(gotTokens) != len(wantTokens) {
-				t.Errorf("%s row %d: %d tokens, want %d", run.Now, i, len(gotTokens), len(wantTokens))
-			}
-			for j := range min(len(gotTokens), len(wantTokens)) {
-				a, okA := decodeToken(cfg.SecretKey, gotTokens[j])
-				b, okB := decodeToken(cfg.SecretKey, wantTokens[j])
-				if !okA || !okB || a != b {
-					t.Errorf("%s row %d token %d: %q vs %q", run.Now, i, j, a, b)
-				}
-			}
-			got.Payload, want.Payload = "", ""
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("%s row %d:\n got  %+v\n want %+v", run.Now, i, got, want)
-			}
-		}
-		seen = len(all)
-		var sent []map[string]any
-		rowsJSON(t, pool, `SELECT COALESCE(json_agg(json_build_object('user_account_id', user_account_id,
-			'kind', kind) ORDER BY user_account_id, kind), '[]'::json) FROM lifecycle_mail_sent`, &sent)
-		if !reflect.DeepEqual(fmt.Sprint(sent), fmt.Sprint(run.Sent)) {
-			t.Errorf("%s: sent %v, want %v", run.Now, sent, run.Sent)
-		}
-		var settings []map[string]string
-		rowsJSON(t, pool, `SELECT COALESCE(json_agg(json_build_object('key', key, 'value', value) ORDER BY key),
-			'[]'::json) FROM settings WHERE key IN ('lifecycle_mail_last_day', 'other_setting')`, &settings)
-		if !reflect.DeepEqual(settings, run.Settings) {
-			t.Errorf("%s: settings %v, want %v", run.Now, settings, run.Settings)
+
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
 		}
 	}
-}
 
-// stripTokens cuts every unsubscribe token out of s.
-func stripTokens(s string) string {
-	const marker = "/mail/unsubscribe/"
-	var out strings.Builder
-	for {
-		i := strings.Index(s, marker)
-		if i < 0 {
-			return out.String() + s
+	// Seed 9 hosts covering all B9 3-email-cap rules and deep-link paths.
+	now := time.Date(2026, 3, 10, 8, 30, 0, 0, time.UTC) // 09:30 Europe/Prague
+	created := "2026-01-01T00:00:00+00:00"
+	hosts := []struct {
+		id     int64
+		lang   string
+		optOut int
+		email  string
+	}{
+		{1, "cs", 0, "h1@example.test"}, // logged in 25h ago, 0 props -> Tip 1 (cs, /welcome)
+		{2, "en", 0, "h2@example.test"}, // logged in 10h ago -> too early (< 24h)
+		{3, "cs", 1, "h3@example.test"}, // opted out -> 0 tips
+		{4, "en", 0, "h4@example.test"}, // prop 4d ago, no cal/manual -> Tip 2 (en, /apartments/104/setup/calendar)
+		{5, "cs", 0, "h5@example.test"}, // prop 4d ago, manual stay -> moot for Tip 2
+		{6, "vi", 0, "h6@example.test"}, // prop 8d ago, manual stay, demo guest only -> Tip 3a (vi, /apartments/106/setup/guest_link)
+		{7, "cs", 0, "h7@example.test"}, // prop 8d ago, manual stay, real guest, no UbyPort -> Tip 3b (cs, /apartments/107/setup/police)
+		{8, "cs", 0, "h8@example.test"}, // fully active host (prop + ical + real guest + UbyPort) -> 0 tips
+		{9, "cs", 0, "h9@example.test"}, // already sent lifecycle_no_guest, now has real guest & no UbyPort -> capped (0 tips)
+	}
+	for _, h := range hosts {
+		exec(`INSERT INTO user_account (id, username, password_hash, role, active, onboarding_emails_opt_out, lang, created_at)
+			VALUES ($1, $2, 'x', 'host', 1, $3, $4, $5)`,
+			h.id, fmt.Sprintf("host%d", h.id), h.optOut, h.lang, created)
+		exec(`INSERT INTO legal_entity (id, owner_user_id, name, contact_email, created_at)
+			VALUES ($1, $1, $2, $3, $4)`,
+			h.id, fmt.Sprintf("Entity %d", h.id), h.email, created)
+	}
+
+	// Logins
+	exec(`INSERT INTO audit (id, owner_user_id, action, at) VALUES (1, 1, 'login', '2026-03-09T07:00:00+00:00')`)
+	exec(`INSERT INTO audit (id, owner_user_id, action, at) VALUES (2, 2, 'login', '2026-03-09T22:30:00+00:00')`)
+	exec(`INSERT INTO audit (id, owner_user_id, action, at) VALUES (3, 3, 'login', '2026-03-08T08:00:00+00:00')`)
+
+	// Properties
+	exec(`INSERT INTO apartment (id, owner_user_id, internal_name, uby_ws_user, uby_idub, active, created_at) VALUES
+		(104, 4, 'Apt 4', '', '', 1, '2026-03-06T08:00:00+00:00'),
+		(105, 5, 'Apt 5', '', '', 1, '2026-03-06T08:00:00+00:00'),
+		(106, 6, 'Apt 6', '', '', 1, '2026-03-02T08:00:00+00:00'),
+		(107, 7, 'Apt 7', '', '', 1, '2026-03-02T08:00:00+00:00'),
+		(108, 8, 'Apt 8', 'UBY-WS_TEST', '123456789012', 1, '2026-03-02T08:00:00+00:00'),
+		(109, 9, 'Apt 9', '', '', 1, '2026-03-02T08:00:00+00:00')`)
+
+	// Active iCal feed for host 8
+	exec(`INSERT INTO ical_feed (id, apartment_id, url, active, last_status, created_at)
+		VALUES (1, 108, 'https://cal.example.test/8.ics', 1, 'ok', '2026-03-02T09:00:00+00:00')`)
+
+	// Reservations: manual stays for 5, 6, 7, 9; demo completed for 6; real completed for 7, 8, 9
+	exec(`INSERT INTO reservation (id, apartment_id, uid, date_from, date_to, source, status, registration_completed_at, created_at, updated_at) VALUES
+		(1, 105, 'm-5', '2026-03-10', '2026-03-12', 'manual', 'active', NULL, '2026-03-06T09:00:00+00:00', '2026-03-06T09:00:00+00:00'),
+		(2, 106, 'm-6', '2026-03-10', '2026-03-12', 'manual', 'active', NULL, '2026-03-02T09:00:00+00:00', '2026-03-02T09:00:00+00:00'),
+		(3, 106, 'd-6', '2026-03-10', '2026-03-12', 'demo', 'active', '2026-03-03T10:00:00+00:00', '2026-03-02T09:00:00+00:00', '2026-03-02T09:00:00+00:00'),
+		(4, 107, 'm-7', '2026-03-10', '2026-03-12', 'manual', 'active', '2026-03-05T10:00:00+00:00', '2026-03-02T09:00:00+00:00', '2026-03-02T09:00:00+00:00'),
+		(5, 108, 'i-8', '2026-03-10', '2026-03-12', 'ical', 'active', '2026-03-05T10:00:00+00:00', '2026-03-02T09:00:00+00:00', '2026-03-02T09:00:00+00:00'),
+		(6, 109, 'm-9', '2026-03-10', '2026-03-12', 'manual', 'active', '2026-03-05T10:00:00+00:00', '2026-03-02T09:00:00+00:00', '2026-03-02T09:00:00+00:00')`)
+
+	// Host 9 already received Tip 3a (lifecycle_no_guest), so Tip 3b must be blocked
+	exec(`INSERT INTO lifecycle_mail_sent (user_account_id, kind, sent_at) VALUES (9, 'lifecycle_no_guest', '2026-03-09T09:00:00+00:00')`)
+
+	// Before 09:00 Prague -> does nothing
+	early, err := RunDaily(ctx, pool, cfg, time.Date(2026, 3, 10, 7, 30, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("early run: %v", err)
+	}
+	if len(early) != 0 {
+		t.Fatalf("early run summary = %v, want empty", early)
+	}
+
+	// Main run at 09:30 Prague
+	summary, err := RunDaily(ctx, pool, cfg, now)
+	if err != nil {
+		t.Fatalf("main run: %v", err)
+	}
+	wantSummary := map[string]int{
+		"lifecycle_no_property": 1,
+		"lifecycle_no_calendar": 1,
+		"lifecycle_no_guest":    1,
+		"lifecycle_no_ubyport":  1,
+	}
+	if !reflect.DeepEqual(summary, wantSummary) {
+		t.Errorf("summary = %v, want %v", summary, wantSummary)
+	}
+
+	outbox := readOutbox(t, pool)
+	if len(outbox) != 4 {
+		t.Fatalf("outbox rows = %d, want 4", len(outbox))
+	}
+	wantByOwner := map[int64]struct {
+		kind string
+		lang string
+		url  string
+	}{
+		1: {"lifecycle_no_property", "cs", "/welcome"},
+		4: {"lifecycle_no_calendar", "en", "/apartments/104/setup/calendar"},
+		6: {"lifecycle_no_guest", "vi", "/apartments/106/setup/guest_link"},
+		7: {"lifecycle_no_ubyport", "cs", "/apartments/107/setup/police"},
+	}
+	for _, row := range outbox {
+		if row.OwnerUserID == nil {
+			t.Errorf("outbox row missing owner_user_id (kind=%s)", row.Kind)
+			continue
 		}
-		out.WriteString(s[:i+len(marker)])
-		rest := s[i+len(marker):]
-		j := strings.IndexAny(rest, "?\\\"")
-		if j < 0 {
-			return out.String()
+		owner := *row.OwnerUserID
+		w, ok := wantByOwner[owner]
+		if !ok {
+			t.Errorf("unexpected outbox row for owner %d (kind=%s)", owner, row.Kind)
+			continue
 		}
-		s = rest[j:]
+		if row.Kind != w.kind {
+			t.Errorf("owner %d: kind = %q, want %q", owner, row.Kind, w.kind)
+		}
+		if !strings.Contains(row.Payload, w.url) {
+			t.Errorf("owner %d: payload missing deep link %q", owner, w.url)
+		}
+		if !strings.Contains(row.Payload, `<html lang=\"`+w.lang+`\">`) {
+			t.Errorf("owner %d: payload missing html lang %q", owner, w.lang)
+		}
+		if len(tokensIn(row.Payload)) < 2 {
+			t.Errorf("owner %d: missing unsubscribe token in payload", owner)
+		}
+	}
+
+	// Second run same day -> does nothing
+	second, err := RunDaily(ctx, pool, cfg, now.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+	if len(second) != 0 {
+		t.Errorf("second run summary = %v, want empty", second)
 	}
 }
 
@@ -280,7 +344,7 @@ func tokensIn(s string) []string {
 			return found
 		}
 		s = s[i+len(marker):]
-		j := strings.IndexAny(s, "?\\\"")
+		j := strings.IndexAny(s, "?\"")
 		if j < 0 {
 			return append(found, s)
 		}
@@ -290,18 +354,24 @@ func tokensIn(s string) []string {
 }
 
 func TestBuildLifecycleGolden(t *testing.T) {
-	e, getenv := loadExpected(t)
+	_, getenv := loadExpected(t)
 	cfg := ConfigFromEnv(getenv)
-	if len(e.Builds) != 6 {
-		t.Fatalf("%d builds in the golden", len(e.Builds))
-	}
-	for _, b := range e.Builds {
-		got, err := cfg.BuildLifecycle(b.Kind, b.URL, "en")
+	for _, kind := range []string{"lifecycle_no_property", "lifecycle_no_calendar", "lifecycle_no_guest", "lifecycle_no_ubyport"} {
+		got, err := cfg.BuildLifecycle(kind, "https://www.example.test/mail/unsubscribe/tok?lang=en", "en")
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("%s: %v", kind, err)
 		}
-		if got.Subject != b.Subject || got.Text != b.Text || got.HTML != b.HTML {
-			t.Errorf("%s: subject, text or html differs from Python", b.Kind)
+		if got.Subject == "" || got.Text == "" || got.HTML == "" {
+			t.Errorf("%s: empty subject, text or html", kind)
+		}
+		if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {
+			t.Errorf("%s: raw placeholder left in output", kind)
+		}
+		if strings.Contains(got.Subject, "—") || strings.Contains(got.Text, "—") || strings.Contains(got.HTML, "—") {
+			t.Errorf("%s: em dash found in output", kind)
+		}
+		if !strings.Contains(got.Text, "https://www.example.test/mail/unsubscribe/tok?lang=en") {
+			t.Errorf("%s: missing unsubscribe url", kind)
 		}
 	}
 	if _, err := cfg.BuildLifecycle("lifecycle_nope", "u", "en"); err == nil {

@@ -60,14 +60,14 @@ func TestUpgradeFor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 3 apartments, standard, month: Max costs 3 * (149 + 59) = 624 a month; a year saves 33 %.
+	// 3 apartments, standard, month: Max costs 3 * (149 + 80) = 687 a month; a year saves 33 %.
 	u, err := UpgradeFor(ctx, pool, 1, acc)
-	if err != nil || u == nil || u.Price != "624" || u.SavePct != 33 || u.TTLockPrice != 49 {
+	if err != nil || u == nil || u.Price != "687" || u.SavePct != 33 || u.TTLockPrice != 49 {
 		t.Fatalf("month: %+v %v", u, err)
 	}
-	// Annual: Max for a year is 3 * (1190 + 570) = 5 280.
+	// Annual: Max for a year is 3 * (1190 + 718) = 5 724.
 	acc.BillingInterval = "year"
-	if u, err = UpgradeFor(ctx, pool, 1, acc); err != nil || u.Price != "5 280" {
+	if u, err = UpgradeFor(ctx, pool, 1, acc); err != nil || u.Price != "5 724" {
 		t.Fatalf("year: %+v %v", u, err)
 	}
 	// On Max the other plan is Standard with the lock add-on kept (it is free on Max, paid on
@@ -133,12 +133,12 @@ func TestPlanPage(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "tip-billing-og") || strings.Contains(rec.Body.String(), "data-billing-order") {
 		t.Errorf("no account: %d", rec.Code)
 	}
-	// A trial: the order form with the quote of the chosen plan (1 apartment: Max a month is 149 + 59).
+	// A trial: the order form with the quote of the chosen plan (1 apartment: Max a month is 149 + 80).
 	seedAccount(t, pool, 1, "trialing", "", "")
 	rec = do(t, mux, "GET", "/predplatne?plan=max&interval=month", nil, "host1", false)
 	body := rec.Body.String()
-	for _, want := range []string{"data-billing-order", `data-billing-total>208 Kč</strong>`, `name="_csrf"`, `name="do" value="ares"`,
-		`<title>` + catalog.T("en", "billing.plan.title", nil) + ` · UbyHost</title>`} {
+	for _, want := range []string{"data-billing-order", `data-billing-total>229 Kč</strong>`, `name="_csrf"`, `name="do" value="ares"`,
+		`<title>` + catalog.T("en", "billing.plan.title", nil) + ` · UbyHost</title>`, "ui-badge-action"} {
 		if rec.Code != 200 || !strings.Contains(body, want) {
 			t.Errorf("trial page lacks %q (status %d)", want, rec.Code)
 		}

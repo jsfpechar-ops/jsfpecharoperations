@@ -1,4 +1,4 @@
-// Brief 0412: the /cenik calculator. The server renders 1 apartment, yearly;
+// Brief 0412 + B3: the /cenik calculator. The server renders 1 apartment, yearly;
 // this only updates the numbers. No library, no network, no storage.
 (function () {
   "use strict";
@@ -7,6 +7,7 @@
   var rates = JSON.parse(calc.getAttribute("data-rates"));
   var lang = calc.getAttribute("data-lang");
   var signupBase = calc.getAttribute("data-signup-base");
+  var currency = calc.getAttribute("data-currency") || (lang === "cs" ? "Kč" : "CZK");
   var MIN = 1;
   var MAX = 50;
   var state = { interval: "year", n: 1, ttlock: false };
@@ -19,11 +20,11 @@
 
   function kc(value) {
     var text = String(Math.round(value));
-    return text.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "cs" ? " " : ",");
+    return text.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "cs" ? "\u00a0" : ",");
   }
 
   function fill(pattern, name, value) {
-    return pattern.replace("%(" + name + ")s", value);
+    return (pattern || "").replace("%(" + name + ")s", value);
   }
 
   function aptsLabel(n) {
@@ -50,14 +51,33 @@
   function render() {
     var all = totals();
     var yearly = state.interval === "year";
+    var avgFmt = calc.getAttribute("data-avg-fmt") || "";
     ["standard", "max"].forEach(function (plan) {
       var card = document.querySelector('[data-plan="' + plan + '"]');
       var t = all[plan];
-      card.querySelector("[data-total]").textContent = kc(yearly ? t.year / 12 : t.month);
-      card.querySelector("[data-sub]").textContent = yearly
-        ? fill(calc.getAttribute("data-billed-year"), "amount", kc(t.year))
-        : fill(calc.getAttribute("data-month-hint"), "price", kc(t.year / 12));
+      var perMonth = yearly ? t.year / 12 : t.month;
+      var saved = t.month * 12 - t.year;
+      card.querySelector("[data-total]").textContent = kc(perMonth);
+      var strike = card.querySelector("[data-strike]");
+      if (strike) {
+        strike.hidden = !yearly;
+        if (yearly) strike.textContent = kc(t.month) + " " + currency;
+      }
+      var sub = yearly
+        ? fill(fill(calc.getAttribute("data-billed-year"), "amount", kc(t.year)), "saved", kc(saved))
+        : fill(fill(calc.getAttribute("data-month-hint"), "price", kc(t.year / 12)), "saved", kc(saved));
+      card.querySelector("[data-sub]").textContent = sub;
       card.querySelector("[data-apts]").textContent = aptsLabel(state.n);
+      var avg = card.querySelector("[data-avg]");
+      if (avg) {
+        if (state.n > 1 && avgFmt) {
+          avg.textContent = " · " + fill(fill(avgFmt, "total", kc(perMonth)), "per", kc(perMonth / state.n));
+          avg.hidden = false;
+        } else {
+          avg.textContent = "";
+          avg.hidden = true;
+        }
+      }
     });
     document.querySelector('[data-plan="standard"] [data-note]').textContent =
       calc.getAttribute(state.ttlock ? "data-std-note-ttlock" : "data-std-note");
@@ -75,9 +95,36 @@
     });
     var selected = document.querySelector("[data-ttlock-selected]");
     if (selected) selected.hidden = !state.ttlock;
+    var nudge = document.querySelector("[data-ttlock-nudge]");
+    if (nudge) {
+      if (state.ttlock) {
+        var stdMo = Math.round(yearly ? all.standard.year / 12 : all.standard.month);
+        var maxMo = Math.round(yearly ? all.max.year / 12 : all.max.month);
+        if (maxMo <= stdMo) {
+          nudge.textContent = fill(
+            fill(calc.getAttribute("data-ttlock-nudge-cheaper"), "count", String(state.n)),
+            "saved",
+            kc(stdMo - maxMo)
+          );
+        } else {
+          nudge.textContent = fill(
+            fill(calc.getAttribute("data-ttlock-nudge-diff"), "std", kc(stdMo)),
+            "diff",
+            kc(maxMo - stdMo)
+          );
+        }
+        nudge.hidden = false;
+      } else {
+        nudge.textContent = "";
+        nudge.hidden = true;
+      }
+    }
     calc.querySelector("[data-count]").textContent = String(state.n);
     calc.querySelectorAll("[data-interval]").forEach(function (button) {
       button.setAttribute("aria-pressed", button.getAttribute("data-interval") === state.interval ? "true" : "false");
+    });
+    calc.querySelectorAll("[data-preset]").forEach(function (button) {
+      button.setAttribute("aria-pressed", Number(button.getAttribute("data-preset")) === state.n ? "true" : "false");
     });
     calc.querySelector('[data-step="-1"]').disabled = state.n <= MIN;
     calc.querySelector('[data-step="1"]').disabled = state.n >= MAX;
@@ -101,6 +148,12 @@
   calc.querySelectorAll("[data-step]").forEach(function (button) {
     button.addEventListener("click", function () {
       state.n = Math.min(MAX, Math.max(MIN, state.n + Number(button.getAttribute("data-step"))));
+      render();
+    });
+  });
+  calc.querySelectorAll("[data-preset]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.n = Math.min(MAX, Math.max(MIN, Number(button.getAttribute("data-preset"))));
       render();
     });
   });

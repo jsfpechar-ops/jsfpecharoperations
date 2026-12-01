@@ -19,6 +19,7 @@
 {{else if .Orderable}}
 {{sec_head (t "billing.plan.status_title") "" ""}}
 <p class="ui-sub">{{.StatusLine}}</p>
+{{if .TrialRecap}}<p class="ui-sub" data-trial-recap>{{.TrialRecap}}</p>{{end}}
 {{if .Plan}}<p class="ui-sub">{{.OrderedLine}}</p>{{end}}
 </section>
 <form method="post" action="/predplatne" data-billing-order>
@@ -36,6 +37,7 @@
 {{end}}
 </div>
 {{ui_check "addon_ttlock" (t "billing.order.ttlock") (kv "checked" .Values.AddonTTLock)}}
+{{if .TTLockMaxHint}}<p class="ui-sub" data-ttlock-max-hint>{{.TTLockMaxHint}}</p>{{end}}
 {{ui_tip "tip-billing-apartments" (t "billing.order.apartments" "n" .ApartmentCount)}}
 </section>
 {{sec_head (t "billing.order.buyer_title") "" ""}}

@@ -18,8 +18,8 @@ var authStrings = map[string]map[string]string{
 	"en": {
 		"mail.signup_verify.subject":     "Confirm your UbyHost account",
 		"mail.signup_verify.heading":     "Confirm your e-mail address",
-		"mail.signup_verify.intro":       "Thanks for signing up for UbyHost with the workspace “%(workspace)s”. Open the link below and press the button to activate the account.",
-		"mail.signup_verify.action":      "Confirm e-mail",
+		"mail.signup_verify.intro":       "Thanks for signing up for UbyHost. Open the link below and start your 30 days free with one click.",
+		"mail.signup_verify.action":      "Start UbyHost (30 days free)",
 		"mail.signup_verify.expiry":      "The link works for 24 hours. If you did not sign up, ignore this e-mail: the unconfirmed account is deleted after 7 days.",
 		"mail.signup_exists.subject":     "Someone tried to create a UbyHost account with your e-mail",
 		"mail.signup_exists.heading":     "You already have an account",
@@ -44,8 +44,8 @@ var authStrings = map[string]map[string]string{
 	"cs": {
 		"mail.signup_verify.subject":     "Potvrďte svůj účet UbyHost",
 		"mail.signup_verify.heading":     "Potvrďte svou e-mailovou adresu",
-		"mail.signup_verify.intro":       "Děkujeme za registraci do UbyHostu s pracovním prostorem „%(workspace)s“. Otevřete odkaz níže a stisknutím tlačítka účet aktivujte.",
-		"mail.signup_verify.action":      "Potvrdit e-mail",
+		"mail.signup_verify.intro":       "Děkujeme za registraci do UbyHostu. Otevřete odkaz níže a jedním kliknutím spustíte 30 dní zdarma.",
+		"mail.signup_verify.action":      "Spustit UbyHost (30 dní zdarma)",
 		"mail.signup_verify.expiry":      "Odkaz platí 24 hodin. Pokud jste se neregistrovali, e-mail ignorujte: nepotvrzený účet se po 7 dnech smaže.",
 		"mail.signup_exists.subject":     "Někdo se pokusil založit účet UbyHost s vaším e-mailem",
 		"mail.signup_exists.heading":     "Účet už máte",
@@ -58,8 +58,8 @@ var authStrings = map[string]map[string]string{
 	"vi": {
 		"mail.signup_verify.subject":     "Xác nhận tài khoản UbyHost của bạn",
 		"mail.signup_verify.heading":     "Xác nhận địa chỉ e-mail",
-		"mail.signup_verify.intro":       "Cảm ơn bạn đã đăng ký UbyHost với không gian làm việc “%(workspace)s”. Mở liên kết bên dưới và nhấn nút để kích hoạt tài khoản.",
-		"mail.signup_verify.action":      "Xác nhận e-mail",
+		"mail.signup_verify.intro":       "Cảm ơn bạn đã đăng ký UbyHost. Mở liên kết bên dưới và bắt đầu 30 ngày miễn phí chỉ với một lần nhấn.",
+		"mail.signup_verify.action":      "Bắt đầu dùng UbyHost (30 ngày miễn phí)",
 		"mail.signup_verify.expiry":      "Liên kết có hiệu lực trong 24 giờ. Nếu bạn không đăng ký, hãy bỏ qua e-mail này: tài khoản chưa xác nhận sẽ bị xóa sau 7 ngày.",
 		"mail.signup_exists.subject":     "Có người đã thử tạo tài khoản UbyHost bằng e-mail của bạn",
 		"mail.signup_exists.heading":     "Bạn đã có tài khoản",
@@ -137,7 +137,7 @@ func BuildSignupVerify(publicBaseURL, operatorEmail, lang, workspace, username, 
 	lang = authLanguage(lang)
 	subject := authText(lang, "mail.signup_verify.subject")
 	heading := authText(lang, "mail.signup_verify.heading")
-	intro := authText(lang, "mail.signup_verify.intro", "%(workspace)s", workspace)
+	intro := authText(lang, "mail.signup_verify.intro")
 	action := authText(lang, "mail.signup_verify.action")
 	expiry := authText(lang, "mail.signup_verify.expiry")
 	footer := authFooter(lang, operatorEmail)

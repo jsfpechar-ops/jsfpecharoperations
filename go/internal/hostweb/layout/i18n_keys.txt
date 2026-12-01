@@ -224,3 +224,6 @@ havel.limit_week
 havel.limit_month
 security_prompt.device_login
 security_prompt.device_login_help
+trial.pill
+trial.pill.few
+trial.pill.one

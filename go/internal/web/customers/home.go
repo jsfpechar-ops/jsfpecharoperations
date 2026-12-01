@@ -6,6 +6,7 @@ package customers
 // in Go (billingweb.OperatorQueue and GetPortfolio, Summary) or from ops.go.
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -36,11 +37,24 @@ type homePerson struct {
 	Plain string
 }
 
+type activationFunnel struct {
+	Show             bool
+	Signups          int64
+	Verified         int64
+	FirstProperty    int64
+	CalendarOrStay   int64
+	UbyPortConnected int64
+	FirstRealGuest   int64
+	PaidStandard     int64
+	PaidMax          int64
+}
+
 type homeView struct {
 	Today                         string
 	Tabs                          [][]any
 	BillingOn                     bool
 	Stats                         [][]any
+	Funnel                        activationFunnel
 	Problems                      []homeProblem
 	QueuesEmpty                   bool
 	Overdue                       []homeOverdue
@@ -48,6 +62,63 @@ type homeView struct {
 	OverdueColumns, TrialsColumns [][]any
 	UnverifiedColumns             [][]any
 	EndingColumns                 [][]any
+}
+
+func loadActivationFunnel(ctx context.Context, pool *pgxpool.Pool, at time.Time) (activationFunnel, error) {
+	cutoff := at.UTC().AddDate(0, 0, -30).Format("2006-01-02T15:04:05")
+	f := activationFunnel{Show: true}
+	err := pool.QueryRow(ctx, `
+		WITH cohort AS (
+		  SELECT u.id, u.email_verified_at
+		  FROM user_account u
+		  WHERE COALESCE(u.signup_at, '') >= $1
+		    AND u.role = 'host'
+		)
+		SELECT
+		  COUNT(*),
+		  COUNT(*) FILTER (WHERE COALESCE(TRIM(c.email_verified_at), '') <> ''),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM apartment a
+		    WHERE a.owner_user_id = c.id AND a.archived_at IS NULL
+		  )),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM ical_feed f
+		    JOIN apartment a ON a.id = f.apartment_id
+		    WHERE a.owner_user_id = c.id AND a.archived_at IS NULL AND f.active = 1
+		  ) OR EXISTS (
+		    SELECT 1 FROM reservation r
+		    JOIN apartment a ON a.id = r.apartment_id
+		    WHERE a.owner_user_id = c.id AND a.archived_at IS NULL AND r.status = 'active' AND r.source = 'manual'
+		  )),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM apartment a
+		    WHERE a.owner_user_id = c.id AND a.archived_at IS NULL AND a.active = 1
+		      AND COALESCE(TRIM(a.uby_ws_user), '') <> ''
+		      AND COALESCE(TRIM(a.uby_idub), '') <> ''
+		  )),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM guest g
+		    JOIN reservation r ON r.id = g.reservation_id
+		    JOIN apartment a ON a.id = r.apartment_id
+		    WHERE a.owner_user_id = c.id AND a.archived_at IS NULL AND g.archived_at IS NULL
+		      AND COALESCE(r.source, '') <> 'demo'
+		      AND LOWER(COALESCE(a.internal_name, '')) NOT LIKE '%(demo%'
+		      AND (COALESCE(TRIM(g.filled_at), '') <> '' OR COALESCE(TRIM(g.surname), '') <> '')
+		  )),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM billing_account b
+		    WHERE b.owner_user_id = c.id AND b.status = 'active' AND b.plan = 'standard'
+		  )),
+		  COUNT(*) FILTER (WHERE EXISTS (
+		    SELECT 1 FROM billing_account b
+		    WHERE b.owner_user_id = c.id AND b.status = 'active' AND b.plan = 'max'
+		  ))
+		FROM cohort c`, cutoff,
+	).Scan(
+		&f.Signups, &f.Verified, &f.FirstProperty, &f.CalendarOrStay,
+		&f.UbyPortConnected, &f.FirstRealGuest, &f.PaidStandard, &f.PaidMax,
+	)
+	return f, err
 }
 
 // nameOr is `display_name or fallback` in the template: an empty name falls back.
@@ -79,6 +150,12 @@ func HomeHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 			return
 		}
 		view := homeView{Today: day.Format("2006-01-02"), BillingOn: billingOn(getenv)}
+		funnel, err := loadActivationFunnel(ctx, pool, at)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		view.Funnel = funnel
 		lang := tr(hostweb.Lang(r))
 		view.Tabs = adminTabs(lang, "today")
 		if view.BillingOn {

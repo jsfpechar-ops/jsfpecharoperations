@@ -38,7 +38,7 @@ import (
 var wizardTextJSON []byte
 
 // wizardText is the host catalog of the wizard pages and flashes.
-var wizardText = hostweb.Load(wizardTextJSON)
+var wizardText = wizardLoadCatalog()
 
 //go:embed wizardtemplates/*.tmpl
 var wizardFiles embed.FS

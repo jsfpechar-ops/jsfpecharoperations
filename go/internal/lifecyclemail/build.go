@@ -24,9 +24,30 @@ var ErrKind = errors.New("lifecyclemail: unknown lifecycle kind")
 const hostMailLanguage = "en"
 
 var actions = map[string]string{
-	"lifecycle_no_property": "/apartments/new",
+	"lifecycle_no_property": "/welcome",
 	"lifecycle_no_calendar": "/apartments",
-	"lifecycle_no_guest":    "/apartments#property-summaries",
+	"lifecycle_no_guest":    "/apartments",
+	"lifecycle_no_ubyport":  "/apartments",
+}
+
+func actionPath(kind string, firstAptID int64) (string, bool) {
+	fallback, ok := actions[kind]
+	if !ok {
+		return "", false
+	}
+	if firstAptID <= 0 {
+		return fallback, true
+	}
+	switch kind {
+	case "lifecycle_no_calendar":
+		return fmt.Sprintf("/apartments/%d/setup/calendar", firstAptID), true
+	case "lifecycle_no_guest":
+		return fmt.Sprintf("/apartments/%d/setup/guest_link", firstAptID), true
+	case "lifecycle_no_ubyport":
+		return fmt.Sprintf("/apartments/%d/setup/police", firstAptID), true
+	default:
+		return fallback, true
+	}
 }
 
 type tipCopy struct{ subject, heading, intro, next, action string }
@@ -36,16 +57,16 @@ var copiesByLang = map[string]map[string]tipCopy{
 		"lifecycle_no_property": {
 			subject: "Add your first property to UbyHost",
 			heading: "Add your first property",
-			intro:   "You signed in to UbyHost a few days ago but have not added a property yet.",
-			next:    "It takes about five minutes: the address, your UbyPort access and what guests need to know on arrival. After that, UbyHost can collect guest details and file the police reports for you.",
-			action:  "Add a property",
+			intro:   "Set up your first property in 2 minutes. All you need is a name, your Czech company ID (we fill in the rest from ARES), and an address - you do not need UbyPort or a calendar yet.",
+			next:    "As soon as you save the property, your guest registration link and house book are ready. You can connect a calendar and UbyPort later.",
+			action:  "Finish property setup",
 		},
 		"lifecycle_no_calendar": {
-			subject: "Connect your booking calendar",
-			heading: "Connect your booking calendar",
-			intro:   "Your property is set up, but no booking calendar is connected yet.",
-			next:    "Paste the iCal link from Airbnb, Booking.com or your channel manager into the property. UbyHost then picks up every stay on its own, so no guest is missed.",
-			action:  "Connect a calendar",
+			subject: "Connect your calendar or add your first stay",
+			heading: "Connect a calendar or add a stay",
+			intro:   "Your property is ready. Paste an iCal link from Airbnb or Booking.com to sync bookings automatically, or simply add a stay manually.",
+			next:    "One quick step and UbyHost tracks every arrival so no guest is missed.",
+			action:  "Set up calendar",
 		},
 		"lifecycle_no_guest": {
 			subject: "Your calendar is syncing quietly, ready when you are",
@@ -54,21 +75,28 @@ var copiesByLang = map[string]map[string]tipCopy{
 			next:    "Whenever you are ready to try it, paste your property's guest registration link into your booking message. Guests fill in their details on their phone, and UbyHost files the report for you.",
 			action:  "Open guest links",
 		},
+		"lifecycle_no_ubyport": {
+			subject: "Turn on automatic UbyPort reporting",
+			heading: "Automatic UbyPort reporting is waiting in Step 4",
+			intro:   "Your guest check-in and house book already work in full. If you do not have UBY-WS credentials yet, a ready-to-send request kit is waiting for you in Step 4.",
+			next:    "Once you add your UBY-WS login and IDUB, UbyHost will file foreign guest reports with the police automatically.",
+			action:  "Set up UbyPort",
+		},
 	},
 	"cs": {
 		"lifecycle_no_property": {
-			subject: "Přidejte do UbyHostu první ubytování",
+			subject: "Přidejte první ubytování do UbyHostu",
 			heading: "Přidejte první ubytování",
-			intro:   "Před pár dny jste se přihlásili do UbyHostu, ale zatím jste nepřidali žádné ubytování.",
-			next:    "Zabere to asi pět minut: adresa, přihlášení do UbyPortu a základní informace pro hosty před příjezdem. Pak už UbyHost sbírá údaje od hostů a odesílá hlášení policii za vás.",
-			action:  "Přidat ubytování",
+			intro:   "Dokončete první ubytování za 2 minuty. Stačí název, IČO (údaje doplníme z ARES) a adresa - UbyPort ani kalendář zatím nepotřebujete.",
+			next:    "Jakmile ubytování uložíte, hned získáte registrační odkaz pro hosty a domovní knihu. Kalendář i UbyPort můžete připojit kdykoli později.",
+			action:  "Dokončit ubytování",
 		},
 		"lifecycle_no_calendar": {
-			subject: "Připojte kalendář rezervací",
-			heading: "Připojte kalendář rezervací",
-			intro:   "Ubytování už máte nastavené, ale zatím k němu není připojený žádný rezervační kalendář.",
-			next:    "Vložte do nastavení ubytování iCal odkaz z Airbnb, Booking.com nebo vašeho channel manageru. UbyHost pak automaticky načte každý pobyt, takže na žádného hosta nezapomenete.",
-			action:  "Připojit kalendář",
+			subject: "Připojte kalendář nebo přidejte první pobyt",
+			heading: "Připojte kalendář nebo zadejte pobyt",
+			intro:   "Ubytování už máte připravené. Vložte iCal odkaz z Airbnb nebo Booking.com pro automatické načítání rezervací, nebo jednoduše přidejte pobyt ručně.",
+			next:    "Stačí jeden krok a UbyHost bude vědět o každém příjezdu, aby žádný host nechyběl.",
+			action:  "Nastavit kalendář",
 		},
 		"lifecycle_no_guest": {
 			subject: "Kalendář se v klidu synchronizuje, stačí poslat odkaz hostům",
@@ -77,21 +105,28 @@ var copiesByLang = map[string]map[string]tipCopy{
 			next:    "Až to budete chtít vyzkoušet, stačí vložit registrační odkaz ubytování do zprávy pro hosty. Hosté vyplní údaje na mobilu a UbyHost za vás podá hlášení.",
 			action:  "Otevřít odkazy pro hosty",
 		},
+		"lifecycle_no_ubyport": {
+			subject: "Zapněte automatické hlášení do UbyPortu",
+			heading: "Automatické hlášení do UbyPortu čeká v kroku 4",
+			intro:   "Online registrace hostů i domovní kniha vám už fungují naplno. Pokud ještě nemáte přístupové údaje UBY-WS, v kroku 4 na vás čeká připravená žádost pro cizineckou policii.",
+			next:    "Jakmile údaje UBY-WS a IDUB doplníte, UbyHost začne hlášení za cizince odesílat automaticky za vás.",
+			action:  "Nastavit UbyPort",
+		},
 	},
 	"vi": {
 		"lifecycle_no_property": {
 			subject: "Thêm chỗ nghỉ đầu tiên vào UbyHost",
 			heading: "Thêm chỗ nghỉ đầu tiên",
-			intro:   "Bạn đã đăng nhập vào UbyHost vài ngày trước nhưng chưa thêm chỗ nghỉ nào.",
-			next:    "Chỉ mất khoảng năm phút: địa chỉ, thông tin đăng nhập UbyPort và hướng dẫn nhận phòng cho khách. Sau đó UbyHost sẽ thu thập thông tin khách và tự động khai báo công an thay bạn.",
-			action:  "Thêm chỗ nghỉ",
+			intro:   "Hoàn tất chỗ nghỉ đầu tiên chỉ trong 2 phút. Bạn chỉ cần tên chỗ nghỉ, mã số doanh nghiệp IČO (chúng tôi tự điền từ ARES) và địa chỉ - chưa cần UbyPort hay lịch đặt phòng.",
+			next:    "Ngay khi lưu chỗ nghỉ, bạn sẽ có liên kết đăng ký cho khách và sổ lưu trú. Bạn có thể kết nối lịch và UbyPort bất cứ lúc nào sau đó.",
+			action:  "Hoàn tất chỗ nghỉ",
 		},
 		"lifecycle_no_calendar": {
-			subject: "Kết nối lịch đặt phòng của bạn",
-			heading: "Kết nối lịch đặt phòng",
-			intro:   "Chỗ nghỉ của bạn đã được tạo nhưng chưa kết nối lịch đặt phòng.",
-			next:    "Dán liên kết iCal từ Airbnb, Booking.com hoặc phần mềm quản lý kênh vào cài đặt chỗ nghỉ. UbyHost sẽ tự động đồng bộ mọi lượt đặt phòng để không bỏ sót khách nào.",
-			action:  "Kết nối lịch",
+			subject: "Kết nối lịch đặt phòng hoặc thêm lượt lưu trú đầu tiên",
+			heading: "Kết nối lịch hoặc thêm lượt lưu trú",
+			intro:   "Chỗ nghỉ của bạn đã sẵn sàng. Dán liên kết iCal từ Airbnb hoặc Booking.com để đồng bộ tự động, hoặc thêm lượt lưu trú thủ công.",
+			next:    "Chỉ một bước ngắn để UbyHost theo dõi mọi lượt nhận phòng và không bỏ sót khách nào.",
+			action:  "Thiết lập lịch",
 		},
 		"lifecycle_no_guest": {
 			subject: "Lịch của bạn đang đồng bộ yên tĩnh, sẵn sàng bất cứ lúc nào",
@@ -99,6 +134,13 @@ var copiesByLang = map[string]map[string]tipCopy{
 			intro:   "Lịch đặt phòng của bạn đã kết nối và tự động đồng bộ lặng lẽ mà không gửi thông báo làm phiền khi chưa có khách nào đăng ký.",
 			next:    "Bất cứ khi nào bạn muốn dùng thử, hãy dán liên kết đăng ký của chỗ nghỉ vào tin nhắn gửi khách. Khách tự điền thông tin trên điện thoại và UbyHost sẽ tự động khai báo thay bạn.",
 			action:  "Mở liên kết cho khách",
+		},
+		"lifecycle_no_ubyport": {
+			subject: "Bật tự động khai báo lên UbyPort",
+			heading: "Tự động khai báo UbyPort đang chờ ở Bước 4",
+			intro:   "Quy trình đăng ký khách và sổ lưu trú của bạn đã hoạt động đầy đủ. Nếu bạn chưa có tài khoản UBY-WS, bộ hồ sơ yêu cầu sẵn sàng đang chờ bạn ở Bước 4.",
+			next:    "Ngay khi nhập tài khoản UBY-WS và mã IDUB, UbyHost sẽ tự động gửi khai báo khách nước ngoài thay bạn.",
+			action:  "Thiết lập UbyPort",
 		},
 	},
 }
@@ -139,13 +181,21 @@ var footerByLang = map[string]footerCopy{
 // BuildLifecycleLang renders the onboarding tip in cs, en, or vi using the
 // unified mailnotify.RenderShell and full-area clickable action button.
 func (c Config) BuildLifecycleLang(kind, unsubscribeURL, lang string) (Content, error) {
-	if _, ok := actions[kind]; !ok {
+	return c.BuildLifecycleForApartmentLang(kind, unsubscribeURL, lang, 0)
+}
+
+// BuildLifecycleForApartmentLang renders the onboarding tip in cs, en, or vi
+// using mailnotify.RenderShell, deep-linking into the owner's first apartment
+// setup step when firstAptID > 0.
+func (c Config) BuildLifecycleForApartmentLang(kind, unsubscribeURL, lang string, firstAptID int64) (Content, error) {
+	path, ok := actionPath(kind, firstAptID)
+	if !ok {
 		return Content{}, fmt.Errorf("%w %s", ErrKind, kind)
 	}
 	lang = mailnotify.NormaliseHostMailLanguage(lang)
 	cp := copiesByLang[lang][kind]
 	fc := footerByLang[lang]
-	actionURL := c.appBaseURL() + actions[kind]
+	actionURL := c.appBaseURL() + path
 	signoff := strings.NewReplacer("%(support)s", c.OperatorEmail).Replace(fc.signoff)
 	privacyLang := lang
 	if privacyLang == "vi" {
