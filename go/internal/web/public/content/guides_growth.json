@@ -1,0 +1,1529 @@
+{
+  "guides": [
+    {
+      "slug": "koho-hlasit-cizinecke-policii",
+      "category": "ubyport",
+      "updated": "2026-12-01",
+      "reading_minutes": 6,
+      "featured": true,
+      "cs": {
+        "title": "Koho musíte hlásit cizinecké policii: EU občané, Slováci, děti a rodina",
+        "description": "Přehledná tabulka, které hosty musíte hlásit do UbyPortu: Slováci, občané EU, děti do 15 let, cizinci s trvalým pobytem i rodina. Pravidla pro Airbnb.",
+        "eyebrow": "UbyPort a povinnosti ubytovatele",
+        "lede": "Nejčastější omyl českých hostitelů na Airbnb a Booking.com zní, že Slováci nebo občané EU se cizinecké policii nehlásí. Zákon o pobytu cizinců č. 326/1999 Sb. přitom nerozlišuje mezi občanem Slovenska, Německa a USA: hlásit musíte každého cizince.",
+        "official_url": "https://ipc.gov.cz/pro-ubytovatele/obecne-informace-pro-ubytovatele/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Nechte UbyHost roztřídit hosty a poslat hlášení za vás",
+        "cta_body": "Host vyplní online check-in před příjezdem a UbyHost sám pozná, koho odeslat do UbyPortu a koho zapsat jen do knihy místních poplatků. Standard od 99 Kč/apartmán/měsíc (1 190 Kč/rok), 30 dnů zdarma bez karty.",
+        "sections": [
+          {
+            "id": "kdo-je-cizinec-podle-zakona",
+            "heading": "Kdo je podle zákona cizinec a koho musíte nahlásit",
+            "paragraphs": [
+              "Zákon č. 326/1999 Sb., o pobytu cizinců na území České republiky, v § 1 odst. 2 vymezuje cizince jednoduše: je to každá fyzická osoba, která není státním občanem České republiky. Z pohledu ohlašovací povinnosti ubytovatele tedy nezáleží na tom, zda má host pas ze Slovenska, z Německa, ze Spojených států nebo dlouhodobý pobyt v ČR.",
+              "Pokud poskytujete ubytování za úhradu (Airbnb, Booking.com, přímé rezervace, penzion nebo apartmán), musíte každého ubytovaného cizince oznámit cizinecké policii přes systém UbyPort do 3 pracovních dnů od začátku ubytování a zároveň jej vést v domovní knize po dobu 6 let."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Slováci a občané EU nemají výjimku z hlášení",
+              "body": "Volný pohyb v rámci Evropské unie ani schengenského prostoru neruší povinnost ubytovatele podle § 102 zákona č. 326/1999 Sb. Občany Slovenska, Polska, Německa, Rakouska i Švýcarska musíte hlásit do UbyPortu úplně stejně jako hosty z třetích zemí."
+            }
+          },
+          {
+            "id": "rozhodovaci-tabulka-typu-hostu",
+            "heading": "Rozhodovací tabulka podle typu hosta",
+            "paragraphs": [
+              "Níže najdete přesný přehled všech situací, se kterými se při provozu krátkodobého ubytování setkáte. Všímáte si rozdílu mezi hlášením do UbyPortu a evidencí pro místní poplatek z pobytu, kterou řeší zákon č. 565/1990 Sb."
+            ],
+            "table": {
+              "headers": [
+                "Typ hosta",
+                "Hlásit do UbyPortu?",
+                "Evidenční kniha pro místní poplatek?",
+                "Poznámka z praxe"
+              ],
+              "rows": [
+                [
+                  "Občan ČR",
+                  "Ne",
+                  "Ano",
+                  "Nehlásí se cizinecké policii; zapisuje se jen do knihy místních poplatků podle obecní vyhlášky."
+                ],
+                [
+                  "Občan Slovenska, EU, EHP a Švýcarska",
+                  "Ano (do 3 prac. dnů)",
+                  "Ano",
+                  "Plná ohlašovací povinnost do UbyPortu včetně čísla občanského průkazu nebo pasu."
+                ],
+                [
+                  "Turista ze zemí mimo EU (USA, UK, Asie aj.)",
+                  "Ano (do 3 prac. dnů)",
+                  "Ano",
+                  "U vízových států musíte uvést i číslo víza; u bezvízového pobytu se pole víza nevyplňuje."
+                ],
+                [
+                  "Dítě cizince do 15 let",
+                  "Ano (do 3 prac. dnů)",
+                  "Ano (obvykle osvobozeno od platby)",
+                  "Věk nehraje roli. Hlásí se s vlastním cestovním dokladem nebo údajem z dokladu rodiče."
+                ],
+                [
+                  "Host s dvojím občanstvím (ČR + jiný stát)",
+                  "Ne",
+                  "Ano",
+                  "Na území ČR se na osobu s českým občanstvím hledí primárně jako na občana ČR."
+                ],
+                [
+                  "Cizinec s trvalým nebo přechodným pobytem v ČR",
+                  "Ano (do 3 prac. dnů)",
+                  "Ano",
+                  "Povolení k pobytu z cizince nedělá občana ČR. Hlásí se pasem nebo průkazem o povolení k pobytu."
+                ],
+                [
+                  "Rodina a přátelé zdarma (nekomerční návštěva)",
+                  "Ne (výjimka § 100)",
+                  "Ne",
+                  "Výjimka platí jen pro osoby blízké bez úhrady. Komerční pobyt přes Airbnb nebo Booking se hlásí vždy."
+                ]
+              ]
+            }
+          },
+          {
+            "id": "deti-a-rodinne-pobyty",
+            "heading": "Děti cizinců, skupiny a dvojí občanství",
+            "paragraphs": [
+              "Častým zdrojem chyb při kontrolách jsou rodiny s malými dětmi. Hostitelé někdy zapíšou pouze dospělého, který rezervaci vytvořil na Airbnb nebo Booking.com, a na ostatní spolucestující zapomenou. Zákon však vyžaduje ohlášení každé ubytované osoby bez ohledu na věk, včetně kojenců.",
+              "Pokud má dítě vlastní pas nebo občanský průkaz, zadáte jeho číslo do UbyPortu stejně jako u dospělého. U starších zahraničních pasů, kde je dítě zapsáno v dokladu rodiče, uvedete číslo cestovního dokladu rodiče. U hostů s dvojím občanstvím (například česko-německým nebo česko-americkým) se osoba v ČR považuje za českého občana a do UbyPortu se nehlásí."
+            ],
+            "bullets": [
+              "Do hlášení musí každý zahraniční člen rezervace, ne jen hlavní objednatel.",
+              "Dítě do 15 let se hlásí do UbyPortu, i když je v obci osvobozeno od místního poplatku z pobytu.",
+              "U smíšeného páru (občan ČR a občan jiného státu) hlásíte do UbyPortu pouze partnera s cizím občanstvím.",
+              "U pobytů na jednu noc platí stejná povinnost jako u týdenních rezervací."
+            ]
+          },
+          {
+            "id": "cizinci-s-trvalym-pobytem",
+            "heading": "Cizinci žijící v ČR s trvalým nebo dlouhodobým pobytem",
+            "paragraphs": [
+              "Další častá past nastává, když přijede host s českou adresou, mluví plynně česky a ukáže průkaz o povolení k trvalému pobytu. Přestože v Česku žije deset let, z hlediska zákona č. 326/1999 Sb. zůstává cizincem a při krátkodobém ubytování v jiném objektu jej musíte ohlásit cizinecké policii.",
+              "Jako cestovní doklad lze v praxi použít platný zahraniční pas, občanský průkaz občana EU nebo číslo biometrické karty povolení k pobytu, pokud jej systém pro daný typ dokladu přijme. Nejjistější je vždy vyžádat cestovní pas nebo národní ID kartu ze země občanství."
+            ]
+          },
+          {
+            "id": "nekomercni-navsteva-vs-airbnb",
+            "heading": "Výjimka pro rodinu a přátele versus komerční ubytování",
+            "paragraphs": [
+              "Ustanovení § 100 zákona č. 326/1999 Sb. stanoví, že ohlašovací povinnost ubytovatele nevzniká, pokud ubytujete osobu blízkou bezúplatně. Jestliže k vám tedy přijede na víkend bratr ze Slovenska nebo rodiče partnera z Německa a neplatí za ubytování, nejste v postavení komerčního ubytovatele.",
+              "Jakmile ale poskytujete ubytování za peníze (ať už přes Airbnb, Booking.com, e-chalupy nebo na fakturu) nebo ubytováváte cizince v rámci podnikání, výjimka se neuplatní. Platí to i tehdy, když pronajímáte vlastní byt jen několik víkendů v roce."
+            ],
+            "links": [
+              {
+                "label": "Kompletní návod na hlášení cizinců přes UbyPort",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Lhůta 3 pracovních dnů a pokuta až 50 000 Kč",
+                "href": "/pruvodce/pokuta-za-nenahlaseni-cizince"
+              },
+              {
+                "label": "Kalkulačka lhůty pro hlášení do UbyPortu",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "jak-mit-jistotu-bez-rucniho-trideni",
+            "heading": "Jak mít jistotu u každé rezervace bez ručního třídění",
+            "paragraphs": [
+              "Při ručním přepisování dokladů se snadno přehlédne občanství spolucestujícího nebo se splete lhůta kolem víkendu. Online check-in v UbyHostu posílá hostovi odkaz ještě před příjezdem v jeho jazyce a rovnou sebere údaje všech členů skupiny.",
+              "Podle zadaného občanství systém automaticky rozezná, koho má po příjezdu nahlásit do UbyPortu a koho zaevidovat pouze do knihy pro místní poplatek. Odpadá tak hádání i přepisování údajů z chatu."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Tip z praxe: žádejte údaje všech hostů předem",
+              "body": "Pokud host vyplní online registraci před příjezdem, hned vidíte počet osob, děti i státní příslušnost všech spolucestujících. Nemusíte pak na poslední chvíli dohledávat doklady hostů, kteří už odjeli."
+            }
+          }
+        ],
+        "checklist": [
+          "Zjistěte státní občanství každého ubytovaného hosta včetně dětí a spolucestujících.",
+          "Ohlaste do UbyPortu všechny cizince včetně občanů Slovenska a ostatních zemí EU.",
+          "U dětí do 15 let s cizím občanstvím zadejte číslo jejich pasu nebo dokladu rodiče.",
+          "Ohlaste také cizince s trvalým či přechodným pobytem v ČR.",
+          "Občany ČR a osoby s dvojím občanstvím (včetně českého) zapište jen do knihy místních poplatků.",
+          "Zkontrolujte, že hlášení odejde nejpozději do 3 pracovních dnů od příjezdu."
+        ],
+        "faqs": [
+          {
+            "q": "Musím hlásit do UbyPortu občany Slovenska?",
+            "a": "Ano. Občané Slovenské republiky jsou podle zákona č. 326/1999 Sb. cizinci. Přestože mají volný pohyb v EU a stejný jazykový prostor, ubytovatel je musí hlásit do UbyPortu do 3 pracovních dnů od příjezdu."
+          },
+          {
+            "q": "Musím cizinecké policii hlásit i malé dítě nebo kojence?",
+            "a": "Ano. Zákon nestanoví žádnou spodní věkovou hranici. Každý cizinec, který se u vás ubytuje, musí být nahlášen do UbyPortu a zapsán v domovní knize, včetně dětí do 15 let."
+          },
+          {
+            "q": "Co když má host české i zahraniční občanství?",
+            "a": "Pokud má host současně občanství České republiky a jiného státu, hledí se na něj na území ČR jako na českého občana. Do UbyPortu jej nehlásíte, ale stále jej evidujete pro místní poplatek z pobytu."
+          },
+          {
+            "q": "Musím hlásit cizince, který pracuje v Praze a má trvalý pobyt v ČR?",
+            "a": "Ano. Trvalý ani dlouhodobý pobyt nemění státní občanství. Pokud takového hosta ubytujete za úhradu ve svém apartmánu nebo penzionu, musíte jeho pobyt nahlásit do UbyPortu."
+          },
+          {
+            "q": "Hlásí se i jednodenní pobyt nebo host, který odjede brzy ráno?",
+            "a": "Ano. Povinnost vzniká samotným poskytnutím ubytování bez ohledu na počet nocí. I host na jedinou noc musí být nahlášen do 3 pracovních dnů od začátku ubytování."
+          }
+        ]
+      },
+      "en": {
+        "title": "Who Must Be Reported to Czech Foreign Police: EU Citizens, Children and Guests",
+        "description": "Clear decision table showing which guests must be reported to Czech UbyPort: EU and Slovak nationals, children under 15, residents, and family stays.",
+        "eyebrow": "UbyPort and Host Obligations",
+        "lede": "The most common misconception among Airbnb and Booking.com hosts in Czechia is that EU or Slovak citizens are exempt from Foreign Police reporting. Under Act No. 326/1999 Coll., every non-Czech national staying at paid accommodation must be reported to UbyPort.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Let UbyHost classify guests and submit UbyPort reports automatically",
+        "cta_body": "Guests complete online check-in before arrival and UbyHost routes foreign nationals to UbyPort while logging Czech guests for the local stay-fee book. Standard from 99 CZK/apartment/month (1,190 CZK/year), 30-day free trial with no card required.",
+        "sections": [
+          {
+            "id": "who-counts-as-foreign-national",
+            "heading": "Who counts as a foreign national under Czech law",
+            "paragraphs": [
+              "Under Section 1(2) of Act No. 326/1999 Coll. on the Residence of Foreign Nationals in the Czech Republic, a foreign national is any natural person who is not a citizen of the Czech Republic. For accommodation reporting, EU citizenship or Schengen free movement makes no difference.",
+              "Whenever you provide paid accommodation (Airbnb, Booking.com, direct bookings, apartments, or guesthouses), you must report every foreign guest to the Foreign Police through UbyPort within 3 working days of arrival and retain their statutory house book record for 6 years."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Slovak and EU citizens are not exempt from UbyPort",
+              "body": "Free movement within the EU and Schengen Area does not waive the host reporting obligation under Section 102 of Act No. 326/1999 Coll. Guests from Slovakia, Germany, Poland, Austria, and Switzerland must be reported just like non-EU tourists."
+            }
+          },
+          {
+            "id": "guest-type-decision-table",
+            "heading": "Decision table by guest type",
+            "paragraphs": [
+              "Use this quick reference to see which guests require a UbyPort filing and which ones only need an entry in your municipal stay-fee book under Act No. 565/1990 Coll."
+            ],
+            "table": {
+              "headers": [
+                "Guest type",
+                "Report to UbyPort?",
+                "Local stay-fee book?",
+                "Practical notes"
+              ],
+              "rows": [
+                [
+                  "Czech citizen",
+                  "No",
+                  "Yes",
+                  "Never reported to Foreign Police; recorded only in the local stay-fee register."
+                ],
+                [
+                  "Slovak, EU, EEA, or Swiss citizen",
+                  "Yes (within 3 working days)",
+                  "Yes",
+                  "Full UbyPort filing required using their national ID card or passport."
+                ],
+                [
+                  "Non-EU tourist (US, UK, Asia, etc.)",
+                  "Yes (within 3 working days)",
+                  "Yes",
+                  "Include visa number if a visa is required; leave visa blank for visa-free stays."
+                ],
+                [
+                  "Foreign child under 15",
+                  "Yes (within 3 working days)",
+                  "Yes (usually fee-exempt)",
+                  "No minimum age exemption. Report with the child's own document or parent document entry."
+                ],
+                [
+                  "Dual citizen (Czech + foreign)",
+                  "No",
+                  "Yes",
+                  "Treated primarily as a Czech citizen while in Czechia."
+                ],
+                [
+                  "Foreign national with Czech permanent residence",
+                  "Yes (within 3 working days)",
+                  "Yes",
+                  "Permanent residence (trvaly pobyt) does not confer citizenship; still reportable."
+                ],
+                [
+                  "Unpaid close family or friends (non-commercial)",
+                  "No (Section 100 exception)",
+                  "No",
+                  "Applies only to unpaid stays by close relatives. Paid Airbnb/Booking stays are always reportable."
+                ]
+              ]
+            }
+          },
+          {
+            "id": "children-groups-dual-citizens",
+            "heading": "Children under 15, groups, and dual nationals",
+            "paragraphs": [
+              "A frequent inspection finding is reporting only the lead guest who made the Airbnb or Booking.com reservation while omitting companions or children. Czech law requires every foreign person staying at the property to be reported individually, including infants.",
+              "If a child carries their own passport or national ID card, enter that document number. Where a child is still endorsed inside a parent's travel document, enter the parent's document number. Dual nationals holding Czech citizenship alongside another passport are treated as Czech citizens in Czechia and are not reported to UbyPort."
+            ],
+            "bullets": [
+              "Report every foreign guest in the booking party, not just the reservation holder.",
+              "Children under 15 must be reported to UbyPort even when exempt from municipal stay fees.",
+              "In a mixed Czech and foreign couple, report only the foreign partner to UbyPort.",
+              "One-night stays carry the exact same reporting obligation as multi-week stays."
+            ]
+          },
+          {
+            "id": "foreign-residents-in-czechia",
+            "heading": "Foreign guests with Czech permanent or long-term residence",
+            "paragraphs": [
+              "Hosts are often caught off guard when a guest lives in Prague, speaks fluent Czech, and holds a Czech permanent residence card (trvaly pobyt). Under Act No. 326/1999 Coll., residence status does not change nationality, so any paid stay at your property still requires a UbyPort report.",
+              "Ask the guest for their foreign passport or EU national ID card as the primary travel document so the nationality and document fields match UbyPort validation rules cleanly."
+            ]
+          },
+          {
+            "id": "unpaid-family-vs-commercial",
+            "heading": "Unpaid family visits versus commercial rentals",
+            "paragraphs": [
+              "Section 100 of Act No. 326/1999 Coll. excludes non-commercial accommodation provided free of charge to close family members. Hosting a sibling from Slovakia or in-laws from Germany without payment does not make you an accommodation provider.",
+              "Once money changes hands, whether through Airbnb, Booking.com, or a direct invoice, the exception no longer applies. Even occasional weekend rentals of your own apartment trigger the statutory host obligation."
+            ],
+            "links": [
+              {
+                "label": "Complete guide to UbyPort foreign guest reporting",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "The 3-working-day deadline and 50,000 CZK fine",
+                "href": "/pruvodce/pokuta-za-nenahlaseni-cizince"
+              },
+              {
+                "label": "UbyPort 3-working-day deadline calculator",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "automate-guest-classification",
+            "heading": "Avoid manual guesswork on every booking",
+            "paragraphs": [
+              "Sorting nationalities manually from chat messages makes it easy to miss an extra guest or misread a dual-nationality booking. UbyHost sends guests a multilingual online check-in link before arrival and collects details for every person in the party.",
+              "Based on each guest's nationality, UbyHost automatically determines who goes to UbyPort and who is logged solely for the local stay-fee book, keeping your records consistent on every stay."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Best practice: collect all party details before check-in",
+              "body": "Requiring online registration before arrival lets you verify group size, children, and nationalities upfront instead of chasing document numbers after guests have already checked out."
+            }
+          }
+        ],
+        "checklist": [
+          "Verify the nationality of every guest in the booking, including companions and children.",
+          "Report all foreign nationals to UbyPort, including Slovak and other EU/EEA/Swiss citizens.",
+          "Include foreign children under 15 using their own travel document or parent document entry.",
+          "Report foreign nationals holding Czech permanent or temporary residence permits.",
+          "Log Czech citizens and dual Czech nationals only in the local stay-fee book.",
+          "Submit every UbyPort report within 3 working days of the arrival date."
+        ],
+        "faqs": [
+          {
+            "q": "Do I have to report Slovak citizens to Czech Foreign Police?",
+            "a": "Yes. Slovak citizens are foreign nationals under Act No. 326/1999 Coll. EU and Schengen membership does not remove the host's duty to submit a UbyPort report within 3 working days of arrival."
+          },
+          {
+            "q": "Do foreign children under 15 need to be reported to UbyPort?",
+            "a": "Yes. There is no minimum age exemption in Czech law. Every foreign child, including infants, must be reported to UbyPort and recorded in the house book."
+          },
+          {
+            "q": "How should I handle a guest with dual Czech and foreign citizenship?",
+            "a": "A person holding Czech citizenship alongside another nationality is treated as a Czech citizen within Czechia. Do not report them to UbyPort; record them only in your local stay-fee book."
+          },
+          {
+            "q": "Must I report a foreign national who has Czech permanent residence?",
+            "a": "Yes. Permanent residence (trvaly pobyt) does not make someone a Czech citizen. Paid stays by foreign residents still require a UbyPort submission."
+          },
+          {
+            "q": "Does a one-night stay still require a UbyPort filing?",
+            "a": "Yes. The reporting duty applies regardless of stay length, including single-night bookings."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "pokuta-za-nenahlaseni-cizince",
+      "category": "ubyport",
+      "updated": "2026-12-01",
+      "reading_minutes": 6,
+      "featured": false,
+      "cs": {
+        "title": "Lhůta 3 pracovních dnů a pokuta až 50 000 Kč: jak neudělat chybu v UbyPortu",
+        "description": "Jak přesně počítat lhůtu 3 pracovních dnů v UbyPortu, kdy hrozí pokuta až 50 000 Kč podle § 157 zákona č. 326/1999 Sb. a jak postupovat při zpoždění.",
+        "eyebrow": "Lhůty, sankce a kontroly",
+        "lede": "Za nenahlášení ubytovaného cizince, pozdní hlášení nebo nevedení domovní knihy hrozí ubytovateli pokuta až 50 000 Kč. V praxi přitom nejvíce hostitelů chybuje v obyčejném počítání lhůty kolem víkendů a státních svátků.",
+        "official_url": "https://ipc.gov.cz/pro-ubytovatele/obecne-informace-pro-ubytovatele/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "1 190 Kč za rok místo rizika pokuty 50 000 Kč",
+        "cta_body": "UbyHost ohlásí cizince do UbyPortu automaticky v zákonné lhůtě, hlídá kompletnost údajů a archivuje potvrzení i domovní knihu po celých 6 let. Vyzkoušejte na 30 dnů zdarma bez karty.",
+        "sections": [
+          {
+            "id": "jak-pocitat-lhutu-3-pracovnich-dnu",
+            "heading": "Jak přesně počítat zákonnou lhůtu 3 pracovních dnů",
+            "paragraphs": [
+              "Podle § 102 odst. 1 zákona č. 326/1999 Sb. musí ubytovatel oznámit ubytování cizince cizinecké policii do 3 pracovních dnů po jeho ubytování. Rozhodující je den skutečného zahájení pobytu (check-in), nikoli datum vytvoření rezervace ani datum odjezdu.",
+              "Do lhůty se počítají pouze pracovní dny v České republice (pondělí až pátek mimo české státní svátky). Pokud cizinec přijede v sobotu nebo v neděli, začínají se 3 pracovní dny počítat až od následujícího pondělí."
+            ],
+            "table": {
+              "headers": [
+                "Den příjezdu hosta (check-in)",
+                "Nejzazší den pro odeslání do UbyPortu",
+                "Počet pracovních dnů (bez svátků)"
+              ],
+              "rows": [
+                [
+                  "Pondělí",
+                  "Čtvrtek (v praxi doporučujeme nejpozději středu)",
+                  "Úterý (1), středa (2), čtvrtek (3)"
+                ],
+                [
+                  "Úterý",
+                  "Pátek",
+                  "Středa (1), čtvrtek (2), pátek (3)"
+                ],
+                [
+                  "Středa",
+                  "Pondělí následujícího týdne",
+                  "Čtvrtek (1), pátek (2), pondělí (3)"
+                ],
+                [
+                  "Čtvrtek",
+                  "Úterý následujícího týdne",
+                  "Pátek (1), pondělí (2), úterý (3)"
+                ],
+                [
+                  "Pátek",
+                  "Středa následujícího týdne (v praxi nejpozději úterý)",
+                  "Pondělí (1), úterý (2), středa (3)"
+                ],
+                [
+                  "Sobota nebo neděle",
+                  "Středa následujícího týdne",
+                  "Pondělí (1), úterý (2), středa (3)"
+                ]
+              ]
+            },
+            "callout": {
+              "tone": "info",
+              "title": "Pozor na rozdílný výklad dne příjezdu a svátky",
+              "body": "V praxi cizinecké policie je nejbezpečnější odeslat hlášení už v den příjezdu, případně nejpozději 2. pracovní den. Vyhnete se tak sporu o to, zda se den příjezdu započítává, i riziku výpadku portálu UbyPort před koncem lhůty."
+            }
+          },
+          {
+            "id": "sankce-podle-paragrafu-157",
+            "heading": "Za co přesně hrozí pokuta až 50 000 Kč",
+            "paragraphs": [
+              "Přestupky ubytovatelů upravuje § 157 zákona č. 326/1999 Sb. Pokuta až 50 000 Kč nehrozí pouze za úplné zatajení cizince, ale i za formální pochybení, která jsou při ruční správě velmi častá.",
+              "Úřad může uložit sankci za každý jednotlivý zjištěný přestupek nebo za souhrn pochybení v rámci kontroly. U opakovaného porušení nebo u většího počtu nenahlášených rezervací se částky rychle nasčítají."
+            ],
+            "bullets": [
+              "Nenahlášení ubytovaného cizince do 3 pracovních dnů od příjezdu (včetně občanů EU a dětí).",
+              "Nevedení domovní knihy nebo nedodržení povinné archivace po dobu 6 let od posledního zápisu.",
+              "Odeslání neúplných či nesprávných údajů (chybějící číslo dokladu, špatný kód státu, neúplná adresa).",
+              "Nepředložení domovní knihy cizinecké policii ke kontrole na vyžádání.",
+              "Neoznámení změny údajů nebo neohlášení ukončení činnosti ubytovatele."
+            ]
+          },
+          {
+            "id": "jak-probiha-kontrola-cizinecke-policie",
+            "heading": "Jak probíhají kontroly Airbnb a Booking.com hostitelů",
+            "paragraphs": [
+              "Cizinecká policie provádí jak plánované, tak namátkové kontroly ubytovatelů. Podnětem bývá srovnání s veřejnými inzeráty na Airbnb a Booking.com, sdílení informací s obcemi a finanční správou (například data z DAC7) nebo běžné šetření k pobytu konkrétního cizince.",
+              "Při kontrole policie obvykle požaduje domovní knihu za sledované období, potvrzení o odeslání hlášení z UbyPortu a porovnává je se seznamem skutečně proběhlých rezervací. Pokud vedete evidenci v rozházených excelových tabulkách nebo zprávách na WhatsAppu, bývá prokazování velmi zdlouhavé."
+            ]
+          },
+          {
+            "id": "co-delat-kdyz-jste-lhutu-prosvihli",
+            "heading": "Co dělat, když jste lhůtu 3 pracovních dnů promeškali",
+            "paragraphs": [
+              "Pokud zjistíte, že jste cizince zapomněli nahlásit včas (například po dovolené nebo při výpadku komunikace s hostem), nejhorší možný postup je hlášení vůbec neposlat v naději, že si toho nikdo nevšimne.",
+              "Zpožděné hlášení odešlete do UbyPortu okamžitě, jakmile chybu odhalíte, a uložte si potvrzení o podání i zápis do domovní knihy. Při případné kontrole je velký rozdíl mezi aktivně napraveným zpožděním o dva dny a vědomým zatajením ubytovaného hosta."
+            ],
+            "steps": [
+              "Zkontrolujte v domovní knize všechny údaje hosta (jméno, datum narození, občanství, číslo dokladu, datum příjezdu a odjezdu).",
+              "Ihned podejte hlášení přes UbyPort, i když už lhůta 3 pracovních dnů uplynula.",
+              "Uložte si číslo podání nebo elektronické potvrzení z UbyPortu k dané rezervaci.",
+              "Nastavte si automatické hlášení pro budoucí příjezdy, aby se stejná chyba neopakovala."
+            ]
+          },
+          {
+            "id": "porovnani-nakladu-automatizace-vs-pokuta",
+            "heading": "Ekonomika rizika: 1 190 Kč za rok versus pokuta až 50 000 Kč",
+            "paragraphs": [
+              "Mnoho menších hostitelů odkládá automatizaci, protože mají jen jeden nebo dva apartmány. Stačí však jediný zapomenutý víkendový host ze Slovenska nebo neúplná domovní kniha a jedna pokuta převýší náklady na automatizaci za desítky let.",
+              "Tarif UbyHost Standard stojí od 99 Kč měsíčně za apartmán (1 190 Kč ročně) a vyřeší online check-in, automatické odesílání do UbyPortu, ukládání potvrzení i 6letou archivaci domovní knihy. Před spuštěním máte navíc 30 dnů zdarma bez zadání platební karty."
+            ],
+            "links": [
+              {
+                "label": "Spočítejte si přesnou lhůtu v kalkulačce UbyPortu",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              },
+              {
+                "label": "Kompletní průvodce hlášením cizinců do UbyPortu",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Ceník UbyHost: Standard i Max",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Hlášení do UbyPortu posílejte ideálně hned v den příjezdu hosta.",
+          "Při víkendovém check-inu hlídejte konec lhůty nejpozději ve středu následujícího týdne.",
+          "Uchovávejte potvrzení z UbyPortu spárované s každou rezervací.",
+          "Veďte kompletní domovní knihu a archivujte ji po dobu 6 let.",
+          "Zpožděné hlášení vždy okamžitě doodešlete, nikdy jej nenechávejte nenahlášené."
+        ],
+        "faqs": [
+          {
+            "q": "Jak vysoká je pokuta za nenahlášení cizince cizinecké policii?",
+            "a": "Podle § 157 zákona č. 326/1999 Sb. hrozí ubytovateli pokuta až 50 000 Kč za nesplnění ohlašovací povinnosti, nevedení domovní knihy nebo podání neúplných údajů."
+          },
+          {
+            "q": "Počítají se soboty, neděle a státní svátky do lhůty 3 dnů?",
+            "a": "Ne. Zákonná lhůta je 3 pracovní dny. Víkendy a české státní svátky se do lhůty nezapočítávají, takže u víkendového příjezdu lhůta běží až od pondělí."
+          },
+          {
+            "q": "Co když host přijede v pátek večer, kdy je poslední termín?",
+            "a": "U pátečního příjezdu začínají pracovní dny běžet v pondělí (1. den), úterý (2. den) a středu (3. den). V praxi doporučujeme hlášení poslat nejpozději v úterý, abyste měli rezervu."
+          },
+          {
+            "q": "Mám podat hlášení, i když jsem lhůtu 3 pracovních dnů už nestihl?",
+            "a": "Ano, rozhodně. Odešlete hlášení okamžitě po zjištění chyby. Pozdní dobrovolné splnění povinnosti je při kontrole hodnoceno výrazně lépe než úplné nenahlášení hosta."
+          },
+          {
+            "q": "Jak dlouho musím uchovávat domovní knihu pro případ kontroly?",
+            "a": "Zákon č. 326/1999 Sb. ukládá povinnost uchovávat domovní knihu po dobu 6 let od provedení posledního zápisu."
+          }
+        ]
+      },
+      "en": {
+        "title": "The 3-Working-Day UbyPort Deadline and 50,000 CZK Fine: How to Stay Compliant",
+        "description": "How to count Czechia's 3-working-day UbyPort deadline, when 50,000 CZK fines apply under Section 157 of Act 326/1999 Coll., and what to do if you are late.",
+        "eyebrow": "Deadlines, Fines and Inspections",
+        "lede": "Failing to report a foreign guest, missing the deadline, or keeping an incomplete house book can result in a fine of up to 50,000 CZK under Czech law. Most compliance mistakes come down to miscounting working days across weekends and public holidays.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "1,190 CZK per year versus a 50,000 CZK fine",
+        "cta_body": "UbyHost submits foreign guests to UbyPort automatically within the statutory window, validates required fields, and archives receipts and your house book for 6 years. Start a 30-day free trial with no card required.",
+        "sections": [
+          {
+            "id": "counting-3-working-days",
+            "heading": "How to count the statutory 3-working-day deadline",
+            "paragraphs": [
+              "Under Section 102(1) of Act No. 326/1999 Coll., accommodation providers must notify the Foreign Police of a foreign guest's stay within 3 working days after arrival. The clock starts from the actual check-in date, not the booking date or check-out date.",
+              "Only Czech working days (Monday to Friday, excluding Czech public holidays) count toward the deadline. If a guest arrives on Saturday or Sunday, the 3-working-day window begins on Monday."
+            ],
+            "table": {
+              "headers": [
+                "Guest arrival day (check-in)",
+                "Latest day to submit to UbyPort",
+                "Working days counted (no holidays)"
+              ],
+              "rows": [
+                [
+                  "Monday",
+                  "Thursday (submit by Wednesday to stay safe)",
+                  "Tuesday (1), Wednesday (2), Thursday (3)"
+                ],
+                [
+                  "Tuesday",
+                  "Friday",
+                  "Wednesday (1), Thursday (2), Friday (3)"
+                ],
+                [
+                  "Wednesday",
+                  "Following Monday",
+                  "Thursday (1), Friday (2), Monday (3)"
+                ],
+                [
+                  "Thursday",
+                  "Following Tuesday",
+                  "Friday (1), Monday (2), Tuesday (3)"
+                ],
+                [
+                  "Friday",
+                  "Following Wednesday (submit by Tuesday to stay safe)",
+                  "Monday (1), Tuesday (2), Wednesday (3)"
+                ],
+                [
+                  "Saturday or Sunday",
+                  "Following Wednesday",
+                  "Monday (1), Tuesday (2), Wednesday (3)"
+                ]
+              ]
+            },
+            "callout": {
+              "tone": "info",
+              "title": "Submit on arrival day whenever possible",
+              "body": "Submitting on the day of check-in (or by the second working day at the latest) eliminates any ambiguity around arrival-day counting and protects you against temporary UbyPort portal outages."
+            }
+          },
+          {
+            "id": "penalties-under-section-157",
+            "heading": "What triggers a fine of up to 50,000 CZK under Section 157",
+            "paragraphs": [
+              "Administrative offenses by accommodation providers are governed by Section 157 of Act No. 326/1999 Coll. Fines up to 50,000 CZK apply not only to completely unreported guests, but also to recordkeeping and data-quality failures.",
+              "Penalties can be assessed per offense or across multiple violations discovered during an audit, so repeated oversights across busy tourist seasons can escalate quickly."
+            ],
+            "bullets": [
+              "Failing to report a foreign guest within 3 working days of arrival (including EU nationals and children).",
+              "Failing to maintain a statutory house book or failing to retain it for 6 years from the last entry.",
+              "Submitting incomplete or inaccurate guest data (missing document numbers, wrong country codes, missing dates).",
+              "Failing to present the house book to Foreign Police officers during an inspection.",
+              "Failing to report changes to accommodation provider registration details."
+            ]
+          },
+          {
+            "id": "how-foreign-police-inspections-work",
+            "heading": "How Foreign Police inspections work for Airbnb and Booking.com hosts",
+            "paragraphs": [
+              "Foreign Police conduct both scheduled and spot checks on short-term rental hosts. Inspections can be triggered by cross-checking public Airbnb and Booking.com listings, municipal stay-fee records, DAC7 platform reporting data, or routine inquiries about a specific guest.",
+              "Inspectors typically request your house book for a given period along with proof of UbyPort submissions and compare them against actual stays. Relying on scattered spreadsheets or messaging threads makes audit preparation slow and error-prone."
+            ]
+          },
+          {
+            "id": "what-to-do-if-deadline-missed",
+            "heading": "What to do if you already missed the 3-working-day deadline",
+            "paragraphs": [
+              "If you realize a guest was never reported on time, never leave the stay unreported hoping it goes unnoticed. Leaving a commercial booking completely off UbyPort is treated far more severely than a late filing.",
+              "Submit the overdue report immediately, keep the electronic confirmation receipt, and make sure the house book entry is complete."
+            ],
+            "steps": [
+              "Verify every required guest field in your records (full name, date of birth, nationality, document number, arrival and departure dates).",
+              "Submit the report through UbyPort immediately, even if the 3-working-day window has passed.",
+              "Archive the UbyPort submission receipt alongside the booking record.",
+              "Switch to automated check-in and submission so future arrivals are never missed."
+            ]
+          },
+          {
+            "id": "cost-comparison-ubyhost-vs-fine",
+            "heading": "Cost comparison: 1,190 CZK/year versus a 50,000 CZK fine",
+            "paragraphs": [
+              "Even hosts with a single apartment face the same 50,000 CZK maximum penalty as large hotels. One overlooked weekend booking from Slovakia or a missing house book archive can cost more than forty years of software.",
+              "UbyHost Standard starts at 99 CZK/apartment/month (1,190 CZK/year) and automates guest check-in, UbyPort filing, receipt archiving, and 6-year house book storage. You can test it with a 30-day free trial without entering a payment card."
+            ],
+            "links": [
+              {
+                "label": "Calculate your exact UbyPort filing deadline",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              },
+              {
+                "label": "Full guide to UbyPort foreign guest reporting",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "UbyHost pricing: Standard and Max plans",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Submit UbyPort reports on arrival day whenever possible.",
+          "For weekend arrivals, treat the following Wednesday as the hard deadline.",
+          "Store every UbyPort confirmation receipt linked to its booking.",
+          "Maintain a complete statutory house book and keep it for 6 years.",
+          "File overdue reports immediately instead of leaving them unreported."
+        ],
+        "faqs": [
+          {
+            "q": "How high is the fine for failing to report a foreign guest in Czechia?",
+            "a": "Under Section 157 of Act No. 326/1999 Coll., hosts can be fined up to 50,000 CZK for failing to report a foreign guest, submitting incomplete data, or failing to keep the house book for 6 years."
+          },
+          {
+            "q": "Do weekends and Czech public holidays count toward the 3-working-day deadline?",
+            "a": "No. Only Czech working days (Monday to Friday, excluding public holidays) count. For a Saturday or Sunday arrival, day 1 is Monday."
+          },
+          {
+            "q": "If a guest checks in on Friday evening, when is the deadline?",
+            "a": "Counting starts on Monday (day 1), Tuesday (day 2), and Wednesday (day 3). Submitting by Tuesday gives you a safe buffer."
+          },
+          {
+            "q": "Should I still file a UbyPort report if I missed the 3-working-day deadline?",
+            "a": "Yes. File the report immediately upon noticing the oversight. A voluntarily corrected late submission is viewed far more favorably during an inspection than an unreported stay."
+          },
+          {
+            "q": "How long must I keep the statutory house book?",
+            "a": "Act No. 326/1999 Coll. requires accommodation providers to retain the house book for 6 years after the date of the last entry."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "skenovani-obcanky-pasu-gdpr-ubytovani",
+      "category": "guestbook",
+      "updated": "2026-12-01",
+      "reading_minutes": 6,
+      "featured": false,
+      "cs": {
+        "title": "Můžu si vyfotit občanku nebo pas hosta? GDPR pravidla pro ubytovatele",
+        "description": "Proč focení občanky nebo pasu hosta přes WhatsApp porušuje GDPR a stanoviska ÚOOÚ, jaký je správný právní titul a jak sbírat data bezpečně online.",
+        "eyebrow": "GDPR a ochrana osobních údajů",
+        "lede": "Požádat hosta o fotku pasu nebo občanského průkazu na WhatsApp či do chatu Airbnb je rychlé, ale z pohledu GDPR a českého zákona riskantní. ÚOOÚ dlouhodobě upozorňuje, že plošné pořizování kopií dokladů bez zákonného důvodu porušuje zásadu minimalizace údajů.",
+        "official_url": "https://uoou.gov.cz/",
+        "official_label": "uoou.gov.cz",
+        "cta_title": "Sbírejte zákonné údaje hostů bez fotek v mobilu",
+        "cta_body": "UbyHost využívá šifrovaný online check-in, žádné sledovací cookies, jasné lhůty výmazu a zpracovatelskou smlouvu (DPA) v ceně. Vyzkoušejte na 30 dnů zdarma bez karty.",
+        "sections": [
+          {
+            "id": "proc-je-foceni-dokladu-problem",
+            "heading": "Proč je focení občanky nebo pasu do mobilu rizikové",
+            "paragraphs": [
+              "Český zákon o občanských průkazech výslovně omezuje pořizování kopií občanského průkazu: bez výslovného zákonného oprávnění nebo prokazatelného svobodného souhlasu držitele kopii pořizovat nesmíte. U souhlasu hosta při ubytování navíc Úřad pro ochranu osobních údajů (ÚOOÚ) upozorňuje, že souhlas nesmí být vynucený jako podmínka pro vydání klíčů.",
+              "Stejně problematické jsou fotografie pasů uložené v galerii osobního telefonu, zálohované do soukromého cloudu nebo posílané přes WhatsApp a chat Airbnb. Obsahují totiž nadbytečné údaje, které zákon nevyžaduje (fotografie obličeje, podpis, rodné číslo, strojově čitelná zóna), a při ztrátě telefonu nebo úniku účtu jde o závažné porušení zabezpečení osobních údajů."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Zákon vyžaduje údaje z dokladu, nikoli jeho fotokopii",
+              "body": "Ani zákon č. 326/1999 Sb. (UbyPort), ani zákon č. 565/1990 Sb. (místní poplatek) vám nedávají právo ukládat si fotky občanských průkazů nebo pasů. Vaší povinností je zaznamenat jen zákonem vyjmenované textové údaje a ověřit totožnost hosta."
+            }
+          },
+          {
+            "id": "pravni-titul-neni-souhlas",
+            "heading": "Správný právní titul: zákonná povinnost, nikoli souhlas",
+            "paragraphs": [
+              "Velmi častou chybou v ubytovacích řádech je věta, že host uděluje souhlas se zpracováním údajů pro cizineckou policii a obec. Podle GDPR (čl. 6 odst. 1 písm. c) ale takové údaje zpracováváte na základě splnění právní povinnosti, nikoli souhlasu.",
+              "Rozdíl je zásadní: souhlas by host mohl kdykoli odvolat, kdežto zákonnou povinnost podle zákona č. 326/1999 Sb. (domovní kniha cizinců) a zákona č. 565/1990 Sb. (evidenční kniha pro místní poplatek) splnit musíte. Souhlas naopak potřebujete jen pro dobrovolné účely, například marketingový newsletter."
+            ]
+          },
+          {
+            "id": "srovnani-zpusobu-sberu-udaju",
+            "heading": "Srovnání: WhatsApp fotka vs. papírový formulář vs. specializovaný online check-in",
+            "paragraphs": [
+              "Různé způsoby sběru údajů mají velmi rozdílnou úroveň bezpečnosti a souladu s GDPR. Přehled níže ukazuje hlavní rozdíly v praxi."
+            ],
+            "table": {
+              "headers": [
+                "Způsob sběru",
+                "Minimalizace údajů",
+                "Zabezpečení a přístup",
+                "Automatické mazání a DPA"
+              ],
+              "rows": [
+                [
+                  "Fotka dokladu přes WhatsApp / Airbnb chat",
+                  "Špatná (kopie celého dokladu včetně fotky a podpisu)",
+                  "Nízké (osobní mobil, zálohy v cloudu, nešifrovaná galerie)",
+                  "Žádné; fotky v telefonu často zůstávají roky"
+                ],
+                [
+                  "Papírový formulář na recepci nebo v bytě",
+                  "Dobrá (jen zákonná pole)",
+                  "Střední (riziko ztráty nebo nahlédnutí jiným hostem)",
+                  "Ruční skartace po 6 letech, vysoká chybovost při přepisu"
+                ],
+                [
+                  "Dedikovaný online check-in s OCR (UbyHost)",
+                  "Vysoká (ukládají se jen povinná textová pole, obrázek se nearchivuje)",
+                  "Vysoké (šifrovaný přenos i úložiště, řízení přístupu)",
+                  "Automatické lhůty výmazu a zpracovatelská smlouva (DPA) v ceně"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "doba-uchovavani-a-vymaz",
+            "heading": "Jak dlouho smíte údaje hostů uchovávat",
+            "paragraphs": [
+              "GDPR vyžaduje, aby osobní údaje nebyly drženy déle, než je nezbytně nutné. U ubytovatelů se proto prolínají dvě odlišné lhůty, které je nutné od sebe jasně oddělit.",
+              "Zákonná domovní kniha pro cizince a evidenční kniha pro místní poplatek se uchovávají po dobu 6 let od provedení posledního zápisu. Naproti tomu pomocné podklady k příjezdu (například dočasný sken pro předvyplnění polí nebo provozní poznámky k check-inu) by se neměly uchovávat vůbec nebo jen po nejkratší nutnou dobu v řádu dnů."
+            ],
+            "bullets": [
+              "Domovní kniha cizinců (§ 101 zákona č. 326/1999 Sb.): uchovávat 6 let od posledního zápisu.",
+              "Evidenční kniha pro místní poplatek (§ 3g zákona č. 565/1990 Sb.): uchovávat 6 let od posledního zápisu.",
+              "Pomocné fotky dokladů v mobilu: neukládat vůbec; po případném OCR čtení okamžitě zahodit.",
+              "Informační povinnost: dejte hostům dostupný odkaz na zásady ochrany osobních údajů."
+            ]
+          },
+          {
+            "id": "jak-resi-soukromi-ubyhost",
+            "heading": "Jak chrání soukromí hostů a hostitelů UbyHost",
+            "paragraphs": [
+              "UbyHost je postavený na principu minimalizace dat od prvního řádku. Registrační stránka pro hosty používá žádné sledovací cookies, ukládá pouze pole nutná pro splnění zákonných povinností a šifruje záznamy v databázi.",
+              "Každý hostitel má v účtu připravenou zpracovatelskou smlouvu (DPA) podle čl. 28 GDPR a automatické plány výmazu dat po uplynutí zákonných lhůt. Nemusíte tak hlídat staré soubory v počítači ani mazat fotky z telefonu."
+            ],
+            "links": [
+              {
+                "label": "Průvodce online ubytovací knihou",
+                "href": "/pruvodce/online-ubytovaci-kniha"
+              },
+              {
+                "label": "Zásady ochrany osobních údajů UbyHost",
+                "href": "/privacy"
+              },
+              {
+                "label": "Zpracovatelská smlouva (DPA)",
+                "href": "/dpa"
+              },
+              {
+                "label": "Jak funguje online check-in v UbyHostu",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Přestaňte si od hostů vyžadovat fotky občanek a pasů na WhatsApp nebo do Airbnb chatu.",
+          "Smažte staré fotografie dokladů z osobního telefonu i cloudových záloh.",
+          "Sbírejte pouze zákonná textová pole nutná pro UbyPort a místní poplatek.",
+          "V informacích pro hosty uvádějte jako právní titul splnění právní povinnosti, ne souhlas.",
+          "Oddělte 6letou archivaci zákonné knihy od krátkodobých provozních údajů.",
+          "Mějte uzavřenou zpracovatelskou smlouvu (DPA) s poskytovatelem check-in systému."
+        ],
+        "faqs": [
+          {
+            "q": "Můžu si ofotit nebo vyfotit český občanský průkaz hosta?",
+            "a": "Bez výslovného zákonného zmocnění nebo skutečně svobodného souhlasu držitele ne. Zákon o ubytování vás opravňuje zapsat údaje z dokladu do evidence, nikoli uchovávat jeho fotokopii."
+          },
+          {
+            "q": "Může host odmítnout poskytnout údaje pro UbyPort s odkazem na GDPR?",
+            "a": "Ne. Zpracování zákonných údajů probíhá na základě čl. 6 odst. 1 písm. c) GDPR (splnění právní povinnosti). Host však má právo odmítnout pořízení fotokopie svého dokladu, pokud vám údaje řádně předá k opsání či vyplnění."
+          },
+          {
+            "q": "Je online check-in s OCR skenováním dokladu v souladu s GDPR?",
+            "a": "Ano, pokud OCR slouží pouze k pohodlnému přepisu textových polí do formuláře a samotný snímek dokladu se trvale neukládá, případně se ihned po vytěžení automaticky smaže."
+          },
+          {
+            "q": "Jak dlouho musím uchovávat údaje hostů v ubytovací knize?",
+            "a": "Zákonná lhůta činí 6 let od provedení posledního zápisu v domovní i evidenční knize. Po jejím uplynutí by měly být osobní údaje bezpečně vymazány."
+          },
+          {
+            "q": "Potřebuji zpracovatelskou smlouvu (DPA), když používám online check-in?",
+            "a": "Ano. Pokud osobní údaje hostů ukládáte v cloudové aplikaci třetí strany, jste správce údajů a dodavatel je zpracovatel. V UbyHostu je DPA připravená přímo v podmínkách služby."
+          }
+        ]
+      },
+      "en": {
+        "title": "Can You Photograph a Guest Passport or ID in Czechia? GDPR Rules for Hosts",
+        "description": "Why asking guests for WhatsApp or Airbnb photos of passports violates GDPR and Czech UOOU rules, the right lawful basis, and how to collect data safely.",
+        "eyebrow": "GDPR and Guest Privacy",
+        "lede": "Asking guests to send a photo of their passport or national ID over WhatsApp or Airbnb chat feels convenient, but it creates serious GDPR and Czech legal exposure. The Czech Data Protection Authority (UOOU) treats routine ID photocopying without a statutory basis as excessive data collection.",
+        "official_url": "https://uoou.gov.cz/en",
+        "official_label": "uoou.gov.cz",
+        "cta_title": "Collect statutory guest data without storing ID photos on your phone",
+        "cta_body": "UbyHost uses encrypted online check-in, no tracking cookies, automated retention schedules, and an included Data Processing Agreement (DPA). Try it free for 30 days with no card required.",
+        "sections": [
+          {
+            "id": "why-id-photos-violate-gdpr",
+            "heading": "Why taking casual photos of passports and IDs is risky",
+            "paragraphs": [
+              "Czech law explicitly restricts making copies of Czech national identity cards (obcansky prukaz) without a specific statutory authorization or freely given consent. The Czech Data Protection Authority (UOOU) has also repeatedly stated that consent is not valid if a host makes handing over an ID photo a condition for receiving the keys.",
+              "Collecting passport photos over WhatsApp, email, or Airbnb chat and keeping them in a personal phone gallery creates major breach liability. A full ID photo captures far more data than Czech hospitality law requires (portrait photo, signature, birth number, machine-readable zone) and often syncs silently to personal cloud backups."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Czech law requires text fields from the ID, not a photocopy",
+              "body": "Neither Act No. 326/1999 Coll. (UbyPort) nor Act No. 565/1990 Coll. (local stay fee) authorizes hosts to archive copies of passports or ID cards. You only need to record the statutory text fields and verify the guest's identity."
+            }
+          },
+          {
+            "id": "lawful-basis-legal-obligation",
+            "heading": "Lawful basis: legal obligation, not guest consent",
+            "paragraphs": [
+              "Many hosts mistakenly ask guests to sign a consent box for Foreign Police and municipal reporting. Under GDPR Article 6(1)(c), processing statutory guest book fields relies on compliance with a legal obligation, not consent.",
+              "This distinction matters in practice: consent can be withdrawn at any time, whereas statutory reporting under Act No. 326/1999 Coll. and Act No. 565/1990 Coll. is mandatory. Reserve consent strictly for optional purposes such as marketing emails."
+            ]
+          },
+          {
+            "id": "collection-methods-comparison",
+            "heading": "Comparison: WhatsApp photos vs. paper forms vs. dedicated online check-in",
+            "paragraphs": [
+              "Not every check-in workflow carries the same privacy risk. Here is how the three most common host setups compare under GDPR."
+            ],
+            "table": {
+              "headers": [
+                "Collection method",
+                "Data minimization",
+                "Security and access control",
+                "Retention and DPA"
+              ],
+              "rows": [
+                [
+                  "ID photo via WhatsApp or Airbnb chat",
+                  "Poor (captures full document image, photo, and signature)",
+                  "Low (personal phone gallery, consumer cloud backups)",
+                  "None; images frequently remain stored for years"
+                ],
+                [
+                  "Paper registration card in the apartment",
+                  "Good (statutory text fields only)",
+                  "Medium (risk of loss or exposure to the next guest)",
+                  "Manual shredding after 6 years; high manual typo rate"
+                ],
+                [
+                  "Dedicated online check-in + OCR (UbyHost)",
+                  "High (stores only required fields; no permanent ID image archive)",
+                  "High (encrypted transit and storage, role-based access)",
+                  "Automated deletion schedules and GDPR DPA included"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "retention-periods-and-deletion",
+            "heading": "How long you may keep guest records",
+            "paragraphs": [
+              "GDPR storage limitation requires deleting personal data once the legal purpose ends. Czech hosts must separate mandatory 6-year statutory records from short-lived check-in helpers.",
+              "Both the Foreign Police house book and the municipal stay-fee book must be retained for 6 years from the date of the last entry. Temporary check-in aids, such as OCR scan buffers or arrival notes, should not be retained permanently."
+            ],
+            "bullets": [
+              "Foreign Police house book (Section 101, Act 326/1999 Coll.): retain for 6 years after the last entry.",
+              "Municipal stay-fee register (Section 3g, Act 565/1990 Coll.): retain for 6 years after the last entry.",
+              "Phone gallery photos of passports: do not store at all; discard OCR images immediately after extraction.",
+              "Transparency notice: provide guests with a clear privacy policy explaining why data is collected."
+            ]
+          },
+          {
+            "id": "how-ubyhost-handles-privacy",
+            "heading": "How UbyHost protects guest and host privacy",
+            "paragraphs": [
+              "UbyHost is built around privacy first. The guest check-in flow uses no tracking cookies, collects only the fields required by Czech law, and encrypts guest records at rest.",
+              "Every account includes a GDPR Article 28 Data Processing Agreement (DPA) and automated retention schedules that clear expired records once statutory deadlines pass, removing the burden of manual cleanup."
+            ],
+            "links": [
+              {
+                "label": "Guide to online guest books in Czechia",
+                "href": "/pruvodce/online-ubytovaci-kniha"
+              },
+              {
+                "label": "UbyHost privacy policy",
+                "href": "/privacy"
+              },
+              {
+                "label": "Data Processing Agreement (DPA)",
+                "href": "/dpa"
+              },
+              {
+                "label": "How UbyHost online check-in works",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Stop requesting passport or ID photos via WhatsApp, SMS, or Airbnb chat.",
+          "Delete old guest ID photos from your phone gallery and personal cloud backups.",
+          "Collect only the statutory text fields required for UbyPort and municipal stay fees.",
+          "State legal obligation (not consent) as the GDPR basis for statutory guest registration.",
+          "Separate 6-year statutory archives from temporary check-in operational data.",
+          "Keep a signed or accepted GDPR DPA with your online check-in provider."
+        ],
+        "faqs": [
+          {
+            "q": "Can I photograph a Czech guest's ID card or a tourist's passport?",
+            "a": "Not as a routine requirement. Czech law prohibits copying a Czech national ID without a legal basis or freely given consent, and UOOU guidance requires collecting only the statutory text fields rather than archiving ID images."
+          },
+          {
+            "q": "Can a guest refuse to provide UbyPort details citing GDPR?",
+            "a": "No. Collecting statutory registration fields is required under GDPR Article 6(1)(c) (legal obligation). However, a guest may legitimately refuse to let you keep a photocopy of their passport if they provide the required fields."
+          },
+          {
+            "q": "Is OCR document scanning during online check-in GDPR-compliant?",
+            "a": "Yes, provided the scan is used strictly to prefill required text fields and the image is not archived unnecessarily afterward."
+          },
+          {
+            "q": "How long must I retain guest data in my house book?",
+            "a": "Czech law requires retaining both the Foreign Police house book and the municipal stay-fee book for 6 years from the last entry, after which records should be deleted."
+          },
+          {
+            "q": "Do I need a Data Processing Agreement (DPA) for online check-in software?",
+            "a": "Yes. As the host, you are the data controller and your software vendor is the data processor under GDPR Article 28. UbyHost includes a ready-to-use DPA with every account."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "chytry-zamek-ttlock-airbnb",
+      "category": "automation",
+      "updated": "2026-12-01",
+      "reading_minutes": 6,
+      "featured": true,
+      "cs": {
+        "title": "Chytrý zámek pro Airbnb a Booking.com: automatické PIN kódy přes TTLock",
+        "description": "Jak propojit chytrý zámek TTLock s Airbnb a Booking.com: automatické časově omezené PIN kódy po dokončení online check-inu, bez statické schránky na klíče.",
+        "eyebrow": "Automatizace check-inu a přístupu",
+        "lede": "Mechanická schránka na klíče se stejným kódem pro všechny hosty je bezpečnostní riziko a častý zdroj slabších recenzí. Propojení chytrého zámku TTLock s UbyHostem vygeneruje každému hostovi unikátní časový PIN a vydá mu ho až po vyplnění povinné registrace.",
+        "official_url": "https://ipc.gov.cz/pro-ubytovatele/obecne-informace-pro-ubytovatele/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Automatické PIN kódy navázané na dokončený check-in",
+        "cta_body": "Integrace TTLock je dostupná jako doplněk k tarifu Standard (od 99 Kč/apartmán/měsíc, 1 190 Kč/rok) nebo rovnou v ceně tarifu UbyHost Max spolu s 24/7 AI asistenty Leon & Havel. Vyzkoušejte 30 dnů zdarma bez karty.",
+        "sections": [
+          {
+            "id": "proc-opustit-klasickou-schranku-na-klice",
+            "heading": "Proč schránka na klíče se statickým kódem přestává stačit",
+            "paragraphs": [
+              "Klasický keybox na zdi má dvě slabiny, které se u aktivních Airbnb a Booking.com apartmánů rychle projeví. Pokud kód neměníte po každém pobytu, předchozí hosté mají stále přístup k apartmánu. Když jej naopak měníte ručně, musíte na místo jezdit osobně nebo spoléhat na úklid.",
+              "K tomu přidejte pozdní večerní příjezdy, ztracené klíče a situace, kdy host zapomene vrátit klíč zpět do schránky. Chytrý zámek s klávesnicí tyto problémy ruší a dává hostům spolehlivý samoobslužný check-in 24 hodin denně."
+            ]
+          },
+          {
+            "id": "jak-funguje-ttlock-a-wifi-gateway",
+            "heading": "Jak funguje TTLock, Wi-Fi gateway a propojení s rezervacemi",
+            "paragraphs": [
+              "Platforma TTLock pohání širokou škálu dostupných chytrých klik, cylindrických vložek i klávesnic. Samotný zámek komunikuje přes Bluetooth, ale v kombinaci s malou Wi-Fi gateway (například TTLock G2) v zásuvce blízko dveří dokáže přijímat a rušit PIN kódy na dálku přes internet.",
+              "Jakmile propojíte svůj účet TTLock s UbyHostem a připojíte kalendáře Airbnb nebo Booking.com (iCal), systém pro každou novou rezervaci automaticky připraví unikátní PIN kód platný přesně od začátku do konce pobytu."
+            ],
+            "bullets": [
+              "Jeden Wi-Fi bridge (TTLock G2) obvykle obslouží i několik zámků v dosahu jednoho bytu nebo patra.",
+              "Zámek funguje na běžné baterie a upozorní s předstihem na jejich vybití.",
+              "PIN kód platí jen pro konkrétní rezervaci a po odjezdu hosta automaticky přestane fungovat.",
+              "Host si nemusí instalovat žádnou aplikaci, stačí mu zadat číselný kód na klávesnici."
+            ]
+          },
+          {
+            "id": "srovnani-pristupovych-reseni",
+            "heading": "Srovnání: schránka na klíče vs. ruční TTLock vs. UbyHost + TTLock",
+            "paragraphs": [
+              "Rozdíl mezi ručním zadáváním kódů v aplikaci TTLock a plnou automatizací poznáte hlavně v sezóně nebo u více apartmánů."
+            ],
+            "table": {
+              "headers": [
+                "Parametr",
+                "Mechanická schránka na klíče",
+                "Chytrý zámek TTLock (ručně)",
+                "UbyHost + TTLock automaticky"
+              ],
+              "rows": [
+                [
+                  "Unikátní kód pro každého hosta",
+                  "Ne (nebo jen ruční přenastavení na místě)",
+                  "Ano (musíte generovat ručně v aplikaci)",
+                  "Ano, generuje se a ruší automaticky"
+                ],
+                [
+                  "Podmínění kódu vyplněním registrace (UbyPort)",
+                  "Ne",
+                  "Ne (musíte hlídat a posílat ručně)",
+                  "Ano, PIN se zobrazí až po dokončení check-inu"
+                ],
+                [
+                  "Časové rezervy a změna letního času (DST)",
+                  "Ne",
+                  "Nutno hlídat ručně při každém kódu",
+                  "Automatické buffer hodiny a správná časová zóna"
+                ],
+                [
+                  "Přístup pro úklid",
+                  "Sdílený kód nebo fyzický klíč",
+                  "Stálý kód v aplikaci",
+                  "Trvalé kódy pro úklid bez sdílení přihlašovacích údajů"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "podmineni-pinu-vyplnenim-registrace",
+            "heading": "Vydání PIN kódu až po vyplnění povinných údajů hosta",
+            "paragraphs": [
+              "Největší praktickou výhodou propojení UbyHostu a TTLocku je propojení vstupu do apartmánu se zákonnou registrací. Hosté často odkládají vyplnění údajů pro cizineckou policii, jakmile už sedí v bytě.",
+              "V UbyHostu nastavíte jednoduché pravidlo: host dostane odkaz na online check-in před příjezdem a svůj unikátní časově omezený PIN kód ke dveřím uvidí hned poté, co vyplní údaje všech ubytovaných osob. Získáte tak téměř stoprocentní úspěšnost včasného sběru dat pro UbyPort bez nepříjemného upomínání."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Automatické rezervy pro check-in, check-out i změnu času",
+              "body": "V nastavení si určíte časovou rezervu před příjezdem a po odjezdu (například 30 minut) a systém automaticky hlídá středoevropský letní i zimní čas (DST), takže kód funguje přesně v okamžiku, kdy host stojí u dveří."
+            }
+          },
+          {
+            "id": "kody-pro-uklid-a-tarify",
+            "heading": "Stálé kódy pro úklid a jakou variantu zvolit",
+            "paragraphs": [
+              "Kromě dočasných kódů pro hosty můžete mít v zámku nastavené trvalé nebo časově vymezené kódy pro úklidovou službu a údržbu, aniž byste komukoli sdíleli přístup do svého účtu TTLock nebo UbyHost. V historii navíc kdykoli vidíte, kdy byl zámek odemčen.",
+              "Integraci TTLock si můžete přidat jako doplněk k tarifu Standard (od 99 Kč/apartmán/měsíc, tedy 1 190 Kč/rok), nebo zvolit tarif UbyHost Max, kde je TTLock už v ceně spolu s 24/7 AI asistenty Leon & Havel pro komunikaci s hosty."
+            ],
+            "links": [
+              {
+                "label": "Jak funguje celý proces check-inu v UbyHostu",
+                "href": "/jak-to-funguje"
+              },
+              {
+                "label": "Porovnání tarifů Standard a Max v ceníku",
+                "href": "/cenik"
+              },
+              {
+                "label": "Automatizace Airbnb a UbyPortu",
+                "href": "/airbnb-ubyport"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Vyberte kompatibilní chytrý zámek TTLock s číselnou klávesnicí a Wi-Fi gateway (např. G2).",
+          "Ověřte stabilní signál Wi-Fi v blízkosti vchodových dveří.",
+          "Propojte účet TTLock a rezervační kalendáře Airbnb / Booking.com s UbyHostem.",
+          "Zapněte vydávání PIN kódu až po dokončení online check-inu hosta.",
+          "Nastavte časové rezervy pro příjezd a odjezd i samostatné kódy pro úklid.",
+          "Mějte připravený záložní mechanický klíč pro případ vybitých baterií."
+        ],
+        "faqs": [
+          {
+            "q": "Potřebuji k chytrému zámku TTLock také Wi-Fi gateway?",
+            "a": "Ano. Pro automatické vytváření a rušení PIN kódů na dálku přes UbyHost je potřeba TTLock Wi-Fi gateway (například model G2) zapojená v dosahu Bluetooth zámku."
+          },
+          {
+            "q": "Musí si host na Airbnb instalovat aplikaci TTLock?",
+            "a": "Ne. Host obdrží po dokončení online check-inu obyčejný číselný PIN kód, který zadá přímo na klávesnici zámku."
+          },
+          {
+            "q": "Co se stane, když host zruší rezervaci nebo změní termín?",
+            "a": "Při synchronizaci rezervace UbyHost platnost kódu upraví nebo zruší, takže zrušená rezervace nemůže dveře odemknout."
+          },
+          {
+            "q": "Funguje zámek, i když v bytě krátkodobě vypadne internet?",
+            "a": "Ano. Jakmile je PIN kód nahraný do zámku, odemykání na klávesnici funguje lokálně i bez připojení k internetu. Internet je nutný pouze v okamžiku vytváření nebo mazání kódu."
+          },
+          {
+            "q": "V jakém tarifu UbyHostu je integrace TTLock dostupná?",
+            "a": "Automatické PIN kódy přes TTLock jsou dostupné jako doplněk k tarifu Standard (od 99 Kč/apartmán/měsíc, 1 190 Kč/rok) a jsou plně zahrnuté v tarifu UbyHost Max spolu s 24/7 AI asistenty Leon & Havel."
+          }
+        ]
+      },
+      "en": {
+        "title": "Smart Locks for Airbnb and Booking.com: Automated TTLock PIN Codes",
+        "description": "Connect TTLock smart locks with Airbnb and Booking.com: issue unique time-limited PIN codes automatically after online check-in and ditch static lockboxes.",
+        "eyebrow": "Check-in and Access Automation",
+        "lede": "A mechanical lockbox with a static code is both a security risk and a recurring source of guest friction. Connecting a TTLock smart lock with UbyHost generates a unique time-limited PIN for every booking and delivers it only after the guest completes statutory registration.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Tie automated door PINs to completed guest check-in",
+        "cta_body": "TTLock automation is available as an add-on to Standard (from 99 CZK/apartment/month, 1,190 CZK/year) or included in UbyHost Max alongside 24/7 Leon & Havel AI. Start a 30-day free trial with no card required.",
+        "sections": [
+          {
+            "id": "why-static-lockboxes-fail",
+            "heading": "Why static-code lockboxes create security and review risks",
+            "paragraphs": [
+              "Wall-mounted keyboxes have two structural flaws on busy Airbnb and Booking.com listings. If you reuse the same code across stays, former guests retain access to the property. If you change the code after every checkout, you have to visit in person or rely on cleaners to reset it reliably.",
+              "Add late-night arrivals, misplaced keys, and guests forgetting to drop keys back into the box, and a keypad smart lock quickly pays for itself through fewer support messages and smoother 24/7 self-check-in."
+            ]
+          },
+          {
+            "id": "how-ttlock-gateway-works",
+            "heading": "How TTLock, a Wi-Fi gateway, and booking sync work together",
+            "paragraphs": [
+              "TTLock powers a wide range of affordable smart handles, cylinders, and keypad locks. The lock itself uses Bluetooth, and pairing it with a compact Wi-Fi gateway (such as the TTLock G2) plugged in nearby lets codes be created and revoked remotely over the internet.",
+              "Once you link your TTLock account and Airbnb or Booking.com calendars to UbyHost, every confirmed reservation automatically receives a unique PIN active solely for that guest's stay dates."
+            ],
+            "bullets": [
+              "One TTLock G2 Wi-Fi gateway can typically cover multiple doors within Bluetooth range.",
+              "Locks run on standard batteries and alert you well before battery levels run low.",
+              "Each PIN works only during the booked window and expires automatically at check-out.",
+              "Guests never need to download an app; they simply type their PIN on the keypad."
+            ]
+          },
+          {
+            "id": "access-methods-comparison",
+            "heading": "Comparison: lockbox vs. manual TTLock vs. UbyHost + TTLock",
+            "paragraphs": [
+              "The operational gap between creating codes manually in the TTLock app and automating the full check-in loop becomes obvious as soon as bookings pick up."
+            ],
+            "table": {
+              "headers": [
+                "Capability",
+                "Static mechanical lockbox",
+                "Manual TTLock app",
+                "UbyHost + TTLock automated"
+              ],
+              "rows": [
+                [
+                  "Unique code per stay",
+                  "No (unless reset physically on site)",
+                  "Yes (created manually per booking)",
+                  "Yes, created and expired automatically"
+                ],
+                [
+                  "Gate door code behind guest registration",
+                  "No",
+                  "No (requires manual checking and messaging)",
+                  "Yes, PIN is revealed only after check-in is complete"
+                ],
+                [
+                  "Check-in/out buffers and DST handling",
+                  "No",
+                  "Manual time entry for every code",
+                  "Automatic buffer hours and Czech DST timezone handling"
+                ],
+                [
+                  "Cleaner and maintenance access",
+                  "Shared code or spare physical key",
+                  "Permanent code in app",
+                  "Dedicated cleaner codes without sharing host credentials"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "gate-pin-on-completed-registration",
+            "heading": "Deliver the door PIN only after guest registration is complete",
+            "paragraphs": [
+              "The biggest compliance benefit of pairing TTLock with UbyHost is tying physical entry to statutory registration. Once guests are already inside the apartment, chasing passport details for UbyPort becomes difficult.",
+              "With UbyHost, guests receive their online check-in link ahead of arrival and unlock their time-limited door PIN immediately upon submitting registration details for everyone in their party. You get near-100% on-time compliance without awkward follow-up messages."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Built-in buffer hours and daylight saving time (DST)",
+              "body": "Configure automatic check-in and check-out buffer margins (for example 30 minutes before arrival) while UbyHost handles Central European Time and DST transitions automatically so guests are never locked out."
+            }
+          },
+          {
+            "id": "cleaner-codes-and-plans",
+            "heading": "Permanent cleaner codes and choosing the right plan",
+            "paragraphs": [
+              "Alongside temporary guest PINs, you can keep dedicated permanent or scheduled codes for cleaners and maintenance staff without sharing your host TTLock login. Every unlock event stays logged for auditability.",
+              "TTLock automation is available as an add-on on the UbyHost Standard plan (from 99 CZK/apartment/month, 1,190 CZK/year) or included directly in the UbyHost Max plan together with 24/7 Leon & Havel AI guest messaging."
+            ],
+            "links": [
+              {
+                "label": "See how UbyHost check-in automation works",
+                "href": "/jak-to-funguje"
+              },
+              {
+                "label": "Compare Standard and Max plans",
+                "href": "/cenik"
+              },
+              {
+                "label": "Airbnb and UbyPort automation",
+                "href": "/airbnb-ubyport"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Install a TTLock-compatible keypad smart lock and a nearby Wi-Fi gateway (such as G2).",
+          "Confirm reliable Wi-Fi coverage near the apartment entrance.",
+          "Connect your TTLock account and Airbnb/Booking.com calendars in UbyHost.",
+          "Enable PIN delivery gated on completed guest online check-in.",
+          "Configure check-in/check-out buffer windows and separate cleaner codes.",
+          "Keep a mechanical backup key accessible for rare battery emergencies."
+        ],
+        "faqs": [
+          {
+            "q": "Do I need a Wi-Fi gateway for TTLock automation?",
+            "a": "Yes. A TTLock Wi-Fi gateway (such as the G2) within Bluetooth range of the lock is required so UbyHost can push and revoke PIN codes remotely."
+          },
+          {
+            "q": "Do Airbnb or Booking.com guests need to install the TTLock app?",
+            "a": "No. Guests receive a plain numeric PIN code after completing online check-in and enter it directly on the door keypad."
+          },
+          {
+            "q": "What happens if a booking is cancelled or dates change?",
+            "a": "When the reservation updates, UbyHost updates or revokes the PIN automatically so cancelled guests cannot enter."
+          },
+          {
+            "q": "Does the lock still work if the apartment Wi-Fi drops temporarily?",
+            "a": "Yes. Once a PIN is written to the lock, keypad entry works completely offline. Internet connectivity is only needed when creating or revoking codes."
+          },
+          {
+            "q": "Which UbyHost plan includes TTLock PIN automation?",
+            "a": "TTLock automation is available as an add-on to Standard (from 99 CZK/apartment/month, 1,190 CZK/year) and is included in UbyHost Max alongside 24/7 Leon & Havel AI."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "chyby-ubyport-xml-reseni",
+      "category": "ubyport",
+      "updated": "2026-12-01",
+      "reading_minutes": 6,
+      "featured": false,
+      "cs": {
+        "title": "Nejčastější chyby v UbyPortu: duplicity, kód státu, číslo dokladu a oprava",
+        "description": "Přehled nejčastějších chyb při podání do UbyPortu: špatný 3písmenný ISO kód státu, mezery v čísle pasu, chybějící vízum, duplicity a jak hlášení opravit.",
+        "eyebrow": "Řešení chyb v UbyPortu",
+        "lede": "Portál UbyPort i jeho XML rozhraní mají přísné validační kontroly. Stačí dvoupísmenný kód státu místo třípísmenného ISO kódu nebo mezera v čísle pasu a hlášení se vrátí s chybou. V tomto přehledu najdete přesné příčiny i způsob opravy.",
+        "official_url": "https://ubyport.pcr.cz/",
+        "official_label": "ubyport.pcr.cz",
+        "cta_title": "Validujte údaje už při check-inu a vyhněte se odmítnutým hlášením",
+        "cta_body": "UbyHost kontroluje ISO kódy států, formát dokladů i duplicity ještě před odesláním do UbyPortu a ke každému podání ukládá oficiální potvrzení. Standard od 99 Kč/apartmán/měsíc, 30 dnů zdarma bez karty.",
+        "sections": [
+          {
+            "id": "prehled-chyb-a-reseni-tabulka",
+            "heading": "Tabulka nejčastějších chyb v UbyPortu a jejich řešení",
+            "paragraphs": [
+              "Většina zamítnutých podání v UbyPortu spadá do šesti opakujících se kategorií. Níže najdete konkrétní příklady chyb, které systém odmítá, a správný formát."
+            ],
+            "table": {
+              "headers": [
+                "Chyba / odmítnutí v UbyPortu",
+                "Typická příčina",
+                "Jak chybu opravit"
+              ],
+              "rows": [
+                [
+                  "Neplatný kód státu (občanství)",
+                  "Použití 2písmenného kódu (DE, SK, UK) nebo neplatného kódu místo ISO 3166-1 alpha-3",
+                  "Použijte přesný 3písmenný kód (DEU, SVK, GBR, USA, POL, AUT)."
+                ],
+                [
+                  "Chybný formát čísla cestovního dokladu",
+                  "Mezery, pomlčky nebo lomítka v čísle pasu či občanského průkazu",
+                  "Odstraňte všechny mezery a oddělovače; ponechte jen čisté znaky A-Z a 0-9."
+                ],
+                [
+                  "Chybějící číslo víza",
+                  "Host ze země s vízovou povinností má prázdné pole víza",
+                  "Doplňte číslo platného víza ze štítku v pasu (u bezvízového pobytu nechte pole prázdné)."
+                ],
+                [
+                  "Duplicitní hlášení",
+                  "Stejný host, číslo dokladu a datum příjezdu odeslané dvakrát (např. při ručním opakování)",
+                  "Zkontrolujte odeslaná hlášení; stejný pobyt podruhé neodesílejte, opravu řešte stornem a novým podáním."
+                ],
+                [
+                  "Neplatné datum narození nebo pobytu",
+                  "Přehozený den a měsíc (americký formát MM/DD/YYYY) nebo odjezd před příjezdem",
+                  "Použijte formát DD.MM.RRRR (v XML dle schématu) a ověřte, že odjezd následuje po příjezdu."
+                ],
+                [
+                  "Chyba přihlášení / expirované heslo",
+                  "Neplatné přihlašovací údaje k UbyPortu nebo expirované heslo účtu ubytovatele",
+                  "Obnovte heslo přímo v portálu ubyport.pcr.cz a aktualizujte přístup v automatizaci."
+                ]
+              ]
+            }
+          },
+          {
+            "id": "iso-kody-a-format-dokladu",
+            "heading": "ISO 3písmenné kódy států a formát čísla dokladu",
+            "paragraphs": [
+              "Častým zdrojem zamítnutí v XML souborech i ručním formuláři jsou kódy států. Hosté z Velké Británie často píšou UK, Němci DE a Slováci SK. UbyPort však vyžaduje 3písmenné kódy podle normy ISO 3166-1 alpha-3 (GBR, DEU, SVK).",
+              "Druhým častým problémem jsou mezery a pomlčky v čísle cestovního dokladu, zejména u polských, německých nebo amerických dokladů. Před odesláním je nutné řetězec očistit na souvislé znaky bez mezer a zkontrolovat, zda nebylo písmeno O zaměněno za číslici 0."
+            ],
+            "callout": {
+              "tone": "info",
+              "title": "Pozor na písmeno O versus nulu 0 v číslech pasů",
+              "body": "Moderní strojově čitelné pasy řady států (například Německo) písmeno O v čísle dokladu nepoužívají a nahrazují jej číslicí 0. Při ručním přepisu z rozmazané fotky jde o jednu z nejčastějších chyb."
+            }
+          },
+          {
+            "id": "viza-a-duplicitni-podani",
+            "heading": "Chybějící číslo víza a jak se vyhnout duplicitám",
+            "paragraphs": [
+              "Občané EU a států s bezvízovým stykem (například USA, Kanada, Velká Británie, Japonsko nebo Austrálie při krátkodobém turistickém pobytu) pole víza nevyplňují. Pokud ale ubytujete cizince ze země, která pro vstup do Schengenu vízum potřebuje, UbyPort bez čísla víza záznam nemusí přijmout nebo jej označí jako neúplný.",
+              "Duplicity vznikají typicky ve chvíli, kdy portál pomaleji odpovídá a hostitel klikne na odeslání dvakrát, nebo když jeden apartmán spravují dva lidé (majitel a správce) bez společné evidence. Každé podání si proto vždy ihned označte číslem potvrzení."
+            ]
+          },
+          {
+            "id": "jak-opravit-nebo-stornovat-hlaseni",
+            "heading": "Jak opravit nebo zrušit již odeslané hlášení",
+            "paragraphs": [
+              "Pokud po odeslání zjistíte překlep ve jménu, špatné datum narození nebo chybně zadané datum odjezdu, nenechávejte chybný záznam bez opravy. Postup závisí na tom, zda hlášení opravujete přes webový portál UbyPort nebo přes automatizované rozhraní."
+            ],
+            "steps": [
+              "Otevřete přehled odeslaných hlášení v portálu ubyport.pcr.cz a vyhledejte konkrétní záznam podle data příjezdu a čísla dokladu.",
+              "U záznamů, které umožňují úpravu nebo storno, opravte chybný údaj (případně chybný záznam stornujte a odešlete správnou verzi).",
+              "Pokud již v portálu úprava není dostupná nebo došlo ke zrušení příjezdu hosta (no-show), postupujte podle pokynů místně příslušného oddělení cizinecké policie a zaznamenejte opravu do domovní knihy.",
+              "Uložte si nové potvrzení o podání, abyste při kontrole doložili finální správný stav."
+            ]
+          },
+          {
+            "id": "proc-rucni-prepis-chybuje-a-jak-pomaha-ubyhost",
+            "heading": "Proč ruční přepis selhává a jak chyby blokuje UbyHost",
+            "paragraphs": [
+              "Ruční přepisování údajů z Airbnb zpráv do webového formuláře UbyPortu je náchylné k překlepům, záměně formátu data i duplicitám. Čím více rezervací v měsíci máte, tím pravděpodobnější je drobná chyba, která zdrží podání.",
+              "UbyHost kontroluje formát všech polí už ve chvíli, kdy host vyplňuje online check-in: automaticky mapuje správné 3písmenné ISO kódy států, čistí mezery v číslech dokladů, blokuje duplicitní odeslání stejného hosta a ukládá každé potvrzení z UbyPortu přímo k rezervaci."
+            ],
+            "links": [
+              {
+                "label": "Registrace do UbyPortu krok za krokem",
+                "href": "/pruvodce/registrace-ubyport-krok-za-krokem"
+              },
+              {
+                "label": "Kompletní průvodce hlášením cizinců do UbyPortu",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Jak funguje automatické hlášení v UbyHostu",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Používejte vždy 3písmenné ISO kódy států (DEU, SVK, GBR, USA), nikdy 2písmenné.",
+          "Odstraňte mezery, pomlčky a lomítka z čísla pasu nebo občanského průkazu.",
+          "U hostů ze zemí s vízovou povinností vyplňte číslo víza; u bezvízových pobytů pole nechte prázdné.",
+          "Ověřte formát data narození (DD.MM.RRRR), zejména u hostů z USA.",
+          "Před opakovaným odesláním vždy zkontrolujte, zda hlášení už neodešlo, abyste nevytvořili duplicitu.",
+          "Uchovávejte každé potvrzení z UbyPortu a sledujte platnost hesla k účtu."
+        ],
+        "faqs": [
+          {
+            "q": "Proč UbyPort odmítá kód státu DE nebo UK?",
+            "a": "UbyPort používá 3písmenné kódy podle normy ISO 3166-1 alpha-3. Místo DE musíte zadat DEU, místo UK kód GBR a místo SK kód SVK."
+          },
+          {
+            "q": "Může číslo pasu v UbyPortu obsahovat mezery nebo pomlčky?",
+            "a": "Ne. Číslo cestovního dokladu zadávejte bez mezer, pomlček a speciálních znaků, pouze jako souvislý řetězec písmen a číslic."
+          },
+          {
+            "q": "Co mám dělat, když jsem stejného hosta omylem nahlásil dvakrát?",
+            "a": "Zkontrolujte oba záznamy v portálu ubyport.pcr.cz a duplicitní hlášení stornujte. V domovní knize ponechte pouze jeden správný záznam a uložte si potvrzení o opravě."
+          },
+          {
+            "q": "Musím vyplňovat číslo víza u hostů z USA nebo Velké Británie?",
+            "a": "Ne. Při krátkodobém bezvízovém turistickém pobytu se pole víza nevyplňuje. Vyplňuje se pouze u cizinců, kteří mají pro pobyt v ČR udělené vízum."
+          },
+          {
+            "q": "Jak zabránit vypršení hesla k účtu v UbyPortu?",
+            "a": "Pravidelně kontrolujte platnost přihlašovacích údajů v portálu ubyport.pcr.cz a po každé změně hesla jej ihned aktualizujte i v propojeném check-in systému."
+          }
+        ]
+      },
+      "en": {
+        "title": "Common UbyPort Errors: Duplicates, Country Codes, Passport Formats and Fixes",
+        "description": "Troubleshoot real Czech UbyPort rejections: 3-letter ISO country codes, passport spacing, missing visa numbers, duplicate reports, and how to fix filings.",
+        "eyebrow": "UbyPort Troubleshooting",
+        "lede": "Czechia's UbyPort portal and XML interface enforce strict field validation. A two-letter country code instead of a three-letter ISO code or a stray space in a passport number is enough to reject a filing. Use this guide to spot and fix the most common errors fast.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Validate guest data at check-in and stop chasing UbyPort rejections",
+        "cta_body": "UbyHost checks ISO country codes, document formats, and duplicate stays before sending anything to UbyPort, and archives every receipt automatically. Standard from 99 CZK/apartment/month, 30-day free trial with no card required.",
+        "sections": [
+          {
+            "id": "ubyport-errors-table",
+            "heading": "Troubleshooting table for common UbyPort rejections",
+            "paragraphs": [
+              "Nearly every rejected UbyPort submission falls into one of six recurring validation errors. Match your error message against the table below to fix it immediately."
+            ],
+            "table": {
+              "headers": [
+                "UbyPort error or rejection",
+                "Common root cause",
+                "How to fix it"
+              ],
+              "rows": [
+                [
+                  "Invalid country / nationality code",
+                  "Using 2-letter codes (DE, SK, UK) instead of ISO 3166-1 alpha-3",
+                  "Use the exact 3-letter code (DEU, SVK, GBR, USA, POL, AUT)."
+                ],
+                [
+                  "Invalid travel document number",
+                  "Spaces, hyphens, or slashes inside the passport or ID number",
+                  "Strip all spaces and separators; submit only alphanumeric characters A-Z and 0-9."
+                ],
+                [
+                  "Missing visa number",
+                  "Guest from a visa-required country submitted with an empty visa field",
+                  "Enter the visa sticker number from the passport (leave blank for visa-free tourists)."
+                ],
+                [
+                  "Duplicate submission",
+                  "Same guest, document number, and arrival date submitted twice",
+                  "Check sent filings before retrying; fix mistakes by cancelling and resubmitting rather than double-filing."
+                ],
+                [
+                  "Invalid birth date or stay dates",
+                  "Swapped month and day (US MM/DD/YYYY format) or departure earlier than arrival",
+                  "Use DD.MM.YYYY (or exact XML schema date format) and verify departure follows arrival."
+                ],
+                [
+                  "Authentication failure / expired password",
+                  "Outdated UbyPort credentials or expired provider account password",
+                  "Reset the password directly at ubyport.pcr.cz and update it in your check-in tool."
+                ]
+              ]
+            }
+          },
+          {
+            "id": "iso-country-codes-and-passports",
+            "heading": "ISO 3-letter country codes and passport number formatting",
+            "paragraphs": [
+              "Country codes are the single most common reason XML uploads fail. Guests naturally write UK, DE, or SK, whereas UbyPort strictly expects 3-letter ISO 3166-1 alpha-3 codes (GBR, DEU, SVK).",
+              "Spaces and hyphens inside passport or national ID numbers also trigger validation errors. Always strip separators and double-check lookalike characters such as the letter O versus the digit 0."
+            ],
+            "callout": {
+              "tone": "info",
+              "title": "Watch for letter O versus zero 0 in passport numbers",
+              "body": "Several countries (including Germany) omit the letter O from modern passport numbers and use the digit 0 instead. Manual transcription from blurry photos frequently swaps these two characters."
+            }
+          },
+          {
+            "id": "visas-and-duplicate-filings",
+            "heading": "Visa numbers and preventing duplicate reports",
+            "paragraphs": [
+              "EU nationals and short-term tourists from visa-exempt countries (such as the US, UK, Canada, Japan, or Australia) do not need a visa number in UbyPort. Guests from visa-required countries must have their valid visa number included to avoid incomplete-filing issues.",
+              "Duplicates usually happen when the portal responds slowly and a host submits twice, or when a property owner and co-host both file the same reservation. Tracking a confirmation ID on every booking prevents accidental double filings."
+            ]
+          },
+          {
+            "id": "correcting-or-cancelling-a-report",
+            "heading": "How to correct or cancel a filed UbyPort report",
+            "paragraphs": [
+              "If you spot a typo in a guest's name, birth date, or stay dates after submission, correct it promptly rather than leaving inaccurate data on file."
+            ],
+            "steps": [
+              "Log in to ubyport.pcr.cz and locate the filed record by arrival date and document number.",
+              "Where the portal permits edits or cancellation, update the incorrect field or cancel the erroneous entry and file a clean replacement.",
+              "If the filing is already locked or the guest was a no-show, follow the instructions of your local Foreign Police office and note the correction in your house book.",
+              "Save the updated confirmation receipt so your audit trail reflects the final accurate record."
+            ]
+          },
+          {
+            "id": "how-ubyhost-prevents-ubyport-errors",
+            "heading": "Why manual portal entry fails and how UbyHost prevents rejections",
+            "paragraphs": [
+              "Retyping guest details from Airbnb or Booking.com messages into the UbyPort web portal invites typos, swapped US dates, and accidental duplicates. As booking volume grows, manual fixes eat up hours every month.",
+              "UbyHost validates every field during guest check-in, maps nationalities to exact 3-letter ISO codes automatically, strips spaces from document numbers, blocks duplicate filings for the same stay, and stores every official UbyPort receipt next to the reservation."
+            ],
+            "links": [
+              {
+                "label": "Step-by-step UbyPort registration guide",
+                "href": "/pruvodce/registrace-ubyport-krok-za-krokem"
+              },
+              {
+                "label": "Complete guide to UbyPort foreign guest reporting",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "How UbyHost automated filing works",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Always use 3-letter ISO 3166-1 alpha-3 country codes (DEU, SVK, GBR, USA), never 2-letter codes.",
+          "Strip all spaces, hyphens, and slashes from passport and ID numbers.",
+          "Include visa numbers for visa-required nationals; leave blank for visa-free tourists.",
+          "Double-check birth date order (DD.MM.YYYY), especially for US guests.",
+          "Check existing filings before retrying to avoid duplicate submissions.",
+          "Archive every UbyPort confirmation receipt and keep portal passwords up to date."
+        ],
+        "faqs": [
+          {
+            "q": "Why does UbyPort reject country codes like DE or UK?",
+            "a": "UbyPort requires 3-letter ISO 3166-1 alpha-3 codes. Use DEU instead of DE, GBR instead of UK, and SVK instead of SK."
+          },
+          {
+            "q": "Can a passport number in UbyPort include spaces or hyphens?",
+            "a": "No. Remove all spaces, hyphens, and punctuation so only letters and digits remain."
+          },
+          {
+            "q": "What should I do if I accidentally submitted the same guest twice?",
+            "a": "Locate both entries in ubyport.pcr.cz, cancel the duplicate filing, keep a single accurate record in your house book, and save the confirmation."
+          },
+          {
+            "q": "Do I need a visa number for tourists from the US or UK?",
+            "a": "No. Short-term visa-free tourists do not have a visa number, so leave the visa field blank. Only fill it in for guests traveling on a Czech or Schengen visa."
+          },
+          {
+            "q": "Why did my UbyPort login suddenly stop working?",
+            "a": "UbyPort passwords expire periodically. Reset your password directly at ubyport.pcr.cz and update the stored credentials in your check-in system."
+          }
+        ]
+      }
+    }
+  ]
+}
