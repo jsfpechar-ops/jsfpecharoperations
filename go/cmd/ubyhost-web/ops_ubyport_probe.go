@@ -26,7 +26,7 @@ func runUbyPortProbe(args []string, getenv func(string) string, stdout, stderr i
 	asJSON := fs.Bool("json", true, "emit structured JSON proof report (default true)")
 	testDup := fs.Bool("test-duplicate", true, "resend synthetic record to verify code 150 (T1)")
 	testInvalid := fs.Bool("test-invalid", true, "send invalid synthetic record to verify rejection parsing")
-	endpointOverride := fs.String("endpoint", "", "override UBYHOST_PROBE_ENDPOINT")
+	endpointOverride := fs.String("endpoint", "", "override UBYPORT_PROBE_ENDPOINT")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

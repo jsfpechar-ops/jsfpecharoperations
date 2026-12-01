@@ -121,13 +121,23 @@ func TestConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	env := map[string]string{
-		"UBYHOST_WATCHDOG_ENABLED":          "0",
-		"UBYHOST_WATCHDOG_INTERVAL_SECONDS": "60",
-		"UBYHOST_WATCHDOG_STALL_SECONDS":    "900",
-		"UBYHOST_OPERATOR_EMAIL":            "ops@example.com",
+		"WATCHDOG_ENABLED":          "0",
+		"WATCHDOG_INTERVAL_SECONDS": "60",
+		"WATCHDOG_STALL_SECONDS":    "900",
+		"UBYHOST_OPERATOR_EMAIL":    "ops@example.com",
 	}
 	cfg = ConfigFromEnv(func(k string) string { return env[k] })
 	if cfg.Enabled || cfg.Interval != 60*time.Second || cfg.StallThreshold != 900*time.Second || cfg.OperatorEmail != "ops@example.com" {
 		t.Fatalf("unexpected overrides: %+v", cfg)
+	}
+	// Falls back to UBYHOST_ADMIN_EMAIL if UBYHOST_OPERATOR_EMAIL is unset.
+	cfg2 := ConfigFromEnv(func(k string) string {
+		if k == "UBYHOST_ADMIN_EMAIL" {
+			return "admin@example.com"
+		}
+		return ""
+	})
+	if cfg2.OperatorEmail != "admin@example.com" {
+		t.Fatalf("expected UBYHOST_ADMIN_EMAIL fallback, got %q", cfg2.OperatorEmail)
 	}
 }

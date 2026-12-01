@@ -1,7 +1,7 @@
 package main
 
 // Event-driven agent runtime worker (Phase 1 -> Phase 2 bridge).
-// Dormant until UBYHOST_AGENT_RUNTIME=1 is set; safely idles until migration
+// Dormant until AGENT_RUNTIME_ENABLED=1 is set; safely idles until migration
 // 00031 (domain_outbox + agent_exception) is applied.
 
 import (
@@ -19,7 +19,7 @@ func init() {
 }
 
 func agentRuntimeTask(pool *pgxpool.Pool) (func(context.Context), error) {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("UBYHOST_AGENT_RUNTIME"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("AGENT_RUNTIME_ENABLED"))) {
 	case "1", "true", "yes", "on":
 		if pool == nil {
 			return nil, nil

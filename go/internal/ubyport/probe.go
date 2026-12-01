@@ -30,7 +30,7 @@ type ProbeConfig struct {
 	Now          func() time.Time
 }
 
-// ProbeConfigFromEnv reads UBYHOST_PROBE_* environment variables.
+// ProbeConfigFromEnv reads UBYPORT_PROBE_* CLI environment variables.
 func ProbeConfigFromEnv(getenv func(string) string) ProbeConfig {
 	truthy := func(v string, def bool) bool {
 		switch strings.ToLower(strings.TrimSpace(v)) {
@@ -43,25 +43,25 @@ func ProbeConfigFromEnv(getenv func(string) string) ProbeConfig {
 		}
 	}
 	return ProbeConfig{
-		Endpoint:  strings.TrimSpace(getenv("UBYHOST_PROBE_ENDPOINT")),
-		Username:  strings.TrimSpace(getenv("UBYHOST_PROBE_USER")),
-		Password:  getenv("UBYHOST_PROBE_PASSWORD"),
-		Domain:    strings.TrimSpace(getenv("UBYHOST_PROBE_DOMAIN")),
-		AuthCode:  strings.TrimSpace(getenv("UBYHOST_PROBE_AUTH_CODE")),
-		UseNTLM:   truthy(getenv("UBYHOST_PROBE_NTLM"), true),
-		VerifyTLS: truthy(getenv("UBYHOST_PROBE_VERIFY_TLS"), true),
-		UseWSA:    truthy(getenv("UBYHOST_PROBE_WSA"), true),
+		Endpoint:  strings.TrimSpace(getenv("UBYPORT_PROBE_ENDPOINT")),
+		Username:  strings.TrimSpace(getenv("UBYPORT_PROBE_USER")),
+		Password:  getenv("UBYPORT_PROBE_PASSWORD"),
+		Domain:    strings.TrimSpace(getenv("UBYPORT_PROBE_DOMAIN")),
+		AuthCode:  strings.TrimSpace(getenv("UBYPORT_PROBE_AUTH_CODE")),
+		UseNTLM:   truthy(getenv("UBYPORT_PROBE_NTLM"), true),
+		VerifyTLS: truthy(getenv("UBYPORT_PROBE_VERIFY_TLS"), true),
+		UseWSA:    truthy(getenv("UBYPORT_PROBE_WSA"), true),
 		Apartment: Apartment{
-			UbyIdub:      strings.TrimSpace(getenv("UBYHOST_PROBE_IDUB")),
-			UbyMark:      strings.TrimSpace(getenv("UBYHOST_PROBE_MARK")),
-			UbyName:      strings.TrimSpace(getenv("UBYHOST_PROBE_NAME")),
-			UbyContact:   strings.TrimSpace(getenv("UBYHOST_PROBE_CONTACT")),
-			AddrOkres:    strings.TrimSpace(getenv("UBYHOST_PROBE_OKRES")),
-			AddrObec:     strings.TrimSpace(getenv("UBYHOST_PROBE_OBEC")),
-			AddrStreet:   strings.TrimSpace(getenv("UBYHOST_PROBE_STREET")),
-			AddrHouseNo:  strings.TrimSpace(getenv("UBYHOST_PROBE_HOUSE_NO")),
-			AddrOrientNo: strings.TrimSpace(getenv("UBYHOST_PROBE_ORIENT_NO")),
-			AddrZip:      strings.TrimSpace(getenv("UBYHOST_PROBE_ZIP")),
+			UbyIdub:      strings.TrimSpace(getenv("UBYPORT_PROBE_IDUB")),
+			UbyMark:      strings.TrimSpace(getenv("UBYPORT_PROBE_MARK")),
+			UbyName:      strings.TrimSpace(getenv("UBYPORT_PROBE_NAME")),
+			UbyContact:   strings.TrimSpace(getenv("UBYPORT_PROBE_CONTACT")),
+			AddrOkres:    strings.TrimSpace(getenv("UBYPORT_PROBE_OKRES")),
+			AddrObec:     strings.TrimSpace(getenv("UBYPORT_PROBE_OBEC")),
+			AddrStreet:   strings.TrimSpace(getenv("UBYPORT_PROBE_STREET")),
+			AddrHouseNo:  strings.TrimSpace(getenv("UBYPORT_PROBE_HOUSE_NO")),
+			AddrOrientNo: strings.TrimSpace(getenv("UBYPORT_PROBE_ORIENT_NO")),
+			AddrZip:      strings.TrimSpace(getenv("UBYPORT_PROBE_ZIP")),
 		},
 	}
 }
@@ -108,7 +108,7 @@ func RunProbe(ctx context.Context, cfg ProbeConfig, client *Client) (ProbeReport
 		now = cfg.Now().UTC()
 	}
 	if !cfg.DryRun && strings.TrimSpace(cfg.Endpoint) == "" {
-		return ProbeReport{}, errors.New("ubyport probe: UBYHOST_PROBE_ENDPOINT is required (or pass --dry-run)")
+		return ProbeReport{}, errors.New("ubyport probe: UBYPORT_PROBE_ENDPOINT is required (or pass --dry-run)")
 	}
 	if strings.TrimSpace(cfg.Apartment.UbyIdub) == "" {
 		cfg.Apartment.UbyIdub = "000000"
