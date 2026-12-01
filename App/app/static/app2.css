@@ -798,7 +798,8 @@ body.v2 .havel-fab[hidden]{display: none;}
 body.v2 .havel-composer[hidden]{display: none;}
 @media (min-width: 1024px){
 html:has(.havel-fab:not([hidden])){scroll-padding-bottom: calc(var(--control-h) + var(--space-3) + var(--space-12));}
-body.v2:has(.havel-fab) .wrap.with-sidebar{padding-bottom: calc(var(--control-h) + var(--space-3) + var(--space-12));}
+body.v2:has(.havel-fab) .wrap.with-sidebar,
+body.v2:has(.havel-fab) .main{padding-bottom: calc(var(--control-h) + var(--space-3) + var(--space-12));}
 }
 body.v2 .havel-greeting{margin-bottom: var(--space-2);}
 @media (max-width: 767px){
@@ -4013,3 +4014,301 @@ body.v2 [data-leon-page] details.leon-details > :not(summary){margin:0 16px 12px
 body.v2 [data-leon-page] details.leon-details > :not(summary):last-child{margin-bottom:16px}
 body.v2 [data-leon-page] details.leon-details::details-content{overflow:visible;transition:none}
 body.v2 [data-leon-page] details.leon-details[open]::details-content{block-size:auto;overflow:visible}
+
+/* ---- Desktop & tablet UX clarity polish (tokens only; phone <768px untouched except Stay Detail Havel FAB collision) ---- */
+
+@media (max-width: 1023px) {
+  body.v2 .havel-fab-label { display: none; }
+  body.v2 .side .side-havel { display: none; }
+  /* Lift Havel FAB above Stay Detail primary CTA button on phone/tablet */
+  body.v2:has(.host-stay-detail .stay-head-cta .btn) .havel-fab {
+    bottom: calc(var(--tabbar-h) + var(--tabbar-safe) + var(--control-h-phone) + var(--space-8));
+  }
+}
+
+/* Tablet & desktop: flatten Invoice Detail card-in-card metrics and polish line-items table */
+@media (min-width: 768px) {
+  body.v2 .stay-command-panel .stay-metrics,
+  body.v2 .stay-command-panel .invoice-metrics-strip {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-4);
+    margin-top: var(--space-5);
+    gap: var(--space-4);
+  }
+  body.v2 .stay-command-panel .detail-metric {
+    border: 0;
+    border-radius: 0;
+    padding: var(--space-1) 0;
+    background: transparent;
+  }
+  body.v2 .stay-command-panel .detail-metric + .detail-metric {
+    border-left: 1px solid var(--border);
+    padding-left: var(--space-5);
+  }
+  body.v2 .invoice-items-card {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-3);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  body.v2 .invoice-items-card table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+  }
+  body.v2 .invoice-items-card thead th {
+    background: transparent;
+    color: var(--ink-3);
+    font-size: var(--size-14);
+    font-weight: 600;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+  body.v2 .invoice-items-card tbody td {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  body.v2 .invoice-items-card tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+/* Desktop (>=1024px): Havel prominence, calm sidebar/banners, Stay Detail anatomy, tables & quiet help icons */
+@media (min-width: 1024px) {
+  /* Havel floating pill */
+  body.v2 .havel-fab {
+    width: auto;
+    height: var(--control-h-phone);
+    padding: 0 var(--space-5) 0 var(--space-4);
+    gap: var(--space-2);
+    font-size: var(--size-15);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    box-shadow: var(--shadow-2);
+    transition: transform var(--motion-1) var(--ease-standard), background var(--motion-1) var(--ease-standard);
+  }
+  body.v2 .havel-fab:hover {
+    transform: translateY(-1px);
+  }
+  body.v2 .havel-fab-label {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  /* Sidebar always-visible Havel card */
+  body.v2 .side .side-havel {
+    margin-top: auto;
+    margin-bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-3);
+    background: var(--accent-soft);
+    border: 1px solid var(--coral-200);
+    color: var(--ink);
+    text-decoration: none;
+    transition: background var(--motion-1) var(--ease-standard), border-color var(--motion-1) var(--ease-standard);
+  }
+  body.v2 .side .side-havel:hover {
+    background: var(--coral-50);
+    border-color: var(--accent);
+  }
+  body.v2 .side .side-havel:focus-visible {
+    box-shadow: var(--focus-ring-2);
+    outline: 0;
+  }
+  body.v2 .side .side-havel + .me-menu {
+    margin-top: 0;
+  }
+  body.v2 .side .side-havel-ic {
+    width: var(--control-h-compact);
+    height: var(--control-h-compact);
+    border-radius: var(--radius-2);
+    background: var(--accent);
+    color: var(--on-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  body.v2 .side .side-havel-copy {
+    min-width: 0;
+  }
+  body.v2 .side .side-havel-copy strong {
+    display: block;
+    font-size: var(--size-15);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  body.v2 .side .side-havel-copy small {
+    display: block;
+    font-size: var(--size-14);
+    color: var(--accent-ink);
+    line-height: 1.25;
+  }
+
+  /* Calm desktop sidebar rhythm */
+  body.v2 .side .side-nav {
+    gap: var(--space-1);
+    margin-bottom: var(--space-4);
+  }
+  body.v2 .side .nav.on {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 650;
+  }
+  body.v2 .side .me-menu > summary.me {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--radius-3);
+    transition: background var(--motion-1) var(--ease-standard), border-color var(--motion-1) var(--ease-standard);
+  }
+  body.v2 .side .me-menu > summary.me:hover,
+  body.v2 .side .me-menu[open] > summary.me {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+
+  /* Slim, calm desktop banners and alert stack */
+  body.v2 .env-banner {
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--size-15);
+    line-height: 1.4;
+    border-radius: var(--radius-2);
+    border: 1px solid var(--amber-300);
+    background: var(--amber-100);
+    color: var(--amber-700);
+    margin-bottom: var(--space-3);
+  }
+  body.v2 .notification-stack {
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  body.v2 .notification-bubble {
+    box-shadow: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-3);
+  }
+  body.v2 .notification-bubble.warning {
+    border-color: var(--amber-300);
+    background: var(--amber-bg);
+  }
+  body.v2 .notification-bubble.error,
+  body.v2 .notification-bubble.critical {
+    border-color: var(--coral-200);
+    background: var(--coral-50);
+  }
+  body.v2 .notification-link {
+    min-height: var(--control-h-phone);
+    padding: var(--space-3) var(--space-12) var(--space-3) var(--space-3);
+    align-items: center;
+  }
+  body.v2 .notification-bubble form[data-notification-dismiss] {
+    top: 50%;
+    right: var(--space-1);
+    transform: translateY(-50%);
+  }
+
+  /* Stay Detail desktop anatomy */
+  body.v2 .host-stay-detail.stay-layout .airbnb-header > .airbnb-back {
+    margin: 0 0 var(--space-2);
+  }
+  body.v2 .host-stay-detail.stay-layout .head .crumb {
+    margin: 0 0 var(--space-1);
+    font-size: var(--size-15);
+  }
+  body.v2 .host-stay-detail .guest-table .guest-lead-pill,
+  body.v2 .host-stay-detail .guest-table td > b + .pill {
+    margin-left: var(--space-2);
+    vertical-align: middle;
+    font-size: var(--size-14);
+    font-weight: 600;
+    padding: 0.125rem var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+  body.v2 .host-stay-detail .police-card,
+  body.v2 .host-stay-detail .stay-rows {
+    border-radius: var(--radius-3);
+    border: 1px solid var(--border);
+    box-shadow: none;
+    background: var(--surface);
+  }
+  body.v2 .host-stay-detail.stay-layout .police-card > details#file-by-hand,
+  body.v2 .host-stay-detail.stay-layout .stay-rows > details#stay-quick-edit {
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Quiet help "?" icons on desktop */
+  body.v2 .page-help-btn,
+  body.v2 .help-tip-btn {
+    opacity: 0.55;
+    transition: opacity var(--motion-1) var(--ease-standard), color var(--motion-1) var(--ease-standard);
+  }
+  body.v2 .page-help-btn:hover,
+  body.v2 .page-help-btn:focus-visible,
+  body.v2 .help-tip-btn:hover,
+  body.v2 .help-tip-btn:focus-visible {
+    opacity: 1;
+    color: var(--ink);
+  }
+
+  /* Consistent desktop table headers and row hover */
+  body.v2 .ui-table thead th,
+  body.v2 .card > table thead th {
+    background: transparent;
+    color: var(--ink-3);
+    font-size: var(--size-14);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  body.v2 .ui-table tbody td,
+  body.v2 .card > table tbody td {
+    border-bottom: 1px solid var(--border);
+  }
+  body.v2 .ui-table tbody tr:last-child td,
+  body.v2 .card > table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  body.v2 .ui-table tbody tr:hover td,
+  body.v2 .card > table tbody tr:hover td {
+    background: var(--sand-50);
+  }
+
+  /* Property editor: quieter optional module cards below core setup */
+  body.v2 .prop-strip-v2 .prop-strip-list .sc[data-prop-tier="optional"][data-state="off"] {
+    background: var(--sand-50);
+    border-color: var(--border);
+  }
+  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"] {
+    background: var(--sand-50);
+    border-color: var(--border);
+  }
+  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"] > summary b {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"][open] {
+    background: var(--surface);
+  }
+  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"][open] > summary b {
+    color: var(--ink);
+  }
+  body.v2 .form.prop-form-single .prop-tier-heading[data-prop-tier="optional"] {
+    margin-top: var(--space-6);
+    margin-bottom: var(--space-1);
+    color: var(--ink-3);
+    font-size: var(--size-14);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+}
