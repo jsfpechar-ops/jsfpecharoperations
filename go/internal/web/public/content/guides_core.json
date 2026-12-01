@@ -3,7 +3,7 @@
     {
       "slug": "hlaseni-cizincu-ubyport",
       "category": "ubyport",
-      "updated": "2026-12-01",
+      "updated": "2026-11-27",
       "reading_minutes": 7,
       "featured": true,
       "cs": {
@@ -61,16 +61,52 @@
               "Rozsah údajů pro elektronické hlášení přes UbyPort odpovídá přihlašovacímu tiskopisu podle zákona o pobytu cizinců. Údaje musí přesně odpovídat cestovnímu dokladu hosta (cestovní pas nebo u občanů EU občanský průkaz)."
             ],
             "table": {
-              "headers": ["Údaj", "Povinnost", "Poznámka z praxe"],
+              "headers": [
+                "Údaj",
+                "Povinnost",
+                "Poznámka z praxe"
+              ],
               "rows": [
-                ["Jméno a příjmení", "Povinné", "Přepisujte přesně podle strojově čitelné zóny nebo hlavní strany dokladu"],
-                ["Datum narození", "Povinné", "Formát RRRR-MM-DD v XML, pozor na záměnu dne a měsíce u hostů z USA"],
-                ["Státní občanství", "Povinné", "Třípísmenný ISO kód státu podle dokladu (např. SVK, DEU, USA)"],
-                ["Číslo cestovního dokladu", "Povinné", "Bez mezer a pomlček, u občanů EU může jít o číslo občanského průkazu"],
-                ["Číslo víza", "Pokud host vízum má", "Vyplňuje se pouze u hostů, kteří ke vstupu do ČR potřebují vízum"],
-                ["Datum zahájení a předpokládaného ukončení pobytu", "Povinné", "Při předčasném odjezdu nebo prodloužení pobytu upravte i evidenci"],
-                ["Adresa místa pobytu", "Povinné", "Musí odpovídat provozovně zaregistrované pod vaším IDUB"],
-                ["Účel pobytu", "Povinné", "Kód účelu podle číselníku cizinecké policie (nejčastěji turistika)"]
+                [
+                  "Jméno a příjmení",
+                  "Povinné",
+                  "Přepisujte přesně podle strojově čitelné zóny nebo hlavní strany dokladu"
+                ],
+                [
+                  "Datum narození",
+                  "Povinné",
+                  "Formát RRRR-MM-DD v XML, pozor na záměnu dne a měsíce u hostů z USA"
+                ],
+                [
+                  "Státní občanství",
+                  "Povinné",
+                  "Třípísmenný ISO kód státu podle dokladu (např. SVK, DEU, USA)"
+                ],
+                [
+                  "Číslo cestovního dokladu",
+                  "Povinné",
+                  "Bez mezer a pomlček, u občanů EU může jít o číslo občanského průkazu"
+                ],
+                [
+                  "Číslo víza",
+                  "Pokud host vízum má",
+                  "Vyplňuje se pouze u hostů, kteří ke vstupu do ČR potřebují vízum"
+                ],
+                [
+                  "Datum zahájení a předpokládaného ukončení pobytu",
+                  "Povinné",
+                  "Při předčasném odjezdu nebo prodloužení pobytu upravte i evidenci"
+                ],
+                [
+                  "Adresa místa pobytu",
+                  "Povinné",
+                  "Musí odpovídat provozovně zaregistrované pod vaším IDUB"
+                ],
+                [
+                  "Účel pobytu",
+                  "Povinné",
+                  "Kód účelu podle číselníku cizinecké policie (nejčastěji turistika)"
+                ]
               ]
             }
           },
@@ -206,16 +242,52 @@
               "The electronic UbyPort filing mirrors the statutory registration form under Act No. 326/1999 Coll. Every field must match the guest's valid travel document (passport, or national ID card for EU citizens)."
             ],
             "table": {
-              "headers": ["Field", "Requirement", "Practical note"],
+              "headers": [
+                "Field",
+                "Requirement",
+                "Practical note"
+              ],
               "rows": [
-                ["First and last name", "Required", "Match the document exactly, especially the machine-readable zone"],
-                ["Date of birth", "Required", "YYYY-MM-DD in XML; watch for MM/DD swaps from US guests"],
-                ["Nationality", "Required", "Three-letter ISO country code from the document (e.g. SVK, DEU, USA)"],
-                ["Travel document number", "Required", "No spaces or hyphens; EU guests may use their national ID number"],
-                ["Visa number", "If applicable", "Only filled when the guest holds a visa for entry into Czechia"],
-                ["Arrival and expected departure dates", "Required", "Keep aligned with actual check-in and update your guest book if dates change"],
-                ["Address of stay", "Required", "Must match the accommodation unit registered under your IDUB"],
-                ["Purpose of stay", "Required", "Official Foreign Police code (most commonly tourism)"]
+                [
+                  "First and last name",
+                  "Required",
+                  "Match the document exactly, especially the machine-readable zone"
+                ],
+                [
+                  "Date of birth",
+                  "Required",
+                  "YYYY-MM-DD in XML; watch for MM/DD swaps from US guests"
+                ],
+                [
+                  "Nationality",
+                  "Required",
+                  "Three-letter ISO country code from the document (e.g. SVK, DEU, USA)"
+                ],
+                [
+                  "Travel document number",
+                  "Required",
+                  "No spaces or hyphens; EU guests may use their national ID number"
+                ],
+                [
+                  "Visa number",
+                  "If applicable",
+                  "Only filled when the guest holds a visa for entry into Czechia"
+                ],
+                [
+                  "Arrival and expected departure dates",
+                  "Required",
+                  "Keep aligned with actual check-in and update your guest book if dates change"
+                ],
+                [
+                  "Address of stay",
+                  "Required",
+                  "Must match the accommodation unit registered under your IDUB"
+                ],
+                [
+                  "Purpose of stay",
+                  "Required",
+                  "Official Foreign Police code (most commonly tourism)"
+                ]
               ]
             }
           },
@@ -300,7 +372,7 @@
     {
       "slug": "online-ubytovaci-kniha",
       "category": "guestbook",
-      "updated": "2026-12-01",
+      "updated": "2026-10-24",
       "reading_minutes": 6,
       "featured": true,
       "cs": {
@@ -346,13 +418,43 @@
               "Řada menších ubytovatelů začíná s papírovým sešitem na chodbě nebo s ruční tabulkou v Excelu. Jakmile ale přibudou pobyty na dálku bez osobního předání klíčů, papír a ruční tabulky přestávají stačit."
             ],
             "table": {
-              "headers": ["Kritérium", "Papírová kniha", "Ruční Excel", "Online ubytovací kniha (UbyHost)"],
+              "headers": [
+                "Kritérium",
+                "Papírová kniha",
+                "Ruční Excel",
+                "Online ubytovací kniha (UbyHost)"
+              ],
               "rows": [
-                ["Sběr údajů před příjezdem", "Nemožný (vyplňuje se na místě)", "Ruční přepis z e-mailu nebo chatu", "Host vyplní sám na mobilu přes odkaz"],
-                ["Napojení na UbyPort", "Žádné, vše se přepisuje znovu", "Ruční export nebo přepis", "Přímé odeslání z jednoho záznamu"],
-                ["Ochrana osobních údajů (GDPR)", "Riziko ztráty nebo nahlížení jiných hostů", "Soubor na disku bez řízeného mazání", "Šifrované uložení, řízení přístupů a retenční lhůty"],
-                ["Výstup pro kontrolu", "Fyzické předložení sešitu", "Ruční filtrování a úprava sloupců", "Okamžitý PDF/CSV export za vybrané období"],
-                ["Archivace 6 let", "Nutné fyzicky skladovat a chránit", "Riziko smazání nebo poškození souboru", "Zálohováno v cloudu s přehlednou historií"]
+                [
+                  "Sběr údajů před příjezdem",
+                  "Nemožný (vyplňuje se na místě)",
+                  "Ruční přepis z e-mailu nebo chatu",
+                  "Host vyplní sám na mobilu přes odkaz"
+                ],
+                [
+                  "Napojení na UbyPort",
+                  "Žádné, vše se přepisuje znovu",
+                  "Ruční export nebo přepis",
+                  "Přímé odeslání z jednoho záznamu"
+                ],
+                [
+                  "Ochrana osobních údajů (GDPR)",
+                  "Riziko ztráty nebo nahlížení jiných hostů",
+                  "Soubor na disku bez řízeného mazání",
+                  "Šifrované uložení, řízení přístupů a retenční lhůty"
+                ],
+                [
+                  "Výstup pro kontrolu",
+                  "Fyzické předložení sešitu",
+                  "Ruční filtrování a úprava sloupců",
+                  "Okamžitý PDF/CSV export za vybrané období"
+                ],
+                [
+                  "Archivace 6 let",
+                  "Nutné fyzicky skladovat a chránit",
+                  "Riziko smazání nebo poškození souboru",
+                  "Zálohováno v cloudu s přehlednou historií"
+                ]
               ]
             }
           },
@@ -467,13 +569,43 @@
               "Many hosts start with a notebook in the hallway or a manual spreadsheet. Once self-check-in and remote bookings grow, paper ledgers and ad-hoc spreadsheets create compliance and privacy gaps."
             ],
             "table": {
-              "headers": ["Criterion", "Paper ledger", "Manual spreadsheet", "Online guest book (UbyHost)"],
+              "headers": [
+                "Criterion",
+                "Paper ledger",
+                "Manual spreadsheet",
+                "Online guest book (UbyHost)"
+              ],
               "rows": [
-                ["Pre-arrival collection", "Impossible (must fill on site)", "Manual retyping from chat or email", "Guest fills on mobile before arrival"],
-                ["UbyPort integration", "None, retype every guest", "Manual export or retyping", "Direct submission from the same record"],
-                ["GDPR data protection", "Risk of loss or other guests reading entries", "Unencrypted local file without retention rules", "Encrypted storage, access control, and retention schedules"],
-                ["Inspection export", "Hand over physical notebook", "Manual filtering and formatting", "One-click PDF/CSV export by date range"],
-                ["6-year retention", "Physical storage and fire/loss risk", "Risk of accidental deletion or corruption", "Backed up in the cloud with clear history"]
+                [
+                  "Pre-arrival collection",
+                  "Impossible (must fill on site)",
+                  "Manual retyping from chat or email",
+                  "Guest fills on mobile before arrival"
+                ],
+                [
+                  "UbyPort integration",
+                  "None, retype every guest",
+                  "Manual export or retyping",
+                  "Direct submission from the same record"
+                ],
+                [
+                  "GDPR data protection",
+                  "Risk of loss or other guests reading entries",
+                  "Unencrypted local file without retention rules",
+                  "Encrypted storage, access control, and retention schedules"
+                ],
+                [
+                  "Inspection export",
+                  "Hand over physical notebook",
+                  "Manual filtering and formatting",
+                  "One-click PDF/CSV export by date range"
+                ],
+                [
+                  "6-year retention",
+                  "Physical storage and fire/loss risk",
+                  "Risk of accidental deletion or corruption",
+                  "Backed up in the cloud with clear history"
+                ]
               ]
             }
           },
@@ -549,7 +681,7 @@
     {
       "slug": "eturista-pro-airbnb-a-ubytovatele",
       "category": "eturista",
-      "updated": "2026-12-01",
+      "updated": "2026-11-19",
       "reading_minutes": 7,
       "featured": true,
       "cs": {
@@ -595,13 +727,37 @@
               "Základní povinnost vědět, kdo u vás bydlí, a mít přesná data z dokladu hosta nikam nemizí. Mění se především technický kanál, kudy se data posílají, a míra kontroly u online zprostředkovatelů."
             ],
             "table": {
-              "headers": ["Oblast", "Dnešní stav (před eTuristou)", "Cílový stav s eTuristou"],
+              "headers": [
+                "Oblast",
+                "Dnešní stav (před eTuristou)",
+                "Cílový stav s eTuristou"
+              ],
               "rows": [
-                ["Hlášení cizinců", "Samostatné hlášení přes UbyPort (IDUB)", "Jednotné hlášení v eTuristovi s předáním cizinecké policii"],
-                ["Evidence pro poplatek z pobytu", "Vlastní evidenční kniha + přiznání obci / MČ", "Strukturované podklady napojené na obecní správu poplatku"],
-                ["Statistika pro ČSÚ", "Samostatné výkazy u vybraných ubytovatelů", "Automatické statistické výstupy z centrálního registru"],
-                ["Inzerce na Airbnb a Booking.com", "Bez jednotného celostátního registračního čísla", "Povinné registrační číslo jednotky viditelné v inzerátu"],
-                ["Sběr dat od hosta", "Povinné údaje z dokladu před nebo při příjezdu", "Zůstává stejné: rozhoduje čistý digitální check-in"]
+                [
+                  "Hlášení cizinců",
+                  "Samostatné hlášení přes UbyPort (IDUB)",
+                  "Jednotné hlášení v eTuristovi s předáním cizinecké policii"
+                ],
+                [
+                  "Evidence pro poplatek z pobytu",
+                  "Vlastní evidenční kniha + přiznání obci / MČ",
+                  "Strukturované podklady napojené na obecní správu poplatku"
+                ],
+                [
+                  "Statistika pro ČSÚ",
+                  "Samostatné výkazy u vybraných ubytovatelů",
+                  "Automatické statistické výstupy z centrálního registru"
+                ],
+                [
+                  "Inzerce na Airbnb a Booking.com",
+                  "Bez jednotného celostátního registračního čísla",
+                  "Povinné registrační číslo jednotky viditelné v inzerátu"
+                ],
+                [
+                  "Sběr dat od hosta",
+                  "Povinné údaje z dokladu před nebo při příjezdu",
+                  "Zůstává stejné: rozhoduje čistý digitální check-in"
+                ]
               ]
             }
           },
@@ -722,13 +878,37 @@
               "Your core responsibility to collect accurate guest identity details does not disappear. What changes is the reporting channel and the level of verification on online booking platforms."
             ],
             "table": {
-              "headers": ["Area", "Today (before eTurista)", "Target state with eTurista"],
+              "headers": [
+                "Area",
+                "Today (before eTurista)",
+                "Target state with eTurista"
+              ],
               "rows": [
-                ["Foreign guest reporting", "Separate filing via UbyPort (IDUB)", "Unified reporting via eTurista forwarded to the Foreign Police"],
-                ["Local stay-fee records", "Separate stay-fee book and municipal return", "Structured records connected to municipal fee administration"],
-                ["ČSÚ statistics", "Separate statistical forms for eligible properties", "Automated statistical reporting from the central portal"],
-                ["Airbnb / Booking.com listings", "No nationwide unit registration number", "Mandatory unit registration number displayed on the listing"],
-                ["Guest data collection", "Statutory ID fields collected before or at check-in", "Unchanged: clean digital check-in remains essential"]
+                [
+                  "Foreign guest reporting",
+                  "Separate filing via UbyPort (IDUB)",
+                  "Unified reporting via eTurista forwarded to the Foreign Police"
+                ],
+                [
+                  "Local stay-fee records",
+                  "Separate stay-fee book and municipal return",
+                  "Structured records connected to municipal fee administration"
+                ],
+                [
+                  "ČSÚ statistics",
+                  "Separate statistical forms for eligible properties",
+                  "Automated statistical reporting from the central portal"
+                ],
+                [
+                  "Airbnb / Booking.com listings",
+                  "No nationwide unit registration number",
+                  "Mandatory unit registration number displayed on the listing"
+                ],
+                [
+                  "Guest data collection",
+                  "Statutory ID fields collected before or at check-in",
+                  "Unchanged: clean digital check-in remains essential"
+                ]
               ]
             }
           },
@@ -810,7 +990,7 @@
     {
       "slug": "registrace-ubyport-krok-za-krokem",
       "category": "ubyport",
-      "updated": "2026-12-01",
+      "updated": "2026-08-14",
       "reading_minutes": 6,
       "featured": false,
       "cs": {
@@ -843,11 +1023,27 @@
               "Žádost o registraci ubytovatele (oznámení o zahájení činnosti ubytovatele pro elektronické hlášení) se podává na místně příslušné oddělení pobytových agend Odboru cizinecké policie krajského ředitelství Policie ČR podle adresy ubytovacího zařízení."
             ],
             "table": {
-              "headers": ["Způsob podání", "Co potřebujete", "Rychlost a poznámka"],
+              "headers": [
+                "Způsob podání",
+                "Co potřebujete",
+                "Rychlost a poznámka"
+              ],
               "rows": [
-                ["Datová schránka", "Aktivní datová schránka (FO nebo PO) a vyplněný registrační formulář", "Nejrychlejší a nejspolehlivější varianta, není třeba chodit na úřad"],
-                ["E-mail s uznávaným elektronickým podpisem", "Kvalifikovaný certifikát pro elektronický podpis a PDF formulář", "Rychlé elektronické vyřízení bez osobní návštěvy"],
-                ["Osobně nebo poštou (s ověřením na Czech POINT)", "Vytištěný formulář, doklad totožnosti, případně úředně ověřený podpis", "Vhodné, pokud nemáte datovou schránku ani elektronický podpis"]
+                [
+                  "Datová schránka",
+                  "Aktivní datová schránka (FO nebo PO) a vyplněný registrační formulář",
+                  "Nejrychlejší a nejspolehlivější varianta, není třeba chodit na úřad"
+                ],
+                [
+                  "E-mail s uznávaným elektronickým podpisem",
+                  "Kvalifikovaný certifikát pro elektronický podpis a PDF formulář",
+                  "Rychlé elektronické vyřízení bez osobní návštěvy"
+                ],
+                [
+                  "Osobně nebo poštou (s ověřením na Czech POINT)",
+                  "Vytištěný formulář, doklad totožnosti, případně úředně ověřený podpis",
+                  "Vhodné, pokud nemáte datovou schránku ani elektronický podpis"
+                ]
               ]
             },
             "callout": {
@@ -968,11 +1164,27 @@
               "You submit the accommodation provider registration form to the regional Foreign Police Department (Odbor cizinecké policie) responsible for the address where your property is located."
             ],
             "table": {
-              "headers": ["Channel", "What you need", "Speed and practical note"],
+              "headers": [
+                "Channel",
+                "What you need",
+                "Speed and practical note"
+              ],
               "rows": [
-                ["Datová schránka (Data Box)", "Active personal or business data box and filled registration form", "Fastest and most reliable option, no in-person visit needed"],
-                ["Email with qualified e-signature", "Recognized qualified electronic signature certificate and PDF form", "Fast electronic delivery without visiting an office"],
-                ["In person or by post (Czech POINT)", "Printed form, ID card, or officially verified signature at Czech POINT", "Best fallback if you do not have a Datová schránka or e-signature"]
+                [
+                  "Datová schránka (Data Box)",
+                  "Active personal or business data box and filled registration form",
+                  "Fastest and most reliable option, no in-person visit needed"
+                ],
+                [
+                  "Email with qualified e-signature",
+                  "Recognized qualified electronic signature certificate and PDF form",
+                  "Fast electronic delivery without visiting an office"
+                ],
+                [
+                  "In person or by post (Czech POINT)",
+                  "Printed form, ID card, or officially verified signature at Czech POINT",
+                  "Best fallback if you do not have a Datová schránka or e-signature"
+                ]
               ]
             },
             "callout": {
@@ -1067,7 +1279,7 @@
     {
       "slug": "poplatek-z-pobytu-praha",
       "category": "stay-fee",
-      "updated": "2026-12-01",
+      "updated": "2026-11-11",
       "reading_minutes": 7,
       "featured": true,
       "cs": {
@@ -1100,14 +1312,42 @@
               "Zákon č. 565/1990 Sb. přesně vymezuje skupiny osob, které poplatek z pobytu neplatí. Důvod osvobození musíte vždy poznamenat v evidenční knize, abyste jej při kontrole městské části prokázali."
             ],
             "table": {
-              "headers": ["Skupina hostů", "Osvobození", "Co zaznamenat do evidenční knihy"],
+              "headers": [
+                "Skupina hostů",
+                "Osvobození",
+                "Co zaznamenat do evidenční knihy"
+              ],
               "rows": [
-                ["Osoby mladší 18 let", "Plně osvobozeny", "Datum narození (věk pod 18 let ke dni pobytu)"],
-                ["Držitelé průkazu ZTP/P a jejich průvodce", "Plně osvobozeni", "Skutečnost ZTP/P nebo doprovod držitele ZTP/P"],
-                ["Osoby nevidomé nebo závislé na pomoci jiné fyzické osoby", "Plně osvobozeny", "Zákonný důvod osvobození podle § 3b zákona č. 565/1990 Sb."],
-                ["Pobyt delší než 60 po sobě jdoucích dnů", "Nepodléhá poplatku", "Datum zahájení a délka souvislého pobytu nad 60 dnů"],
-                ["Školy v přírodě, zotavovací a obdobné akce pro děti", "Plně osvobozeny", "Účel pobytu a identifikace organizované akce"],
-                ["Osoby hospitalizované nebo pečující v rámci lázeňské/zdravotní péče (dle podmínek zákona)", "Osvobozeny dle zákona", "Důvod osvobození podle příslušného odstavce zákona"]
+                [
+                  "Osoby mladší 18 let",
+                  "Plně osvobozeny",
+                  "Datum narození (věk pod 18 let ke dni pobytu)"
+                ],
+                [
+                  "Držitelé průkazu ZTP/P a jejich průvodce",
+                  "Plně osvobozeni",
+                  "Skutečnost ZTP/P nebo doprovod držitele ZTP/P"
+                ],
+                [
+                  "Osoby nevidomé nebo závislé na pomoci jiné fyzické osoby",
+                  "Plně osvobozeny",
+                  "Zákonný důvod osvobození podle § 3b zákona č. 565/1990 Sb."
+                ],
+                [
+                  "Pobyt delší než 60 po sobě jdoucích dnů",
+                  "Nepodléhá poplatku",
+                  "Datum zahájení a délka souvislého pobytu nad 60 dnů"
+                ],
+                [
+                  "Školy v přírodě, zotavovací a obdobné akce pro děti",
+                  "Plně osvobozeny",
+                  "Účel pobytu a identifikace organizované akce"
+                ],
+                [
+                  "Osoby hospitalizované nebo pečující v rámci lázeňské/zdravotní péče (dle podmínek zákona)",
+                  "Osvobozeny dle zákona",
+                  "Důvod osvobození podle příslušného odstavce zákona"
+                ]
               ]
             }
           },
@@ -1229,14 +1469,42 @@
               "Act No. 565/1990 Coll. lists specific categories of guests exempt from the local stay fee. You must always record the reason for exemption in your stay-fee register (evidenční kniha) so it can be verified during a district audit."
             ],
             "table": {
-              "headers": ["Guest category", "Exemption status", "What to record in the register"],
+              "headers": [
+                "Guest category",
+                "Exemption status",
+                "What to record in the register"
+              ],
               "rows": [
-                ["Guests under 18 years old", "Fully exempt", "Date of birth proving age under 18 during the stay"],
-                ["ZTP/P disability card holders and their guide", "Fully exempt", "ZTP/P status or accompanying guide status"],
-                ["Blind persons or persons dependent on assistance", "Fully exempt", "Statutory exemption ground under § 3b of Act 565/1990 Coll."],
-                ["Stays longer than 60 consecutive days", "Not subject to fee", "Start date and continuous stay duration exceeding 60 days"],
-                ["Organized school trips and youth recovery events", "Fully exempt", "Purpose of stay and identification of the school/youth event"],
-                ["Qualifying medical or spa care stays under statute", "Exempt per law", "Applicable statutory exemption paragraph"]
+                [
+                  "Guests under 18 years old",
+                  "Fully exempt",
+                  "Date of birth proving age under 18 during the stay"
+                ],
+                [
+                  "ZTP/P disability card holders and their guide",
+                  "Fully exempt",
+                  "ZTP/P status or accompanying guide status"
+                ],
+                [
+                  "Blind persons or persons dependent on assistance",
+                  "Fully exempt",
+                  "Statutory exemption ground under § 3b of Act 565/1990 Coll."
+                ],
+                [
+                  "Stays longer than 60 consecutive days",
+                  "Not subject to fee",
+                  "Start date and continuous stay duration exceeding 60 days"
+                ],
+                [
+                  "Organized school trips and youth recovery events",
+                  "Fully exempt",
+                  "Purpose of stay and identification of the school/youth event"
+                ],
+                [
+                  "Qualifying medical or spa care stays under statute",
+                  "Exempt per law",
+                  "Applicable statutory exemption paragraph"
+                ]
               ]
             }
           },

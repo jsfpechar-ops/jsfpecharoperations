@@ -28,8 +28,8 @@
     "v": "20261130-back1"
   },
   "app2.css": {
-    "sha256": "625b7d5268a330c7f4317cdbe080b886c89c7e3e2a6386f9b17e4620efea0115",
-    "v": "20261201-nav-speed3"
+    "sha256": "027c97dff2483af860b6230d277ac4abde6618835049d2bedcd3fdf6e3a3e9d5",
+    "v": "20261201-ux-polish4"
   },
   "apple-touch-icon.png": {
     "sha256": "b599a3549c67593996839fbd820907289e39797249c1060f932b176ada48fb17",
@@ -64,12 +64,12 @@
     "v": "20261128-turbo-csrf"
   },
   "dashboard-calendar.css": {
-    "sha256": "c8948d6c82f494fed63d3536ae75431a77c4aa761f9b52dcd0b77aae93917918",
-    "v": "20261126-ux-polish"
+    "sha256": "2f2ed24389f06cf9d018825ab6cb55b79e3e146276fa8801ca118e7717ea0a97",
+    "v": "20261201-ux-polish4"
   },
   "dashboard-calendar.js": {
-    "sha256": "a9a8e0c4369968ddffd442c7f04b6c793f34142b7698447038eae099daa39101",
-    "v": "20261201-nav-speed2"
+    "sha256": "0fe100a79e3f30b1cdbdd037ea88fc088aff60c14a1585ac6d6bcd1182695221",
+    "v": "20261201-ux-polish4"
   },
   "docs/ubyport-ws-credential-sample.pdf": {
     "sha256": "0c147cf9c5dd5326612bc4668c5bce853cf300171ca62e3a0bab688c09b75fe6",
@@ -104,8 +104,8 @@
     "v": "20261130-copilot7"
   },
   "havel-copilot.js": {
-    "sha256": "b9dd3870571a32fcf9499551ea269a758535c89055113a104455b73f99d8e106",
-    "v": "20261130-copilot7"
+    "sha256": "e58af9a3bbedd05a492a1a6356d4524fc39e77cf707b0be40ed6c0240b688586",
+    "v": "20261201-ux-polish4"
   },
   "havel.js": {
     "sha256": "09f4456d656c18fbb01f01e6e2ece47fccdef1a787217142d2bfa5fe6fb07b0b",

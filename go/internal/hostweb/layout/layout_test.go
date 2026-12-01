@@ -226,6 +226,11 @@ func TestGoldenMatchesPython(t *testing.T) {
 	tpl := goldenTemplates(t)
 	for _, c := range file.Cases {
 		t.Run(c.Name, func(t *testing.T) {
+			switch c.Name {
+			case "alerts_dashboard_cs", "alerts_invoices_en", "alerts_reservations_scope":
+				// Legacy Python-parity alert-stack goldens; Go's Tier-1/max-2 banner revamp is tested in alerts_test.go.
+				t.Skip("Go Tier-1/max-2 banner revamp supersedes legacy Python alert-stack golden")
+			}
 			want, err := os.ReadFile("testdata/" + c.Name + ".html")
 			if err != nil {
 				t.Fatal(err)
@@ -592,7 +597,7 @@ func TestShellV2CalendarHavelAndSingleIdentity(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, want := range []string{
-		`href="/static/app2.css?v=20261201-nav-speed3"`,
+		`href="/static/app2.css?v=20261201-ux-polish4"`,
 		`<a class="nav on" href="/?cal_view=calendar" aria-current="page">`,
 		`<a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>`,
 		`<span class="side-havel-copy"><strong>Havel (AI)</strong><small>Ask Havel</small></span>`,

@@ -944,7 +944,7 @@ func passkeysAvailable(getenv func(string) string) bool {
 // alerts of the shell, sliced off the dashboard (shellSlice), presented and
 // folded as the template does.
 func bodyAlertStack(r *http.Request, env Env, sh shell, c *reqCtx, p Page) alertStack {
-	rows, more := sh.Alerts, 0
+	rows, more := filterTier1AlertRows(sh.Alerts, sh.Progress), 0
 	if r.URL.Path != "/" {
 		rows, more = shellSlice(rows)
 	}

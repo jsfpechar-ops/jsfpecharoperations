@@ -23,6 +23,7 @@ func pagesMux(d Deps) *http.ServeMux {
 	mux.Handle("GET /booking-ubyport", CommercialHandler("booking-ubyport", d))
 	mux.Handle("GET /srovnani", CommercialHandler("srovnani", d))
 	mux.Handle("GET /nastroje/kalkulacka-lhuty-ubyport", DeadlineToolHandler(d))
+	mux.Handle("GET /nastroje/kalkulacka-poplatku-z-pobytu", StayFeeToolHandler(d))
 	if PricingHandler != nil {
 		mux.Handle("GET /cenik", PricingHandler(d))
 	}
@@ -173,6 +174,7 @@ func TestPagesHeadHasNoBody(t *testing.T) {
 		"/booking-ubyport",
 		"/srovnani",
 		"/nastroje/kalkulacka-lhuty-ubyport",
+		"/nastroje/kalkulacka-poplatku-z-pobytu",
 	} {
 		rec := httptest.NewRecorder()
 		pagesMux(Deps{Getenv: func(string) string { return "" }}).ServeHTTP(rec, httptest.NewRequest(http.MethodHead, path, nil))

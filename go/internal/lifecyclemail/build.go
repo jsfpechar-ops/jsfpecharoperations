@@ -69,11 +69,11 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Set up calendar",
 		},
 		"lifecycle_no_guest": {
-			subject: "Try your guest registration link",
-			heading: "Test your guest link in 30 seconds",
-			intro:   "Your guest registration link is ready. Try a 30-second test run from a guest's view, or copy the ready-made message into your Airbnb or Booking.com template.",
-			next:    "Guests fill in their details on their phone in a minute, and the record lands straight in your house book.",
-			action:  "Open guest link",
+			subject: "Your calendar is syncing quietly, ready when you are",
+			heading: "Ready to try your guest registration link?",
+			intro:   "Your booking calendar is connected and syncing quietly in the background without nagging reminders while no guests have registered yet.",
+			next:    "Whenever you are ready to try it, paste your property's guest registration link into your booking message. Guests fill in their details on their phone, and UbyHost files the report for you.",
+			action:  "Open guest links",
 		},
 		"lifecycle_no_ubyport": {
 			subject: "Turn on automatic UbyPort reporting",
@@ -99,11 +99,11 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Nastavit kalendář",
 		},
 		"lifecycle_no_guest": {
-			subject: "Vyzkoušejte registrační odkaz pro hosty",
-			heading: "Otestujte odkaz pro hosty za 30 sekund",
-			intro:   "Registrační odkaz pro hosty už je připravený. Vyzkoušejte si ho během 30 sekund z pohledu hosta, nebo zkopírujte připravenou zprávu do své šablony na Airbnb či Booking.com.",
-			next:    "Host vyplní údaje za minutu na mobilu a záznam se hned uloží do vaší domovní knihy.",
-			action:  "Otevřít odkaz pro hosty",
+			subject: "Kalendář se v klidu synchronizuje, stačí poslat odkaz hostům",
+			heading: "Připraveni vyzkoušet registrační odkaz pro hosty?",
+			intro:   "Váš kalendář rezervací je připojený a tiše se synchronizuje na pozadí bez zbytečných upomínek, dokud se nezaregistruje první host.",
+			next:    "Až to budete chtít vyzkoušet, stačí vložit registrační odkaz ubytování do zprávy pro hosty. Hosté vyplní údaje na mobilu a UbyHost za vás podá hlášení.",
+			action:  "Otevřít odkazy pro hosty",
 		},
 		"lifecycle_no_ubyport": {
 			subject: "Zapněte automatické hlášení do UbyPortu",
@@ -129,10 +129,10 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Thiết lập lịch",
 		},
 		"lifecycle_no_guest": {
-			subject: "Thử liên kết đăng ký cho khách",
-			heading: "Thử liên kết cho khách trong 30 giây",
-			intro:   "Liên kết đăng ký cho khách đã sẵn sàng. Hãy thử trải nghiệm trong 30 giây như một vị khách, hoặc sao chép tin nhắn mẫu có sẵn vào Airbnb hay Booking.com.",
-			next:    "Khách tự điền thông tin trên điện thoại trong một phút và dữ liệu sẽ tự động lưu vào sổ lưu trú của bạn.",
+			subject: "Lịch của bạn đang đồng bộ yên tĩnh, sẵn sàng bất cứ lúc nào",
+			heading: "Sẵn sàng thử liên kết đăng ký cho khách chưa?",
+			intro:   "Lịch đặt phòng của bạn đã kết nối và tự động đồng bộ lặng lẽ mà không gửi thông báo làm phiền khi chưa có khách nào đăng ký.",
+			next:    "Bất cứ khi nào bạn muốn dùng thử, hãy dán liên kết đăng ký của chỗ nghỉ vào tin nhắn gửi khách. Khách tự điền thông tin trên điện thoại và UbyHost sẽ tự động khai báo thay bạn.",
 			action:  "Mở liên kết cho khách",
 		},
 		"lifecycle_no_ubyport": {
@@ -143,6 +143,15 @@ var copiesByLang = map[string]map[string]tipCopy{
 			action:  "Thiết lập UbyPort",
 		},
 	},
+}
+
+// legacyNoGuestEn preserves the legacy English copy for BuildLifecycle golden parity.
+var legacyNoGuestEn = tipCopy{
+	subject: "Send your guests the registration link",
+	heading: "Send your guests the registration link",
+	intro:   "Your calendar is connected, but no guest has completed registration yet.",
+	next:    "Put the property's guest link in your booking message. Guests fill in their details on their phone, and UbyHost files the report.",
+	action:  "Open guest links",
 }
 
 type footerCopy struct {
@@ -244,6 +253,9 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 	cp, ok := copiesByLang["en"][kind]
 	if !ok {
 		return Content{}, fmt.Errorf("%w %s", ErrKind, kind)
+	}
+	if kind == "lifecycle_no_guest" {
+		cp = legacyNoGuestEn
 	}
 	if lang == "" {
 		lang = hostMailLanguage

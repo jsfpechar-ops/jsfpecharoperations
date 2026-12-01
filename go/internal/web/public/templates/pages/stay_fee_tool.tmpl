@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>{{.E .Copy.PageTitle}}</title>
+  <meta name="description" content="{{.E .Copy.MetaDescription}}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{.Canonical}}">
+  {{range .Alternates}}
+  <link rel="alternate" hreflang="{{.Code}}" href="{{.Href}}">
+  {{end}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UbyHost">
+  <meta property="og:title" content="{{.E .Copy.PageTitle}}">
+  <meta property="og:description" content="{{.E .Copy.MetaDescription}}">
+  <meta property="og:url" content="{{.Canonical}}">
+  <meta property="og:locale" content="{{.OGLocale}}">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
+  <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
+  <link rel="stylesheet" href="/static/landing.css?v=20261201-growth">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo2">
+  {{range .JSONBlocks}}
+  <script type="application/ld+json">
+  {{.ExtraJSON}}
+  </script>
+  {{end}}
+  {{template "pposthog" .}}
+</head>
+<body>
+{{template "pheader" .}}
+
+  <main id="content" class="mkt-page">
+    <nav class="guide-breadcrumbs" aria-label="{{.T "guide.breadcrumb_nav"}}">
+      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><span aria-current="page">{{.E .Copy.BreadcrumbSelf}}</span>
+    </nav>
+
+    <header class="mkt-hero">
+      <p class="landing-eyebrow">{{.E .Copy.Eyebrow}}</p>
+      <h1>{{.E .Copy.H1}}</h1>
+      <p class="landing-lede">{{.E .Copy.Lede}}</p>
+    </header>
+
+    <section class="mkt-calc-shell" aria-labelledby="stay-fee-result-heading">
+      <form method="get" action="/nastroje/kalkulacka-poplatku-z-pobytu" class="mkt-calc-form">
+        <input type="hidden" name="lang" value="{{.Lang}}">
+
+        <div class="mkt-calc-field">
+          <label for="city">{{.E .Copy.CityLabel}}</label>
+          <select id="city" name="city">
+            {{range .CityOptions}}
+            <option value="{{$.E .Value}}"{{if .Selected}} selected{{end}}>{{$.E .Label}}</option>
+            {{end}}
+          </select>
+          <small>{{.E .Copy.CityHint}}</small>
+        </div>
+
+        <div class="mkt-calc-field">
+          <label for="rate">{{.E .Copy.CustomRateLabel}}</label>
+          <input id="rate" type="number" name="rate" min="0" max="50" step="1" inputmode="numeric" value="{{.E .CustomRateValue}}" placeholder="50">
+          <small>{{.E .Copy.CustomRateHint}}</small>
+        </div>
+
+        <div class="mkt-calc-field">
+          <label for="nights">{{.E .Copy.NightsLabel}}</label>
+          <input id="nights" type="number" name="nights" min="1" max="365" step="1" inputmode="numeric" value="{{.E .NightsValue}}" required>
+          <small>{{.E .Copy.NightsHint}}</small>
+        </div>
+
+        <div class="mkt-calc-field">
+          <label for="adults">{{.E .Copy.AdultsLabel}}</label>
+          <input id="adults" type="number" name="adults" min="1" max="50" step="1" inputmode="numeric" value="{{.E .AdultsValue}}" required>
+          <small>{{.E .Copy.AdultsHint}}</small>
+        </div>
+
+        <div class="mkt-calc-field">
+          <label for="exempt">{{.E .Copy.ExemptLabel}}</label>
+          <input id="exempt" type="number" name="exempt" min="0" max="50" step="1" inputmode="numeric" value="{{.E .ExemptValue}}">
+          <small>{{.E .Copy.ExemptHint}}</small>
+        </div>
+
+        <button type="submit" class="landing-button primary">{{.E .Copy.SubmitLabel}}</button>
+      </form>
+
+      <div class="mkt-calc-result{{if .CappedAt60}} is-weekend{{end}}" role="status" aria-live="polite">
+        <p class="landing-eyebrow" id="stay-fee-result-heading">{{.E .Copy.ResultEyebrow}}</p>
+        <dl class="mkt-calc-dl">
+          <div>
+            <dt>{{.E .Copy.ResultTotalLabel}}</dt>
+            <dd><strong>{{.E .TotalFormatted}}</strong></dd>
+          </div>
+          <div>
+            <dt>{{.E .Copy.ResultBreakLabel}}</dt>
+            <dd>{{.E .BreakdownText}}</dd>
+          </div>
+          <div>
+            <dt>{{.E .Copy.ResultCityLabel}}</dt>
+            <dd>{{.E .SelectedCityLbl}}</dd>
+          </div>
+          <div>
+            <dt>{{.E .Copy.ResultDaysLabel}}</dt>
+            <dd>{{.E .BillableDaysLbl}}</dd>
+          </div>
+        </dl>
+        <p class="mkt-calc-note">{{.E .ExemptNote}}</p>
+        {{if .CapNote}}
+        <p class="mkt-calc-note"><strong>{{.E .CapNote}}</strong></p>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="mkt-section mkt-law-box" aria-labelledby="stay-fee-law-title">
+      <h2 id="stay-fee-law-title">{{.E .Copy.LawTitle}}</h2>
+      <p>{{.E .Copy.LawBody}}</p>
+      <p class="mkt-law-note">{{.E .Copy.LawAirbnbNote}}</p>
+    </section>
+
+    <section class="mkt-section" aria-labelledby="stay-fee-rates-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.E .Copy.RatesEyebrow}}</p>
+        <h2 id="stay-fee-rates-title">{{.E .Copy.RatesTitle}}</h2>
+      </div>
+      <div class="mkt-table-wrap">
+        <table class="mkt-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.E .Copy.RatesColCity}}</th>
+              <th scope="col">{{.E .Copy.RatesColRate}}</th>
+              <th scope="col">{{.E .Copy.RatesColNote}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .PresetRows}}
+            <tr{{if .Selected}} class="is-highlight"{{end}}>
+              <th scope="row">{{$.E .City}}</th>
+              <td><strong>{{$.E .RateText}}</strong></td>
+              <td>{{$.E .Note}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="mkt-law-note">{{.E .Copy.RatesFootnote}}</p>
+    </section>
+
+    <section class="mkt-cta-box" aria-labelledby="stay-fee-cta-title">
+      <p class="landing-eyebrow">{{.E .Copy.CTAEyebrow}}</p>
+      <h2 id="stay-fee-cta-title">{{.E .Copy.CTATitle}}</h2>
+      <p>{{.E .Copy.CTABody}}</p>
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button secondary" href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}">{{.E .Copy.DeadlineToolLink}}</a>
+        <a class="landing-button secondary" href="/cenik?lang={{.Lang}}">{{.T "landing.nav.pricing"}}</a>
+      </div>
+      <p class="landing-trust">{{.M "home.chips"}}</p>
+    </section>
+
+    <section class="product-faq mkt-section" aria-labelledby="stay-fee-faq-title">
+      <header>
+        <p class="landing-eyebrow">{{.E .Copy.FAQEyebrow}}</p>
+        <h2 id="stay-fee-faq-title">{{.E .Copy.FAQTitle}}</h2>
+      </header>
+      <div class="landing-faq-list">
+        {{range .FAQs}}
+        <details>
+          <summary>{{$.E .Q}}</summary>
+          <p>{{$.E .A}}</p>
+        </details>
+        {{end}}
+      </div>
+    </section>
+
+    {{if .RelatedGuides}}
+    <section class="mkt-section" aria-labelledby="stay-fee-guides-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.E .Copy.GuidesEyebrow}}</p>
+        <h2 id="stay-fee-guides-title">{{.E .Copy.GuidesTitle}}</h2>
+      </div>
+      <div class="mkt-card-grid">
+        {{range .RelatedGuides}}
+        <a class="mkt-guide-card" href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">
+          <span class="mkt-badge">{{$.E .CategoryLbl}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Description}}</p>
+          <span class="mkt-card-meta">{{$.E .ReadMins}} {{$.M "guides.min_read"}}</span>
+        </a>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    {{template "privacy_first" .}}
+  </main>
+
+{{template "pfooter" .}}
+</body>
+</html>
