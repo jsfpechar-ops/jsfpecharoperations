@@ -102,11 +102,16 @@ func buildPayload(ctx context.Context, pool *pgxpool.Pool, getenv func(string) s
 			return nil, errNotFound
 		}
 	}
-	use := ids
+	homes := allowed
 	if selected != 0 {
-		use = []int64{selected}
+		for _, h := range allowed {
+			if h.ID == selected {
+				homes = []home{h}
+				break
+			}
+		}
 	}
-	sch, err := buildSchedule(ctx, pool, getenv, owner, first, last, use, at)
+	sch, err := buildScheduleForHomes(ctx, pool, getenv, owner, first, last, homes, at)
 	if err != nil {
 		return nil, err
 	}
