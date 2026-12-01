@@ -200,7 +200,7 @@ def test_every_internal_link_and_form_target_resolves(world):
     assert not bad_targets, bad_targets
 
 
-GO_ONLY_JS_ROUTES = {"/havel/stream", "/havel/threads"}
+GO_ONLY_JS_ROUTES = {"/havel/stream", "/havel/threads", "/welcome/ares"}
 
 
 def test_js_literal_paths_name_existing_routes():

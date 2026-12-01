@@ -20,8 +20,8 @@
     "v": "20261104-1210"
   },
   "app.css": {
-    "sha256": "8e7fe524aa8afbc20d5b6383812eaad6d7b84a6a152aa58c9f8a7dedfe9bdbdc",
-    "v": "20261109-1200"
+    "sha256": "3c19eafc9adea4b33589eac1442a73861b2d9bb59f7fe8ae45c36090db883bfb",
+    "v": "20261201-growth"
   },
   "app.js": {
     "sha256": "ce30e2f07a097a2118dc8315305f61b51c7878ab68ba2e54bf88d3c32cd0d9dc",
@@ -132,8 +132,8 @@
     "v": "20261201-nav-speed1"
   },
   "landing.css": {
-    "sha256": "685f758bdce94c6412c12ac893e27728df7dbde2aebb9b7f9aec38deffa9716b",
-    "v": "20261109-1063a"
+    "sha256": "d501f0f1fb8f7f2b2583f02f5b0d67ebb25fd7719d59830b1fa43d86b5f65ec1",
+    "v": "20261201-growth"
   },
   "landing.js": {
     "sha256": "0e8f2e973a4c2797dfe018fd1ce477669641ee7baa1fdd06c263702c01d972bf",
@@ -152,8 +152,8 @@
     "v": "20261129-turbo1"
   },
   "pricing.js": {
-    "sha256": "4ebb282d09e55fcd782087dfd47c494c78f542f6c26648ddb55fc4390fe50b09",
-    "v": "20261028-ttlock-month"
+    "sha256": "1c8c72f53099f15789dd987811c252690dec1264d439ff3c2dcd9cbc949af42c",
+    "v": "20261201-pricing-v2"
   },
   "pwa.js": {
     "sha256": "5e1ed00ab7dcac29b5cb42603b958a14dc3e9af2c5a3af187714d0d1fe494364",
