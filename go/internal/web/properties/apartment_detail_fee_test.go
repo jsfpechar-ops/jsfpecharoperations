@@ -62,7 +62,7 @@ func TestApartmentDetailFee(t *testing.T) {
 	adFeeWorld(t, pool)
 	body := adGet(adMux(pool, map[string]string{adGuestPayOn: "on"}), "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "loft fee", body, []string{
-		`<details class="prop-sec" id="sec-fee"><summary><span class="dot g" aria-hidden="true"></span><div><b>Stay fee</b></div><small class="sec-state">50 Kč</small></summary>`,
+		`<details class="prop-sec" id="sec-fee" data-prop-tier="optional"><summary><span class="dot g" aria-hidden="true"></span><div><b>Stay fee</b></div><small class="sec-state">50 Kč</small></summary>`,
 		`<section class="panel property-section ui-section" id="stay-fee-settings">`,
 		`<h3 class="property-subsection-title">1. Calculation</h3>`,
 		`<h3 class="property-subsection-title">2. Pay the council</h3>`,
