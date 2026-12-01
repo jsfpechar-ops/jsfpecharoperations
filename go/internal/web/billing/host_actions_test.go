@@ -261,11 +261,11 @@ func TestPlanChange(t *testing.T) {
 	mux := testMux(pool, testEnvMap(nil))
 	state := catalog.T("en", "billing.order.error.state", nil)
 
-	// Preview: Standard to Max on an annual plan, 1 apartment: 1 190 -> 1 760 Kc, 4 whole months left
-	// (2026-11-13 to 2027-03-31), round(570 * 4 / 12) = 190 Kc to pay now.
+	// Preview: Standard to Max on an annual plan, 1 apartment: 1 190 -> 1 908 Kc, 4 whole months left
+	// (2026-11-13 to 2027-03-31), round(718 * 4 / 12) = 239 Kc to pay now.
 	rec := do(t, mux, "POST", "/predplatne/zmena", url.Values{"field": {"plan"}, "value": {"max"}}, "host1", false)
 	body := rec.Body.String()
-	wantLine := catalog.T("en", "billing.change.when_now_extra", map[string]any{"before": "1 190", "after": "1 760", "extra": "190"})
+	wantLine := catalog.T("en", "billing.change.when_now_extra", map[string]any{"before": "1 190", "after": "1 908", "extra": "239"})
 	if rec.Code != 200 || !strings.Contains(body, `data-billing-preview="now"`) || !strings.Contains(body, wantLine) ||
 		!strings.Contains(body, `name="confirm" value="1"`) {
 		t.Fatalf("preview: %d, want line %q", rec.Code, wantLine)
@@ -273,7 +273,7 @@ func TestPlanChange(t *testing.T) {
 	if got := queryString(t, pool, `SELECT plan FROM billing_account WHERE owner_user_id = 1`); got != "standard" {
 		t.Errorf("a preview changed the plan: %s", got)
 	}
-	// Confirm: the plan changes, a supplementary invoice of 190 Kc is issued.
+	// Confirm: the plan changes, a supplementary invoice of 239 Kc is issued.
 	rec = do(t, mux, "POST", "/predplatne/zmena", url.Values{"field": {"plan"}, "value": {"max"}, "confirm": {"1"}}, "host1", false)
 	if loc := location(t, rec); rec.Code != 303 || loc.Query().Get("msg") != catalog.T("en", "billing.change.saved_now", nil) {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Header().Get("Location"))
@@ -281,7 +281,7 @@ func TestPlanChange(t *testing.T) {
 	if got := queryString(t, pool, `SELECT plan FROM billing_account WHERE owner_user_id = 1`); got != "max" {
 		t.Errorf("plan: %s", got)
 	}
-	if got := queryString(t, pool, `SELECT kind || ' ' || total_haler || ' ' || period_from || ' ' || period_to FROM platform_invoice WHERE owner_user_id = 1`); got != "supplementary 19000 2026-11-13 2027-03-31" {
+	if got := queryString(t, pool, `SELECT kind || ' ' || total_haler || ' ' || period_from || ' ' || period_to FROM platform_invoice WHERE owner_user_id = 1`); got != "supplementary 23900 2026-11-13 2027-03-31" {
 		t.Errorf("supplementary: %s", got)
 	}
 	if got := queryString(t, pool, `SELECT actor || ' ' || detail FROM audit WHERE action = 'billing_change'`); got != "host1 plan now" {

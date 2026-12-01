@@ -59,6 +59,7 @@ func TestQRCardPDFHandlerAuthAndScoping(t *testing.T) {
 	mustExec(t, pool, `INSERT INTO user_account (id, username, password_hash, email, role, active, session_version, created_at) VALUES
 		(7101, 'qrhost1', 'x', 'host1@example.com', 'host', 1, 1, '2026-01-01T00:00:00+00:00'),
 		(7102, 'qrhost2', 'x', 'host2@example.com', 'host', 1, 1, '2026-01-01T00:00:00+00:00')`)
+	seedLegalAcceptance(t, pool, 7101, 7102)
 	mustExec(t, pool, `INSERT INTO legal_entity (id, owner_user_id, name, ico, seat, contact_email, created_at) VALUES
 		(7201, 7101, 'Novák s.r.o.', '12345679', 'Praha 2', 'host1@example.com', '2026-01-01T00:00:00+00:00')`)
 	mustExec(t, pool, `INSERT INTO apartment (id, owner_user_id, legal_entity_id, internal_name, permalink_token, permalink_pin, created_at) VALUES

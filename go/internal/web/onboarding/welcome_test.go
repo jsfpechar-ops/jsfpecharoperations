@@ -2,6 +2,8 @@ package onboarding
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
@@ -34,6 +37,25 @@ func addCSRFCookie(req *http.Request, nonce string) {
 	req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
 }
 
+func signedCSRFToken(t *testing.T, getenv func(string) string, cookie string, at time.Time) string {
+	t.Helper()
+	sum := sha256.Sum256([]byte(cookie))
+	tok, err := secure.NewTimedSerializer(getenv("UBYHOST_SECRET_KEY"), "ubyhost-csrf").Dumps(map[string]any{"nonce": hex.EncodeToString(sum[:])}, at)
+	if err != nil {
+		t.Fatalf("sign csrf: %v", err)
+	}
+	return tok
+}
+
+func seedLegalAcceptance(t *testing.T, pool *pgxpool.Pool, userIDs ...int64) {
+	t.Helper()
+	for _, uid := range userIDs {
+		for doc, ver := range map[string]string{"terms": "1.7", "privacy": "1.8", "dpa": "1.8"} {
+			mustExec(t, pool, `INSERT INTO legal_acceptance (user_account_id, document, version, accepted_at, method) VALUES ($1, $2, $3, '2026-01-01T00:00:00+00:00', 'clickwrap')`, uid, doc, ver)
+		}
+	}
+}
+
 func TestWelcomeRedirectAndTrialBanner(t *testing.T) {
 	pool := testPool(t)
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -48,6 +70,7 @@ func TestWelcomeRedirectAndTrialBanner(t *testing.T) {
 	}
 	mustExec(t, pool, `INSERT INTO user_account (id, username, password_hash, email, role, active, session_version, created_at) VALUES
 		(7401, 'welcomehost', 'x', 'novak@example.com', 'host', 1, 1, '2026-01-01T00:00:00+00:00')`)
+	seedLegalAcceptance(t, pool, 7401)
 	mustExec(t, pool, `INSERT INTO billing_account (owner_user_id, status, trial_ends_at, updated_at) VALUES
 		(7401, 'trialing', '2026-12-15', '2026-12-01T00:00:00+00:00')`)
 
@@ -115,6 +138,7 @@ func TestWelcomePropertyARESAndAtomicCreate(t *testing.T) {
 	}
 	mustExec(t, pool, `INSERT INTO user_account (id, username, password_hash, email, role, active, session_version, created_at) VALUES
 		(7501, 'step1host', 'x', 'host@vinohrady.cz', 'host', 1, 1, '2026-01-01T00:00:00+00:00')`)
+	seedLegalAcceptance(t, pool, 7501)
 
 	// Mock ARES server.
 	aresSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -146,8 +170,10 @@ func TestWelcomePropertyARESAndAtomicCreate(t *testing.T) {
 		t.Error("expected host email to be prefilled")
 	}
 
+	csrfToken := signedCSRFToken(t, env, "nonce123", now)
+
 	// POST /welcome/ares returns JSON with name & seat.
-	aresForm := url.Values{"_csrf": {"nonce123"}, "ico": {"27074358"}}
+	aresForm := url.Values{"_csrf": {csrfToken}, "ico": {"27074358"}}
 	aresReq := httptest.NewRequest(http.MethodPost, "/welcome/ares", strings.NewReader(aresForm.Encode()))
 	aresReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	addHostCookie(t, aresReq, env, 7501, 1, now)
@@ -167,7 +193,7 @@ func TestWelcomePropertyARESAndAtomicCreate(t *testing.T) {
 
 	// POST /welcome/property without operator fails with 400 and creates NOTHING.
 	badForm := url.Values{
-		"_csrf":         {"nonce123"},
+		"_csrf":         {csrfToken},
 		"internal_name": {"Apartmán Vinohrady"},
 		"addr_obec":     {"Praha"},
 		"addr_house_no": {"12"},
@@ -190,7 +216,7 @@ func TestWelcomePropertyARESAndAtomicCreate(t *testing.T) {
 
 	// POST /welcome/property with valid operator + property atomically creates both and redirects to guest_link.
 	okForm := url.Values{
-		"_csrf":                  {"nonce123"},
+		"_csrf":                  {csrfToken},
 		"operator_ico":           {"27074358"},
 		"operator_name":          {"Ubytování Novák s.r.o."},
 		"operator_seat":          {"Korunní 12, 120 00 Praha 2"},

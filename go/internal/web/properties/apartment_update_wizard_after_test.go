@@ -102,7 +102,7 @@ func TestApartmentUpdateWizardAfter(t *testing.T) {
 
 	// A return to /done while a step is open: the current guide step, no message.
 	code, loc, _ = post(201, "property", map[string]string{"return_to": "/apartments/201/setup/done"})
-	if code != http.StatusSeeOther || loc != "/apartments/201/setup/calendar" {
+	if code != http.StatusSeeOther || loc != "/apartments/201/setup/guest_link" {
 		t.Errorf("done, unresolved: %d %q", code, loc)
 	}
 
