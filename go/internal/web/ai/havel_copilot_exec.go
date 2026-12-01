@@ -335,6 +335,17 @@ func ExecuteActionProposal(ctx context.Context, pool *pgxpool.Pool, ownerID int6
 	return results, navigateTo, allOK
 }
 
+// newGuestPermalinkPIN matches properties.newPermalinkPIN / auth.new_permalink_pin:
+// six ASCII digits, including leading zeros. Four-digit PINs are refused at the
+// guest gate (pattern [0-9]{6}) and are rotated on startup.
+func newGuestPermalinkPIN() (string, error) {
+	v, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", v.Int64()), nil
+}
+
 func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, proposalID, typ string, params map[string]any, publicBase, ts string) HavelStepResult {
 	fail := func(msg string) HavelStepResult { return HavelStepResult{Type: typ, OK: false, Error: msg} }
 
@@ -546,8 +557,10 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing property_id")
 		}
-		n, _ := rand.Int(rand.Reader, big.NewInt(9000))
-		newPin := fmt.Sprintf("%04d", 1000+n.Int64())
+		newPin, err := newGuestPermalinkPIN()
+		if err != nil {
+			return fail("could not generate PIN")
+		}
 		tag, err := pool.Exec(ctx, `UPDATE apartment SET permalink_pin = $3 WHERE id = $1 AND owner_user_id = $2 AND archived_at IS NULL`, pid, ownerID, newPin)
 		if err != nil || tag.RowsAffected() == 0 {
 			return fail("property not found")

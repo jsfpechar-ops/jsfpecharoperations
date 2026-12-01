@@ -171,3 +171,54 @@ func TestMergeStepOverrides(t *testing.T) {
 		t.Fatalf("step 1 overrides failed: %+v", m1)
 	}
 }
+
+func TestNewGuestPermalinkPINIsSixDigits(t *testing.T) {
+	for i := 0; i < 40; i++ {
+		pin, err := newGuestPermalinkPIN()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pin) != 6 || strings.Trim(pin, "0123456789") != "" {
+			t.Fatalf("PIN %q is not six ASCII digits", pin)
+		}
+	}
+}
+
+func TestHavelRegeneratePinWritesSixDigits(t *testing.T) {
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna'),
+		 (2, 'other', 'x', 'host', '2026-01-01', 'other@example.test', 'Other')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '123456', '2026-01-01'),
+		 (12, 2, 'Other', 1, 'tokb', '654321', '2026-01-01')`,
+	)
+	res := executeOneStep(context.Background(), pool, 1, "prop-1", "regenerate_pin",
+		map[string]any{"property_id": int64(11)}, "", "2026-12-01T10:00:00Z")
+	if !res.OK {
+		t.Fatalf("regenerate_pin failed: %+v", res)
+	}
+	pin, _ := res.Data["pin"].(string)
+	if len(pin) != 6 || strings.Trim(pin, "0123456789") != "" {
+		t.Fatalf("returned PIN %q is not six ASCII digits", pin)
+	}
+	var stored, other string
+	if err := pool.QueryRow(context.Background(), `SELECT permalink_pin FROM apartment WHERE id = 11`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != pin {
+		t.Fatalf("stored PIN %q != returned %q", stored, pin)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT permalink_pin FROM apartment WHERE id = 12`).Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	if other != "654321" {
+		t.Fatalf("other owner's PIN changed to %q", other)
+	}
+	foreign := executeOneStep(context.Background(), pool, 1, "prop-1", "regenerate_pin",
+		map[string]any{"property_id": int64(12)}, "", "2026-12-01T10:00:00Z")
+	if foreign.OK {
+		t.Fatal("must not rotate another owner's PIN")
+	}
+}
