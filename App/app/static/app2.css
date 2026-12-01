@@ -4097,6 +4097,9 @@ body.v2 [data-leon-page] details.leon-details[open]::details-content{block-size:
     display: inline;
     white-space: nowrap;
   }
+  body.v2:has(.savebar[data-for="property-settings-form"].is-dirty) .havel-fab {
+    bottom: calc(var(--control-h-phone) + var(--space-12) + var(--space-6));
+  }
 
   /* Sidebar always-visible Havel card */
   body.v2 .side .side-havel {

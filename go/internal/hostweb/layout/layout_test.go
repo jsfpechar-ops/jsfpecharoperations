@@ -592,7 +592,7 @@ func TestShellV2CalendarHavelAndSingleIdentity(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, want := range []string{
-		`href="/static/app2.css?v=20261201-ux-clarity1"`,
+		`href="/static/app2.css?v=20261201-ux-clarity2"`,
 		`<a class="nav on" href="/?cal_view=calendar" aria-current="page">`,
 		`<a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>`,
 		`<span class="side-havel-copy"><strong>Havel (AI)</strong><small>Ask Havel</small></span>`,
