@@ -167,6 +167,12 @@ func loadRichGuides() ([]richGuide, map[string]richGuide) {
 			bySlug[g.Slug] = g
 		}
 	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].Updated != list[j].Updated {
+			return list[i].Updated > list[j].Updated
+		}
+		return list[i].Slug < list[j].Slug
+	})
 	return list, bySlug
 }
 
@@ -416,14 +422,28 @@ func GuidesHubHandler(d Deps) http.HandlerFunc {
 			})
 		}
 
-		cards := AllGuideCards(lang, cat)
+		allCards := AllGuideCards(lang, cat)
 		var featured []guideCard
+		cards := allCards
 		if cat == "" {
 			featured = FeaturedGuides(lang, 3)
+			if len(featured) > 0 {
+				featuredSlugs := make(map[string]bool, len(featured))
+				for _, fc := range featured {
+					featuredSlugs[fc.Slug] = true
+				}
+				filtered := make([]guideCard, 0, len(allCards))
+				for _, c := range allCards {
+					if !featuredSlugs[c.Slug] {
+						filtered = append(filtered, c)
+					}
+				}
+				cards = filtered
+			}
 		}
 
-		itemList := make([]any, 0, len(cards))
-		for i, c := range cards {
+		itemList := make([]any, 0, len(allCards))
+		for i, c := range allCards {
 			itemList = append(itemList, map[string]any{
 				"@type":    "ListItem",
 				"position": i + 1,
@@ -527,7 +547,7 @@ func RichGuideHandler(d Deps) http.HandlerFunc {
 			Checklist:   loc.Checklist,
 		}
 
-		related := relatedGuideCards(rg, guideLang, 4)
+		related := relatedGuideCards(rg, guideLang, 3)
 		for _, rc := range related {
 			p.Guides = append(p.Guides, guideEntry{Slug: rc.Slug, Title: rc.Title})
 		}

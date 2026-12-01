@@ -3,7 +3,7 @@
     {
       "slug": "koho-hlasit-cizinecke-policii",
       "category": "ubyport",
-      "updated": "2026-12-01",
+      "updated": "2026-10-12",
       "reading_minutes": 6,
       "featured": true,
       "cs": {
@@ -352,7 +352,7 @@
     {
       "slug": "pokuta-za-nenahlaseni-cizince",
       "category": "ubyport",
-      "updated": "2026-12-01",
+      "updated": "2026-09-05",
       "reading_minutes": 6,
       "featured": false,
       "cs": {
@@ -663,7 +663,7 @@
     {
       "slug": "skenovani-obcanky-pasu-gdpr-ubytovani",
       "category": "guestbook",
-      "updated": "2026-12-01",
+      "updated": "2026-09-28",
       "reading_minutes": 6,
       "featured": false,
       "cs": {
@@ -946,7 +946,7 @@
     {
       "slug": "chytry-zamek-ttlock-airbnb",
       "category": "automation",
-      "updated": "2026-12-01",
+      "updated": "2026-10-30",
       "reading_minutes": 6,
       "featured": true,
       "cs": {
@@ -1233,7 +1233,7 @@
     {
       "slug": "chyby-ubyport-xml-reseni",
       "category": "ubyport",
-      "updated": "2026-12-01",
+      "updated": "2026-07-22",
       "reading_minutes": 6,
       "featured": false,
       "cs": {

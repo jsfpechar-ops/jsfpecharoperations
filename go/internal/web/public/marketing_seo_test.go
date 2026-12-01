@@ -38,6 +38,8 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 		"/srovnani?lang=en",
 		"/nastroje/kalkulacka-lhuty-ubyport",
 		"/nastroje/kalkulacka-lhuty-ubyport?lang=en&checkin=2026-12-04",
+		"/nastroje/kalkulacka-poplatku-z-pobytu",
+		"/nastroje/kalkulacka-poplatku-z-pobytu?lang=en&city=brno&nights=4&adults=2&exempt=1",
 	}
 	for _, p := range paths {
 		t.Run(p, func(t *testing.T) {
@@ -48,7 +50,7 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 			}
 			body := rec.Body.String()
 			for _, want := range []string{
-				`/static/marketing.css?v=20261201-seo1`,
+				`/static/marketing.css?v=20261201-seo2`,
 				`https://ubyhost.com/static/og-ubyhost.png?v=20261201-seo1`,
 				`name="twitter:card" content="summary_large_image"`,
 				`application/ld+json`,
@@ -72,9 +74,26 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 
 func TestAllRichGuidesRenderBilingualAndValid(t *testing.T) {
 	slugs := RichGuideSlugs()
-	if len(slugs) < 14 {
-		t.Fatalf("expected at least 14 rich guides, got %d", len(slugs))
+	if len(slugs) != 15 {
+		t.Fatalf("expected 15 rich guides, got %d", len(slugs))
 	}
+	seenDates := map[string]string{}
+	prevDate := "9999-99-99"
+	for _, slug := range slugs {
+		d := RichGuideUpdated(slug)
+		if d == "" {
+			t.Fatalf("guide %s missing updated date", slug)
+		}
+		if other, dup := seenDates[d]; dup {
+			t.Errorf("guides %s and %s share identical date %s", other, slug, d)
+		}
+		seenDates[d] = slug
+		if d > prevDate {
+			t.Errorf("guides not sorted newest-first: %s (%s) after %s", slug, d, prevDate)
+		}
+		prevDate = d
+	}
+
 	mux := pagesMux(testMarketingDeps(true))
 	for _, slug := range slugs {
 		for _, lang := range []string{"cs", "en"} {
@@ -130,6 +149,28 @@ func TestDeadlineCalculatorArithmeticAndWeekendShift(t *testing.T) {
 	}
 }
 
+func TestStayFeeCalculatorArithmeticAndCap(t *testing.T) {
+	mux := pagesMux(testMarketingDeps(true))
+	// Prague 50 CZK * 2 adults * 3 nights = 300 Kč
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nastroje/kalkulacka-poplatku-z-pobytu?lang=cs&city=praha&nights=3&adults=2&exempt=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "300") {
+		t.Errorf("expected 300 Kč total for Prague 2 adults x 3 nights")
+	}
+	// Brno 40 CZK * 1 adult * min(70, 60) nights = 2,400 CZK (statutory 60-night cap)
+	rec2 := httptest.NewRecorder()
+	mux.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/nastroje/kalkulacka-poplatku-z-pobytu?lang=en&city=brno&nights=70&adults=1&exempt=0", nil))
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("status %d", rec2.Code)
+	}
+	if !strings.Contains(rec2.Body.String(), "2,400") {
+		t.Errorf("expected 2,400 CZK capped at 60 nights for Brno 70 nights")
+	}
+}
+
 func TestSitemapIncludesGuidesWithLastmodAndExcludesLogin(t *testing.T) {
 	xml := SitemapXML(func(k string) string {
 		if k == "UBYHOST_PUBLIC_BASE_URL" {
@@ -146,9 +187,12 @@ func TestSitemapIncludesGuidesWithLastmodAndExcludesLogin(t *testing.T) {
 		"https://ubyhost.com/booking-ubyport?lang=cs",
 		"https://ubyhost.com/srovnani?lang=cs",
 		"https://ubyhost.com/nastroje/kalkulacka-lhuty-ubyport?lang=cs",
+		"https://ubyhost.com/nastroje/kalkulacka-poplatku-z-pobytu?lang=cs",
 		"https://ubyhost.com/pruvodce/eturista-pro-airbnb-a-ubytovatele?lang=cs",
-		"https://ubyhost.com/pruvodce/poplatek-z-pobytu-praha?lang=en",
-		"<lastmod>2026-12-01</lastmod>",
+		"https://ubyhost.com/pruvodce/dac7-dane-airbnb-booking-cr?lang=en",
+		"<lastmod>2026-11-27</lastmod>",
+		"<lastmod>2026-11-19</lastmod>",
+		"<lastmod>2026-10-02</lastmod>",
 	} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("sitemap missing %q", want)

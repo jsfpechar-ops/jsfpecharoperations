@@ -27,6 +27,7 @@ func TestUtilityRoutesRegistered(t *testing.T) {
 		{http.MethodGet, "/booking-ubyport", "GET /booking-ubyport"},
 		{http.MethodGet, "/srovnani", "GET /srovnani"},
 		{http.MethodGet, "/nastroje/kalkulacka-lhuty-ubyport", "GET /nastroje/kalkulacka-lhuty-ubyport"},
+		{http.MethodGet, "/nastroje/kalkulacka-poplatku-z-pobytu", "GET /nastroje/kalkulacka-poplatku-z-pobytu"},
 	}
 	for _, c := range cases {
 		_, pattern := mux.Handler(httptest.NewRequest(c.method, c.path, nil))

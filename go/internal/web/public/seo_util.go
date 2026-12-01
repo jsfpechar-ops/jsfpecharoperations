@@ -19,6 +19,7 @@ var indexablePaths = []string{
 	"/booking-ubyport",
 	"/srovnani",
 	"/nastroje/kalkulacka-lhuty-ubyport",
+	"/nastroje/kalkulacka-poplatku-z-pobytu",
 	"/legal",
 	"/terms",
 	"/privacy",
