@@ -2,6 +2,7 @@ package cleaning
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -106,11 +107,59 @@ func TestHostIndexPage(t *testing.T) {
 		`data-readonly="false"`, `data-cleaning="true"`, `data-source="/cleaning/schedule"`,
 		`<form action="/reservations" method="post" data-cal-form>`, `data-cal-type-choice="cleaning"`,
 		`href="/cleaning/new"`, `href="/cleaning/shares"`, `href="/cleaning/properties"`,
-		`/cleaning/events/501/edit`, `data-cleaning-labels`, `/static/cleaning.js`,
+		`/cleaning/events/501/edit`, `data-cleaning-labels`, `data-cal-initial`, `/static/cleaning.js`,
 		`"name": "Alfa"`, `"name": "Delta"`, `<title>Cleaning · UbyHost</title>`)
-	mustLack(t, "index", body, `Cizi`, `Gama`, `cleaning-skip`, `Klíč je u sousedky`, `visually-hidden">Schedule`)
+	mustLack(t, "index", body, `Cizi`, `Gama`, `cleaning-skip`, `visually-hidden">Schedule`)
+	initialScriptRE := regexp.MustCompile(`<script type="application/json" data-cal-initial>(.*?)</script>`)
+	initialMatch := initialScriptRE.FindStringSubmatch(body)
+	if len(initialMatch) != 2 {
+		t.Fatalf("index: missing data-cal-initial script")
+	}
+	bodyWithoutInitial := initialScriptRE.ReplaceAllString(body, "")
+	mustLack(t, "index list", bodyWithoutInitial, `Klíč je u sousedky`)
+	var initial map[string]any
+	if err := json.Unmarshal([]byte(initialMatch[1]), &initial); err != nil {
+		t.Fatalf("index: invalid data-cal-initial JSON: %v", err)
+	}
+	if initial["from"] != "2026-05-10" || initial["to"] != "2026-06-09" || initial["property"] != "" {
+		t.Errorf("index: unexpected data-cal-initial metadata: from=%v to=%v property=%v", initial["from"], initial["to"], initial["property"])
+	}
+	if _, hasListHTML := initial["listHtml"]; hasListHTML {
+		t.Errorf("index: data-cal-initial should omit listHtml")
+	}
+	if props, _ := initial["properties"].([]any); len(props) != 3 {
+		t.Errorf("index: data-cal-initial properties len = %d, want 3", len(props))
+	}
+	if cleanings, _ := initial["cleanings"].([]any); len(cleanings) == 0 {
+		t.Errorf("index: data-cal-initial cleanings should be non-empty")
+	}
+	if events, _ := initial["events"].([]any); len(events) == 0 {
+		t.Errorf("index: data-cal-initial events should be non-empty")
+	}
 	if !strings.Contains(body, `name="_csrf" value="`) || strings.Contains(body, `name="_csrf" value=""`) {
 		t.Error("index: the calendar form carries no CSRF token")
+	}
+	// Filtering by cal_property embeds that property id and filters embedded events.
+	recProp := e.get(i64(1), "/cleaning", "cal_property=11")
+	if recProp.Code != 200 {
+		t.Fatalf("cal_property=11: status %d", recProp.Code)
+	}
+	propMatch := initialScriptRE.FindStringSubmatch(recProp.Body.String())
+	if len(propMatch) != 2 {
+		t.Fatalf("cal_property=11: missing data-cal-initial script")
+	}
+	var propInitial map[string]any
+	if err := json.Unmarshal([]byte(propMatch[1]), &propInitial); err != nil {
+		t.Fatalf("cal_property=11: invalid data-cal-initial JSON: %v", err)
+	}
+	if propInitial["property"] != "11" {
+		t.Errorf("cal_property=11: property = %v, want \"11\"", propInitial["property"])
+	}
+	for _, rawEv := range propInitial["events"].([]any) {
+		ev := rawEv.(map[string]any)
+		if ev["propertyId"].(float64) != 11 {
+			t.Errorf("cal_property=11: unexpected event for propertyId=%v", ev["propertyId"])
+		}
 	}
 	// A notice key is shown through ct (a missing key is its own text, escaped).
 	rec = e.get(i64(1), "/cleaning", "notice=removed")
@@ -168,7 +217,7 @@ func TestHostNewEvent(t *testing.T) {
 	mustContain(t, "new", body,
 		`action="/cleaning/events"`, `value="2026-05-20"`, `<option value="12" selected>Beta</option>`,
 		`<option value="11" >Alfa</option>`, `<title>Add cleaning · UbyHost</title>`,
-		`href="/apartments/12?view=settings&amp;section=property#arrival-departure"`)
+		`href="/apartments/12?view=settings&amp;section=property&amp;return_to=%2Fcleaning%2Fnew#arrival-departure"`)
 	mustLack(t, "new", body, `name="revision"`, `Cizi`, `Gama`, `cleaning-remove`)
 	rec = e.get(i64(1), "/cleaning/new", "")
 	mustContain(t, "new default", rec.Body.String(), `value="2026-05-10"`, `href="/apartments/"`)

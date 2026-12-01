@@ -99,13 +99,17 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		preheader = completionGuestText(lang, "mail_completion_preheader", nil)
 	}
 	note := completionGuestText(lang, "mail_completion_note", nil)
-	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
+	footer := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 
-	// Slot 1: the status. Buttonless unless a fee has a Revolut way.
-	blocks := []string{BlockHeading(heading), BlockParagraph(intro, false)}
+	// Slot 1: clear completion badge + heading + intro (scannable for both guest and CC'd host).
+	blocks := []string{
+		BlockStatusPill(GuestStatusPillLabel(lang, "completed"), "success"),
+		BlockHeading(heading),
+		BlockParagraph(intro, false),
+	}
 	textLines := []string{intro}
 
-	// The stay at a glance: counts and property facts only, never a guest's name or document.
+	// Slot 2: the stay at a glance (counts and property facts only).
 	var rows []PanelRow
 	if in.Expected != nil && *in.Expected != 0 {
 		rows = append(rows, PanelRow{
@@ -121,34 +125,17 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		rows = append(rows, PanelRow{Label: completionGuestText(lang, "mail_completion_checkout_label", nil), Value: in.Checkout})
 	}
 	if len(rows) > 0 {
-		blocks = append(blocks, BlockPanel(completionGuestText(lang, "mail_completion_panel_title", nil), rows, nil, ""))
+		blocks = append(blocks, BlockActionPanel(completionGuestText(lang, "mail_completion_panel_title", nil), rows, nil, ""))
 		textLines = append(textLines, "")
 		for _, r := range rows {
 			textLines = append(textLines, r.Label+": "+r.Value)
 		}
 	}
 
-	// 1122: "What you sent", filled in at send time. The marker is a raw block, as in Python.
-	if in.SentDetails {
-		blocks = append(blocks, ReceiptDetailsMarker)
-		textLines = append(textLines, "", ReceiptDetailsMarker)
-	}
-
-	spayd := ""
-	if in.Fee != nil {
-		feeBlocks, feeText, s := doorFeeBlock(lang, in.Fee)
-		blocks = append(blocks, feeBlocks...)
-		textLines = append(textLines, "")
-		textLines = append(textLines, feeText...)
-		spayd = s
-	}
-
+	// Slot 3: access codes (door & entry codes) in high-contrast monospace cards.
 	appendEntry := func(ec CompletionEntryCode) {
 		marker := entryCodeMarker(ec.Position)
-		blocks = append(blocks,
-			BlockParagraph(ec.Label, true),
-			BlockParagraphSized(marker, false, 22),
-		)
+		blocks = append(blocks, BlockCodeCard(ec.Label, marker, "", ""))
 		textLines = append(textLines, "", ec.Label+": "+marker)
 	}
 	for _, ec := range in.EntryCodes {
@@ -160,15 +147,13 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		codeTitle := completionGuestText(lang, "door_code_title", nil)
 		times := completionGuestText(lang, "door_code_times",
 			Args{"checkin": dc.Checkin, "checkout": dc.Checkout})
-		blocks = append(blocks,
-			BlockHeading(codeTitle),
-			BlockParagraphSized(doorCodeMarker, false, 22),
-			BlockParagraph(times, false),
-		)
-		textLines = append(textLines, "", codeTitle, doorCodeMarker, times)
+		firstUse := ""
 		if dc.FirstUseBy != "" {
-			firstUse := completionGuestText(lang, "door_code_first_use", Args{"deadline": dc.FirstUseBy})
-			blocks = append(blocks, BlockParagraph(firstUse, false))
+			firstUse = completionGuestText(lang, "door_code_first_use", Args{"deadline": dc.FirstUseBy})
+		}
+		blocks = append(blocks, BlockCodeCard(codeTitle, doorCodeMarker, times, firstUse))
+		textLines = append(textLines, "", codeTitle, doorCodeMarker, times)
+		if firstUse != "" {
 			textLines = append(textLines, firstUse)
 		}
 	}
@@ -179,34 +164,61 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	}
 	if len(in.EntryCodes) > 0 {
 		noteCodes := completionGuestText(lang, "mail_completion_entry_codes_note", nil)
-		blocks = append(blocks, BlockParagraph(noteCodes, false))
+		blocks = append(blocks, BlockFinePrint(noteCodes))
 		textLines = append(textLines, "", noteCodes)
 	}
-	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary, false); len(sec.Blocks) > 0 {
+
+	// Slot 4: stay fee (if due). Track whether a primary payment button was emitted
+	// so the guest guide automatically steps down to secondary style (max 1 primary CTA).
+	spayd := ""
+	hasPrimaryCTA := false
+	if in.Fee != nil {
+		feeBlocks, feeText, s := doorFeeBlock(lang, in.Fee)
+		for i, b := range feeBlocks {
+			feeBlocks[i] = upgradeLegacyButton(b)
+		}
+		blocks = append(blocks, feeBlocks...)
+		textLines = append(textLines, "")
+		textLines = append(textLines, feeText...)
+		spayd = s
+		for _, w := range in.Fee.Ways {
+			if w.Key == "revolut" && w.Link != "" {
+				hasPrimaryCTA = true
+				break
+			}
+		}
+	}
+
+	// Slot 5: guest guide (primary when standalone, secondary bordered card when fee CTA exists).
+	guideStyle := GuideBlockPrimary
+	if hasPrimaryCTA {
+		guideStyle = GuideBlockSecondary
+	}
+	if sec := GuestGuideBlocks(lang, in.Guide, guideStyle, false); len(sec.Blocks) > 0 {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}
 
-	// Slot 2: one quiet link, for the copied host only.
-	if in.HostURL != "" {
-		hostAction := completionGuestText(lang, "mail_completion_host_action", nil)
-		blocks = append(blocks, BlockQuietLink(in.HostURL, hostAction))
-		textLines = append(textLines, "", hostAction+": "+in.HostURL)
+	// Slot 6: "What you sent" summary, filled in at send time.
+	if in.SentDetails {
+		blocks = append(blocks, ReceiptDetailsMarker)
+		textLines = append(textLines, "", ReceiptDetailsMarker)
 	}
 
-	// Slot 3: the closing note.
-	blocks = append(blocks, BlockParagraph(note, true))
+	// Slot 7: closing note. (HostURL intentionally omitted from guest-facing completion e-mail.)
+	blocks = append(blocks, BlockFinePrint(note))
 	textLines = append(textLines, "", note)
 
 	lines := append(textLines, "", "--")
 	lines = append(lines, FooterText(footer)...)
-	html := Shell(ShellParams{
-		PublicBaseURL: publicBaseURL,
-		Lang:          lang,
-		Title:         in.PropertyName,
-		Preheader:     preheader,
-		Blocks:        blocks,
-		FooterLines:   footer,
+	html := RenderShell(RenderShellParams{
+		PublicBaseURL:  publicBaseURL,
+		Lang:           GuestLanguage(lang),
+		Title:          in.PropertyName,
+		Preheader:      preheader,
+		PropertyHeader: in.PropertyName,
+		Blocks:         blocks,
+		FooterLines:    footer,
 	})
 	return CompletionOutput{Subject: subject, Text: strings.Join(lines, "\n"), HTML: html, QRSpayd: spayd}
 }
@@ -243,4 +255,12 @@ func completionMoment(lang, day string, hour *int64, key string) string {
 		return shown
 	}
 	return completionGuestText(lang, key, Args{"date": shown, "time": fmt.Sprintf("%02d:00", *hour)})
+}
+
+func upgradeLegacyButton(block string) string {
+	oldTD := `style="background:` + BrandAction + `;border-radius:8px;padding:14px 24px;"`
+	newTD := `style="background:` + BrandAction + `;border-radius:8px;mso-padding-alt:14px 24px;"`
+	oldA := `style="display:block;padding:0;font:600 16px/20px `
+	newA := `style="display:inline-block;padding:14px 24px;border-radius:8px;background:` + BrandAction + `;font:600 16px/20px `
+	return strings.ReplaceAll(strings.ReplaceAll(block, oldTD, newTD), oldA, newA)
 }

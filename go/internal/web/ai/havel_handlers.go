@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
@@ -72,6 +73,8 @@ func HavelRoutes(d HavelDeps) []HavelRoute {
 		{"GET /havel/support", "/havel/support", notAllowed("POST")},
 		{"POST /havel/not-helped", "/havel/not-helped", d.notHelpedHandler},
 		{"GET /havel/not-helped", "/havel/not-helped", notAllowed("POST")},
+		{"POST /havel/action/confirm", "/havel/action/confirm", d.HavelConfirmActionHandler},
+		{"GET /havel/action/confirm", "/havel/action/confirm", notAllowed("POST")},
 	}
 }
 
@@ -467,6 +470,22 @@ func (d HavelDeps) sendHandler(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				fail(err)
 				return
+			}
+			actor := actions.Actor{
+				Type:          actions.ActorHavel,
+				OwnerUserID:   c.h.Workspace.ID,
+				ActorUsername: c.h.Account.Username,
+			}
+			if proposal, matched, perr := ProposeHavelAction(ctx, d.Pool, d.Env.Getenv, actor, props, message, c.lang, returnTo); perr != nil {
+				fail(perr)
+				return
+			} else if matched && proposal != nil {
+				replyText = proposal.Text
+				item := havelNewItem("havel", replyText)
+				item.Card = proposal.Card
+				item.Links = proposal.Links
+				items = append(items, item)
+				break
 			}
 			host := HavelHost{UserID: uid, Lang: c.lang, Device: device, Properties: props, Page: page, Topic: topic,
 				ReadKeys: HavelReadKeys(topic, q)}

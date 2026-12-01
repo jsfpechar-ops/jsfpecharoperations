@@ -11,6 +11,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 // Link mail kinds (mail_notify.LINK_MAIL) and the path each link opens.
@@ -188,18 +190,15 @@ func BuildLinkMail(publicBaseURL, operatorEmail, kind, link string, minutes int,
 		expiry = accountText(lang, "mail.link.expiry_minutes", "%(minutes)s", strconv.Itoa(minutes))
 	}
 	ignore := accountText(lang, "mail.link.ignore", "%(support)s", operatorEmail)
-	fallback := authText(lang, "mail_link_fallback")
 	footer := authFooter(lang, operatorEmail)
 	text := strings.Join(append([]string{intro, "", action + ": " + link, "", expiry, "", ignore, "", "--"}, footer...), "\n")
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
-		authParagraph15(expiry),
-		blockLink(link, fallback),
-		blockParagraph(ignore, true),
+		mailnotify.BlockActionButton(link, action),
+		mailnotify.BlockFinePrint(expiry + " " + ignore),
 	}
-	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}, nil
+	return Content{Subject: subject, Text: text, HTML: authShellWithFallback(publicBaseURL, lang, heading, intro, blocks, footer, link, mailnotify.HostLinkFallback(lang))}, nil
 }
 
 // floorDiv is Python's // for the minutes of a link (never negative in use).

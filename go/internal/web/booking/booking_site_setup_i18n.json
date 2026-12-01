@@ -53,6 +53,7 @@
   "bsite.flash.direct_decline": "Poptávka zamítnuta. Termín je znovu volný.",
   "bsite.flash.ical_done": "Označeno jako propojené.",
   "bsite.flash.published": "Rezervační web je zveřejněný.",
+  "bsite.flash.saved": "Nastavení rezervačního webu uloženo.",
   "bsite.flash.unpublished": "Rezervační web je skrytý.",
   "bsite.ical.done_btn": "Odkaz jsem vložil(a)",
   "bsite.ical.help": "Vložte tento odkaz do Airbnb (Kalendář, Import kalendáře). Obsazené noci z webu se tam zablokují.",
@@ -177,6 +178,7 @@
   "bsite.flash.direct_decline": "Request declined. The dates are free again.",
   "bsite.flash.ical_done": "Marked as connected.",
   "bsite.flash.published": "The booking site is live.",
+  "bsite.flash.saved": "Booking site settings saved.",
   "bsite.flash.unpublished": "The booking site is hidden.",
   "bsite.ical.done_btn": "I pasted the link",
   "bsite.ical.help": "Paste this link into Airbnb (Calendar, Import calendar). Nights booked on the site are blocked there.",
@@ -248,6 +250,7 @@
   "stay_fees.guest_pay.title": "Collect from guests"
  },
  "vi": {
+  "bsite.flash.saved": "Đã lưu cài đặt trang đặt phòng.",
   "common.save": "Lưu",
   "stay_fees.guest_pay.cash_help": "Khách có thể trả tiền mặt ở đâu và khi nào.",
   "stay_fees.guest_pay.cash_label": "Ghi chú tiền mặt",

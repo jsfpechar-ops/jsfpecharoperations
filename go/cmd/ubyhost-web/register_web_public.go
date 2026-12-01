@@ -1,8 +1,6 @@
 package main
 
-// Brief 1270: the public legal pages (go/internal/web/public). Caddy sends a
-// path here only when it is listed in UBYHOST_GO_PATHS; until then Python
-// serves them.
+// Public marketing, guide, calculator, and legal routes (go/internal/web/public).
 
 import (
 	"net/http"
@@ -35,6 +33,12 @@ func init() {
 		}
 		mux.Handle("GET /jak-to-funguje", m.wrap("/jak-to-funguje", public.ProductHandler(deps)))
 		mux.Handle("GET /cenik", m.wrap("/cenik", public.PricingHandler(deps)))
+		mux.Handle("GET /pruvodce", m.wrap("/pruvodce", public.GuidesHubHandler(deps)))
 		mux.Handle(public.GuidePattern, m.wrap("/pruvodce/{slug}", public.GuideHandler(deps)))
+		mux.Handle("GET /airbnb-ubyport", m.wrap("/airbnb-ubyport", public.CommercialHandler("airbnb-ubyport", deps)))
+		mux.Handle("GET /booking-ubyport", m.wrap("/booking-ubyport", public.CommercialHandler("booking-ubyport", deps)))
+		mux.Handle("GET /srovnani", m.wrap("/srovnani", public.CommercialHandler("srovnani", deps)))
+		mux.Handle("GET /nastroje/kalkulacka-lhuty-ubyport", m.wrap("/nastroje/kalkulacka-lhuty-ubyport", public.DeadlineToolHandler(deps)))
+		mux.Handle("GET /nastroje/kalkulacka-poplatku-z-pobytu", m.wrap("/nastroje/kalkulacka-poplatku-z-pobytu", public.StayFeeToolHandler(deps)))
 	})
 }

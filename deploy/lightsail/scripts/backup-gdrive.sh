@@ -32,7 +32,7 @@ if ! rclone listremotes | grep "^${REMOTE}:$" >/dev/null; then
   exit 1
 fi
 
-LATEST="$(docker compose exec -T ubyhost sh -c 'ls -1 /data/backups 2>/dev/null | sort -r | head -1')"
+LATEST="$(ubyhost_app_exec sh -c 'ls -1 /data/backups 2>/dev/null | sort -r | head -1')"
 if [ -z "${LATEST}" ]; then
   echo "No backup folder in container /data/backups" >&2
   exit 1
@@ -47,7 +47,7 @@ fi
 
 # Refuse to upload anything but an encrypted archive. A plaintext snapshot here
 # means OPS-1 is not configured; uploading it would recreate the exposure.
-if ! docker compose exec -T ubyhost sh -c "ls -1 /data/backups/${LATEST}/*.age >/dev/null 2>&1"; then
+if ! ubyhost_app_exec sh -c "ls -1 /data/backups/${LATEST}/*.age >/dev/null 2>&1"; then
   echo "Newest snapshot ${LATEST} has no .age archive — refusing to upload plaintext." >&2
   exit 1
 fi

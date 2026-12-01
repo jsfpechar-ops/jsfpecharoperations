@@ -14,9 +14,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="UbyHost">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
-  <link rel="stylesheet" href="/static/app.css?v=20261104-0916">
-  <link rel="stylesheet" href="/static/components.css?v=20261002a">
+  <link rel="stylesheet" href="/static/tokens.css?v=20261120-host-palette-1865bb">
+  <link rel="stylesheet" href="/static/app.css?v=20261201-growth">
+  <link rel="stylesheet" href="/static/components.css?v=20261103-0930">
 </head>
 <body class="auth-page">
   <a class="skip-link" href="#main-content">{{.T "a11y.skip_to_content"}}</a>
@@ -64,6 +64,31 @@
     <aside class="auth-hero" aria-hidden="true">
       <div class="auth-hero-inner">
         <img class="auth-hero-mark" src="/static/ubyhost-logo-stacked.png?v=20261125-logo" alt="">
+        {{if .IsSignup}}
+        <h2>{{.T "signup.hero.title"}}</h2>
+        <p>{{.T "signup.hero.body"}}</p>
+        <div class="auth-product-card">
+          <div class="auth-product-bar"><i></i><i></i><i></i><span>ubyhost.com</span></div>
+          <div class="auth-product-flow">
+            <div class="auth-flow-step is-blue">
+              <span>01</span><strong>{{.T "signup.hero.step1"}}</strong><em>{{.Check}}</em>
+            </div>
+            <div class="auth-flow-line"></div>
+            <div class="auth-flow-step is-yellow">
+              <span>02</span><strong>{{.T "signup.hero.step2"}}</strong><em>{{.Check}}</em>
+            </div>
+            <div class="auth-flow-line"></div>
+            <div class="auth-flow-step is-green">
+              <span>03</span><strong>{{.T "signup.hero.step3"}}</strong><em>UbyPort {{.Check}}</em>
+            </div>
+          </div>
+        </div>
+        <ul class="signup-hero-reassurance">
+          <li>{{.Check}} <span>{{.T "signup.hero.reassure1"}}</span></li>
+          <li>{{.Check}} <span>{{.T "signup.hero.reassure2"}}</span></li>
+          <li>{{.Check}} <span>{{.T "signup.hero.reassure3"}}</span></li>
+        </ul>
+        {{else}}
         <h2>{{.T "login.hero_title"}}</h2>
         <p>{{.T "login.hero_body"}}</p>
         <div class="auth-product-card">
@@ -83,11 +108,12 @@
           </div>
         </div>
         <span class="auth-float auth-float-ready">{{.T "landing.demo.queue.ready"}} {{.Check}}</span>
+        {{end}}
       </div>
     </aside>
   </div>
   <script src="/static/csrf.js?v=20261128-turbo-csrf"></script>
   <script src="/static/auth.js?v=20260925a"></script>
-  <script src="/static/pwa.js?v=20261102-0507" defer></script>
+  <script src="/static/pwa.js?v=20261102-0511" defer></script>
 </body>
 </html>

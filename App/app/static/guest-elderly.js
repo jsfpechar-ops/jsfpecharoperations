@@ -13,7 +13,7 @@
     en: {
       fixBelow: "Please check the highlighted fields:", requiredField: "Please fill in this field.",
       invalidDate: "Please enter a valid date as DD.MM.YYYY (for example 14.05.1951).",
-      futureDate: "Date of birth cannot be in the future.", yearTooOld: "Year must be 1900 or later.",
+      futureDate: "Date of birth cannot be in the future.", afterArrival: "Date of birth cannot be after your arrival date.", yearTooOld: "Year must be 1900 or later.",
       nonLatin: "Please write this using Latin letters (as shown in the bottom line of your passport).",
       docLength: "Travel document number must be between 6 and 30 characters.",
       digitsOnly: "This field cannot contain only numbers.",
@@ -29,7 +29,7 @@
     cs: {
       fixBelow: "Zkontrolujte prosím zvýrazněná pole:", requiredField: "Vyplňte prosím toto pole.",
       invalidDate: "Zadejte prosím platné datum ve tvaru DD.MM.RRRR (např. 14.05.1951).",
-      futureDate: "Datum narození nemůže být v budoucnosti.", yearTooOld: "Rok narození musí být 1900 nebo novější.",
+      futureDate: "Datum narození nemůže být v budoucnosti.", afterArrival: "Datum narození nemůže být po datu příjezdu.", yearTooOld: "Rok narození musí být 1900 nebo novější.",
       nonLatin: "Napište prosím údaj latinkou (jako ve spodním řádku pasu).",
       docLength: "Číslo dokladu musí mít 6 až 30 znaků.",
       digitsOnly: "Toto pole nemůže obsahovat pouze číslice.",
@@ -45,7 +45,7 @@
     de: {
       fixBelow: "Bitte prüfen Sie die markierten Felder:", requiredField: "Bitte füllen Sie dieses Feld aus.",
       invalidDate: "Bitte geben Sie ein gültiges Datum als TT.MM.JJJJ ein (z. B. 14.05.1951).",
-      futureDate: "Das Geburtsdatum darf nicht in der Zukunft liegen.", yearTooOld: "Das Jahr muss 1900 oder später sein.",
+      futureDate: "Das Geburtsdatum darf nicht in der Zukunft liegen.", afterArrival: "Das Geburtsdatum darf nicht nach dem Anreisedatum liegen.", yearTooOld: "Das Jahr muss 1900 oder später sein.",
       nonLatin: "Bitte verwenden Sie lateinische Buchstaben (wie in der unteren Zeile Ihres Reisepasses).",
       docLength: "Die Dokumentennummer muss zwischen 6 und 30 Zeichen lang sein.",
       digitsOnly: "Dieses Feld darf nicht nur aus Ziffern bestehen.",
@@ -61,7 +61,7 @@
     es: {
       fixBelow: "Por favor, revise los campos marcados:", requiredField: "Por favor, complete este campo.",
       invalidDate: "Introduzca una fecha válida como DD.MM.AAAA (por ejemplo, 14.05.1951).",
-      futureDate: "La fecha de nacimiento no puede ser futura.", yearTooOld: "El año debe ser 1900 o posterior.",
+      futureDate: "La fecha de nacimiento no puede ser futura.", afterArrival: "La fecha de nacimiento no puede ser posterior a la fecha de llegada.", yearTooOld: "El año debe ser 1900 o posterior.",
       nonLatin: "Escriba este dato con letras latinas (como aparece en la parte inferior de su pasaporte).",
       docLength: "El número de documento debe tener entre 6 y 30 caracteres.",
       digitsOnly: "Este campo no puede contener solo números.",
@@ -77,7 +77,7 @@
     fr: {
       fixBelow: "Veuillez vérifier les champs indiqués :", requiredField: "Veuillez remplir ce champ.",
       invalidDate: "Veuillez saisir une date valide au format JJ.MM.AAAA (ex. 14.05.1951).",
-      futureDate: "La date de naissance ne peut pas être dans le futur.", yearTooOld: "L'année doit être 1900 ou ultérieure.",
+      futureDate: "La date de naissance ne peut pas être dans le futur.", afterArrival: "La date de naissance ne peut pas être postérieure à la date d'arrivée.", yearTooOld: "L'année doit être 1900 ou ultérieure.",
       nonLatin: "Veuillez écrire en caractères latins (comme sur la ligne inférieure de votre passeport).",
       docLength: "Le numéro de document doit contenir entre 6 et 30 caractères.",
       digitsOnly: "Ce champ ne peut pas contenir uniquement des chiffres.",
@@ -93,7 +93,7 @@
     uk: {
       fixBelow: "Будь ласка, перевірте виділені поля:", requiredField: "Будь ласка, заповніть це поле.",
       invalidDate: "Введіть дійсну дату у форматі ДД.ММ.РРРР (наприклад, 14.05.1951).",
-      futureDate: "Дата народження не може бути в майбутньому.", yearTooOld: "Рік народження має бути 1900 або пізніший.",
+      futureDate: "Дата народження не може бути в майбутньому.", afterArrival: "Дата народження не може бути пізнішою за дату заїзду.", yearTooOld: "Рік народження має бути 1900 або пізніший.",
       nonLatin: "Введіть, будь ласка, латинськими літерами (як у нижньому рядку закордонного паспорта).",
       docLength: "Номер документа має містити від 6 до 30 символів.",
       digitsOnly: "Це поле не може містити лише цифри.",
@@ -109,7 +109,7 @@
     vi: {
       fixBelow: "Vui lòng kiểm tra các mục được đánh dấu:", requiredField: "Vui lòng điền vào mục này.",
       invalidDate: "Vui lòng nhập ngày hợp lệ theo dạng DD.MM.YYYY (ví dụ 14.05.1951).",
-      futureDate: "Ngày sinh không thể ở trong tương lai.", yearTooOld: "Năm sinh phải từ 1900 trở đi.",
+      futureDate: "Ngày sinh không thể ở trong tương lai.", afterArrival: "Ngày sinh không thể sau ngày đến.", yearTooOld: "Năm sinh phải từ 1900 trở đi.",
       nonLatin: "Vui lòng nhập bằng chữ cái Latinh (như ở dòng dưới cùng trên hộ chiếu của bạn).",
       docLength: "Số giấy tờ phải có từ 6 đến 30 ký tự.",
       digitsOnly: "Mục này không thể chỉ gồm các chữ số.",
@@ -252,6 +252,12 @@
     var d = new Date(year, month - 1, day);
     if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return { error: "invalidDate" };
     if (d > today) return { error: "futureDate" };
+    var stayFrom = document.querySelector('#guest-form input[name="stay_from"]');
+    if (stayFrom && /^\d{4}-\d{2}-\d{2}$/.test(stayFrom.value || "")) {
+      var sp = stayFrom.value.split("-");
+      var arr = new Date(parseInt(sp[0], 10), parseInt(sp[1], 10) - 1, parseInt(sp[2], 10));
+      if (d > arr) return { error: "afterArrival" };
+    }
     var age = today.getFullYear() - year;
     if (today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)) age -= 1;
     return { date: d, age: age };
@@ -389,7 +395,15 @@
     });
     form.addEventListener("focusout", function (e) {
       var el = e.target;
-      if (el && el.id === "birth_date") normalizeBirthDateInput(el);
+      if (el && el.id === "birth_date") {
+        normalizeBirthDateInput(el);
+        var val = (el.value || "").trim();
+        if (val) {
+          var dobErr = checkFieldUbyPortRule(el, strings());
+          if (dobErr) setFieldError(el, dobErr);
+          else clearFieldError(el);
+        }
+      }
       if (el && (el.id === "first_name" || el.id === "surname" || el.id === "birth_date" || el.id === "doc_number" || el.id === "nationality")) {
         evaluateSanityWarnings();
       }

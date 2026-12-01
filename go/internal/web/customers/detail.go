@@ -133,6 +133,10 @@ type invoiceRow struct {
 type detailView struct {
 	ID                                       int64
 	Name, Username, Email, State, StateLabel string
+	StateBadgeKind, Plan, PlanLabel          string
+	Interval                                 string
+	ApartmentsBilled                         int
+	AddonTTLock, AddonWhitelabel             bool
 	Active, BillingOn, NotSelf, Meta, Google bool
 	HasQuote                                 bool
 	DiscountValue, DiscountReason            string
@@ -164,13 +168,26 @@ func buildDetail(lang tr, c map[string]any, consent Consent, adminID int64, bill
 	if err != nil {
 		return detailView{}, err
 	}
-	state := text(c, "customer_state")
+	aptsBilled, err := intOr(c["apartments_billed"])
+	if err != nil {
+		return detailView{}, err
+	}
+	if aptsBilled <= 0 {
+		aptsBilled = 1
+	}
+	state, plan, rawInterval := text(c, "customer_state"), text(c, "plan"), text(c, "billing_interval")
+	interval := rawInterval
+	if interval == "" {
+		interval = "month"
+	}
 	v := detailView{
 		ID: id, Name: text(c, "display_name"), Username: text(c, "username"), Email: text(c, "email"),
-		State: state, StateLabel: lang.t("customers.state." + state), Active: truthy(c["active"]),
-		BillingOn: billingEnabled, NotSelf: id != adminID, Meta: consent.Meta != 0, Google: consent.Google != 0,
-		Tabs:           adminTabs(lang, "customers"),
-		DiscountReason: text(c, "discount_reason"),
+		State: state, StateLabel: lang.t("customers.state." + state), StateBadgeKind: stateBadgeKind(state),
+		Plan: plan, PlanLabel: planName(lang, plan), Interval: interval, ApartmentsBilled: aptsBilled,
+		AddonTTLock: truthy(c["addon_ttlock"]), AddonWhitelabel: truthy(c["addon_whitelabel"]),
+		Active: truthy(c["active"]), BillingOn: billingEnabled, NotSelf: id != adminID,
+		Meta: consent.Meta != 0, Google: consent.Google != 0,
+		Tabs: adminTabs(lang, "customers"), DiscountReason: text(c, "discount_reason"),
 	}
 	if v.Name == "" {
 		v.Name = v.Username
@@ -186,10 +203,9 @@ func buildDetail(lang tr, c map[string]any, consent Consent, adminID int64, bill
 		{lang.t("customers.last_login"), orNot(lang, c["last_login_at"])},
 		{lang.t("customers.properties"), props},
 	}
-	interval := text(c, "billing_interval")
 	v.BillingFacts = [][]any{
-		{lang.t("customers.plan"), planName(lang, text(c, "plan"))},
-		{lang.t("customers.period"), period(lang, interval)},
+		{lang.t("customers.plan"), v.PlanLabel},
+		{lang.t("customers.period"), period(lang, rawInterval)},
 		{lang.t("customers.trial_start"), orNot(lang, c["trial_started_at"])},
 		{lang.t("customers.trial_end"), orNot(lang, c["trial_ends_at"])},
 		{lang.t("customers.period_start"), orNot(lang, c["period_start"])},
@@ -213,7 +229,7 @@ func buildDetail(lang tr, c map[string]any, consent Consent, adminID int64, bill
 			disc = strconv.Itoa(discount) + " %"
 		}
 		monthly := quote.Total
-		if interval != "month" {
+		if rawInterval != "month" {
 			monthly = quote.Total / 12 // floor: totals are never negative
 		}
 		v.MoneyFacts = [][]any{

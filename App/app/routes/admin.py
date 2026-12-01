@@ -16,7 +16,7 @@ import secrets
 import time
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qsl, unquote, urlencode, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -164,6 +164,14 @@ def _ensure_apartment_pin(apartment):
 def _safe_return_to(request: Request, default: str) -> str:
     """Accept only local paths so breadcrumbs can preserve list state safely."""
     return security.safe_local_path(request.query_params.get("return_to"), default)
+
+
+def _property_back_href(request: Request, apartment_id: int) -> str:
+    back = _safe_return_to(request, "/apartments")
+    path = back.split("?", 1)[0]
+    if path.startswith("/stay-fees/") and path != f"/stay-fees/{apartment_id}":
+        return "/apartments"
+    return back
 
 
 def _smart_locks_return_to(value: str) -> str:
@@ -837,9 +845,9 @@ async def smart_locks_remove(request: Request):
     local_only = False
     with db.cursor():
         db.execute(
-            f"UPDATE apartment SET lock_provider = NULL, updated_at = ? "
+            f"UPDATE apartment SET lock_provider = NULL "
             f"WHERE {db.null_safe_eq('owner_user_id')}",
-            (db.utcnow(), owner_id),
+            (owner_id,),
         )
     try:
         await run_in_threadpool(ttlock.delete_account, int(account["id"]))
@@ -2189,6 +2197,7 @@ def _render_apartment_detail(
             "has_password": bool(apartment["uby_ws_password_enc"]),
             "codelist_fetched": codelists.last_fetched(codelists.KIND_COUNTRIES),
             "account": payments.czech_account_parts(apartment["stay_fee_council_account"] or ""),
+            "back_href": _property_back_href(request, apartment["id"]),
             "fee_return_to": stay_fee_routes.fee_return_path(
                 request.query_params.get("return_to"), apartment["id"]
             ),
@@ -4577,6 +4586,14 @@ def _signature_for_display(guest) -> str:
     return value if validation.is_valid_signature(value) else ""
 
 
+def _guest_edit_redirect(guest_id: int, reservation_id: int, return_to: str) -> str:
+    base = f"/guests/{guest_id}"
+    default = f"/reservations/{reservation_id}"
+    if not return_to or return_to == default:
+        return base
+    return f"{base}?return_to={quote(return_to, safe='')}"
+
+
 def _render_host_guest_form(
     request: Request,
     reservation,
@@ -4584,6 +4601,7 @@ def _render_host_guest_form(
     issues,
     *,
     editing: bool,
+    return_to: str = "",
 ):
     # A guest not yet saved has nothing stored to hide; what the form echoes
     # back is what the person at the keyboard just typed.
@@ -4595,6 +4613,10 @@ def _render_host_guest_form(
         request,
         "guest_form_admin.html",
         {
+            "return_to": security.safe_local_path(
+                return_to or request.query_params.get("return_to"),
+                f"/reservations/{reservation['id']}",
+            ),
             "reservation": reservation,
             "guest": guest,
             "issues": issues,
@@ -4649,6 +4671,7 @@ async def guest_create(reservation_id: int, request: Request):
     payload = _guest_payload(form)
     signature = _guest_signature_from_form(form)
     preview = {**payload, "signature_png": signature, "entered_by": "host"}
+    return_to = _form_return_to(form, f"/reservations/{reservation_id}")
     issues = reporting.guest_issues(preview, reservation)
     if validation.errors_only(issues):
         return _render_host_guest_form(
@@ -4657,6 +4680,7 @@ async def guest_create(reservation_id: int, request: Request):
             preview,
             issues,
             editing=False,
+            return_to=return_to,
         )
     now = db.utcnow()
     is_first = not db.query_one("SELECT 1 AS x FROM guest WHERE reservation_id = ?", (reservation_id,))
@@ -4691,7 +4715,7 @@ async def guest_create(reservation_id: int, request: Request):
         reservation["apartment_id"],
         reservation_id,
     )
-    return _back(f"/reservations/{reservation_id}", msg=_flash(request, "flash.guests.added"))
+    return _back(return_to, msg=_flash(request, "flash.guests.added"))
 
 
 @router.get("/guests/{guest_id}")
@@ -4724,10 +4748,12 @@ async def guest_update(guest_id: int, request: Request):
     guest = access.guest(request, guest_id)
     if not guest:
         return _back("/reservations", err=_flash(request, "flash.error.no_such_guest"))
+    form = await request.form()
+    return_to = _form_return_to(form, f"/reservations/{guest['reservation_id']}")
     if guest["restricted_at"]:
         # BE-9: a restricted record is read-only until the restriction is lifted.
         return _back(
-            f"/reservations/{guest['reservation_id']}",
+            return_to,
             err=_flash(request, "flash.error.guest_restricted"),
         )
     reservation = db.query_one(
@@ -4735,7 +4761,6 @@ async def guest_update(guest_id: int, request: Request):
         "JOIN apartment a ON a.id = r.apartment_id WHERE r.id = ?",
         (guest["reservation_id"],),
     )
-    form = await request.form()
     payload = _guest_payload(form)
     signature = _guest_signature_from_form(form, guest)
     if not access.identity_visible(request, guest_id):
@@ -4763,7 +4788,7 @@ async def guest_update(guest_id: int, request: Request):
             guest, {**dict(guest), **payload}, reservation
         ):
             db.audit("guest_update_refused_filed", f"id={guest_id} by=host")
-            return _back(f"/guests/{guest_id}", err=_flash(request, "flash.error.guest_filed_locked"))
+            return _back(_guest_edit_redirect(guest_id, guest["reservation_id"], return_to), err=_flash(request, "flash.error.guest_filed_locked"))
         # Only what never went to the police is saved.
         payload = {"doc_type": payload["doc_type"]}
         signature = guest["signature_png"] or ""
@@ -4776,6 +4801,7 @@ async def guest_update(guest_id: int, request: Request):
             preview,
             issues,
             editing=True,
+            return_to=return_to,
         )
     payload["signature_png"] = signature
     if reporting.guest_is_filed(guest):
@@ -4818,7 +4844,7 @@ async def guest_update(guest_id: int, request: Request):
         ),
         extra_params=(guest_id, time.time() - reporting.SUBMISSION_CLAIM_TTL_SECONDS),
     ):
-        return _back(f"/guests/{guest_id}", err=_flash(request, "flash.error.guest_changed_retry"))
+        return _back(_guest_edit_redirect(guest_id, guest["reservation_id"], return_to), err=_flash(request, "flash.error.guest_changed_retry"))
     db.audit("guest_updated", f"id={guest_id} by=host")
     if reservation:
         reporting.clear_stuck_alert_if_recovered(reservation["id"])
@@ -4840,7 +4866,7 @@ async def guest_update(guest_id: int, request: Request):
         )
     else:
         msg = _flash(request, "flash.guests.saved_plain")
-    return _back(f"/guests/{guest_id}", msg=msg)
+    return _back(_guest_edit_redirect(guest_id, guest["reservation_id"], return_to), msg=msg)
 
 
 @router.post("/guests/{guest_id}/restrict")

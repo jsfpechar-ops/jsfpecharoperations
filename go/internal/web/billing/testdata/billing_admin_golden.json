@@ -2738,7 +2738,7 @@
    "args": {},
    "fn": "portfolio",
    "result": {
-    "arr_czk": 39036,
+    "arr_czk": 40364,
     "by_status": {
      "active": 3,
      "canceling": 1,
@@ -2791,18 +2791,18 @@
       "discount_reason": "Launch",
       "display_name": "Firma \"Beta\"; spol. s r.o.",
       "email": "beta@example.test",
-      "monthly_czk": 1624,
-      "net_czk": 19488,
+      "monthly_czk": 1735,
+      "net_czk": 20816,
       "owner_user_id": 3,
       "period_end": "2027-09-30T00:00:00+00:00",
       "period_start": "2026-10-01T00:00:00+00:00",
       "plan": "max",
       "quote": {
        "base": 11880,
-       "discount": 3422,
-       "list": 22810,
-       "max": 5270,
-       "total": 19388,
+       "discount": 3656,
+       "list": 24372,
+       "max": 6832,
+       "total": 20716,
        "ttlock": 0,
        "whitelabel": 5660
       },
@@ -2951,8 +2951,8 @@
       "discount_reason": null,
       "display_name": "Zeta",
       "email": "zeta@example.test",
-      "monthly_czk": 832,
-      "net_czk": 832,
+      "monthly_czk": 916,
+      "net_czk": 916,
       "owner_user_id": 8,
       "period_end": null,
       "period_start": null,
@@ -2960,9 +2960,9 @@
       "quote": {
        "base": 596,
        "discount": 0,
-       "list": 832,
-       "max": 236,
-       "total": 832,
+       "list": 916,
+       "max": 320,
+       "total": 916,
        "ttlock": 0,
        "whitelabel": 0
       },
@@ -3165,7 +3165,7 @@
       "username": "user15"
      }
     ],
-    "mrr_czk": 3253,
+    "mrr_czk": 3364,
     "today": "2026-11-13"
    },
    "today": "2026-11-13"
@@ -3174,7 +3174,7 @@
    "args": {},
    "fn": "portfolio",
    "result": {
-    "arr_czk": 39036,
+    "arr_czk": 40364,
     "by_status": {
      "active": 3,
      "canceling": 1,
@@ -3227,18 +3227,18 @@
       "discount_reason": "Launch",
       "display_name": "Firma \"Beta\"; spol. s r.o.",
       "email": "beta@example.test",
-      "monthly_czk": 1624,
-      "net_czk": 19488,
+      "monthly_czk": 1735,
+      "net_czk": 20816,
       "owner_user_id": 3,
       "period_end": "2027-09-30T00:00:00+00:00",
       "period_start": "2026-10-01T00:00:00+00:00",
       "plan": "max",
       "quote": {
        "base": 11880,
-       "discount": 3422,
-       "list": 22810,
-       "max": 5270,
-       "total": 19388,
+       "discount": 3656,
+       "list": 24372,
+       "max": 6832,
+       "total": 20716,
        "ttlock": 0,
        "whitelabel": 5660
       },
@@ -3387,8 +3387,8 @@
       "discount_reason": null,
       "display_name": "Zeta",
       "email": "zeta@example.test",
-      "monthly_czk": 832,
-      "net_czk": 832,
+      "monthly_czk": 916,
+      "net_czk": 916,
       "owner_user_id": 8,
       "period_end": null,
       "period_start": null,
@@ -3396,9 +3396,9 @@
       "quote": {
        "base": 596,
        "discount": 0,
-       "list": 832,
-       "max": 236,
-       "total": 832,
+       "list": 916,
+       "max": 320,
+       "total": 916,
        "ttlock": 0,
        "whitelabel": 0
       },
@@ -3601,7 +3601,7 @@
       "username": "user15"
      }
     ],
-    "mrr_czk": 3253,
+    "mrr_czk": 3364,
     "today": "2026-12-30"
    },
    "today": "2026-12-30"
@@ -6919,18 +6919,18 @@
       "discount_reason": "Launch",
       "display_name": "Firma \"Beta\"; spol. s r.o.",
       "email": "beta@example.test",
-      "monthly_czk": 1624,
-      "net_czk": 19488,
+      "monthly_czk": 1735,
+      "net_czk": 20816,
       "owner_user_id": 3,
       "period_end": "2027-09-30T00:00:00+00:00",
       "period_start": "2026-10-01T00:00:00+00:00",
       "plan": "max",
       "quote": {
        "base": 11880,
-       "discount": 3422,
-       "list": 22810,
-       "max": 5270,
-       "total": 19388,
+       "discount": 3656,
+       "list": 24372,
+       "max": 6832,
+       "total": 20716,
        "ttlock": 0,
        "whitelabel": 5660
       },
@@ -6973,11 +6973,11 @@
       "username": "user5"
      }
     ],
-    "giveaway_mrr_czk": 359,
-    "list_mrr_czk": 3606,
-    "list_total_czk": 33530,
-    "net_mrr_czk": 3253,
-    "net_total_czk": 30122
+    "giveaway_mrr_czk": 379,
+    "list_mrr_czk": 3736,
+    "list_total_czk": 35176,
+    "net_mrr_czk": 3364,
+    "net_total_czk": 31534
    },
    "today": "2026-11-13"
   },
@@ -6987,7 +6987,7 @@
    "result": {
     "faktury.csv": "﻿Cislo;Druh;Opravuje;Vystaveno;Splatnost;Obdobi od;Obdobi do;Uzivatel;Castka Kc;VS;Zaplaceno;Zpusob uhrady;Stornovana\r\nUBY-2025-0001;faktura;;2025-09-01;2025-09-15;2025-09-01;2025-09-30;2;149,00;20250001;2025-09-06;výpis;\r\nUBY-2025-0002;faktura;;2025-10-01;2025-10-15;2025-10-01;2025-10-30;2;149,07;20250002;2025-11-05;výpis;\r\nUBY-2025-0003;faktura;;2025-11-01;2025-11-15;2025-11-01;2025-11-30;2;149,14;20250003;2025-11-06;výpis;\r\nUBY-2025-0004;faktura;;2025-12-01;2025-12-15;2025-12-01;2025-12-30;2;149,21;20250004;2026-01-05;výpis;\r\nUBY-2026-0001;faktura;;2026-01-01;2026-01-15;2026-01-01;2026-01-30;2;149,28;20260001;2026-01-06;výpis;\r\nUBY-2026-0002;faktura;;2026-02-01;2026-02-15;2026-02-01;2026-03-02;2;149,35;20260002;2026-03-08;výpis;\r\nUBY-2026-0003;faktura;;2026-03-01;2026-03-15;2026-03-01;2026-03-30;2;149,42;20260003;2026-03-06;výpis;\r\nUBY-2026-0004;faktura;;2026-04-01;2026-04-15;2026-04-01;2026-04-30;2;149,49;20260004;2026-05-06;výpis;\r\nUBY-2026-0005;faktura;;2026-05-01;2026-05-15;2026-05-01;2026-05-30;2;149,56;20260005;2026-05-06;výpis;\r\nUBY-2026-0006;faktura;;2026-06-01;2026-06-15;2026-06-01;2026-06-30;2;149,63;20260006;2026-07-06;výpis;\r\nUBY-2026-0007;faktura;;2026-07-01;2026-07-15;2026-07-01;2026-07-30;2;149,70;20260007;2026-07-06;výpis;\r\nUBY-2026-0008;faktura;;2026-08-01;2026-08-15;2026-08-01;2026-08-30;2;149,77;20260008;2026-09-05;výpis;\r\nUBY-2026-0009;faktura;;2026-10-01;2026-10-15;2026-10-01;2027-09-30;2;3570,00;20260009;2026-10-10;výpis;\r\nUBY-2026-0010;faktura;;2026-10-01;2026-10-15;2026-10-01;2027-09-30;3;2623,50;20260010;2026-10-20;ručně;\r\nUBY-2026-0011;faktura;;2026-10-05;2026-10-19;2026-10-05;2026-11-04;4;447,00;20260011;;;ano\r\nUBY-2026-0012;storno;UBY-2026-0011;2026-10-06;2026-10-06;2026-10-05;2026-11-04;4;-447,00;20260012;;;\r\nUBY-2026-0013;doplatek;;2026-10-31;2026-11-14;2026-10-01;2026-10-31;2;123,45;20260013;;;\r\nUBY-2026-0014;doplatek;;2026-10-15;2026-10-29;2026-10-01;2026-10-31;;5,00;20260014;;;\r\nUBY-2026-0015;faktura;;2026-10-27;2026-11-10;2026-10-27;2026-11-25;5;149,99;20260015;;;\r\nUBY-2026-0016;faktura;;2026-10-23;2026-11-06;2026-10-23;2026-11-21;6;299,01;20260016;;;\r\nUBY-2026-0017;faktura;;2026-10-22;2026-11-05;2026-10-22;2026-11-20;7;49,50;20260017;;;\r\nUBY-2026-0018;faktura;;2026-09-30;2026-10-14;2026-09-30;2026-10-29;8;1000,50;20260018;;;\r\nUBY-2026-0019;faktura;;2026-09-29;2026-10-13;2026-09-29;2026-10-28;9;0,01;20260019;;;\r\nUBY-2026-0020;faktura;;2026-08-01;2026-08-15;2026-08-01;2026-08-30;10;0,99;20260020;;;\r\nUBY-2026-0021;faktura;;2026-07-31;2026-08-14;2026-07-31;2026-08-29;11;3000,01;20260021;;;\r\nUBY-2026-0022;doplatek;;2026-11-01;2026-11-13;2026-11-01;2026-11-30;11;25,99;20260022;;;\r\nUBY-2026-0023;doplatek;;2026-11-01;2026-12-13;2026-11-01;2026-11-30;12;19,99;20260023;;;\r\nUBY-2026-0024;doplatek;;2026-11-01;2026-12-14;2026-11-01;2026-11-30;13;7,77;20260024;;;\r\nUBY-2026-0025;doplatek;;2026-08-01;2026-09-01;2026-08-01;2026-08-31;2;1,01;20260025;;;\r\nUBY-2026-0026;doplatek;;2026-08-01;2026-09-02;2026-08-01;2026-08-31;2;1,02;20260026;;;\r\nUBY-2026-0027;doplatek;;2026-08-01;2026-09-03;2026-08-01;2026-08-31;2;1,03;20260027;;;\r\nUBY-2026-0028;doplatek;;2026-08-01;2026-09-04;2026-08-01;2026-08-31;2;1,04;20260028;;;\r\nUBY-2026-0029;doplatek;;2026-08-01;2026-09-05;2026-08-01;2026-08-31;2;1,05;20260029;;;\r\nUBY-2026-0030;doplatek;;2026-08-01;2026-09-06;2026-08-01;2026-08-31;2;1,06;20260030;;;\r\nUBY-2026-0031;doplatek;;2026-08-01;2026-09-07;2026-08-01;2026-08-31;2;1,07;20260031;;;\r\nUBY-2026-0032;doplatek;;2026-08-01;2026-09-08;2026-08-01;2026-08-31;2;1,08;20260032;;;\r\nUBY-2026-0033;doplatek;;2026-08-01;2026-09-09;2026-08-01;2026-08-31;2;1,09;20260033;;;\r\nUBY-2026-0034;doplatek;;2026-08-01;2026-09-10;2026-08-01;2026-08-31;2;1,10;20260034;;;\r\nUBY-2026-0035;doplatek;;2026-08-01;2026-09-11;2026-08-01;2026-08-31;2;1,11;20260035;;;\r\nUBY-2026-0036;doplatek;;2026-08-01;2026-09-12;2026-08-01;2026-08-31;2;1,12;20260036;;;\r\nUBY-2026-0037;doplatek;;2026-08-01;2026-09-13;2026-08-01;2026-08-31;2;1,13;20260037;;;\r\nUBY-2026-0038;doplatek;;2026-08-01;2026-09-14;2026-08-01;2026-08-31;2;1,14;20260038;;;\r\nUBY-2026-0039;doplatek;;2026-08-01;2026-09-15;2026-08-01;2026-08-31;2;1,15;20260039;;;\r\nUBY-2026-0040;doplatek;;2026-08-01;2026-09-16;2026-08-01;2026-08-31;2;1,16;20260040;;;\r\nUBY-2026-0041;doplatek;;2026-08-01;2026-09-17;2026-08-01;2026-08-31;2;1,17;20260041;;;\r\nUBY-2026-0042;doplatek;;2026-08-01;2026-09-18;2026-08-01;2026-08-31;2;1,18;20260042;;;\r\nUBY-2026-0043;doplatek;;2026-08-01;2026-09-19;2026-08-01;2026-08-31;2;1,19;20260043;;;\r\nUBY-2026-0044;doplatek;;2026-08-01;2026-09-20;2026-08-01;2026-08-31;2;1,20;20260044;;;\r\nUBY-2026-0045;doplatek;;2026-08-01;2026-09-21;2026-08-01;2026-08-31;2;1,21;20260045;;;\r\nUBY-2026-0046;doplatek;;2026-08-01;2026-09-22;2026-08-01;2026-08-31;2;1,22;20260046;;;\r\nUBY-2026-0047;doplatek;;2026-08-01;2026-09-23;2026-08-01;2026-08-31;2;1,23;20260047;;;\r\nUBY-2026-0048;doplatek;;2026-08-01;2026-09-24;2026-08-01;2026-08-31;2;1,24;20260048;;;\r\nUBY-2026-0049;doplatek;;2026-08-01;2026-09-25;2026-08-01;2026-08-31;2;1,25;20260049;;;\r\nUBY-2026-0050;doplatek;;2026-08-01;2026-09-26;2026-08-01;2026-08-31;2;1,26;20260050;;;\r\nUBY-2026-0051;faktura;;2026-11-02;2026-11-16;2026-11-02;2026-12-01;6;149,00;20260051;;;\r\nUBY-2026-0052;faktura;;2026-11-03;2026-11-17;2026-11-03;2026-12-02;7;99,00;20260052;2026-11-08;ručně;\r\nUBY-2026-0053;storno;UBY-2026-0009;2026-12-02;2026-12-02;2026-10-01;2027-09-30;2;-149,01;20260053;;;\r\nUBY-2027-0001;faktura;;2027-01-02;2027-01-16;2027-01-02;2027-01-31;2;149,00;20270001;;;\r\n",
     "platby.csv": "﻿Nadpis;Prijato;Castka Kc;VS;Protiucet;Zprava;Stav\r\nseed-000;2026-01-01;1,00;;;;unmatched\r\nseed-001;2026-01-02;1,01;;;;unmatched\r\nseed-002;2026-01-03;1,02;;;;unmatched\r\nseed-003;2026-01-04;1,03;;;;unmatched\r\nseed-004;2026-01-05;1,04;;;;unmatched\r\nseed-005;2026-01-06;1,05;;;;unmatched\r\nseed-006;2026-01-07;1,06;;;;unmatched\r\nseed-007;2026-01-08;1,07;;;;unmatched\r\nseed-008;2026-01-09;1,08;;;;unmatched\r\nseed-009;2026-01-10;1,09;;;;unmatched\r\nseed-010;2026-01-11;1,10;;;;unmatched\r\nseed-011;2026-01-12;1,11;;;;unmatched\r\nseed-012;2026-01-13;1,12;;;;unmatched\r\nseed-013;2026-01-14;1,13;;;;unmatched\r\nseed-014;2026-01-15;1,14;;;;unmatched\r\nseed-015;2026-01-16;1,15;;;;unmatched\r\nseed-016;2026-01-17;1,16;;;;unmatched\r\nseed-017;2026-01-18;1,17;;;;unmatched\r\nseed-018;2026-01-19;1,18;;;;unmatched\r\nseed-019;2026-01-20;1,19;;;;unmatched\r\nseed-020;2026-01-21;1,20;;;;unmatched\r\nseed-021;2026-01-22;1,21;;;;unmatched\r\nseed-022;2026-01-23;1,22;;;;unmatched\r\nseed-023;2026-01-24;1,23;;;;unmatched\r\nseed-024;2026-01-25;1,24;;;;unmatched\r\nseed-025;2026-01-26;1,25;;;;unmatched\r\nseed-026;2026-01-27;1,26;;;;unmatched\r\nseed-027;2026-01-28;1,27;;;;unmatched\r\nseed-028;2026-01-29;1,28;;;;unmatched\r\nseed-029;2026-01-30;1,29;;;;unmatched\r\nseed-030;2026-01-31;1,30;;;;unmatched\r\nseed-031;2026-02-01;1,31;;;;unmatched\r\nseed-032;2026-02-02;1,32;;;;unmatched\r\nseed-033;2026-02-03;1,33;;;;unmatched\r\nseed-034;2026-02-04;1,34;;;;unmatched\r\nseed-035;2026-02-05;1,35;;;;unmatched\r\nseed-036;2026-02-06;1,36;;;;unmatched\r\nseed-037;2026-02-07;1,37;;;;unmatched\r\nseed-038;2026-02-08;1,38;;;;unmatched\r\nseed-039;2026-02-09;1,39;;;;unmatched\r\nseed-040;2026-02-10;1,40;;;;unmatched\r\nseed-041;2026-02-11;1,41;;;;unmatched\r\nseed-042;2026-02-12;1,42;;;;unmatched\r\nseed-043;2026-02-13;1,43;;;;unmatched\r\nseed-044;2026-02-14;1,44;;;;unmatched\r\nseed-045;2026-02-15;1,45;;;;unmatched\r\nseed-046;2026-02-16;1,46;;;;unmatched\r\nseed-047;2026-02-17;1,47;;;;unmatched\r\nseed-048;2026-02-18;1,48;;;;unmatched\r\nseed-049;2026-02-19;1,49;;;;unmatched\r\nseed-050;2026-02-20;1,50;;;;unmatched\r\nseed-051;2026-02-21;1,51;;;;unmatched\r\nseed-052;2026-02-22;1,52;;;;unmatched\r\nseed-053;2026-02-23;1,53;;;;unmatched\r\nseed-054;2026-02-24;1,54;;;;unmatched\r\nseed-055;2026-02-25;1,55;;;;unmatched\r\nseed-056;2026-02-26;1,56;;;;unmatched\r\nseed-057;2026-02-27;1,57;;;;unmatched\r\nseed-058;2026-02-28;1,58;;;;unmatched\r\nseed-059;2026-03-01;1,59;;;;unmatched\r\nseed-060;2026-03-02;1,60;;;;unmatched\r\nseed-061;2026-03-03;1,61;;;;unmatched\r\nseed-062;2026-03-04;1,62;;;;unmatched\r\nseed-063;2026-03-05;1,63;;;;unmatched\r\nseed-064;2026-03-06;1,64;;;;unmatched\r\nseed-065;2026-03-07;1,65;;;;unmatched\r\nseed-066;2026-03-08;1,66;;;;unmatched\r\nseed-067;2026-03-09;1,67;;;;unmatched\r\nseed-068;2026-03-10;1,68;;;;unmatched\r\nseed-069;2026-03-11;1,69;;;;unmatched\r\nseed-070;2026-03-12;1,70;;;;unmatched\r\nseed-071;2026-03-13;1,71;;;;unmatched\r\nseed-072;2026-03-14;1,72;;;;unmatched\r\nseed-073;2026-03-15;1,73;;;;unmatched\r\nseed-074;2026-03-16;1,74;;;;unmatched\r\nseed-075;2026-03-17;1,75;;;;unmatched\r\nseed-076;2026-03-18;1,76;;;;unmatched\r\nseed-077;2026-03-19;1,77;;;;unmatched\r\nseed-078;2026-03-20;1,78;;;;unmatched\r\nseed-079;2026-03-21;1,79;;;;unmatched\r\nseed-080;2026-03-22;1,80;;;;unmatched\r\nseed-081;2026-03-23;1,81;;;;unmatched\r\nseed-082;2026-03-24;1,82;;;;unmatched\r\nseed-083;2026-03-25;1,83;;;;unmatched\r\nseed-084;2026-03-26;1,84;;;;unmatched\r\nseed-085;2026-03-27;1,85;;;;unmatched\r\nseed-086;2026-03-28;1,86;;;;unmatched\r\nseed-087;2026-03-29;1,87;;;;unmatched\r\nseed-088;2026-03-30;1,88;;;;unmatched\r\nseed-089;2026-03-31;1,89;;;;unmatched\r\nseed-090;2026-04-01;1,90;;;;unmatched\r\nseed-091;2026-04-02;1,91;;;;unmatched\r\nseed-092;2026-04-03;1,92;;;;unmatched\r\nseed-093;2026-04-04;1,93;;;;unmatched\r\nseed-094;2026-04-05;1,94;;;;unmatched\r\nseed-095;2026-04-06;1,95;;;;unmatched\r\nseed-096;2026-04-07;1,96;;;;unmatched\r\nseed-097;2026-04-08;1,97;;;;unmatched\r\nseed-098;2026-04-09;1,98;;;;unmatched\r\nseed-099;2026-04-10;1,99;;;;unmatched\r\nseed-100;2026-04-11;2,00;;;;unmatched\r\nseed-101;2026-04-12;2,01;;;;unmatched\r\nseed-102;2026-04-13;2,02;;;;unmatched\r\nseed-103;2026-04-14;2,03;;;;unmatched\r\nseed-104;2026-04-15;2,04;;;;unmatched\r\nseed-105;2026-04-16;2,05;;;;unmatched\r\nseed-106;2026-04-17;2,06;;;;unmatched\r\nseed-107;2026-04-18;2,07;;;;unmatched\r\nseed-108;2026-04-19;2,08;;;;unmatched\r\nseed-109;2026-04-20;2,09;;;;unmatched\r\nseed-110;2026-04-21;2,10;;;;unmatched\r\nseed-111;2026-04-22;2,11;;;;unmatched\r\nseed-112;2026-04-23;2,12;;;;unmatched\r\nseed-113;2026-04-24;2,13;;;;unmatched\r\nseed-114;2026-04-25;2,14;;;;unmatched\r\nseed-115;2026-04-26;2,15;;;;unmatched\r\nseed-116;2026-04-27;2,16;;;;unmatched\r\nseed-117;2026-04-28;2,17;;;;unmatched\r\nseed-118;2026-04-29;2,18;;;;unmatched\r\nseed-119;2026-04-30;2,19;;;;unmatched\r\nseed-120;2026-05-01;2,20;;;;unmatched\r\nseed-121;2026-05-02;2,21;;;;unmatched\r\nseed-122;2026-05-03;2,22;;;;unmatched\r\nseed-123;2026-05-04;2,23;;;;unmatched\r\nseed-124;2026-05-05;2,24;;;;unmatched\r\nseed-125;2026-05-06;2,25;;;;unmatched\r\nseed-126;2026-05-07;2,26;;;;unmatched\r\nseed-127;2026-05-08;2,27;;;;unmatched\r\nseed-128;2026-05-09;2,28;;;;unmatched\r\nseed-129;2026-05-10;2,29;;;;unmatched\r\nseed-130;2026-05-11;2,30;;;;unmatched\r\nseed-131;2026-05-12;2,31;;;;unmatched\r\nseed-132;2026-05-13;2,32;;;;unmatched\r\nseed-133;2026-05-14;2,33;;;;unmatched\r\nseed-134;2026-05-15;2,34;;;;unmatched\r\nseed-135;2026-05-16;2,35;;;;unmatched\r\nseed-136;2026-05-17;2,36;;;;unmatched\r\nseed-137;2026-05-18;2,37;;;;unmatched\r\nseed-138;2026-05-19;2,38;;;;unmatched\r\nseed-139;2026-05-20;2,39;;;;unmatched\r\nseed-140;2026-05-21;2,40;;;;unmatched\r\nseed-141;2026-05-22;2,41;;;;unmatched\r\nseed-142;2026-05-23;2,42;;;;unmatched\r\nseed-143;2026-05-24;2,43;;;;unmatched\r\nseed-144;2026-05-25;2,44;;;;unmatched\r\nseed-145;2026-05-26;2,45;;;;unmatched\r\nseed-146;2026-05-27;2,46;;;;unmatched\r\nseed-147;2026-05-28;2,47;;;;unmatched\r\nseed-148;2026-05-29;2,48;;;;unmatched\r\nseed-149;2026-05-30;2,49;;;;unmatched\r\nseed-150;2026-05-31;2,50;;;;unmatched\r\nseed-151;2026-06-01;2,51;;;;unmatched\r\nseed-152;2026-06-02;2,52;;;;unmatched\r\nseed-153;2026-06-03;2,53;;;;unmatched\r\nseed-154;2026-06-04;2,54;;;;unmatched\r\nseed-155;2026-06-05;2,55;;;;unmatched\r\nseed-156;2026-06-06;2,56;;;;unmatched\r\nseed-157;2026-06-07;2,57;;;;unmatched\r\nseed-158;2026-06-08;2,58;;;;unmatched\r\nseed-159;2026-06-09;2,59;;;;unmatched\r\nseed-160;2026-06-10;2,60;;;;unmatched\r\nseed-161;2026-06-11;2,61;;;;unmatched\r\nseed-162;2026-06-12;2,62;;;;unmatched\r\nseed-163;2026-06-13;2,63;;;;unmatched\r\nseed-164;2026-06-14;2,64;;;;unmatched\r\nseed-165;2026-06-15;2,65;;;;unmatched\r\nseed-166;2026-06-16;2,66;;;;unmatched\r\nseed-167;2026-06-17;2,67;;;;unmatched\r\nseed-168;2026-06-18;2,68;;;;unmatched\r\nseed-169;2026-06-19;2,69;;;;unmatched\r\nseed-170;2026-06-20;2,70;;;;unmatched\r\nseed-171;2026-06-21;2,71;;;;unmatched\r\nseed-172;2026-06-22;2,72;;;;unmatched\r\nseed-173;2026-06-23;2,73;;;;unmatched\r\nseed-174;2026-06-24;2,74;;;;unmatched\r\nseed-175;2026-06-25;2,75;;;;unmatched\r\nseed-176;2026-06-26;2,76;;;;unmatched\r\nseed-177;2026-06-27;2,77;;;;unmatched\r\nseed-178;2026-06-28;2,78;;;;unmatched\r\nseed-179;2026-06-29;2,79;;;;unmatched\r\nseed-180;2026-06-30;2,80;;;;unmatched\r\nseed-181;2026-07-01;2,81;;;;unmatched\r\nseed-182;2026-07-02;2,82;;;;unmatched\r\nseed-183;2026-07-03;2,83;;;;unmatched\r\nseed-184;2026-07-04;2,84;;;;unmatched\r\nseed-185;2026-07-05;2,85;;;;unmatched\r\nseed-186;2026-07-06;2,86;;;;unmatched\r\nseed-187;2026-07-07;2,87;;;;unmatched\r\nseed-188;2026-07-08;2,88;;;;unmatched\r\nseed-189;2026-07-09;2,89;;;;unmatched\r\nseed-190;2026-07-10;2,90;;;;unmatched\r\nseed-191;2026-07-11;2,91;;;;unmatched\r\nseed-192;2026-07-12;2,92;;;;unmatched\r\nseed-193;2026-07-13;2,93;;;;unmatched\r\nseed-194;2026-07-14;2,94;;;;unmatched\r\nseed-195;2026-07-15;2,95;;;;unmatched\r\nseed-196;2026-07-16;2,96;;;;unmatched\r\nseed-197;2026-07-17;2,97;;;;unmatched\r\nseed-198;2026-07-18;2,98;;;;unmatched\r\nseed-199;2026-07-19;2,99;;;;unmatched\r\nseed-200;2026-07-20;3,00;;;;unmatched\r\nseed-201;2026-07-21;3,01;;;;unmatched\r\nseed-202;2026-07-22;3,02;;;;unmatched\r\nseed-203;2026-07-23;3,03;;;;unmatched\r\nseed-204;2026-07-24;3,04;;;;unmatched\r\ncsv-4;2026-10-25;149,00;20260009;123/0800;OK;matched\r\ngpc-77;2026-10-30;200,00;20260008;555/0300;Přeplatek;overpaid\r\ncsv-3;2026-11-05;999,00;;;;unmatched\r\ncsv-2;2026-11-09;50,00;20260007;987654/0100;Částečná platba;partial\r\ncsv-1;2026-11-11;149,00;20260006;123456789/0300;Platba;matched\r\n",
-    "zakaznici.csv": "﻿Uzivatel;Email;Stav;Plan;Interval;Byty;Zaklad Kc;Max Kc;TTLock Kc;Whitelabel Kc;Zaloha Kc;Cistea Kc;Mesicni Kc;Zacatek obdobi;Konec obdobi;Zrusit ke konci\r\nAlfa s.r.o.;alfa@example.test;active;standard;year;3;3570;0;0;0;0;3570;298;2026-10-01;2027-09-30;\r\n\"Firma \"\"Beta\"\"; spol. s r.o.\";beta@example.test;active;max;year;12;11880;5270;0;5660;100;19488;1624;2026-10-01;2027-09-30;\r\nČeněk Žluťoučký;cenek@example.test;canceling;standard;month;5;715;0;245;0;0;960;960;2026-11-01;2026-11-30;ano\r\n;gamma@example.test;overdue;standard;month;1;149;0;0;0;0;75;75;2026-10-12;2026-11-11;\r\nDelta;delta@example.test;trialing;standard;month;2;298;0;0;0;0;298;298;;;\r\nEpsilon;epsilon@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\nZeta;zeta@example.test;trialing;max;month;4;596;236;0;0;0;832;832;;;\r\nEta;eta@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\nTheta;theta@example.test;trialing;standard;month;3;447;0;0;0;0;447;447;;;\r\nIota;iota@example.test;paused;standard;month;2;298;0;0;0;0;298;298;;;\r\nKappa;kappa@example.test;active;standard;year;3;3570;0;0;0;-12;3558;296;2026-01-01;2026-12-31;ano\r\nLambda;lambda@example.test;trial_pending;standard;month;1;149;0;0;0;0;149;149;;;\r\nNy;ny@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\n"
+    "zakaznici.csv": "﻿Uzivatel;Email;Stav;Plan;Interval;Byty;Zaklad Kc;Max Kc;TTLock Kc;Whitelabel Kc;Zaloha Kc;Cistea Kc;Mesicni Kc;Zacatek obdobi;Konec obdobi;Zrusit ke konci\r\nAlfa s.r.o.;alfa@example.test;active;standard;year;3;3570;0;0;0;0;3570;298;2026-10-01;2027-09-30;\r\n\"Firma \"\"Beta\"\"; spol. s r.o.\";beta@example.test;active;max;year;12;11880;6832;0;5660;100;20816;1735;2026-10-01;2027-09-30;\r\nČeněk Žluťoučký;cenek@example.test;canceling;standard;month;5;715;0;245;0;0;960;960;2026-11-01;2026-11-30;ano\r\n;gamma@example.test;overdue;standard;month;1;149;0;0;0;0;75;75;2026-10-12;2026-11-11;\r\nDelta;delta@example.test;trialing;standard;month;2;298;0;0;0;0;298;298;;;\r\nEpsilon;epsilon@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\nZeta;zeta@example.test;trialing;max;month;4;596;320;0;0;0;916;916;;;\r\nEta;eta@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\nTheta;theta@example.test;trialing;standard;month;3;447;0;0;0;0;447;447;;;\r\nIota;iota@example.test;paused;standard;month;2;298;0;0;0;0;298;298;;;\r\nKappa;kappa@example.test;active;standard;year;3;3570;0;0;0;-12;3558;296;2026-01-01;2026-12-31;ano\r\nLambda;lambda@example.test;trial_pending;standard;month;1;149;0;0;0;0;149;149;;;\r\nNy;ny@example.test;trialing;standard;month;1;149;0;0;0;0;149;149;;;\r\n"
    },
    "today": "2026-11-13"
   },
@@ -7007,18 +7007,18 @@
       "discount_reason": "Launch",
       "display_name": "Firma \"Beta\"; spol. s r.o.",
       "email": "beta@example.test",
-      "monthly_czk": 1624,
-      "net_czk": 19488,
+      "monthly_czk": 1735,
+      "net_czk": 20816,
       "owner_user_id": 3,
       "period_end": "2027-09-30T00:00:00+00:00",
       "period_start": "2026-10-01T00:00:00+00:00",
       "plan": "max",
       "quote": {
        "base": 11880,
-       "discount": 3422,
-       "list": 22810,
-       "max": 5270,
-       "total": 19388,
+       "discount": 3656,
+       "list": 24372,
+       "max": 6832,
+       "total": 20716,
        "ttlock": 0,
        "whitelabel": 5660
       },
@@ -7061,11 +7061,11 @@
       "username": "user5"
      }
     ],
-    "giveaway_mrr_czk": 359,
-    "list_mrr_czk": 3606,
-    "list_total_czk": 33530,
-    "net_mrr_czk": 3253,
-    "net_total_czk": 30122
+    "giveaway_mrr_czk": 379,
+    "list_mrr_czk": 3736,
+    "list_total_czk": 35176,
+    "net_mrr_czk": 3364,
+    "net_total_czk": 31534
    },
    "today": "2026-12-30"
   },
@@ -7092,7 +7092,7 @@
      "90+": 3000
     },
     "cockpit": {
-     "arr_czk": 39036,
+     "arr_czk": 40364,
      "by_status": {
       "active": 3,
       "canceling": 1,
@@ -7145,18 +7145,18 @@
        "discount_reason": "Launch",
        "display_name": "Firma \"Beta\"; spol. s r.o.",
        "email": "beta@example.test",
-       "monthly_czk": 1624,
-       "net_czk": 19488,
+       "monthly_czk": 1735,
+       "net_czk": 20816,
        "owner_user_id": 3,
        "period_end": "2027-09-30T00:00:00+00:00",
        "period_start": "2026-10-01T00:00:00+00:00",
        "plan": "max",
        "quote": {
         "base": 11880,
-        "discount": 3422,
-        "list": 22810,
-        "max": 5270,
-        "total": 19388,
+        "discount": 3656,
+        "list": 24372,
+        "max": 6832,
+        "total": 20716,
         "ttlock": 0,
         "whitelabel": 5660
        },
@@ -7305,8 +7305,8 @@
        "discount_reason": null,
        "display_name": "Zeta",
        "email": "zeta@example.test",
-       "monthly_czk": 832,
-       "net_czk": 832,
+       "monthly_czk": 916,
+       "net_czk": 916,
        "owner_user_id": 8,
        "period_end": null,
        "period_start": null,
@@ -7314,9 +7314,9 @@
        "quote": {
         "base": 596,
         "discount": 0,
-        "list": 832,
-        "max": 236,
-        "total": 832,
+        "list": 916,
+        "max": 320,
+        "total": 916,
         "ttlock": 0,
         "whitelabel": 0
        },
@@ -7519,7 +7519,7 @@
        "username": "user15"
       }
      ],
-     "mrr_czk": 3253,
+     "mrr_czk": 3364,
      "today": "2026-11-13"
     },
     "discounts": {
@@ -7535,18 +7535,18 @@
        "discount_reason": "Launch",
        "display_name": "Firma \"Beta\"; spol. s r.o.",
        "email": "beta@example.test",
-       "monthly_czk": 1624,
-       "net_czk": 19488,
+       "monthly_czk": 1735,
+       "net_czk": 20816,
        "owner_user_id": 3,
        "period_end": "2027-09-30T00:00:00+00:00",
        "period_start": "2026-10-01T00:00:00+00:00",
        "plan": "max",
        "quote": {
         "base": 11880,
-        "discount": 3422,
-        "list": 22810,
-        "max": 5270,
-        "total": 19388,
+        "discount": 3656,
+        "list": 24372,
+        "max": 6832,
+        "total": 20716,
         "ttlock": 0,
         "whitelabel": 5660
        },
@@ -7589,11 +7589,11 @@
        "username": "user5"
       }
      ],
-     "giveaway_mrr_czk": 359,
-     "list_mrr_czk": 3606,
-     "list_total_czk": 33530,
-     "net_mrr_czk": 3253,
-     "net_total_czk": 30122
+     "giveaway_mrr_czk": 379,
+     "list_mrr_czk": 3736,
+     "list_total_czk": 35176,
+     "net_mrr_czk": 3364,
+     "net_total_czk": 31534
     },
     "forecast": {
      "next_30_days_czk": 318
@@ -10806,7 +10806,7 @@
      "90+": 3026
     },
     "cockpit": {
-     "arr_czk": 39036,
+     "arr_czk": 40364,
      "by_status": {
       "active": 3,
       "canceling": 1,
@@ -10859,18 +10859,18 @@
        "discount_reason": "Launch",
        "display_name": "Firma \"Beta\"; spol. s r.o.",
        "email": "beta@example.test",
-       "monthly_czk": 1624,
-       "net_czk": 19488,
+       "monthly_czk": 1735,
+       "net_czk": 20816,
        "owner_user_id": 3,
        "period_end": "2027-09-30T00:00:00+00:00",
        "period_start": "2026-10-01T00:00:00+00:00",
        "plan": "max",
        "quote": {
         "base": 11880,
-        "discount": 3422,
-        "list": 22810,
-        "max": 5270,
-        "total": 19388,
+        "discount": 3656,
+        "list": 24372,
+        "max": 6832,
+        "total": 20716,
         "ttlock": 0,
         "whitelabel": 5660
        },
@@ -11019,8 +11019,8 @@
        "discount_reason": null,
        "display_name": "Zeta",
        "email": "zeta@example.test",
-       "monthly_czk": 832,
-       "net_czk": 832,
+       "monthly_czk": 916,
+       "net_czk": 916,
        "owner_user_id": 8,
        "period_end": null,
        "period_start": null,
@@ -11028,9 +11028,9 @@
        "quote": {
         "base": 596,
         "discount": 0,
-        "list": 832,
-        "max": 236,
-        "total": 832,
+        "list": 916,
+        "max": 320,
+        "total": 916,
         "ttlock": 0,
         "whitelabel": 0
        },
@@ -11233,7 +11233,7 @@
        "username": "user15"
       }
      ],
-     "mrr_czk": 3253,
+     "mrr_czk": 3364,
      "today": "2026-12-30"
     },
     "discounts": {
@@ -11249,18 +11249,18 @@
        "discount_reason": "Launch",
        "display_name": "Firma \"Beta\"; spol. s r.o.",
        "email": "beta@example.test",
-       "monthly_czk": 1624,
-       "net_czk": 19488,
+       "monthly_czk": 1735,
+       "net_czk": 20816,
        "owner_user_id": 3,
        "period_end": "2027-09-30T00:00:00+00:00",
        "period_start": "2026-10-01T00:00:00+00:00",
        "plan": "max",
        "quote": {
         "base": 11880,
-        "discount": 3422,
-        "list": 22810,
-        "max": 5270,
-        "total": 19388,
+        "discount": 3656,
+        "list": 24372,
+        "max": 6832,
+        "total": 20716,
         "ttlock": 0,
         "whitelabel": 5660
        },
@@ -11303,11 +11303,11 @@
        "username": "user5"
       }
      ],
-     "giveaway_mrr_czk": 359,
-     "list_mrr_czk": 3606,
-     "list_total_czk": 33530,
-     "net_mrr_czk": 3253,
-     "net_total_czk": 30122
+     "giveaway_mrr_czk": 379,
+     "list_mrr_czk": 3736,
+     "list_total_czk": 35176,
+     "net_mrr_czk": 3364,
+     "net_total_czk": 31534
     },
     "forecast": {
      "next_30_days_czk": 149

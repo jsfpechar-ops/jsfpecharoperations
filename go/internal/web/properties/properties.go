@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"errors"
 	"log"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -136,8 +137,39 @@ func (s *server) enter(w http.ResponseWriter, r *http.Request) (*request, bool) 
 		return nil, false
 	}
 	// The form is read here so return_to is available to every handler.
-	_ = r.ParseMultipartForm(32 << 20) // an unreadable body is an empty form
+	if !parsePostForm(w, r) {
+		return nil, false
+	}
 	return &request{host: h, id: id, lang: hostweb.Lang(r), at: at}, true
+}
+
+const (
+	postMaxMultipartBytes = 1 << 20
+	postMaxFormBytes      = 1 << 20
+	postMultipartMemory   = 1 << 20
+)
+
+func parsePostForm(w http.ResponseWriter, r *http.Request) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	var tooBig *http.MaxBytesError
+	if mediaType == "multipart/form-data" {
+		if r.MultipartForm == nil {
+			r.Body = http.MaxBytesReader(w, r.Body, postMaxMultipartBytes)
+			if err := r.ParseMultipartForm(postMultipartMemory); errors.As(err, &tooBig) {
+				http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+				return false
+			}
+		}
+		return true
+	}
+	if r.PostForm == nil {
+		r.Body = http.MaxBytesReader(w, r.Body, postMaxFormBytes)
+		if err := r.ParseForm(); errors.As(err, &tooBig) {
+			http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+			return false
+		}
+	}
+	return true
 }
 
 func fail(w http.ResponseWriter, err error) {

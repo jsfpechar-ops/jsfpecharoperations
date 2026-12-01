@@ -20,28 +20,24 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 		resendKey = "_resend"
 	}
 	subject := claimText(lang, "mail_claim"+resendKey+"_subject", Args{"property": in.PropertyName})
-	intro := claimText(lang, "mail_claim_intro", Args{"property": in.PropertyName, "dates": in.Dates})
-	action := claimText(lang, "mail_claim_action", nil)
-	expiry := claimText(lang, "mail_claim_expiry"+resendKey, nil)
-	nextLabel := claimText(lang, "mail_claim_next_label", nil)
-	nextKey := "mail_claim_next_body"
+	introKey := "mail_claim_intro"
 	if in.StayComplete {
-		nextKey = "mail_claim_next_done"
+		introKey = "mail_claim_intro_done"
 	}
-	nextBody := claimText(lang, nextKey, nil)
+	intro := claimText(lang, introKey, Args{"dates": in.Dates})
+	action := claimText(lang, "mail_claim_action", nil)
+	finePrint := claimText(lang, "mail_claim_fine_print"+resendKey, nil)
 	fallback := claimText(lang, "mail_link_fallback", nil)
 	preheader := claimText(lang, "mail_claim"+resendKey+"_preheader", nil)
 	heading := claimText(lang, "mail_claim"+resendKey+"_heading", nil)
-	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
+	footer := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 
-	textLines := []string{intro, "", action + ": " + in.Link, "", expiry, "", nextLabel + ": " + nextBody}
+	textLines := []string{in.PropertyName + " (" + in.Dates + ")", intro, "", action + ": " + in.Link, "", finePrint}
 	blocks := []string{
 		BlockHeading(heading),
 		BlockParagraph(intro, false),
-		BlockButton(in.Link, action),
-		BlockParagraphSized(expiry, true, 15),
-		BlockLink(in.Link, fallback),
-		BlockSection(nextLabel, nextBody),
+		BlockActionButton(in.Link, action),
+		BlockFinePrint(finePrint),
 	}
 
 	guideStyle := GuideBlockSecondary
@@ -55,5 +51,15 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 	textLines = append(textLines, "", "--")
 	textLines = append(textLines, FooterText(footer)...)
 
-	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: Shell(ShellParams{PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), Lang: lang, Title: in.PropertyName, Preheader: preheader, Blocks: blocks, FooterLines: footer})}
+	return Content{Subject: subject, Text: strings.Join(textLines, "\n"), HTML: RenderShell(RenderShellParams{
+		PublicBaseURL:  strings.TrimRight(publicBaseURL, "/"),
+		Lang:           lang,
+		Title:          in.PropertyName,
+		Preheader:      preheader,
+		PropertyHeader: in.PropertyName,
+		Blocks:         blocks,
+		FooterLines:    footer,
+		FallbackURL:    in.Link,
+		FallbackLabel:  fallback,
+	})}
 }

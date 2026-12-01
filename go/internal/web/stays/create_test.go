@@ -1,10 +1,13 @@
 package stays
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -291,5 +294,195 @@ func TestReservationCreateSkipsClaimWithoutGuestEmail(t *testing.T) {
 	}
 	if auditN != 0 {
 		t.Fatalf("claim row count=%d without guest email", auditN)
+	}
+}
+
+func makeCSRFToken(t *testing.T, at time.Time, nonce string) string {
+	t.Helper()
+	sum := sha256.Sum256([]byte(nonce))
+	token, err := secure.NewTimedSerializer(createTestSecret, "ubyhost-csrf").Dumps(map[string]any{"nonce": hex.EncodeToString(sum[:])}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func makeMultipartBody(t *testing.T, fields map[string]string) (*bytes.Buffer, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return &buf, mw.FormDataContentType()
+}
+
+func TestParseBoundedFormMultipartAndMaxBytes(t *testing.T) {
+	// Multipart with header CSRF (r.MultipartForm == nil) must populate r.PostForm.
+	buf, ct := makeMultipartBody(t, map[string]string{
+		"apartment_id":    "7",
+		"date_from":       "2026-08-01",
+		"date_to":         "2026-08-03",
+		"expected_guests": "2",
+		"calendar":        "1",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/reservations", buf)
+	req.Header.Set("Content-Type", ct)
+	rec := httptest.NewRecorder()
+	if !parseBoundedForm(rec, req, postFormMaxBytes) {
+		t.Fatalf("parseBoundedForm(multipart) returned false, status=%d", rec.Code)
+	}
+	if got := formStr(req, "calendar"); got != "1" {
+		t.Fatalf("calendar = %q, want 1", got)
+	}
+	if got := formStr(req, "date_from"); got != "2026-08-01" {
+		t.Fatalf("date_from = %q, want 2026-08-01", got)
+	}
+
+	// Already-parsed form (e.g., parsed by hostweb.CSRF) must be preserved.
+	reqPre := httptest.NewRequest(http.MethodPost, "/reservations", strings.NewReader("calendar=1&summary=KeepMe"))
+	reqPre.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if err := reqPre.ParseForm(); err != nil {
+		t.Fatal(err)
+	}
+	recPre := httptest.NewRecorder()
+	if !parseBoundedForm(recPre, reqPre, 8) {
+		t.Fatalf("pre-parsed form should succeed without re-reading body")
+	}
+	if got := formStr(reqPre, "summary"); got != "KeepMe" {
+		t.Fatalf("summary = %q, want KeepMe", got)
+	}
+
+	// Oversized urlencoded body returns 413.
+	bigURL := "host_note=" + strings.Repeat("a", postFormMaxBytes+1024)
+	reqBigURL := httptest.NewRequest(http.MethodPost, "/reservations", strings.NewReader(bigURL))
+	reqBigURL.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recBigURL := httptest.NewRecorder()
+	if parseBoundedForm(recBigURL, reqBigURL, postFormMaxBytes) {
+		t.Fatal("oversized urlencoded body must return false")
+	}
+	if recBigURL.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized urlencoded status = %d, want 413", recBigURL.Code)
+	}
+
+	// Oversized multipart body returns 413.
+	bigMP, bigCT := makeMultipartBody(t, map[string]string{
+		"host_note": strings.Repeat("b", postFormMaxBytes+1024),
+	})
+	reqBigMP := httptest.NewRequest(http.MethodPost, "/reservations", bigMP)
+	reqBigMP.Header.Set("Content-Type", bigCT)
+	recBigMP := httptest.NewRecorder()
+	if parseBoundedForm(recBigMP, reqBigMP, postFormMaxBytes) {
+		t.Fatal("oversized multipart body must return false")
+	}
+	if recBigMP.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized multipart status = %d, want 413", recBigMP.Code)
+	}
+}
+
+func TestCreateHandlerOversizedPostWithCSRFHeaderReturns413(t *testing.T) {
+	now := time.Date(2026, 7, 4, 12, 0, 0, 0, time.UTC)
+	mux := http.NewServeMux()
+	Register(mux, nil, createGetenv, func() time.Time { return now },
+		func(_ string, h http.HandlerFunc) http.Handler { return h })
+	nonce := "nonce-oversized-create"
+	token := makeCSRFToken(t, now, nonce)
+
+	for _, tc := range []struct {
+		name      string
+		multipart bool
+	}{
+		{"urlencoded", false},
+		{"multipart", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var req *http.Request
+			if tc.multipart {
+				buf, ct := makeMultipartBody(t, map[string]string{
+					"host_note": strings.Repeat("x", postFormMaxBytes+2048),
+				})
+				req = httptest.NewRequest(http.MethodPost, "/reservations", buf)
+				req.Header.Set("Content-Type", ct)
+			} else {
+				req = httptest.NewRequest(http.MethodPost, "/reservations",
+					strings.NewReader("host_note="+strings.Repeat("x", postFormMaxBytes+2048)))
+				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			}
+			req.Header.Set("X-CSRF-Token", token)
+			req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("%s: status = %d, want 413 (body=%q)", tc.name, rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestReservationCreateMultipartCalendarJSON(t *testing.T) {
+	pool := dbPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 7, 5, 12, 0, 0, 0, time.UTC)
+	stamp := isoStamp(now)
+	var ownerID, entityID, aptID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, session_version, created_at)
+		VALUES ('create-cal-mp', 'x', 'host', 1, 1, $1) RETURNING id`, stamp).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	seedLegalAcceptance(t, pool, ownerID, now)
+	if err := pool.QueryRow(ctx, `INSERT INTO legal_entity (owner_user_id, name, created_at)
+		VALUES ($1, 'Entity', $2) RETURNING id`, ownerID, stamp).Scan(&entityID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, legal_entity_id, internal_name, permalink_token, automation_mode, submit_after_hours, active, created_at)
+		VALUES ($1,$2,'Cal Flat','caltok','manual',24,1,$3) RETURNING id`, ownerID, entityID, stamp).Scan(&aptID); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	Register(mux, pool, createGetenv, func() time.Time { return now },
+		func(_ string, h http.HandlerFunc) http.Handler { return h })
+
+	nonce := "nonce-cal-multipart"
+	token := makeCSRFToken(t, now, nonce)
+	buf, ct := makeMultipartBody(t, map[string]string{
+		"apartment_id":    strconvFormat(aptID),
+		"date_from":       "2026-08-10",
+		"date_to":         "2026-08-12",
+		"expected_guests": "2",
+		"calendar":        "1",
+		"summary":         "Calendar Multipart Stay",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/reservations", buf)
+	req.Header.Set("Content-Type", ct)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("x-csrf-token", token)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: session.Sign(createTestSecret, map[string]any{
+		"uid": ownerID, "sv": 1,
+	}, now)})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201 (loc=%q body=%q)", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	if !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("Content-Type = %q, want application/json", rec.Header().Get("Content-Type"))
+	}
+	var resp struct {
+		ID  int64  `json:"id"`
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode JSON: %v (body=%q)", err, rec.Body.String())
+	}
+	if resp.ID <= 0 || resp.URL != fmt.Sprintf("/reservations/%d?return_to=/", resp.ID) {
+		t.Fatalf("unexpected response %+v", resp)
 	}
 }

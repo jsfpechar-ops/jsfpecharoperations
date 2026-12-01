@@ -285,7 +285,8 @@ func (d deps) signupSubmit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := renderSignup(w, r, d.getenv, at, signupSignedIn, signupView{Template: "signup_sent.html", Email: in.Email}); err != nil {
+	backHref := signupHref(secret, in.Lang, in.Attr, signupSelection(r.PostForm), nowMS)
+	if err := renderSignup(w, r, d.getenv, at, signupSignedIn, signupView{Template: "signup_sent.html", Email: in.Email, BackHref: backHref}); err != nil {
 		serverError(w, err)
 	}
 }
@@ -423,5 +424,5 @@ func (d deps) signupVerifySubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	keepLoginLanguage(w, r, d.getenv)
-	redirect(w, "/")
+	redirect(w, "/welcome")
 }

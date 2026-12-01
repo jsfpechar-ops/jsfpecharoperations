@@ -219,7 +219,20 @@ func (f *invoiceFile) pdfBytes() ([]byte, error) {
 	return f.Blob, nil
 }
 
-// writePDF is Response(bytes, media_type="application/pdf", Content-Disposition inline).
+func safeBillingFilename(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "invoice"
+	}
+	return b.String()
+}
+
+// writePDF serves the verified stored PDF bytes with safe filename and no-store cache headers.
 func writePDF(w http.ResponseWriter, f *invoiceFile) {
 	blob, err := f.pdfBytes()
 	if err != nil {
@@ -227,8 +240,9 @@ func writePDF(w http.ResponseWriter, f *invoiceFile) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `inline; filename="`+f.Number+`.pdf"`)
+	w.Header().Set("Content-Disposition", `inline; filename="`+safeBillingFilename(f.Number)+`.pdf"`)
 	w.Header().Set("Content-Length", strconv.Itoa(len(blob)))
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(blob)
 }
 

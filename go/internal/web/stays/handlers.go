@@ -3,15 +3,14 @@ package stays
 import (
 	"context"
 	"embed"
-	"errors"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	_ "time/tzdata"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
@@ -61,6 +60,47 @@ type listPage struct {
 	OldUnfilledCount  int
 }
 
+func runBounded(ctx context.Context, limit int, fns ...func(context.Context) error) error {
+	if len(fns) == 0 {
+		return nil
+	}
+	if limit <= 0 || limit > len(fns) {
+		limit = len(fns)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sem := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var firstErr error
+	for _, fn := range fns {
+		fn := fn
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if err := fn(ctx); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel()
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return firstErr
+}
+
 // ListHandler serves GET /reservations (admin.py reservations_list).
 func ListHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -73,56 +113,77 @@ func ListHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 		if host == nil {
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, host)
+		defer cancelShell()
 		owner := host.Workspace.ID
 		ctx := r.Context()
-		p := ParseParams(r.URL.Query(), pragueToday(at))
-		v, err := List(ctx, pool, getenv, owner, p, at)
-		if err != nil {
+		today := pragueToday(at)
+		p := ParseParams(r.URL.Query(), today)
+		retTo := returnTo(r)
+		var (
+			v           View
+			apts        []apartmentItem
+			hasAny      int
+			feedCount   int
+			demoAvail   bool
+			banner      Banner
+			oldUnfilled int
+		)
+		tasks := []func(context.Context) error{
+			func(ctx context.Context) error {
+				var err error
+				v, err = List(ctx, pool, getenv, owner, p, at)
+				return err
+			},
+			func(ctx context.Context) error {
+				var err error
+				apts, err = loadApartments(ctx, pool, owner)
+				return err
+			},
+			func(ctx context.Context) error {
+				var err error
+				hasAny, feedCount, demoAvail, err = loadMeta(ctx, pool, getenv, owner)
+				return err
+			},
+			func(ctx context.Context) error {
+				var err error
+				banner, err = onboardingBanner(ctx, pool, owner, retTo)
+				return err
+			},
+		}
+		if !p.ShowArchive {
+			tasks = append(tasks, func(ctx context.Context) error {
+				if n, err := CountOldUnfilled(ctx, pool, owner, today); err == nil {
+					oldUnfilled = n
+				}
+				return nil
+			})
+		}
+		if err := runBounded(ctx, 4, tasks...); err != nil {
 			serverError(w, err)
 			return
 		}
-		apts, err := loadApartments(ctx, pool, owner)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		hasAny, feedCount, demoAvail, err := loadMeta(ctx, pool, getenv, owner)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		propLabel := catalog.T(hostweb.Lang(r), "host.filter.all_properties", nil)
+		lang := hostweb.Lang(r)
+		propLabel := catalog.T(lang, "host.filter.all_properties", nil)
 		for _, a := range apts {
 			if p.ApartmentID != 0 && a.ID == p.ApartmentID {
 				propLabel = a.Name
 			}
 		}
 		groups := groupRows(v.Rows, at)
-		banner, err := onboardingBanner(ctx, pool, owner, returnTo(r))
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		lang := hostweb.Lang(r)
-		oldUnfilled := 0
-		if !p.ShowArchive {
-			if n, err := CountOldUnfilled(ctx, pool, owner, pragueToday(at)); err == nil {
-				oldUnfilled = n
-			}
-		}
 		data := listPage{
 			View: v, Apartments: apts, Status: p.Status, Report: p.Report, Query: p.Query,
 			ApartmentID: p.ApartmentID, DateFrom: p.DateFrom, DateTo: p.DateTo,
 			DateRange: p.DateRange, ShowArchive: p.ShowArchive,
-			ReturnTo: returnTo(r), HasAny: hasAny, FeedCount: feedCount, DemoAvailable: demoAvail,
+			ReturnTo: retTo, HasAny: hasAny, FeedCount: feedCount, DemoAvailable: demoAvail,
 			CSVExportParams: "apartment=" + strconv.FormatInt(p.ApartmentID, 10),
 			StayProperty:    propLabel, PaymentsHidden: paymentsHidden(getenv),
-			PublicBase: publicBaseURL(getenv), Today: pragueToday(at), PageSize: PageSize,
+			PublicBase: publicBaseURL(getenv), Today: today, PageSize: PageSize,
 			PrevURL: v.PrevURL, NextURL: v.NextURL, Groups: groups, Banner: banner,
 			Lang: lang, OldUnfilledCount: oldUnfilled,
 		}
 		page := layout.Page{
-			Title: catalog.T(hostweb.Lang(r), "stays.title", nil),
+			Title: catalog.T(lang, "stays.title", nil),
 			Nav:   "reservations", BodyKind: "list", V2: true, HowKey: "stays", BodyAlerts: true,
 			TurboCache: "cache",
 		}
@@ -159,22 +220,19 @@ func loadApartments(ctx context.Context, pool *pgxpool.Pool, owner int64) ([]apa
 }
 
 func loadMeta(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner int64) (hasAny, feedCount int, demo bool, err error) {
-	var one int
-	err = pool.QueryRow(ctx,
-		`SELECT 1 FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE a.owner_user_id IS NOT DISTINCT FROM $1 LIMIT 1`, owner).Scan(&one)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
-	} else if err != nil {
-		return
-	} else {
-		hasAny = 1
-	}
+	var exists bool
 	var n int64
 	err = pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM ical_feed f JOIN apartment a ON a.id = f.apartment_id
-		 WHERE a.owner_user_id IS NOT DISTINCT FROM $1 AND a.archived_at IS NULL AND f.active = 1`, owner).Scan(&n)
+		`SELECT
+		   EXISTS(SELECT 1 FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE a.owner_user_id IS NOT DISTINCT FROM $1),
+		   (SELECT COUNT(*) FROM ical_feed f JOIN apartment a ON a.id = f.apartment_id
+		    WHERE a.owner_user_id IS NOT DISTINCT FROM $1 AND a.archived_at IS NULL AND f.active = 1)`,
+		owner).Scan(&exists, &n)
 	if err != nil {
 		return
+	}
+	if exists {
+		hasAny = 1
 	}
 	feedCount = int(n)
 	demo = strings.ToLower(getenv("UBYHOST_DEMO_ENABLED")) == "1" || getenv("UBYHOST_DEMO_ENABLED") == ""

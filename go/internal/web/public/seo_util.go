@@ -7,20 +7,24 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 )
 
-// Indexable paths and crawler rules mirror App/app/seo.py.
-
+// Static indexable marketing and legal paths emitted in sitemap.xml.
+// Guide articles are appended dynamically from the embedded guide registry
+// with their <lastmod> dates.
 var indexablePaths = []string{
 	"/",
-	"/login",
+	"/jak-to-funguje",
+	"/cenik",
+	"/pruvodce",
+	"/airbnb-ubyport",
+	"/booking-ubyport",
+	"/srovnani",
+	"/nastroje/kalkulacka-lhuty-ubyport",
+	"/nastroje/kalkulacka-poplatku-z-pobytu",
 	"/legal",
 	"/terms",
 	"/privacy",
 	"/dpa",
 	"/subprocessors",
-	"/jak-to-funguje",
-	"/cenik",
-	"/pruvodce/hlaseni-cizincu-ubyport",
-	"/pruvodce/online-ubytovaci-kniha",
 }
 
 var privatePrefixes = []string{
@@ -88,7 +92,8 @@ type publishedRow struct {
 	PublishedAt *string
 }
 
-// SitemapXML is seo.sitemap_xml(), with optional property pages from publishedRows.
+// SitemapXML renders sitemap.xml with all marketing pages, guides (with lastmod),
+// legal pages, and published property pages.
 func SitemapXML(getenv func(string) string, publishedRows []publishedRow) string {
 	base := hostweb.PublicBase(getenv)
 	lines := []string{
@@ -96,15 +101,24 @@ func SitemapXML(getenv func(string) string, publishedRows []publishedRow) string
 		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ` +
 			`xmlns:xhtml="http://www.w3.org/1999/xhtml">`,
 	}
-	for _, path := range indexablePaths {
+	emit := func(path, lastmod string) {
 		for _, lang := range publicLanguages {
 			lines = append(lines, "  <url>")
 			lines = append(lines, fmt.Sprintf("    <loc>%s</loc>", pageURL(base, path, lang)))
+			if lastmod != "" {
+				lines = append(lines, fmt.Sprintf("    <lastmod>%s</lastmod>", lastmod))
+			}
 			for _, pair := range alternates(base, path) {
 				lines = append(lines, fmt.Sprintf(`    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>`, pair[0], pair[1]))
 			}
 			lines = append(lines, "  </url>")
 		}
+	}
+	for _, path := range indexablePaths {
+		emit(path, "")
+	}
+	for _, slug := range RichGuideSlugs() {
+		emit("/pruvodce/"+slug, RichGuideUpdated(slug))
 	}
 	for _, row := range publishedRows {
 		lines = append(lines, "  <url>")

@@ -32,7 +32,7 @@ func BuildFeeUpdate(publicBaseURL string, in FeeUpdateInput) Content {
 	body := GuestText(lang, "mail_fee_update_body", Args{
 		"property": in.PropertyName, "dates": in.Dates, "old": oldText, "new": newText,
 	})
-	footerLines := GuestFooterLines(lang, in.PropertyName, in.Host)
+	footerLines := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 
 	blocks := []string{BlockHeading(heading), BlockParagraph(body, false)}
 	textLines := []string{body}
@@ -58,13 +58,14 @@ func BuildFeeUpdate(publicBaseURL string, in FeeUpdateInput) Content {
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML: Shell(ShellParams{
-			PublicBaseURL: publicBaseURL,
-			Lang:          in.Lang,
-			Title:         in.PropertyName,
-			Preheader:     heading,
-			Blocks:        blocks,
-			FooterLines:   footerLines,
+		HTML: RenderShell(RenderShellParams{
+			PublicBaseURL:  publicBaseURL,
+			Lang:           GuestLanguage(in.Lang),
+			Title:          in.PropertyName,
+			Preheader:      heading,
+			PropertyHeader: in.PropertyName,
+			Blocks:         blocks,
+			FooterLines:    footerLines,
 		}),
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfeepdf"
 )
 
 //go:embed finalize_i18n.json
@@ -154,6 +155,15 @@ func FinalizeHandler(pool *pgxpool.Pool, getenv func(string) string, now func() 
 			log.Printf("stayfees finalize: no PDF renderer set, nothing sealed")
 			blocked()
 			return
+		}
+		if base, ok := renderer.(stayfeepdf.Renderer); ok {
+			opts := stayfeepdf.EnhancedOpts{Sample: base.Sample, Version: 1}
+			if correcting && sealed != nil {
+				prev := sealed.TotalDueCZK
+				opts.Version = sealed.Version + 1
+				opts.PriorTotalCZK = &prev
+			}
+			save.Renderer = stayfeepdf.EnhancedRenderer{Opts: opts}
 		}
 		args := stayfee.SaveArgs{Month: checked.Group.First, RateCZK: rate, Collected: collected,
 			IssuedOn: today, Cadence: checked.Group.Cadence}

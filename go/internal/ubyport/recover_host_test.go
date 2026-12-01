@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 	"time"
-
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
 
 func TestRefreshRegistrationCompletedAtHostImmediate(t *testing.T) {
@@ -83,28 +81,21 @@ func TestSubmitCompletedStayHostStampsAndFilesImmediately(t *testing.T) {
 }
 
 func TestSubmitCompletedStayGuestWaitsHostStampsImmediately(t *testing.T) {
-	const recent = "2026-11-01T11:00:00+00:00"
+	now := func() time.Time { return time.Date(2026, 11, 1, 16, 0, 0, 0, time.UTC) }
 	pool := claimTestPool(t)
 	ctx := context.Background()
 	env := completionEnv()
-	res := refreshFixture(t, pool, 2, 2, 0, recent, nil)
-	var aptID int64
-	if err := pool.QueryRow(ctx, `SELECT apartment_id FROM reservation WHERE id = $1`, res).Scan(&aptID); err != nil {
-		t.Fatal(err)
-	}
-	keys, err := secure.LoadDataKeys(env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pwEnc, err := keys.EncryptString("fixture-pw-2075")
-	if err != nil {
-		t.Fatal(err)
-	}
-	collectSet(t, pool, "apartment", aptID, map[string]any{
-		"automation_mode":     "immediate",
-		"uby_ws_password_enc": pwEnc,
-	})
-	now := func() time.Time { return time.Date(2026, 11, 1, 16, 0, 0, 0, time.UTC) }
+	ref := completionFixtureApartment(t, pool, env, "immediate")
+	res, _ := completionAddStay(t, pool, ref.ID,
+		map[string]any{
+			"declared_guests":           1,
+			"registration_completed_at": nil,
+		},
+		map[string]any{
+			"surname":    "GuestThenHost",
+			"created_at": "2026-11-01T15:00:00+00:00",
+			"updated_at": "2026-11-01T15:00:00+00:00",
+		})
 
 	var guestCalls, hostCalls int
 	opts := func(counter *int) *SubmitCompletedStayOptions {
@@ -116,7 +107,7 @@ func TestSubmitCompletedStayGuestWaitsHostStampsImmediately(t *testing.T) {
 		}
 	}
 
-	guestCalled, err := SubmitCompletedStay(ctx, pool, env, now, aptID, res, opts(&guestCalls))
+	guestCalled, err := SubmitCompletedStay(ctx, pool, env, now, ref.ID, res, opts(&guestCalls))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +118,7 @@ func TestSubmitCompletedStayGuestWaitsHostStampsImmediately(t *testing.T) {
 		t.Fatalf("guest path stamped registration_completed_at = %q, want nil", col)
 	}
 
-	hostCalled, err := SubmitCompletedStayHost(ctx, pool, env, now, aptID, res, opts(&hostCalls))
+	hostCalled, err := SubmitCompletedStayHost(ctx, pool, env, now, ref.ID, res, opts(&hostCalls))
 	if err != nil || !hostCalled || hostCalls != 1 {
 		t.Fatalf("host SubmitCompletedStayHost = (%v, calls=%d, err=%v), want (true, 1, nil)", hostCalled, hostCalls, err)
 	}

@@ -367,6 +367,7 @@ wants the opposite: one check on the way in, then free navigation.
 (http.host eq "app.ubyhost.com")
 and not (http.cookie contains "ubyhost_session=")
 and not starts_with(http.request.uri.path, "/static/")
+and not starts_with(http.request.uri.path, "/l/")
 and not (http.request.uri.path in {"/sw.js" "/manifest.webmanifest" "/healthz" "/robots.txt"})
 ```
 
@@ -394,7 +395,6 @@ How it behaves:
 (http.host ne "app.ubyhost.com")
 and not (http.cookie contains "ubyhost_session=")
 and (
-  starts_with(http.request.uri.path, "/l/") or
   starts_with(http.request.uri.path, "/account") or
   starts_with(http.request.uri.path, "/admin") or
   starts_with(http.request.uri.path, "/api/") or
@@ -412,7 +412,11 @@ and (
 
 **Action:** **Managed Challenge**
 
-Guests on `/l/…` never carry a host session, so they are checked as before.
+Guests on `/l/…` are intentionally excluded from Rules 3 and 4 so they do not
+hit both a Cloudflare WAF Managed Challenge on page load and the embedded
+Turnstile widget on the claim form (which already verifies `guest_claim`,
+grants Turnstile pre-clearance, and is backed by per-IP, per-recipient and
+per-reservation rate limits; PIN forms add Turnstile after 3 failed tries).
 A host still signed in on the old host is not interrupted mid-session.
 
 #### 3. Cache purge (once after SEO HTML deploy)

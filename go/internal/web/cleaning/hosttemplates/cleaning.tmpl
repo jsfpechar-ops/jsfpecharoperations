@@ -1,8 +1,8 @@
 {{/* Port of App/app/templates/cleaning.html with _cleaning_screen.html (host, not read-only). Brief 1570. */}}
 {{define "cleaning.title"}}{{end}}
-{{define "cleaning.head"}}<link rel="stylesheet" data-turbo-track="reload" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-responsive.css?v=20261126-2093">{{end}}
+{{define "cleaning.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261128-tabs"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261201-ux-polish4">{{end}}
 {{define "cleaning"}}
-<div class="head cleaning-head"><div><h1 class="big">{{ct $.Lang "title"}}</h1><p class="sub cleaning-phone">{{if .ShowBackToAll}}{{.PropertyName}}{{else}}{{ct $.Lang "subtitle_short"}}{{end}}</p></div><div class="cleaning-actions"><a class="btn soft" href="/cleaning/new" data-calendar-add data-cal-create-type="cleaning">+ {{ct $.Lang "add"}}</a><a class="btn soft" href="/cleaning/properties">{{ct $.Lang "settings"}}</a></div><a class="btn" href="/cleaning/shares">{{ct $.Lang "share_cleaner"}}</a></div>
+<div class="head cleaning-head"><div><h1 class="big">{{ct $.Lang "title"}}</h1><p class="sub cleaning-phone">{{if .ShowBackToAll}}{{.PropertyName}}{{else}}{{ct $.Lang "subtitle_short"}}{{end}}</p></div><div class="cleaning-actions"><a class="btn soft" href="/cleaning/new{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}" data-calendar-add data-cal-create-type="cleaning">+ {{ct $.Lang "add"}}</a><a class="btn soft" href="/cleaning/properties{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "settings"}}</a></div><a class="btn" href="/cleaning/shares{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "share_cleaner"}}</a></div>
 <div class="cleaning-page">
 {{if .Notice}}<p class="cleaning-notice" role="status">{{ct $.Lang .Notice}}</p>{{end}}
 {{if .ShowPicker}}
@@ -48,6 +48,6 @@
   <div data-cleaning-list>{{.ListHTML}}</div>
 </section>
 {{.LabelsScript}}
-<script src="/static/cleaning.js?v=20261106-0963" defer></script>
+<script src="/static/cleaning.js?v=20261201-nav-speed2" defer></script>
 </div>
 {{end}}

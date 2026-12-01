@@ -6,12 +6,12 @@
 {% set cta = 'ui-btn ui-btn-primary' %}
 {% block title %}{{ t('invoice.detail.title', number=invoice.number) }}{% endblock %}
 {% block meta %}{{ invoice.buyer_name }}{% endblock %}
-{% block back_url %}/invoices{% endblock %}
+{% block back_url %}{{ back_href or '/invoices' }}{% endblock %}
 {% block back_label %}{{ t('nav.invoices') }}{% endblock %}
 {% block page_title %}{% endblock %}
 {% block body %}
 <div class="e-page">
-{% with href='/invoices', title=t('invoice.detail.title', number=invoice.number) %}{% include "partials/settings_back_header.html" %}{% endwith %}
+{% with href=(back_href or '/invoices'), title=t('invoice.detail.title', number=invoice.number) %}{% include "partials/settings_back_header.html" %}{% endwith %}
 
 {# The invoice detail follows the stay/report page grammar (C-16 [UX-81]):
    a command panel that says the state and the next step, the facts strip,
@@ -50,7 +50,7 @@
             <button class="ui-btn ui-btn-secondary" type="submit" data-confirm data-confirm-message="{{ t('invoice.send_confirm', email=invoice.buyer_email) }}">{{ t('invoice.send') }}</button>
           </form>
           {% endif %}
-          {% if invoice.reservation_id %}<a class="ui-btn ui-btn-secondary" href="/reservations/{{ invoice.reservation_id }}">{{ t('invoice.context.open_stay') }}</a>{% endif %}
+          {% if invoice.reservation_id %}<a class="ui-btn ui-btn-secondary" href="/reservations/{{ invoice.reservation_id }}?return_to=/invoices/{{ invoice.id }}">{{ t('invoice.context.open_stay') }}</a>{% endif %}
           <a class="ui-btn ui-btn-quiet" href="/entities?edit={{ invoice.legal_entity_id }}&amp;next={{ ('/invoices/' ~ invoice.id) | urlencode }}#entity-invoice">{{ t('host.invoice_settings') }}</a>
         </div>
       </div>

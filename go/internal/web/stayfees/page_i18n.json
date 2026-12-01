@@ -1,6 +1,7 @@
 {
  "cs": {
   "apartment.form.stay_fee.authority_name_label": "Název úřadu",
+  "apartment.form.stay_fee.cadence.monthly": "Měsíčně",
   "apartment.form.stay_fee.cadence.quarterly": "Čtvrtletně",
   "apartment.form.stay_fee.rate_label": "Sazba za osobu a noc (Kč)",
   "apartments.add": "Přidat ubytování",
@@ -240,6 +241,7 @@
  },
  "en": {
   "apartment.form.stay_fee.authority_name_label": "Council office name",
+  "apartment.form.stay_fee.cadence.monthly": "Monthly",
   "apartment.form.stay_fee.cadence.quarterly": "Quarterly",
   "apartment.form.stay_fee.rate_label": "Rate per person per night (Kč)",
   "apartments.add": "Add a property",
@@ -479,6 +481,7 @@
  },
  "vi": {
   "apartment.form.stay_fee.authority_name_label": "Tên cơ quan địa phương",
+  "apartment.form.stay_fee.cadence.monthly": "Hằng tháng",
   "apartment.form.stay_fee.cadence.quarterly": "Hằng quý",
   "apartment.form.stay_fee.rate_label": "Mức phí mỗi người mỗi đêm (Kč)",
   "apartments.add": "Thêm chỗ ở",

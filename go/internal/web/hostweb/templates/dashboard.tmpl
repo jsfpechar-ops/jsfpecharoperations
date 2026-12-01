@@ -1,5 +1,5 @@
 {{define "dashboard.title"}}{{end}}
-{{define "dashboard.head"}}<link rel="stylesheet" data-turbo-track="reload" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-polish.css?v=20261128-tabs"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-phone.css?v=20261127-2097"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" data-turbo-track="reload" href="/static/comfy-dashboard.css?v=20261127-2097">{{end}}
+{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261128-tabs"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261201-ux-polish4">{{end}}
 {{define "dashboard"}}
 {{- $d := . -}}
 {{if not $d.Apartments}}
@@ -54,6 +54,7 @@
 </div>
 <a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div>
 
+{{template "dash.celebration" $d}}
 <div class="ph-hide">{{template "dash.setup_banner" $d}}</div>
 {{if $d.NyLines}}{{else if not $d.Rows}}{{if $d.FeedCount}}<p class="ui-empty">{{t "dashboard.empty.no_stays"}}</p>
 {{else}}<p class="ui-empty">{{t "dashboard.empty.no_feed"}} <a href="/apartments/{{(index $d.Apartments 0).ID}}?view=bookings#calendars">{{t "dashboard.empty.connect_calendar"}}</a></p>
@@ -159,17 +160,50 @@
 {{end}}
 {{end}}
 
-{{define "dash.setup_banner"}}{{if .SetupBanner}}<aside class="onboarding-banner onboarding-banner-setup" aria-label="{{t "setup.banner.aria"}}">
+{{define "dash.celebration"}}{{with .Celebration}}<aside class="dash-celebration" role="status" data-dash-celebration="{{.Kind}}">
+  <span class="dash-celebration-icon" aria-hidden="true">{{icon "check" 18}}</span>
+  <p class="dash-celebration-text">{{t (printf "celebration.%s" .Kind)}}</p>
+  <form method="post" action="/celebrations/dismiss" class="dash-celebration-form">
+    <input type="hidden" name="milestone" value="{{.Milestone}}">
+    <input type="hidden" name="return_to" value="/">
+    <button class="dash-celebration-dismiss" type="submit">{{t "celebration.dismiss"}}</button>
+  </form>
+</aside>{{end}}{{end}}
+
+{{define "dash.setup_banner"}}{{if .Launchpad.Show}}{{$lp := .Launchpad}}<section class="card dash-launchpad" aria-label="{{t "launchpad.aria"}}" data-dash-launchpad>
+  <header class="dash-launchpad-head">
+    <div class="dash-launchpad-title-group">
+      <h2 class="dash-launchpad-title">{{t "launchpad.title"}}</h2>
+      <span class="dash-launchpad-progress">{{t "launchpad.progress" (kv "done" $lp.Done "total" $lp.Total)}}</span>
+    </div>
+    <form method="post" action="/onboarding/dismiss" class="dash-launchpad-dismiss-form">
+      <input type="hidden" name="return_to" value="/">
+      <button class="onboarding-skip-link" type="submit">{{t "onboarding.skip"}}</button>
+    </form>
+  </header>
+  <ol class="dash-launchpad-list">
+    {{- range $m := $lp.Milestones}}
+    {{- $isNext := and $lp.Next (eq $m.ID $lp.Next.ID)}}
+    <li class="dash-launchpad-item{{if $m.Done}} is-done{{end}}{{if $isNext}} is-next{{end}}" data-milestone="{{$m.ID}}">
+      <span class="dash-launchpad-mark" aria-hidden="true">{{if $m.Done}}{{icon "check" 14}}{{else}}<span class="dash-launchpad-circle"></span>{{end}}</span>
+      <span class="dash-launchpad-label">{{t (printf "launchpad.step.%s" $m.ID)}}</span>
+      {{- if $m.Done}}<span class="dash-launchpad-done">{{t "onboarding.step_done"}}</span>
+      {{- else if $isNext}}<a class="btn sm dash-launchpad-cta" href="{{$m.URL}}">{{t (printf "launchpad.action.%s" $m.ID)}}</a>
+      {{- else}}<a class="dash-launchpad-link" href="{{$m.URL}}">{{t (printf "launchpad.action.%s" $m.ID)}}</a>{{end}}
+    </li>
+    {{- end}}
+  </ol>
+</section>{{else if .SetupBanner}}<aside class="onboarding-banner onboarding-banner-setup" aria-label="{{t "setup.banner.aria"}}">
   <a class="onboarding-banner-setup-link" href="{{.SetupURL}}">{{t "setup.banner.line"}}</a>
   <form method="post" action="/onboarding/dismiss"><input type="hidden" name="return_to" value="/"><button class="onboarding-skip-link" type="submit">{{t "onboarding.skip"}}</button></form>
 </aside>{{end}}{{end}}
 
-{{define "dash.ny_row"}}{{$line := .line}}{{$first := .first}}<li class="card needs-you-item need" data-tone="{{$line.Tone}}" data-needs-you="{{$line.Kind}}"{{if $line.StayID}} data-needs-you-stay="{{$line.StayID}}"{{end}}{{if or $line.DismissID (eq $line.Kind "guest_link_nudge")}} data-notification{{end}}>
+{{define "dash.ny_row"}}{{$line := .line}}{{$first := .first}}<li class="card needs-you-item need" data-tone="{{$line.Tone}}" data-needs-you="{{$line.Kind}}"{{if $line.StayID}} data-needs-you-stay="{{$line.StayID}}"{{end}}{{if or $line.DismissID $line.Archivable (eq $line.Kind "guest_link_nudge")}} data-notification{{end}}>
   <span class="needs-you-icon" aria-hidden="true">{{if eq $line.Kind "guest_link_nudge"}}{{icon "send" 16}}{{else if eq $line.Tone "red"}}{{icon "triangle-alert" 16}}{{else if eq $line.Kind "stay"}}{{icon "users" 16}}{{else}}{{icon "info" 16}}{{end}}</span>
   <div class="needs-you-copy">
     <strong>{{if $line.Text}}{{$line.Text}}{{else}}{{$line.Subject}}{{end}}</strong>
-    {{- if or $line.Text (eq $line.Kind "guest_link_nudge") $line.DismissID}}
-    <span class="needs-you-sub">{{if $line.Text}}{{$line.Subject}}{{end}}{{if eq $line.Kind "guest_link_nudge"}} <form method="post" action="/dashboard/dismiss-guest-link-nudge" class="needs-you-dismiss needs-you-snooze" data-notification-dismiss><input type="hidden" name="_csrf" value="{{csrf}}"><button type="submit" class="needs-you-snooze-btn">{{t "needs_you.guest_link_nudge.dismiss"}}</button></form>{{else if $line.DismissID}} <form method="post" action="/alerts/{{$line.DismissID}}/dismiss" class="needs-you-dismiss needs-you-snooze" data-notification-dismiss><input type="hidden" name="_csrf" value="{{csrf}}"><button type="submit" class="needs-you-snooze-btn" aria-label="{{t "a11y.dismiss_notification"}}">{{t "needs_you.guest_link_nudge.dismiss"}}</button></form>{{end}}</span>
+    {{- if or $line.Text (eq $line.Kind "guest_link_nudge") $line.DismissID $line.Archivable}}
+    <span class="needs-you-sub">{{if $line.Text}}{{$line.Subject}}{{end}}{{if eq $line.Kind "guest_link_nudge"}} <form method="post" action="/dashboard/dismiss-guest-link-nudge" class="needs-you-dismiss needs-you-snooze" data-notification-dismiss><input type="hidden" name="_csrf" value="{{csrf}}"><button type="submit" class="needs-you-snooze-btn">{{t "needs_you.guest_link_nudge.dismiss"}}</button></form>{{else if $line.DismissID}} <form method="post" action="/alerts/{{$line.DismissID}}/dismiss" class="needs-you-dismiss needs-you-snooze" data-notification-dismiss><input type="hidden" name="_csrf" value="{{csrf}}"><button type="submit" class="needs-you-snooze-btn" aria-label="{{t "a11y.dismiss_notification"}}">{{t "needs_you.guest_link_nudge.dismiss"}}</button></form>{{else if $line.Archivable}} <form method="post" action="/dashboard/dismiss-stay/{{$line.StayID}}" class="needs-you-dismiss needs-you-snooze" data-notification-dismiss><input type="hidden" name="_csrf" value="{{csrf}}"><button type="submit" class="needs-you-snooze-btn" aria-label="{{t "needs_you.archive"}}">{{t "needs_you.archive"}}</button></form>{{end}}</span>
     {{- end}}
   </div>
   {{- if $line.Href}}
@@ -197,19 +231,20 @@
 {{- else}}<p class="ui-empty">{{t "onboarding.skipped_title"}} {{t "onboarding.skipped_body"}} <a class="btn secondary" href="/apartments/new">{{t "apartments.add"}}</a> <a class="btn secondary" href="/onboarding">{{t "onboarding.open_checklist"}}</a></p>{{end}}{{end}}
 
 {{define "dash.welcome"}}{{$d := .}}{{$ob := $d.Onboarding}}
-<section class="onboarding-welcome" data-layout="v2">
-  <header class="onboarding-intro"><div><h2>{{t "onboarding.welcome_title"}}</h2><p class="sub">{{t "onboarding.progress" (kv "done" $ob.Completed "total" $ob.Total)}}</p></div></header>
-  <p class="onboarding-finish-line">{{if $ob.Finished}}{{t "onboarding.finish_line_done"}}{{else}}{{t "onboarding.finish_line"}}{{end}}</p>
-  <div class="onboarding-steps" aria-label="{{t "onboarding.welcome_title"}}">
-    {{- range $i, $step := $ob.Steps}}
-    {{- $isCurrent := and $ob.Current (eq $step.ID $ob.Current.ID) (not $step.Done)}}
-    <article class="onboarding-step{{if $step.Done}} is-done{{end}}{{if and $ob.Current (eq $step.ID $ob.Current.ID)}} is-current{{end}}">
-      <div class="onboarding-step-index" aria-hidden="true">{{if $step.Done}}{{icon "check" 16}}{{else}}{{add $i 1}}{{end}}</div>
-      <div class="onboarding-step-copy"><h3>{{t (printf "onboarding.%s.title" $step.ID)}}</h3></div>
-      {{- if $step.Done}}<span class="pill green">{{t "onboarding.step_done"}}</span>
-      {{- else if $isCurrent}}<span class="onboarding-current-dot" aria-hidden="true"></span><a class="btn primary small onboarding-step-action" href="{{$ob.Current.URL}}">{{t (printf "onboarding.%s.action" $step.ID)}}</a>{{if $step.ManualURL}}<a class="small onboarding-step-manual" href="{{$step.ManualURL}}">{{t (printf "onboarding.%s.manual" $step.ID)}}</a>{{end}}{{end}}
-    </article>
-    {{- end}}
+<section class="card dash-welcome onboarding-welcome" data-layout="v2" data-dash-welcome>
+  <header class="dash-welcome-head">
+    <h2 class="dash-welcome-title">{{t "welcome.title"}}</h2>
+    <p class="dash-welcome-sub">{{t "welcome.how_title"}}</p>
+  </header>
+  <ol class="dash-welcome-flow" aria-label="{{t "welcome.how_title"}}">
+    <li class="dash-welcome-tile"><span class="dash-welcome-tile-text">{{t "welcome.step.1"}}</span></li>
+    <li class="dash-welcome-tile"><span class="dash-welcome-tile-text">{{t "welcome.step.2"}}</span></li>
+    <li class="dash-welcome-tile"><span class="dash-welcome-tile-text">{{t "welcome.step.3"}}</span></li>
+    <li class="dash-welcome-tile"><span class="dash-welcome-tile-text">{{t "welcome.step.4"}}</span></li>
+  </ol>
+  <div class="dash-welcome-actions">
+    <a class="btn primary dash-welcome-cta" href="/welcome/property">{{t "welcome.cta_primary"}}</a>
+    <a class="dash-welcome-secondary" href="/welcome?tour=1">{{t "welcome.cta_secondary"}}</a>
   </div>
   {{- if $d.DemoAvailable}}
   <div class="onboarding-bottom single"><div class="onboarding-demo"><div><strong>{{t "onboarding.demo_title"}}{{help_tip "onboarding-demo-help" (printf "%s %s" (t "onboarding.demo_body") (t "onboarding.demo_hint"))}}</strong></div>

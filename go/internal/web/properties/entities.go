@@ -73,7 +73,9 @@ func (s *server) enterNew(w http.ResponseWriter, r *http.Request) (*request, boo
 	if h == nil {
 		return nil, false
 	}
-	_ = r.ParseMultipartForm(32 << 20)
+	if !parsePostForm(w, r) {
+		return nil, false
+	}
 	return &request{host: h, lang: hostweb.Lang(r), at: at}, true
 }
 

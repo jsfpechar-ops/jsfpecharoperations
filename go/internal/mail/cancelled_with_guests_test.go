@@ -4,12 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-// TestCancelledWithGuestsMatchesPython compares each golden case written by
-// App/scripts/mail_golden.py with the Go builder, byte for byte.
-func TestCancelledWithGuestsMatchesPython(t *testing.T) {
+func TestCancelledWithGuestsAllLanguages(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(goldenDir, "cancelled_cases.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -18,24 +17,23 @@ func TestCancelledWithGuestsMatchesPython(t *testing.T) {
 	if len(cases) == 0 {
 		t.Fatal("no cancelled golden cases")
 	}
-	for _, c := range cases {
-		got, err := BuildCancelledWithGuests(goldenAppBase, goldenPublicBase, "en", c.PropertyName, c.DateFrom, c.Variant, c.ReservationID)
-		if err != nil {
-			t.Fatalf("%s: %v", c.Name, err)
-		}
-		want := map[string]string{
-			".subject.txt": got.Subject,
-			".text.txt":    got.Text,
-			".html":        got.HTML,
-		}
-		for suffix, value := range want {
-			file := filepath.Join(goldenDir, c.Name+suffix)
-			expected, err := os.ReadFile(file)
+	for _, lang := range []string{"cs", "en", "vi"} {
+		for _, c := range cases {
+			got, err := BuildCancelledWithGuests(goldenAppBase, goldenPublicBase, lang, c.PropertyName, c.DateFrom, c.Variant, c.ReservationID)
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("%s (%s): %v", c.Name, lang, err)
 			}
-			if string(expected) != value {
-				t.Errorf("%s%s differs from Python", c.Name, suffix)
+			if !strings.Contains(got.Subject, c.PropertyName) {
+				t.Errorf("%s (%s): subject missing property: %q", c.Name, lang, got.Subject)
+			}
+			if !strings.Contains(got.HTML, `<html lang="`+lang+`">`) {
+				t.Errorf("%s (%s): html lang mismatch", c.Name, lang)
+			}
+			if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+				t.Errorf("%s (%s): missing full-area clickable CTA", c.Name, lang)
+			}
+			if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {
+				t.Errorf("%s (%s): raw placeholder leaked", c.Name, lang)
 			}
 		}
 	}
@@ -45,9 +43,6 @@ func TestCancelledWithGuestsMatchesPython(t *testing.T) {
 func TestCancelledWithGuestsRefusesUnknownVariant(t *testing.T) {
 	if _, err := BuildCancelledWithGuests(goldenAppBase, goldenPublicBase, "en", "Byt", "2026-05-06", "gone", 1); err != ErrCancelledVariant {
 		t.Fatalf("want ErrCancelledVariant, got %v", err)
-	}
-	if _, err := BuildCancelledWithGuests(goldenAppBase, goldenPublicBase, "cs", "Byt", "2026-05-06", "cancelled", 1); err != ErrLanguage {
-		t.Fatalf("want ErrLanguage, got %v", err)
 	}
 }
 

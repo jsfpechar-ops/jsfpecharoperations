@@ -27,7 +27,7 @@ func TestClaimMailGolden(t *testing.T) {
 	}
 	open := BuildClaim("https://example.test", ClaimInput{Lang: "en", PropertyName: "Stay", Dates: "20.06.2026", Link: "https://example.test/claim#c={{claim_secret}}"})
 	done := BuildClaim("https://example.test", ClaimInput{Lang: "en", PropertyName: "Stay", Dates: "20.06.2026", Link: "https://example.test/claim#c={{claim_secret}}", Resend: true, StayComplete: true})
-	if !strings.Contains(open.Text, "You will enter the details") || !strings.Contains(done.Text, "Everyone is already registered") {
+	if !strings.Contains(open.Text, "Add guest details and sign") || !strings.Contains(done.Text, "Everyone is already registered") {
 		t.Fatal("completed-stay variation mismatch")
 	}
 }

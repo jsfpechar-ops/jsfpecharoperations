@@ -25,6 +25,10 @@ func TestRunCheckInIncompleteAlarm_TimingIdempotencyAndResolve(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, uid, date_from, date_to, status, source, declared_guests, created_at, updated_at) VALUES ($1, 'uid2094', '2026-06-01', '2026-06-04', 'active', 'manual', 2, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z') RETURNING id`, aptID).Scan(&resID); err != nil {
 		t.Fatalf("insert reservation: %v", err)
 	}
+	// Mark property as live (has guest claim activity) so the calm policy permits empty-stay check-in alarms.
+	if _, err := pool.Exec(ctx, `INSERT INTO reservation_claim (reservation_id, state, created_at, updated_at) VALUES ($1, 'claimed', '2026-05-30T00:00:00Z', '2026-05-30T00:00:00Z')`, resID); err != nil {
+		t.Fatalf("insert reservation_claim: %v", err)
+	}
 	// Simulate an existing day-before email row with the day-before key so we verify it never blocks the check-in mail.
 	if _, err := pool.Exec(ctx, `INSERT INTO email_outbox (kind, idempotency_key, to_email, subject, payload, state, attempts, next_attempt_at, created_at, updated_at) VALUES ('reminder_host', $1, 'owner2094@example.test', 'day before', '{}', 'sent', 1, '2026-05-31T16:00:00Z', '2026-05-31T16:00:00Z', '2026-05-31T16:00:00Z')`,
 		fmt.Sprintf("reminder_host:day_before:%d:2026-06-01", resID)); err != nil {

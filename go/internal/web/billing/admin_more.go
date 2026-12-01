@@ -22,6 +22,22 @@ import (
 var stornoRefusals = []error{billingjob.ErrNotAnInvoice, billingjob.ErrAlreadyVoided, billingjob.ErrPaid,
 	billingjob.ErrWorkspaceDeleted, billingjob.ErrBuyerMissing, billingjob.ErrNoPlan, billingjob.ErrBelowMinimum}
 
+// invoicer returns an Invoicer attributed to the signed-in admin (and
+// impersonator_user_id when previewing another workspace, matching db.set_current_actor).
+func (c *call) invoicer() *billingjob.Invoicer {
+	actorID := c.h.Account.ID
+	var imp *int64
+	if c.h.Impersonating {
+		id := c.h.Account.ID
+		imp = &id
+	}
+	return &billingjob.Invoicer{
+		Pool:               c.pool,
+		ActorUserID:        &actorID,
+		ImpersonatorUserID: imp,
+	}
+}
+
 // adminStorno serves POST /admin/fakturace/{invoice_id}/storno (billing_admin_storno, lines 104-120).
 func (d deps) adminStorno(w http.ResponseWriter, r *http.Request) {
 	if !d.csrf(w, r) {
@@ -44,7 +60,7 @@ func (d deps) adminStorno(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Not mailed: the invoice mail asks for payment. The host sees the storno on /predplatne.
-	inv := &billingjob.Invoicer{Pool: d.pool}
+	inv := c.invoicer()
 	if _, err := inv.Storno(r.Context(), id, reason, c.today()); err != nil {
 		for _, e := range stornoRefusals {
 			if errors.Is(err, e) {

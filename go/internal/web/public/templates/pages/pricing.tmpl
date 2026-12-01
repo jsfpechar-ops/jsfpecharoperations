@@ -18,12 +18,13 @@
   <meta property="og:description" content="{{.T "pricing.meta_description"}}">
   <meta property="og:url" content="{{.Canonical}}">
   <meta property="og:locale" content="{{.OGLocale}}">
-  <meta property="og:image" content="{{.PublicBase}}/static/apple-touch-icon.png?v=20261125-logo">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
   <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
-  <link rel="stylesheet" href="/static/landing.css?v=20261109-1063a">
+  <link rel="stylesheet" href="/static/landing.css?v=20261201-growth">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo2">
   <script type="application/ld+json">
   {{.WebPageJSON}}
   </script>
@@ -46,7 +47,11 @@
     <section class="landing-section pricing-plans-section" aria-label="{{.T "pricing.calc.label"}}">
       <div class="pricing-calc" data-pricing-calc hidden
         data-rates='{{.RatesJSON}}' data-lang="{{.Lang}}" data-signup-base="{{.E .SignupHref}}"
+        data-currency="{{.T "pricing.currency"}}"
         data-billed-year="{{.T "pricing.billed_year"}}" data-month-hint="{{.T "pricing.month_hint"}}"
+        data-avg-fmt="{{.T "pricing.avg_fmt"}}"
+        data-ttlock-nudge-diff="{{.T "pricing.ttlock.nudge_diff"}}"
+        data-ttlock-nudge-cheaper="{{.T "pricing.ttlock.nudge_cheaper"}}"
         data-apts-one="{{.T "pricing.apts.one"}}" data-apts-few="{{.T "pricing.apts.few"}}" data-apts-many="{{.T "pricing.apts"}}"
         data-std-note="{{.T "pricing.std.note"}}" data-std-note-ttlock="{{.T "pricing.std.note_ttlock"}}"
         data-unit-year="{{.T "pricing.bands.unit_year"}}" data-unit-month="{{.T "pricing.bands.unit_month"}}">
@@ -54,11 +59,20 @@
           <button type="button" data-interval="year" aria-pressed="true">{{.T "pricing.toggle.year"}}<span>{{.T "pricing.toggle.year_badge"}}</span></button>
           <button type="button" data-interval="month" aria-pressed="false">{{.T "pricing.toggle.month"}}</button>
         </div>
-        <div class="pricing-stepper">
-          <span id="pricing-count-label">{{.T "pricing.count.label"}}</span>
-          <button type="button" data-step="-1" aria-label="{{.T "pricing.count.dec"}}"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-          <output aria-labelledby="pricing-count-label" aria-live="polite" data-count>1</output>
-          <button type="button" data-step="1" aria-label="{{.T "pricing.count.inc"}}"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+        <div class="pricing-count-controls">
+          <div class="pricing-stepper">
+            <span id="pricing-count-label">{{.T "pricing.count.label"}}</span>
+            <button type="button" data-step="-1" aria-label="{{.T "pricing.count.dec"}}"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <output aria-labelledby="pricing-count-label" aria-live="polite" data-count>1</output>
+            <button type="button" data-step="1" aria-label="{{.T "pricing.count.inc"}}"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+          </div>
+          <div class="pricing-presets" role="group" aria-label="{{.T "pricing.presets.label"}}">
+            <button type="button" data-preset="1" aria-pressed="true">1</button>
+            <button type="button" data-preset="2" aria-pressed="false">2</button>
+            <button type="button" data-preset="3" aria-pressed="false">3</button>
+            <button type="button" data-preset="5" aria-pressed="false">5</button>
+            <button type="button" data-preset="10" aria-pressed="false">10</button>
+          </div>
         </div>
       </div>
 
@@ -68,10 +82,10 @@
             <div><h3>{{.T "pricing.std.name"}}</h3><p>{{.T "pricing.std.tagline"}}</p></div>
             <img src="/static/ubyhost-mark.png?v=20261125-logo" alt="">
           </div>
-          <p class="pricing-price"><strong data-total>{{.Start.StdMonth}}</strong> {{.T "pricing.currency"}} {{.T "pricing.per_month"}}</p>
-          <p class="pricing-sub" data-sub>{{.T "pricing.billed_year" "amount" .Start.StdYear}}</p>
-          <p class="pricing-meta"><span data-apts>{{.TP "pricing.apts" 1}}</span> · <span data-note>{{.T "pricing.std.note"}}</span></p>
-          <a class="landing-button primary pricing-button" data-cta-plan="standard" href="{{.CTA "standard"}}" data-analytics-event="{{if .SignupHref}}signup_start{{else}}login_click{{end}}">{{.T "pricing.cta"}}</a>
+          <p class="pricing-price"><s class="pricing-strike" data-strike>{{.StdStrike}} {{.T "pricing.currency"}}</s> <strong data-total>{{.Start.StdMonth}}</strong> {{.T "pricing.currency"}} {{.T "pricing.per_month"}}</p>
+          <p class="pricing-sub" data-sub>{{.T "pricing.billed_year" "amount" .Start.StdYear "saved" .StdSaved}}</p>
+          <p class="pricing-meta"><span data-apts>{{.TP "pricing.apts" 1}}</span> · <span data-note>{{.T "pricing.std.note"}}</span><span class="pricing-avg" data-avg hidden></span></p>
+          <a class="landing-button secondary pricing-button" data-cta-plan="standard" href="{{.CTA "standard"}}" data-analytics-event="{{if .SignupHref}}signup_start{{else}}login_click{{end}}">{{.T "pricing.std.cta"}}</a>
           <ul class="pricing-features">
             <li>{{template "tick"}}{{.T "pricing.std.f1"}}</li>
             <li>{{template "tick"}}{{.T "pricing.std.f2"}}</li>
@@ -84,6 +98,7 @@
               <strong class="pricing-option-fallback">{{.T "pricing.addon.ttlock.title"}}</strong>
               <span data-addon="ttlock" data-month="{{.T "pricing.ttlock.month"}}">{{.T "pricing.ttlock.month" "price" .Start.TTLockMonth}}</span>
               <span data-ttlock-selected hidden>{{.T "pricing.ttlock.selected"}}</span>
+              <p class="pricing-nudge" data-ttlock-nudge hidden></p>
             </div></li>
           </ul>
         </article>
@@ -92,26 +107,178 @@
             <div><h3>{{.T "pricing.max.name"}}</h3><p>{{.T "pricing.max.tagline"}}</p></div>
             <span class="pricing-badge">{{.T "pricing.max.badge"}}</span>
           </div>
-          <p class="pricing-price"><strong data-total>{{.Start.MaxMonth}}</strong> {{.T "pricing.currency"}} {{.T "pricing.per_month"}}</p>
-          <p class="pricing-sub" data-sub>{{.T "pricing.billed_year" "amount" .Start.MaxYear}}</p>
-          <p class="pricing-meta"><span data-apts>{{.TP "pricing.apts" 1}}</span></p>
-          <a class="landing-button primary pricing-button" data-cta-plan="max" href="{{.CTA "max"}}" data-analytics-event="{{if .SignupHref}}signup_start{{else}}login_click{{end}}">{{.T "pricing.cta"}}</a>
+          <p class="pricing-price"><s class="pricing-strike" data-strike>{{.MaxStrike}} {{.T "pricing.currency"}}</s> <strong data-total>{{.Start.MaxMonth}}</strong> {{.T "pricing.currency"}} {{.T "pricing.per_month"}}</p>
+          <p class="pricing-sub" data-sub>{{.T "pricing.billed_year" "amount" .Start.MaxYear "saved" .MaxSaved}}</p>
+          <p class="pricing-meta"><span data-apts>{{.TP "pricing.apts" 1}}</span><span class="pricing-avg" data-avg hidden></span></p>
+          <a class="landing-button primary pricing-button" data-cta-plan="max" href="{{.CTA "max"}}" data-analytics-event="{{if .SignupHref}}signup_start{{else}}login_click{{end}}">{{.T "pricing.max.cta"}}</a>
           <ul class="pricing-features">
             <li>{{template "tick"}}{{.T "pricing.max.f1"}}</li>
             <li>{{template "tick"}}{{.T "pricing.max.f2"}}</li>
             <li>{{template "tick"}}{{.T "pricing.max.f3"}}</li>
             <li>{{template "tick"}}{{.T "pricing.max.f4"}}</li>
             <li>{{template "tick"}}{{.T "pricing.max.f5"}}</li>
+            <li>{{template "tick"}}{{.T "pricing.max.f6"}}</li>
           </ul>
         </article>
       </div>
+      <p class="pricing-ocr-footnote">{{.T "pricing.ocr_footnote"}}</p>
       <details class="pricing-bands">
         <summary><strong>{{.T "pricing.bands.title"}}</strong> · <span>{{.T "pricing.bands.b1"}}: <b data-band="0">{{.Band 0}}</b> {{.T "pricing.currency"}}</span> · <span>{{.T "pricing.bands.b2"}}: <b data-band="1">{{.Band 1}}</b> {{.T "pricing.currency"}}</span> · <span>{{.T "pricing.bands.b3"}}: <b data-band="2">{{.Band 2}}</b> {{.T "pricing.currency"}}</span> <span data-unit>{{.T "pricing.bands.unit_year"}}</span></summary>
         <p>{{.T "pricing.bands.body"}}</p>
       </details>
       <p class="pricing-fineprint">{{.T "pricing.cta_note"}} {{.T "pricing.prices_final"}}</p>
+      <div class="mkt-ai-explainer">
+        <article class="mkt-ai-card">
+          <h3>{{.M "pricing.ai.leon.title"}}</h3>
+          <p>{{.M "pricing.ai.leon.body"}}</p>
+        </article>
+        <article class="mkt-ai-card">
+          <h3>{{.M "pricing.ai.havel.title"}}</h3>
+          <p>{{.M "pricing.ai.havel.body"}}</p>
+        </article>
+      </div>
+    </section>
 
+    <section class="landing-section pricing-timeline-section" aria-labelledby="timeline-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.T "pricing.timeline.eyebrow"}}</p>
+        <h2 id="timeline-title">{{.T "pricing.timeline.title"}}</h2>
+      </div>
+      <ol class="pricing-timeline">
+        <li>
+          <span class="pricing-timeline-day">{{.T "pricing.timeline.s1.day"}}</span>
+          <h3>{{.T "pricing.timeline.s1.title"}}</h3>
+          <p>{{.T "pricing.timeline.s1.body"}}</p>
+        </li>
+        <li>
+          <span class="pricing-timeline-day">{{.T "pricing.timeline.s2.day"}}</span>
+          <h3>{{.T "pricing.timeline.s2.title"}}</h3>
+          <p>{{.T "pricing.timeline.s2.body"}}</p>
+        </li>
+        <li>
+          <span class="pricing-timeline-day">{{.T "pricing.timeline.s3.day"}}</span>
+          <h3>{{.T "pricing.timeline.s3.title"}}</h3>
+          <p>{{.T "pricing.timeline.s3.body"}}</p>
+        </li>
+      </ol>
+    </section>
 
+    <section class="landing-section pricing-compare-section" aria-labelledby="compare-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.T "pricing.compare.eyebrow"}}</p>
+        <h2 id="compare-title">{{.T "pricing.compare.title"}}</h2>
+      </div>
+      <div class="pricing-compare-wrap">
+        <table class="pricing-compare">
+          <thead>
+            <tr>
+              <th scope="col">{{.T "pricing.compare.col.feature"}}</th>
+              <th scope="col">{{.T "pricing.compare.col.manual"}}</th>
+              <th scope="col">{{.T "pricing.compare.col.std"}}</th>
+              <th scope="col" class="pricing-compare-max">{{.T "pricing.compare.col.max"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r1.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r1.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r1.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r1.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r2.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r2.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r2.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r2.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r3.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r3.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r3.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r3.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r4.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r4.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r4.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r4.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r5.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r5.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r5.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r5.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r6.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r6.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r6.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r6.x"}}</td>
+            </tr>
+            <tr>
+              <th scope="row">{{.T "pricing.compare.r7.f"}}</th>
+              <td data-label="{{.T "pricing.compare.col.manual"}}">{{.T "pricing.compare.r7.m"}}</td>
+              <td data-label="{{.T "pricing.compare.col.std"}}">{{.T "pricing.compare.r7.s"}}</td>
+              <td data-label="{{.T "pricing.compare.col.max"}}" class="pricing-compare-max">{{.T "pricing.compare.r7.x"}}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="landing-section pricing-included-section" aria-labelledby="included-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.T "pricing.included.eyebrow"}}</p>
+        <h2 id="included-title">{{.T "pricing.included.title"}}</h2>
+      </div>
+      <div class="pricing-included-grid">
+        <article class="pricing-included-tile">
+          <h3>{{.T "pricing.included.t1.title"}}</h3>
+          <p>{{.T "pricing.included.t1.body"}}</p>
+        </article>
+        <article class="pricing-included-tile">
+          <h3>{{.T "pricing.included.t2.title"}}</h3>
+          <p>{{.T "pricing.included.t2.body"}}</p>
+        </article>
+        <article class="pricing-included-tile">
+          <h3>{{.T "pricing.included.t3.title"}}</h3>
+          <p>{{.T "pricing.included.t3.body"}}</p>
+        </article>
+        <article class="pricing-included-tile">
+          <h3>{{.T "pricing.included.t4.title"}}</h3>
+          <p>{{.T "pricing.included.t4.body"}}</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="landing-section" aria-labelledby="pricing-cmp-title">
+      <div class="landing-section-head">
+        <h2 id="pricing-cmp-title">{{.M "pricing.cmp.title"}}</h2>
+      </div>
+      <div class="mkt-table-wrap">
+        <table class="mkt-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.M "pricing.cmp.col.feature"}}</th>
+              <th scope="col">{{.M "pricing.cmp.col.std"}}</th>
+              <th scope="col" class="is-highlight">{{.M "pricing.cmp.col.max"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">{{.M "pricing.cmp.row.1.label"}}</th><td>{{.M "pricing.cmp.row.1.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.1.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.2.label"}}</th><td>{{.M "pricing.cmp.row.2.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.2.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.3.label"}}</th><td>{{.M "pricing.cmp.row.3.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.3.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.4.label"}}</th><td>{{.M "pricing.cmp.row.4.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.4.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.5.label"}}</th><td>{{.M "pricing.cmp.row.5.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.5.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.6.label"}}</th><td>{{.M "pricing.cmp.row.6.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.6.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.7.label"}}</th><td>{{.M "pricing.cmp.row.7.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.7.max"}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mkt-more-links">
+        <a href="/srovnani?lang={{.Lang}}">{{.M "footer.compare"}}</a> ·
+        <a href="/jak-to-funguje?lang={{.Lang}}">{{.T "landing.nav.how"}}</a>
+      </p>
     </section>
 
     <section class="landing-section" aria-labelledby="anchor-title">
@@ -166,6 +333,10 @@
           <summary>{{.T "pricing.faq.9.q"}}</summary>
           <p>{{.T "pricing.faq.9.a"}}</p>
         </details>
+        <details>
+          <summary>{{.T "pricing.faq.10.q"}}</summary>
+          <p>{{.T "pricing.faq.10.a"}}</p>
+        </details>
       </div>
     </section>
 
@@ -177,6 +348,6 @@
   </main>
 
 {{template "pfooter" .}}
-<script src="/static/pricing.js?v=20261028-ttlock-month" defer></script>
+<script src="/static/pricing.js?v=20261201-pricing-v2" defer></script>
 </body>
 </html>

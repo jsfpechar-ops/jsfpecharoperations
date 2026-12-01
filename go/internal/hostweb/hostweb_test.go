@@ -79,12 +79,18 @@ func TestLang(t *testing.T) {
 }
 
 func TestCatalogCases(t *testing.T) {
-	c := Load([]byte(`{"en":{"plain":"Hi","named":"Hello %(name)s"}}`))
+	c := Load([]byte(`{"en":{"plain":"Hi","named":"Hello %(name)s","braced":"All (%(count)s) or {count}","literal":"Keep {unknown} and {a: 1}"}}`))
 	if got := c.T("en", "plain", nil); got != "Hi" {
 		t.Errorf("plain: %q", got)
 	}
 	if got := c.T("en", "named", map[string]any{"name": "Ana"}); got != "Hello Ana" {
 		t.Errorf("named: %q", got)
+	}
+	if got := c.T("en", "braced", map[string]any{"count": 7}); got != "All (7) or 7" {
+		t.Errorf("braced: %q", got)
+	}
+	if got := c.T("en", "literal", map[string]any{"count": 7}); got != "Keep {unknown} and {a: 1}" {
+		t.Errorf("literal braces altered: %q", got)
 	}
 	if got := c.T("en", "missing", nil); got != "missing" {
 		t.Errorf("missing: %q", got)

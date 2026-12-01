@@ -12,10 +12,11 @@
     {{end}}
     {{if .ScheduledSendAt}}<span class="police-deadline-row" data-scheduled-send-at><small class="police-deadline">{{t "stay.scheduled_send_at" "when" .ScheduledSendAt}}</small></span>{{end}}
   {{if and .HandFiling.Candidates (not $inactive)}}
-  <details class="card stay-filing ph-hide" id="file-by-hand">
+  <details class="stay-filing ph-hide" id="file-by-hand">
     <summary><span class="stay-row-ic" aria-hidden="true">{{icon "check" 18}}</span><span class="stay-row-t"><b>{{t "stay.hand_filing.open"}}</b></span></summary>
     <p class="ui-sub">{{t "stay.hand_filing.lede"}} <a href="/guide#manual-filing">{{t "guide.reporting.manual_filing_title"}}</a></p>
     <form method="post" action="/reservations/{{$id}}/filed-by-hand" class="settings-grid">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
       <div class="ui-field">
         <label for="hand_filed_at">{{t "stay.hand_filing.filed_at"}}</label>
         <input type="datetime-local" id="hand_filed_at" name="filed_at" value="{{.HandFiling.DefaultFiledAt}}" max="{{.HandFiling.DefaultFiledAt}}" required>
@@ -37,6 +38,7 @@
     {{if .HandFiling.CanUndo}}
     <form method="post" action="/reservations/{{$id}}/filed-by-hand/undo" class="inline"
           data-confirm data-confirm-message="{{t "stay.hand_filing.undo_confirm"}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
       <button class="ui-btn ui-btn-secondary ui-btn-compact" type="submit">{{t "stay.hand_filing.undo"}}</button>
       <span class="ui-sub">{{t "stay.hand_filing.undo_until" "when" (format_time_iso .HandFiling.UndoUntil "02.01. 15:04")}}</span>
     </form>
@@ -80,11 +82,12 @@
 <section class="stay-rows-group ph-hide">
 <h2 class="sec">{{t "stays.table.stay"}}</h2>
 <div class="card stay-rows">
-<details class="card stay-settings ph-hide" id="stay-quick-edit">
+<details class="stay-settings ph-hide" id="stay-quick-edit">
   <summary><span class="stay-row-ic" aria-hidden="true">{{icon "pencil" 18}}</span><span class="stay-row-t"><b>{{t "stay.detail.settings.title"}}</b></span></summary>
   <p class="ui-sub">{{t "stay.detail.settings.lede"}} <a href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication">{{t "stay.detail.settings.guest_links"}}</a>.</p>
   <h3 class="inline-edit-title">{{t "stay.detail.inline.title"}}</h3>
   <form method="post" action="/reservations/{{$id}}" class="settings-grid">
+    <input type="hidden" name="_csrf" value="{{csrf}}">
     <div class="ui-field">
       <label for="quick-summary">{{t "stay.detail.inline.label"}}</label>
       <input id="quick-summary" type="text" name="summary" value="{{.Reservation.Summary}}" maxlength="160">

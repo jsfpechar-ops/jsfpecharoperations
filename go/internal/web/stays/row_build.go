@@ -3,6 +3,7 @@ package stays
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,16 +21,46 @@ func enrichRows(ctx context.Context, pool *pgxpool.Pool, getenv func(string) str
 	}
 	u := at.UTC()
 	today := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC)
-	byStay, err := loadProgGuests(ctx, pool, ids, getenv)
-	if errors.Is(err, secure.ErrInvalidToken) {
+	pragueDay := pragueToday(at)
+	qCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		byStay     map[int64][]progGuest
+		errGuests  error
+		signals    map[int64]JourneySignal
+		errSignals error
+		wg         sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		byStay, errGuests = loadProgGuests(qCtx, pool, ids, getenv)
+		if errGuests != nil {
+			cancel()
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		signals, errSignals = LoadJourneySignals(qCtx, pool, ids, pragueDay)
+		if errSignals != nil {
+			cancel()
+		}
+	}()
+	wg.Wait()
+	if errors.Is(errGuests, secure.ErrInvalidToken) {
 		return unreadableRows(rows), 0, nil
 	}
-	if err != nil {
-		return nil, 0, err
+	if errGuests != nil && !errors.Is(errGuests, context.Canceled) {
+		return nil, 0, errGuests
 	}
-	signals, err := LoadJourneySignals(ctx, pool, ids, pragueToday(at))
-	if err != nil {
-		return nil, 0, err
+	if errSignals != nil && !errors.Is(errSignals, context.Canceled) {
+		return nil, 0, errSignals
+	}
+	if errGuests != nil {
+		return nil, 0, errGuests
+	}
+	if errSignals != nil {
+		return nil, 0, errSignals
 	}
 	ready := 0
 	for i, r := range rows {
@@ -41,7 +72,7 @@ func enrichRows(ctx context.Context, pool *pgxpool.Pool, getenv func(string) str
 		sig := signals[r.Reservation.ID]
 		rows[i].Progress = buildProgress(st, guests, at)
 		rows[i].Progress.ScheduledSendLabel = scheduledSendCompact(r.Reservation, rows[i].Progress, sig, guests, at)
-		rows[i].Journey = BuildJourney(r.Reservation, rows[i].Progress, sig, pragueToday(at))
+		rows[i].Journey = BuildJourney(r.Reservation, rows[i].Progress, sig, pragueDay)
 		lp := listProgress(st, guests, today)
 		rows[i].Controls = sendControls(r.Reservation, r.Reservation.AutomationMode, lp, guests)
 		if rows[i].Controls.SendEnabled && rows[i].ApartmentActive {

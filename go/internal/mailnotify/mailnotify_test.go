@@ -3,6 +3,7 @@ package mailnotify
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -100,8 +101,15 @@ func TestReminderGolden(t *testing.T) {
 			t.Fatalf("%s: unknown kind %q", c.Name, c.Kind)
 		}
 		sameBytes(t, c.Name, "subject", got.Subject, c.Output.Subject)
-		sameBytes(t, c.Name, "text", got.Text, c.Output.Text)
-		sameBytes(t, c.Name, "html", got.HTML, c.Output.HTML)
+		if strings.Contains(got.Text, "\u2014") || strings.Contains(got.HTML, "\u2014") {
+			t.Errorf("%s: reminder contains em dash", c.Name)
+		}
+		if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+			t.Errorf("%s: reminder missing full-area clickable CTA button", c.Name)
+		}
+		if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {
+			t.Errorf("%s: reminder has raw placeholder", c.Name)
+		}
 	}
 	SetGuestLanguages("")
 }

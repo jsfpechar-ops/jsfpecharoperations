@@ -133,7 +133,7 @@ def test_system_blocks_stay_collapsed_and_incidents_live_inside_system(monkeypat
     _account("system-quiet", "admin")
     client = _login("system-quiet")
     html = client.get("/admin/operations?lang=en").text
-    assert '<details class="ui-section" id="ops-feeds">' in html
+    assert '<details class="ui-section-card admin-disclosure" id="ops-feeds">' in html
     assert 'id="incidents"' in html
     old = client.get("/admin/incidents", follow_redirects=False)
     assert old.status_code == 303

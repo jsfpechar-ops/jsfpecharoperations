@@ -43,6 +43,8 @@ var labels = map[string]map[string]string{
 		"correction_date": "Den uskutečnění opravy (§ 42 odst. 3 zákona o DPH)",
 		"footer":          "Vystaveno v UbyHost – registrace hostů a faktury pro ubytovatele",
 		"page":            "Strana 1/1",
+		"page_of":         "Strana %d/%d",
+		"cont":            "Pokračování",
 		"preview":         "NÁHLED – NEPLATNÝ DOKLAD",
 	},
 	"en": {
@@ -86,6 +88,8 @@ var labels = map[string]map[string]string{
 		"correction_date": "Date of correction (§ 42(3) VAT Act)",
 		"footer":          "Issued with UbyHost – guest registration and invoicing for hosts",
 		"page":            "Page 1/1",
+		"page_of":         "Page %d/%d",
+		"cont":            "Continued",
 		"preview":         "PREVIEW – NOT A VALID DOCUMENT",
 	},
 }

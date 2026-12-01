@@ -181,6 +181,9 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 			ResponseWriter: w,
 			code:           http.StatusOK,
 			onWrite: func() {
+				if err := rt.RefreshSession(w.Header()); err != nil && logger != nil {
+					logger.Warn("session_refresh_failed", "route", route, "error", err)
+				}
 				w.Header().Set("Server-Timing", rt.HeaderValue(time.Since(start)))
 			},
 		}

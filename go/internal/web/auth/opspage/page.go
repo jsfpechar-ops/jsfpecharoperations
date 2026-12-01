@@ -142,6 +142,7 @@ type view struct {
 	Tabs [][]any
 
 	FilingsCount, StuckCount int64
+	FilingsTotal             int64
 	Filings                  []filingView
 	Stuck                    []stuckView
 	FeedsCount               int64
@@ -190,7 +191,7 @@ func pyNone(p *string) string {
 }
 
 func buildView(lang tr, o Overview, h ai.HavelOps, incidents []Incident, reviews []ReviewAlert, owners []Owner) view {
-	v := view{Tabs: adminTabs(lang), FilingsCount: o.FilingsCount, StuckCount: o.StuckCount, FeedsCount: o.FeedsCount,
+	v := view{Tabs: adminTabs(lang), FilingsCount: o.FilingsCount, StuckCount: o.StuckCount, FilingsTotal: o.FilingsCount + o.StuckCount, FeedsCount: o.FeedsCount,
 		JobsCount: o.JobsCount, MailCount: o.MailCount, AlertsCount: o.AlertsCount, Owners: owners}
 	for _, f := range o.Filings {
 		v.Filings = append(v.Filings, filingView{Workspace: newWorkspace(f.OwnerUserID, f.Workspace), Property: f.Property,

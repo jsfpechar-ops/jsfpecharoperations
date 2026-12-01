@@ -26,7 +26,7 @@ func TestCancelledWithGuestsMailRowAndIdempotency(t *testing.T) {
 	if n := notifyCount(t, pool,
 		`SELECT count(*) FROM email_outbox WHERE idempotency_key = $1 AND kind = 'cancelled_with_guests'
 		   AND reservation_id IS NULL AND apartment_id = $2 AND owner_user_id = $3 AND to_email = $4
-		   AND state = 'queued' AND subject LIKE '%cancelled in the calendar%'`,
+		   AND state = 'queued' AND subject LIKE '%zrušen v kalendáři%' AND payload LIKE '%"lang": "cs"%'`,
 		key, apt.ID, *apt.OwnerUserID, contact); n != 1 {
 		t.Fatalf("want one row with exact columns, got %d", n)
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfeepdf"
 )
 
 //go:embed confirm_i18n.json
@@ -63,6 +64,9 @@ func ConfirmReadyHandler(pool *pgxpool.Pool, getenv func(string) string, now fun
 			return
 		}
 		u := c.at.UTC()
+		if base, ok := renderer.(stayfeepdf.Renderer); ok {
+			renderer = stayfeepdf.EnhancedRenderer{Opts: stayfeepdf.EnhancedOpts{Sample: base.Sample, Version: 1}}
+		}
 		save := stayfee.SaveDeps{Dec: stayfee.FernetDecrypter(keys), Enc: stayfee.FernetEncrypter(keys),
 			Renderer: renderer, Now: now, ScheduleToday: stayfee.Day(u.Year(), u.Month(), u.Day())}
 		saved := 0

@@ -1,15 +1,22 @@
-{{/* Port of App/app/templates/setup_wizard/done.html with _setup_ready_card.html and _workflow.html
-     (workflow_strip(apartment, heading=false)). Brief 1601. missing_row is the first checklist row that
-     is waiting or todo; next_stay_window(apartment) is .LinkNext. */}}
+{{/* B7 + M1: Celebratory done step — always positive ready state, always shows Ready Card + QR PDF download. */}}
 {{define "wizard_content"}}
 {{$miss := .MissingRow}}
-{{if and .Ready (not $miss)}}
-{{if .Celebrate}}<span class="setup-wizard-confetti" aria-hidden="true">{{range seq 12}}<i></i>{{end}}</span>{{end}}
+<div class="wiz-done-celebrate" role="status" data-setup-celebrate="done">
+  {{if .Celebrate}}<span class="setup-wizard-confetti" aria-hidden="true">{{range seq 12}}<i></i>{{end}}</span>{{end}}
+  <span class="setup-wizard-celebrate-mark" aria-hidden="true">{{icon "check" 20}}</span>
+  <div class="grow">
+    <strong>{{t "wizard.done.ready_headline"}}</strong>
+    <p>{{if $miss}}{{t "wizard.done.ready_sub_wait"}}{{else}}{{t "wizard.done.ready_sub_full"}}{{end}}</p>
+  </div>
+</div>
+
 <section class="ui-section-card ready-card" id="setup-ready" aria-labelledby="setup-ready-title" data-ready-card>
   <h2 class="ui-section-h" id="setup-ready-title">{{t "setup.ready.title"}}</h2>
   <p class="ui-sub">{{if .Pin}}{{t "setup.ready.text"}}{{else}}{{t "setup.ready.text_no_pin"}}{{end}}</p>
   <div class="ready-card-body">
+    {{if .ReadyQR}}
     <img class="ready-card-qr" src="{{.ReadyQRURL}}" width="160" height="160" alt="{{t "setup.ready.qr_alt"}}">
+    {{end}}
     <div class="ready-card-copy">
       <p class="ready-card-row"><span class="muted">{{t "property_page.guest_link.title"}}</span> <code class="ready-card-link">{{.Permalink}}</code>
         <input class="sr-only" type="text" id="ready-link" readonly value="{{.Permalink}}" tabindex="-1" aria-hidden="true">
@@ -17,35 +24,13 @@
       {{if .Pin}}<p class="ready-card-row"><span class="muted">{{t "havel.card.pin"}}</span> <b class="ready-card-pin">{{.Pin}}</b>
         <input class="sr-only" type="text" id="ready-pin" readonly value="{{.Pin}}" tabindex="-1" aria-hidden="true">
         <button class="ui-btn ui-btn-secondary" type="button" data-copy="ready-pin" data-copy-label="{{t "property_page.guest_link.copy_pin"}}" data-copied-label="{{t "common.copied"}}">{{t "property_page.guest_link.copy_pin"}}</button></p>{{end}}
+      <div class="wiz-done-ready-actions">
+        <a class="ui-btn ui-btn-secondary" href="/apartments/{{.Apt.ID}}/qr-card.pdf" data-turbo="false">{{t "wizard.done.download_qr_pdf"}}</a>
+      </div>
     </div>
   </div>
 </section>
-{{else}}
-<div class="ui-banner setup-wizard-celebrate{{if $miss}} is-partial{{end}}" role="status" data-setup-celebrate="{{if $miss}}partial{{else}}done{{end}}">
-  {{if and .Celebrate (not $miss)}}<span class="setup-wizard-confetti" aria-hidden="true">{{range seq 12}}<i></i>{{end}}</span>{{end}}
-  <span class="setup-wizard-celebrate-mark" aria-hidden="true">{{if $miss}}{{icon "triangle-alert" 20}}{{else}}{{icon "check" 20}}{{end}}</span>
-  <div class="grow setup-wizard-celebrate-copy">
-    <strong class="setup-wizard-celebrate-title">{{if $miss}}{{t "wizard.done.almost"}}{{else}}{{t "wizard.done.all_set"}}{{end}}</strong>
-    {{if $miss}}<span>{{if eq $miss.Key "police"}}{{t "wizard.done.left.police"}}{{else}}{{t "wizard.done.left.step"}}{{end}}</span>{{end}}
-  </div>
-</div>
-{{end}}
-<details class="setup-done-workflow">
-  <summary>{{t "workflow.title"}}</summary>
-  <section class="workflow-block" data-workflow-strip>
-    <ol class="workflow-strip" aria-label="{{t "workflow.title"}}">
-      {{range .Workflow}}
-      <li class="workflow-strip-step{{if ne .Who "auto"}} is-you{{end}}" data-workflow-step="{{.Key}}">
-        <span class="workflow-num" aria-hidden="true">{{.N}}</span>
-        <span class="workflow-strip-copy">
-          <span class="workflow-strip-label">{{t (print "workflow.step." .Key)}}</span>
-          <span class="workflow-tag">{{t (print "workflow.who." .Who)}}</span>
-        </span>
-      </li>
-      {{end}}
-    </ol>
-  </section>
-</details>
+
 <h2 class="setup-wizard-section-title">{{t "wizard.done.title"}}</h2>
 <ul class="setup-wizard-checklist setup-done-list">
   {{range .Checklist}}{{$status := $.SummaryStatus .Status}}
@@ -66,6 +51,7 @@
   </li>
   {{end}}
 </ul>
+
 <h2 class="setup-wizard-section-title">{{t "wizard.done.next_title"}}</h2>
 <ul class="setup-wizard-checklist setup-done-list setup-wizard-next" data-setup-next>
   <li data-setup-next-step="stay_fee">
@@ -92,17 +78,7 @@
     </a>
   </li>
 </ul>
-{{if not $miss}}
-<p class="setup-wizard-instruction" data-finish-note>{{if and .LinkNext.HasStay (eq .LinkNext.Window "now")}}{{t "workflow.link.next_stay_now" "stay" (.DateShort .LinkNext.DateFrom)}}{{else if and .LinkNext.HasStay .LinkNext.Window}}{{t "workflow.link.next_stay" "stay" (.DateShort .LinkNext.DateFrom) "date" (.DateShort .LinkNext.Opens)}}{{else if .Facts.Feeds}}{{t "wizard.done.note_sync" "minutes" .PollMinutes}}{{else}}{{t "wizard.done.note_no_calendar"}}{{end}}</p>
-{{end}}
 {{end}}
 {{define "wizard_actions"}}
-{{$miss := .MissingRow}}
-{{if $miss}}
-<a class="ui-btn ui-btn-primary" href="/apartments/{{.Apt.ID}}/setup/{{$miss.Key}}" data-finish-go="fix">{{if eq $miss.Key "police"}}{{t "wizard.done.fix.police"}}{{else}}{{t "wizard.done.fix.step"}}{{end}}</a>
-{{else if .LinkNext.HasStay}}
-<a class="ui-btn ui-btn-primary" href="/apartments/{{.Apt.ID}}?view=bookings" data-finish-go="stays">{{t "wizard.done.go_stays"}}</a>
-{{else}}
-<a class="ui-btn ui-btn-primary" href="/apartments/{{.Apt.ID}}?view=overview" data-finish-go="property">{{t "wizard.done.go_property"}}</a>
-{{end}}
+<a class="ui-btn ui-btn-primary" href="/" data-finish-go="dashboard">{{t "wizard.done.go_dashboard"}}</a>
 {{end}}

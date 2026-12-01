@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -139,14 +140,6 @@ func (j *Job) countRun(ctx context.Context) error {
 	return err
 }
 
-func (j *Job) budgetLeft(ctx context.Context) (bool, error) {
-	if j.Cfg.MonthlyRuns <= 0 {
-		return true, nil
-	}
-	n, err := j.runsThisMonth(ctx)
-	return n < j.Cfg.MonthlyRuns, err
-}
-
 type queuedRow struct {
 	id, apartmentID int64
 	source, url     string
@@ -184,24 +177,62 @@ func (j *Job) ProcessQueue(ctx context.Context, limit int) (int, error) {
 	if err := rs.Err(); err != nil {
 		return 0, err
 	}
-	done := 0
-	for _, row := range rows {
-		left, err := j.budgetLeft(ctx)
+	var runnable []queuedRow
+	if j.Cfg.MonthlyRuns > 0 {
+		runs, err := j.runsThisMonth(ctx)
 		if err != nil {
-			return done, err
+			return 0, err
 		}
-		if !left {
-			if _, err := j.Pool.Exec(ctx, "UPDATE guide_import SET status = 'failed', error = 'budget', finished_at = $1 WHERE id = $2", stamp(j.now()), row.id); err != nil {
-				return done, err
+		remaining := j.Cfg.MonthlyRuns - runs
+		if remaining < 0 {
+			remaining = 0
+		}
+		for _, row := range rows {
+			if len(runnable) < remaining {
+				runnable = append(runnable, row)
+				continue
 			}
-			continue
+			if _, err := j.Pool.Exec(ctx, "UPDATE guide_import SET status = 'failed', error = 'budget', finished_at = $1 WHERE id = $2", stamp(j.now()), row.id); err != nil {
+				return 0, err
+			}
 		}
-		if err := j.runOne(ctx, row); err != nil {
-			return done, err
-		}
-		done++
+	} else {
+		runnable = rows
 	}
-	return done, nil
+	if len(runnable) == 0 {
+		return 0, nil
+	}
+	if len(runnable) == 1 {
+		if err := j.runOne(ctx, runnable[0]); err != nil {
+			return 0, err
+		}
+		return 1, nil
+	}
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		done     int
+		firstErr error
+	)
+	for _, row := range runnable {
+		wg.Add(1)
+		go func(r queuedRow) {
+			defer wg.Done()
+			if err := j.runOne(ctx, r); err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				mu.Unlock()
+				return
+			}
+			mu.Lock()
+			done++
+			mu.Unlock()
+		}(row)
+	}
+	wg.Wait()
+	return done, firstErr
 }
 
 // runOne is _run_one(). A Fetch or empty-result failure is stored on the row;

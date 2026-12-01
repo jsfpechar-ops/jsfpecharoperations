@@ -136,3 +136,113 @@ func TestGuideRunsThisMonthIsUTC(t *testing.T) {
 		}
 	}
 }
+
+func TestGuideImportKickAndStatusRoute(t *testing.T) {
+	pool := guideTestPool(t)
+	owner := guideSeedUser(t, pool, "host1", "host")
+	stranger := guideSeedUser(t, pool, "stranger", "host")
+	apt := guideSeedApartment(t, pool, owner, "Flat")
+	on := map[string]string{"UBYHOST_APIFY_TOKEN": "t"}
+	mux := guideTestMux(pool, on)
+
+	kicked := 0
+	SetGuideImportKick(func() { kicked++ })
+	t.Cleanup(func() { SetGuideImportKick(nil) })
+
+	base := "/apartments/" + itoa64(apt) + "/guide"
+	rec := guideTestDo(t, mux, "POST", base+"/import", owner, url.Values{
+		"booking_url": {"https://www.booking.com/hotel/cz/vivus-3.cs.html"},
+	})
+	if rec.Code != 303 {
+		t.Fatalf("import POST status = %d", rec.Code)
+	}
+	if kicked != 1 {
+		t.Fatalf("kick count = %d, want 1", kicked)
+	}
+
+	// Stranger cannot read import status.
+	if rec := guideTestDo(t, mux, "GET", base+"/import/status", stranger, nil); rec.Code != 404 {
+		t.Fatalf("stranger status = %d, want 404", rec.Code)
+	}
+
+	// Owner sees active=true and busy=true while queued.
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if rec.Code != 200 {
+		t.Fatalf("owner status = %d %s", rec.Code, rec.Body.String())
+	}
+	var got guideImportStatusPayload
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode status json: %v", err)
+	}
+	if !got.Busy || !got.Active || len(got.Imports) != 1 || got.Imports[0].Status != "queued" {
+		t.Fatalf("queued payload = %+v", got)
+	}
+
+	// While drafting (status=done): busy=false, active=true so polling continues.
+	guideTestExec(t, pool, `UPDATE guide_import SET status = 'done' WHERE apartment_id = $1`, apt)
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode done json: %v", err)
+	}
+	if got.Busy || !got.Active {
+		t.Fatalf("done payload = %+v, want busy=false active=true", got)
+	}
+
+	// Finished (status=used): active=false so page reloads automatically.
+	guideTestExec(t, pool, `UPDATE guide_import SET status = 'used' WHERE apartment_id = $1`, apt)
+	rec = guideTestDo(t, mux, "GET", base+"/import/status", owner, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode used json: %v", err)
+	}
+	if got.Busy || got.Active {
+		t.Fatalf("used payload = %+v, want busy=false active=false", got)
+	}
+}
+
+func TestGuideAIPlanTierPolicy(t *testing.T) {
+	cases := []struct {
+		name        string
+		billingOn   bool
+		hasAccount  bool
+		status      string
+		plan        string
+		importCount int
+		wantMax     bool
+		wantAllowed bool
+	}{
+		{"billing off allows unlimited", false, true, "active", "standard", 5, false, true},
+		{"no billing_account allows unlimited", true, false, "", "", 5, false, true},
+		{"trialing allows unlimited", true, true, "trialing", "standard", 3, false, true},
+		{"max active allows unlimited", true, true, "active", "max", 10, true, true},
+		{"standard active first starter import allowed", true, true, "active", "standard", 0, false, true},
+		{"standard active second import blocked", true, true, "active", "standard", 1, false, false},
+		{"standard active many imports blocked", true, true, "active", "standard", 4, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotMax, gotAllowed := evalGuideAIPlanTier(tc.billingOn, tc.hasAccount, tc.status, tc.plan, tc.importCount)
+			if gotMax != tc.wantMax || gotAllowed != tc.wantAllowed {
+				t.Errorf("evalGuideAIPlanTier(%v,%v,%q,%q,%d) = (%v,%v), want (%v,%v)",
+					tc.billingOn, tc.hasAccount, tc.status, tc.plan, tc.importCount,
+					gotMax, gotAllowed, tc.wantMax, tc.wantAllowed)
+			}
+		})
+	}
+
+	// Billing disabled helper call without DB succeeds and allows.
+	isMax, count, allowed, err := GuideAIPlanTier(context.Background(), nil, func(string) string { return "" }, 42)
+	if err != nil || isMax || count != 0 || !allowed {
+		t.Fatalf("GuideAIPlanTier(billing off) = (%v,%d,%v,%v), want (false,0,true,nil)", isMax, count, allowed, err)
+	}
+
+	// Upgrade notes exist in CS, EN, VI, point to /predplatne, mention Max, and contain no em dashes.
+	for _, lang := range []string{"cs", "en", "vi"} {
+		note := GuideAIUpgradeNote(lang)
+		if !strings.Contains(note, "/predplatne") || !strings.Contains(note, "Max") {
+			t.Errorf("GuideAIUpgradeNote(%q) missing /predplatne or Max: %q", lang, note)
+		}
+		if strings.Contains(note, "—") {
+			t.Errorf("GuideAIUpgradeNote(%q) contains forbidden em dash: %q", lang, note)
+		}
+	}
+}

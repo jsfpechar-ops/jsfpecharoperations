@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
 )
 
@@ -52,8 +53,12 @@ func (e HavelEnv) int(name string, def int) int {
 // HavelAIOn is ai.enabled_for(feature, email): the feature is listed in
 // UBYHOST_AI_FEATURES, the provider's key is set, and, while
 // UBYHOST_AI_TEST_EMAILS is set, the e-mail is on it.
+// HavelAIOn reports whether feature is enabled via any configured AI provider
+// in the gateway (Anthropic, OpenAI, Mistral, Gemini, OpenRouter, Ollama, or
+// custom) and allowed by UBYHOST_AI_TEST_EMAILS.
 func HavelAIOn(env HavelEnv, feature, email string) bool {
-	return anthropic.ConfigFromEnv(env).Enabled(feature) && HavelOnTestList(env, email)
+	enabled := aigateway.ConfigFromEnv(env).Enabled(feature) || anthropic.ConfigFromEnv(env).Enabled(feature)
+	return enabled && HavelOnTestList(env, email)
 }
 
 // HavelOnTestList is ai.on_test_list.

@@ -100,7 +100,9 @@ B16_CUSTOMERS_JS = """
   if (s.width < Math.min(lane.width, 560) - 2) out.push('create-host narrower than its lane: ' + s.width);
   const primaries = section.querySelectorAll('.ui-btn-primary');
   if (primaries.length !== 1) out.push('create-host primary buttons ' + primaries.length);
-  for (const i of section.querySelectorAll('input:not([type=hidden])')) if (i.getBoundingClientRect().height < (window.innerWidth >= 1024 ? 39.5 : 43.5)) out.push('create-host input under control height: ' + i.id);
+  if (section.tagName !== 'DETAILS' || section.open) {
+    for (const i of section.querySelectorAll('input:not([type=hidden])')) if (i.getBoundingClientRect().height < (window.innerWidth >= 1024 ? 39.5 : 43.5)) out.push('create-host input under control height: ' + i.id);
+  }
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('horizontal overflow');
   return out;
 }
@@ -162,6 +164,7 @@ def test_b16_create_host_empty_submit_creates_nothing(host, base):
         browser, page = _b16_open(playwright, host, base, 390)
         page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
         page.goto(f"{base}/admin/customers?lang=en")
+        page.locator("#create-host > summary").click()
         page.locator("#create-host button[type=submit]").click()
         invalid = page.evaluate("document.querySelector('#email').validity.valueMissing")
         url = page.url

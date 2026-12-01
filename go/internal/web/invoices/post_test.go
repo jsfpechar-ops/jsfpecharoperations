@@ -196,3 +196,20 @@ func TestFormStateRowsAndFlags(t *testing.T) {
 		t.Fatalf("%v %+v", state, rows)
 	}
 }
+
+func TestPreviewInvoiceIncludesBuyerCountryAndSafePublicFilename(t *testing.T) {
+	dr := draft{Kind: "invoice", Lang: "cs", Buyer: buyerSnap{Name: "Hans", Country: "DEU"}}
+	pv := previewInvoice(dr)
+	if pv.BuyerCountryName == "" || pv.BuyerCountryName == "DEU" {
+		t.Errorf("expected localized buyer country for DEU in cs, got %q", pv.BuyerCountryName)
+	}
+	if got := safeInvoiceFilename("2026-0001"); got != "faktura-2026-0001.pdf" {
+		t.Errorf("safeInvoiceFilename = %q", got)
+	}
+	if got := safeInvoiceFilename(`../bad"name`); got != "faktura-..badname.pdf" {
+		t.Errorf("safeInvoiceFilename sanitize = %q", got)
+	}
+	if got := safeInvoiceFilename("///"); got != "faktura.pdf" {
+		t.Errorf("safeInvoiceFilename fallback = %q", got)
+	}
+}

@@ -1,0 +1,1601 @@
+{
+  "guides": [
+    {
+      "slug": "hlaseni-cizincu-ubyport",
+      "category": "ubyport",
+      "updated": "2026-11-27",
+      "reading_minutes": 7,
+      "featured": true,
+      "cs": {
+        "title": "Hlášení cizinců přes UbyPort: kompletní postup pro ubytovatele",
+        "description": "Kdo musí hlásit cizince přes UbyPort, lhůta 3 pracovních dnů, povinné údaje hosta, postup podání přes XML i nejčastější chyby ubytovatelů.",
+        "eyebrow": "Průvodce UbyPort",
+        "lede": "Každý, kdo v Česku poskytuje ubytování za úplatu, musí hlásit cizí státní příslušníky cizinecké policii přes systém UbyPort. Povinnost platí i pro majitele jediného bytu na Airbnb nebo Booking.com a vztahuje se také na občany EU včetně Slováků.",
+        "official_url": "https://ipc.gov.cz/pro-ubytovatele/obecne-informace-pro-ubytovatele/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Odesílejte hlášení do UbyPortu bez ručního přepisování",
+        "cta_body": "V UbyHostu host vyplní údaje sám před příjezdem v mobilu a systém odešle XML hlášení do UbyPortu s archivací potvrzení. Vyzkoušejte na 30 dní zdarma bez zadání karty, tarif Standard od 99 Kč za apartmán měsíčně (1 190 Kč ročně) na fakturu převodem s neomezeným počtem hostů, pobytů i členů týmu.",
+        "sections": [
+          {
+            "id": "kdo-musi-hlasit",
+            "heading": "Kdo musí hlásit cizince a koho se povinnost týká",
+            "paragraphs": [
+              "Povinnost ubytovatele vychází ze zákona č. 326/1999 Sb., o pobytu cizinců na území České republiky (§ 99 až § 103). Ubytovatelem je každý, kdo poskytuje ubytování za úhradu, nebo ubytuje více než 5 cizinců (nejde-li o osoby blízké). Rozhodující není velikost objektu ani to, zda pronajímáte na IČO nebo jako fyzická osoba.",
+              "V praxi se ohlašovací povinnost týká hotelů, penzionů, chalup i jednotlivého apartmánu nabízeného přes Airbnb, Booking.com nebo napřímo. Hlásí se každý cizinec bez českého občanství, tedy občané třetích zemí i občané EU a EHP včetně občanů Slovenska, Německa nebo Polska."
+            ],
+            "bullets": [
+              "Platí pro všechny pobyty za úplatu bez ohledu na délku pobytu (i pro jednu noc).",
+              "Hlásí se i nezletilé děti s cizím státním občanstvím.",
+              "Občané České republiky se do UbyPortu nehlásí, ale evidují se pro místní poplatek z pobytu."
+            ],
+            "links": [
+              {
+                "label": "Koho přesně hlásit cizinecké policii a kdy platí výjimky",
+                "href": "/pruvodce/koho-hlasit-cizinecke-policii"
+              }
+            ]
+          },
+          {
+            "id": "lhuta-tri-pracovni-dny",
+            "heading": "Zákonná lhůta: 3 pracovní dny od zahájení ubytování",
+            "paragraphs": [
+              "Hlášení musíte cizinecké policii odeslat do 3 pracovních dnů po dni, kdy cizinec ubytování zahájil. Do lhůty se počítají pouze pracovní dny v České republice, nikoli víkendy a české státní svátky.",
+              "Pokud tedy host přijede v pátek, prvním pracovním dnem lhůty je pondělí a hlášení musí být doručeno nejpozději do středy (pokud do toho nevstoupí státní svátek). Opožděné nebo nepodané hlášení může při kontrole vést k pokutě v řádu desítek tisíc korun."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Hlídání svátků a víkendů v praxi",
+              "body": "Přesné datum konce lhůty si ověřte v kalkulačce, zvlášť kolem Velikonoc, května, července nebo Vánoc. Nejbezpečnější praxí je odeslat hlášení ihned po check-inu, nikoli až třetí den."
+            },
+            "links": [
+              {
+                "label": "Kalkulačka lhůty UbyPort (3 pracovní dny včetně českých svátků)",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "povinne-udaje-hosta",
+            "heading": "Povinné údaje hosta pro UbyPort",
+            "paragraphs": [
+              "Rozsah údajů pro elektronické hlášení přes UbyPort odpovídá přihlašovacímu tiskopisu podle zákona o pobytu cizinců. Údaje musí přesně odpovídat cestovnímu dokladu hosta (cestovní pas nebo u občanů EU občanský průkaz)."
+            ],
+            "table": {
+              "headers": [
+                "Údaj",
+                "Povinnost",
+                "Poznámka z praxe"
+              ],
+              "rows": [
+                [
+                  "Jméno a příjmení",
+                  "Povinné",
+                  "Přepisujte přesně podle strojově čitelné zóny nebo hlavní strany dokladu"
+                ],
+                [
+                  "Datum narození",
+                  "Povinné",
+                  "Formát RRRR-MM-DD v XML, pozor na záměnu dne a měsíce u hostů z USA"
+                ],
+                [
+                  "Státní občanství",
+                  "Povinné",
+                  "Třípísmenný ISO kód státu podle dokladu (např. SVK, DEU, USA)"
+                ],
+                [
+                  "Číslo cestovního dokladu",
+                  "Povinné",
+                  "Bez mezer a pomlček, u občanů EU může jít o číslo občanského průkazu"
+                ],
+                [
+                  "Číslo víza",
+                  "Pokud host vízum má",
+                  "Vyplňuje se pouze u hostů, kteří ke vstupu do ČR potřebují vízum"
+                ],
+                [
+                  "Datum zahájení a předpokládaného ukončení pobytu",
+                  "Povinné",
+                  "Při předčasném odjezdu nebo prodloužení pobytu upravte i evidenci"
+                ],
+                [
+                  "Adresa místa pobytu",
+                  "Povinné",
+                  "Musí odpovídat provozovně zaregistrované pod vaším IDUB"
+                ],
+                [
+                  "Účel pobytu",
+                  "Povinné",
+                  "Kód účelu podle číselníku cizinecké policie (nejčastěji turistika)"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "postup-podani-krok-za-krokem",
+            "heading": "Postup hlášení krok za krokem: od check-inu po potvrzení",
+            "paragraphs": [
+              "Elektronické hlášení přes portál UbyPort (webový formulář, ruční nahrání UNL/XML souboru nebo přímé SOAP rozhraní) vyžaduje předchozí registraci ubytovacího zařízení a přidělené IDUB.",
+              "U opakovaných rezervací je nejspolehlivější navázat sběr údajů přímo na online check-in hosta před příjezdem, aby odpadlo ruční přepisování z fotek dokladů a hlášení odešlo bez zpoždění."
+            ],
+            "steps": [
+              "Zaregistrujte svou provozovnu u cizinecké policie a získejte IDUB, Zkratku a přihlašovací údaje pro UbyPort.",
+              "Pošlete hostovi před příjezdem odkaz na online check-in, kde vyplní povinné údaje podle dokladu (bez zbytečného ukládání kopií pasů).",
+              "Zkontrolujte formát data narození, kód státního občanství a číslo dokladu bez mezer.",
+              "Odešlete dávku do UbyPortu (přes webové rozhraní nebo automaticky přes XML/SOAP integraci).",
+              "Uložte si návratové potvrzení o přijetí hlášení k záznamu pobytu pro případnou kontrolu cizinecké policie."
+            ],
+            "links": [
+              {
+                "label": "Registrace do UbyPortu krok za krokem (datová schránka, IDUB)",
+                "href": "/pruvodce/registrace-ubyport-krok-za-krokem"
+              }
+            ]
+          },
+          {
+            "id": "nejcastejsi-chyby",
+            "heading": "Nejčastější chyby, kvůli kterým UbyPort hlášení odmítne",
+            "paragraphs": [
+              "Většina odmítnutých hlášení nevzniká chybou policie, ale drobným rozdílem ve formátu dat nebo neúplným záznamem od hosta. Pokud podáváte ručně na poslední chvíli, vrácená chyba vám může zkrátit čas na opravu."
+            ],
+            "bullets": [
+              "Záměna dne a měsíce narození u hostů z USA nebo Velké Británie (např. 04/09 vs. 09/04).",
+              "Neplatný kód státu nebo uvedení země bydliště místo skutečného státního občanství z pasu.",
+              "Mezery, pomlčky nebo diakritika v čísle cestovního dokladu.",
+              "Nehlášení občanů Slovenska a dalších států EU v domnění, že jde jen o hosty mimo Schengen.",
+              "Chybějící archivace potvrzení o doručení a nesoulad mezi hlášením v UbyPortu a domovní knihou."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Automatická kontrola před odesláním",
+              "body": "UbyHost ověřuje kódy států, formát dat i povinná pole už při vyplňování online check-inu a v UbyPortu eviduje návratový stav každého podání. Ceník začíná na 99 Kč za apartmán měsíčně."
+            },
+            "links": [
+              {
+                "label": "Podívat se na ceník UbyHostu",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Mám aktivní registraci provozovny v UbyPortu (IDUB a Zkratku).",
+          "Sbírám povinné údaje všech cizinců včetně občanů EU a dětí.",
+          "Odesílám hlášení do 3 pracovních dnů od dne příjezdu.",
+          "Kontroluji správný ISO kód občanství a číslo dokladu bez mezer.",
+          "Archivuji potvrzení o přijetí hlášení společně s údaji pro domovní knihu."
+        ],
+        "faqs": [
+          {
+            "q": "Musím přes UbyPort hlásit i občany Slovenska a dalších zemí EU?",
+            "a": "Ano. Podle zákona č. 326/1999 Sb. je cizincem každý, kdo nemá české státní občanství. Občané Slovenska, Německa, Polska a dalších států EU se hlásí úplně stejně jako hosté ze třetích zemí, a to do 3 pracovních dnů od zahájení ubytování."
+          },
+          {
+            "q": "Platí povinnost UbyPortu, když pronajímám jen jeden byt na Airbnb?",
+            "a": "Ano. Rozhodující je poskytování ubytování za úplatu, nikoli počet apartmánů ani to, zda máte živnostenský list. I majitel jednoho bytu na Airbnb nebo Booking.com je ze zákona ubytovatelem a musí cizince hlásit."
+          },
+          {
+            "q": "Jak přesně se počítá lhůta 3 pracovních dnů?",
+            "a": "Den příjezdu hosta se do lhůty nepočítá. Lhůta běží následující 3 české pracovní dny (víkendy a české státní svátky se přeskakují). Pokud host přijede v sobotu, prvním pracovním dnem je pondělí a konec lhůty připadá na středu."
+          },
+          {
+            "q": "Co když host zruší rezervaci nebo vůbec nedorazí?",
+            "a": "Hlášení do UbyPortu se podává pouze za skutečně ubytované cizince. Pokud host nedorazí (no-show), hlášení neodesíláte. Jestliže jste jej poslali předem omylem, je potřeba záznam opravit a poznamenat skutečný stav v evidenci."
+          },
+          {
+            "q": "Musím po odeslání hlášení do UbyPortu vést ještě domovní knihu?",
+            "a": "Ano. Elektronické hlášení přes UbyPort nenahrazuje povinnost vést domovní knihu podle § 101 zákona č. 326/1999 Sb. a uchovávat ji po dobu 6 let od posledního zápisu."
+          }
+        ]
+      },
+      "en": {
+        "title": "Reporting Foreign Guests via UbyPort: Complete Czech Host Guide",
+        "description": "Who must report foreign guests via Czech UbyPort, the 3-working-day deadline, required guest fields, XML/SOAP filing workflow, and common host mistakes.",
+        "eyebrow": "UbyPort Guide",
+        "lede": "Anyone providing paid accommodation in the Czech Republic must report foreign guests to the Foreign Police through UbyPort. This legal duty applies even to a single Airbnb or Booking.com apartment and covers EU citizens, including Slovaks, as well as non-EU travellers.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Automate UbyPort reporting without retyping guest passports",
+        "cta_body": "With UbyHost, guests complete mobile check-in before arrival and the platform submits the XML report to UbyPort with archived receipts. Start a 30-day free trial with no card required; Standard starts at 99 CZK per apartment/month (1,190 CZK/year) billed by bank transfer invoice with unlimited guests, stays, and teammates.",
+        "sections": [
+          {
+            "id": "who-must-report",
+            "heading": "Who must report foreign guests under Czech law",
+            "paragraphs": [
+              "The reporting duty is set by Act No. 326/1999 Coll. on the Residence of Foreign Nationals (§ 99 to § 103). You are legally an accommodation provider whenever you provide accommodation for payment, or host more than 5 foreign nationals who are not close relatives. Your legal form and property size do not exempt you.",
+              "In practice, this applies to hotels, guesthouses, cottages, and individual apartments listed on Airbnb, Booking.com, or booked directly. Every guest who does not hold Czech citizenship must be reported, including EU and EEA citizens such as travellers from Slovakia, Germany, or Poland."
+            ],
+            "bullets": [
+              "Applies to every paid stay regardless of length, including a single night.",
+              "Includes minors who hold foreign citizenship.",
+              "Czech citizens are not reported to UbyPort, though you still record them for the local stay fee."
+            ],
+            "links": [
+              {
+                "label": "Who exactly must be reported to the Czech Foreign Police",
+                "href": "/pruvodce/koho-hlasit-cizinecke-policii"
+              }
+            ]
+          },
+          {
+            "id": "three-working-day-deadline",
+            "heading": "Statutory deadline: 3 working days after arrival",
+            "paragraphs": [
+              "You must submit the guest report within 3 working days following the day the guest starts their stay. Only Czech working days count toward the deadline; weekends and Czech public holidays are skipped.",
+              "If a guest checks in on Friday, Monday is working day 1 and the report is due by Wednesday (assuming no public holiday falls in between). Missing the deadline or skipping reports can trigger administrative fines during an inspection."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Watch Czech public holidays and long weekends",
+              "body": "Verify the exact due date around Easter, May holidays, July holidays, and Christmas using the deadline calculator. Best practice is to submit right after check-in rather than waiting until day three."
+            },
+            "links": [
+              {
+                "label": "UbyPort 3-working-day deadline calculator",
+                "href": "/nastroje/kalkulacka-lhuty-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "required-guest-fields",
+            "heading": "Required guest fields for UbyPort",
+            "paragraphs": [
+              "The electronic UbyPort filing mirrors the statutory registration form under Act No. 326/1999 Coll. Every field must match the guest's valid travel document (passport, or national ID card for EU citizens)."
+            ],
+            "table": {
+              "headers": [
+                "Field",
+                "Requirement",
+                "Practical note"
+              ],
+              "rows": [
+                [
+                  "First and last name",
+                  "Required",
+                  "Match the document exactly, especially the machine-readable zone"
+                ],
+                [
+                  "Date of birth",
+                  "Required",
+                  "YYYY-MM-DD in XML; watch for MM/DD swaps from US guests"
+                ],
+                [
+                  "Nationality",
+                  "Required",
+                  "Three-letter ISO country code from the document (e.g. SVK, DEU, USA)"
+                ],
+                [
+                  "Travel document number",
+                  "Required",
+                  "No spaces or hyphens; EU guests may use their national ID number"
+                ],
+                [
+                  "Visa number",
+                  "If applicable",
+                  "Only filled when the guest holds a visa for entry into Czechia"
+                ],
+                [
+                  "Arrival and expected departure dates",
+                  "Required",
+                  "Keep aligned with actual check-in and update your guest book if dates change"
+                ],
+                [
+                  "Address of stay",
+                  "Required",
+                  "Must match the accommodation unit registered under your IDUB"
+                ],
+                [
+                  "Purpose of stay",
+                  "Required",
+                  "Official Foreign Police code (most commonly tourism)"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "step-by-step-workflow",
+            "heading": "Step-by-step filing workflow from check-in to receipt",
+            "paragraphs": [
+              "Electronic filing via UbyPort (web form, manual UNL/XML upload, or direct SOAP integration) requires prior registration of your property and an assigned IDUB identifier.",
+              "For recurring short-term stays, linking data collection directly to pre-arrival online check-in avoids retyping blurry passport photos and keeps every submission on schedule."
+            ],
+            "steps": [
+              "Register your accommodation facility with the Czech Foreign Police to obtain your IDUB, Zkratka, and UbyPort credentials.",
+              "Send the guest an online check-in link before arrival so they enter their document details directly without storing unnecessary passport scans.",
+              "Validate the date of birth format, ISO nationality code, and document number without spaces.",
+              "Submit the guest batch to UbyPort via the portal or automatically over XML/SOAP.",
+              "Archive the Foreign Police acceptance receipt alongside the booking record for future inspections."
+            ],
+            "links": [
+              {
+                "label": "UbyPort registration step by step (Datová schránka, IDUB)",
+                "href": "/pruvodce/registrace-ubyport-krok-za-krokem"
+              }
+            ]
+          },
+          {
+            "id": "common-mistakes",
+            "heading": "Common mistakes that cause UbyPort rejections",
+            "paragraphs": [
+              "Most rejected submissions come from small formatting mismatches or incomplete guest input. When you file manually close to the deadline, a rejected batch leaves little time to track down the guest."
+            ],
+            "bullets": [
+              "Swapping day and month in the date of birth for US or UK guests.",
+              "Entering country of residence instead of the nationality printed in the passport.",
+              "Including spaces, hyphens, or accented characters in the travel document number.",
+              "Skipping Slovak or other EU guests under the mistaken belief that Schengen travellers are exempt.",
+              "Failing to archive submission receipts or letting UbyPort reports drift out of sync with the guest book."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Validate fields before they ever reach UbyPort",
+              "body": "UbyHost checks country codes, date formats, and required fields during mobile check-in and stores the UbyPort acceptance confirmation for every stay. Plans start at 99 CZK per apartment/month."
+            },
+            "links": [
+              {
+                "label": "View UbyHost pricing",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Property is registered in UbyPort with active IDUB and Zkratka.",
+          "Required details are collected for all foreign guests, including EU citizens and children.",
+          "Reports are submitted within 3 Czech working days after arrival.",
+          "ISO nationality codes and document numbers are checked for formatting.",
+          "UbyPort acceptance receipts are archived together with guest book entries."
+        ],
+        "faqs": [
+          {
+            "q": "Do I need to report Slovak and other EU citizens via UbyPort?",
+            "a": "Yes. Under Act No. 326/1999 Coll., anyone without Czech citizenship is a foreign national. Slovak, German, Polish, and all other EU citizens must be reported within 3 working days just like non-EU travellers."
+          },
+          {
+            "q": "Does UbyPort apply if I only rent out one apartment on Airbnb?",
+            "a": "Yes. Providing paid accommodation makes you an accommodation provider under Czech law regardless of how many units you operate or whether you rent as an individual or company."
+          },
+          {
+            "q": "How is the 3-working-day deadline calculated?",
+            "a": "The day of arrival does not count. You have the next 3 Czech working days, skipping weekends and Czech public holidays. For a Saturday check-in, Monday is day 1 and Wednesday is the deadline."
+          },
+          {
+            "q": "What if a guest cancels or does not show up?",
+            "a": "You only report foreign guests who actually stay at the property. Do not file a report for a no-show. If a report was submitted early by mistake, correct the record and note the cancellation in your guest register."
+          },
+          {
+            "q": "Does filing in UbyPort replace keeping a guest book?",
+            "a": "No. Electronic UbyPort reporting does not replace your statutory duty to maintain a home book (domovní kniha) under § 101 of Act No. 326/1999 Coll. and retain it for 6 years from the last entry."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "online-ubytovaci-kniha",
+      "category": "guestbook",
+      "updated": "2026-10-24",
+      "reading_minutes": 6,
+      "featured": true,
+      "cs": {
+        "title": "Online ubytovací kniha: co vyžaduje zákon a jak nahradit papír",
+        "description": "Domovní a evidenční kniha v elektronické podobě: zákonné požadavky, 6letá archivace, srovnání s papírem, připravenost na kontrolu i GDPR.",
+        "eyebrow": "Ubytovací kniha",
+        "lede": "V České republice musí ubytovatel vést dvě na sebe navazující evidence: domovní knihu pro cizince a evidenční knihu pro místní poplatek z pobytu. Obojí lze dnes vést elektronicky, pokud zajistíte správné údaje, 6letou archivaci a rychlý export při kontrole.",
+        "official_url": "https://ipc.gov.cz/pro-ubytovatele/domovni-kniha/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Nahraďte papírový sešit digitální knihou připravenou na kontrolu",
+        "cta_body": "UbyHost ukládá domovní i evidenční knihu z jednoho online check-inu a umí okamžitý export do PDF nebo CSV. Zkuste 30 dní zdarma bez karty, poté od 99 Kč za apartmán měsíčně (1 190 Kč ročně) na fakturu převodem s neomezeným počtem hostů, pobytů i členů týmu.",
+        "sections": [
+          {
+            "id": "dve-zakonne-knihy",
+            "heading": "Domovní kniha vs. evidenční kniha: dva různé zákony",
+            "paragraphs": [
+              "Pojem ubytovací kniha v praxi spojuje dvě zákonné evidence, které kontrolují různé úřady. První je domovní kniha podle § 101 zákona č. 326/1999 Sb. o pobytu cizinců, která slouží pro kontrolu cizinecké policie a evidují se v ní cizinci.",
+              "Druhou je evidenční kniha podle zákona č. 565/1990 Sb. o místních poplatcích, kterou vyžaduje obec nebo městská část kvůli poplatku z pobytu. Do evidenční knihy se zapisují všichni hosté, tedy i občané České republiky, včetně důvodu případného osvobození od poplatku."
+            ],
+            "bullets": [
+              "Domovní kniha (§ 101 zákona č. 326/1999 Sb.): povinná pro cizince, údaje v rozsahu přihlašovacího tiskopisu.",
+              "Evidenční kniha (zákon č. 565/1990 Sb.): povinná pro všechny hosty v obci s poplatkem z pobytu, včetně českých občanů.",
+              "V digitálním systému lze obě knihy plnit z jednoho check-in formuláře, bez dvojího zapisování."
+            ]
+          },
+          {
+            "id": "sestileta-archivace",
+            "heading": "Povinná 6letá archivace a připravenost na kontrolu",
+            "paragraphs": [
+              "Oba zákony ukládají ubytovateli povinnost uchovávat záznamy po dobu 6 let od provedení posledního zápisu (u evidenční knihy 6 let od konce kalendářního roku, ve kterém byl zápis proveden). Zápisy musí být přehledné, chronologické a chráněné proti ztrátě.",
+              "Při kontrole cizinecké policie nebo správce poplatku musíte být schopni předložit knihu v čitelné podobě za požadované období. Elektronická kniha je plně v souladu se zákonem, pokud umí okamžitě vygenerovat ucelený výpis (typicky PDF nebo CSV) se všemi povinnými sloupci."
+            ],
+            "callout": {
+              "tone": "info",
+              "title": "Důležité k listinným přihlašovacím tiskopisům",
+              "body": "Domovní kniha může být vedena v listinné podobě (sešit nebo svázané přihlašovací tiskopisy) nebo v elektronické podobě v systému, který zajišťuje přehlednost, zálohování a možnost předložení při kontrole."
+            }
+          },
+          {
+            "id": "papir-vs-online",
+            "heading": "Srovnání: papírová kniha, Excel a online ubytovací kniha",
+            "paragraphs": [
+              "Řada menších ubytovatelů začíná s papírovým sešitem na chodbě nebo s ruční tabulkou v Excelu. Jakmile ale přibudou pobyty na dálku bez osobního předání klíčů, papír a ruční tabulky přestávají stačit."
+            ],
+            "table": {
+              "headers": [
+                "Kritérium",
+                "Papírová kniha",
+                "Ruční Excel",
+                "Online ubytovací kniha (UbyHost)"
+              ],
+              "rows": [
+                [
+                  "Sběr údajů před příjezdem",
+                  "Nemožný (vyplňuje se na místě)",
+                  "Ruční přepis z e-mailu nebo chatu",
+                  "Host vyplní sám na mobilu přes odkaz"
+                ],
+                [
+                  "Napojení na UbyPort",
+                  "Žádné, vše se přepisuje znovu",
+                  "Ruční export nebo přepis",
+                  "Přímé odeslání z jednoho záznamu"
+                ],
+                [
+                  "Ochrana osobních údajů (GDPR)",
+                  "Riziko ztráty nebo nahlížení jiných hostů",
+                  "Soubor na disku bez řízeného mazání",
+                  "Šifrované uložení, řízení přístupů a retenční lhůty"
+                ],
+                [
+                  "Výstup pro kontrolu",
+                  "Fyzické předložení sešitu",
+                  "Ruční filtrování a úprava sloupců",
+                  "Okamžitý PDF/CSV export za vybrané období"
+                ],
+                [
+                  "Archivace 6 let",
+                  "Nutné fyzicky skladovat a chránit",
+                  "Riziko smazání nebo poškození souboru",
+                  "Zálohováno v cloudu s přehlednou historií"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "cesi-vs-cizinci",
+            "heading": "Jaké údaje ukládat u českých a zahraničních hostů",
+            "paragraphs": [
+              "Rozsah údajů se liší podle občanství hosta. U cizinců musíte evidovat kompletní sadu dat pro domovní knihu i UbyPort (jméno, příjmení, datum narození, občanství, číslo cestovního dokladu, případně číslo víza, dobu a účel pobytu).",
+              "U českých občanů se do UbyPortu nic neposílá, ale pro evidenční knihu poplatku z pobytu evidujete den počátku a konce pobytu, jméno, příjmení, adresu místa přihlášení (trvalého pobytu), datum narození, číslo občanského průkazu nebo pasu a případný důvod osvobození od poplatku."
+            ],
+            "links": [
+              {
+                "label": "Kompletní přehled povinných polí pro UbyPort",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "gdpr-minimalizace",
+            "heading": "GDPR a minimalizace dat v digitální knize",
+            "paragraphs": [
+              "Zpracování údajů pro domovní a evidenční knihu stojí na právním základu plnění zákonné povinnosti, takže k nim nepotřebujete souhlas hosta. Přesto musíte dodržovat zásadu minimalizace údajů a nesbírat nic nad rámec zákona.",
+              "Zvlášť opatrní buďte u pořizování fotokopií a skenů občanských průkazů nebo pasů. Zákon po vás chce zapsat konkrétní údaje, nikoli archivovat fotografie dokladů v telefonu nebo v e-mailové schránce. Digitální formulář, který přenese jen povinná pole a po 6 letech umí staré záznamy bezpečně smazat, je z pohledu GDPR nejčistším řešením."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Minimalizace dat bez sledovacích cookies",
+              "body": "Online check-in v UbyHostu používá žádné sledovací cookies pro hosty, neukládá zbytečné fotky dokladů a drží pouze údaje vyžadované zákonem a správou pobytu."
+            },
+            "links": [
+              {
+                "label": "Skenování občanky a pasu podle GDPR v ubytování",
+                "href": "/pruvodce/skenovani-obcanky-pasu-gdpr-ubytovani"
+              },
+              {
+                "label": "Jak UbyHost funguje v každodenním provozu",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Eviduji zvlášť povinnosti domovní knihy (cizinci) i evidenční knihy (poplatek z pobytu).",
+          "U českých hostů zapisuji údaje pro místní poplatek a případné důvody osvobození.",
+          "Záznamy uchovávám přehledně a bezpečně po zákonnou dobu 6 let.",
+          "Umím na vyžádání okamžitě exportovat výpis v PDF nebo CSV pro kontrolu.",
+          "Neukládám zbytečné fotky dokladů v telefonu, chatu ani v nezašifrovaném e-mailu."
+        ],
+        "faqs": [
+          {
+            "q": "Je elektronická ubytovací kniha v ČR plně legální?",
+            "a": "Ano. Jak domovní knihu podle zákona o pobytu cizinců, tak evidenční knihu podle zákona o místních poplatcích lze vést v elektronické podobě, pokud obsahuje všechny zákonné údaje, je čitelná a umíte ji při kontrole předložit."
+          },
+          {
+            "q": "Jak dlouho musím ubytovací knihu uchovávat?",
+            "a": "Po dobu 6 let. U domovní knihy běží 6 let od provedení posledního zápisu, u evidenční knihy 6 let od konce kalendářního roku, v němž byl zápis proveden. Po uplynutí zákonné lhůty je naopak vhodné staré osobní údaje bezpečně vymazat."
+          },
+          {
+            "q": "Musím do evidenční knihy zapisovat i české hosty, když obec poplatek nevybírá?",
+            "a": "Evidenční kniha podle zákona o místních poplatcích se vede v obcích, které zavedly poplatek z pobytu obecně závaznou vyhláškou. Pokud vaše obec poplatek z pobytu vůbec nevybírá, evidenční knihu pro poplatek vést nemusíte, ale domovní kniha pro cizince platí v celé ČR."
+          },
+          {
+            "q": "Potřebuji od hosta souhlas se zpracováním osobních údajů podle GDPR?",
+            "a": "Pro zákonné údaje v domovní a evidenční knize souhlas nepotřebujete, protože je zpracováváte na základě právní povinnosti. Hostovi však musíte poskytnout informaci o zpracování osobních údajů a nepoužívat tato data k marketingu bez samostatného souhlasu."
+          },
+          {
+            "q": "Musí host podepsat elektronickou domovní knihu vlastnoručně?",
+            "a": "Zákon č. 326/1999 Sb. nevyžaduje u elektronicky vedené domovní knihy a elektronického hlášení přes UbyPort vlastnoruční podpis hosta na papíře. Podstatná je pravdivost a úplnost zapsaných údajů ověřených podle cestovního dokladu."
+          }
+        ]
+      },
+      "en": {
+        "title": "Online Guest Book in Czechia: Legal Requirements and Digital Setup",
+        "description": "Digital home book (domovní kniha) and stay-fee register in Czechia: legal rules, 6-year retention, paper vs digital comparison, exports, and GDPR.",
+        "eyebrow": "Digital Guest Book",
+        "lede": "Czech accommodation providers must keep two related guest registers: the home book (domovní kniha) for foreign nationals and the local stay-fee register (evidenční kniha). Both can be kept digitally as long as you capture the statutory fields, retain records for 6 years, and export them cleanly for inspections.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Replace paper ledgers with an inspection-ready digital guest book",
+        "cta_body": "UbyHost populates both your home book and stay-fee register from a single mobile check-in, with instant PDF and CSV exports. Try it free for 30 days with no card required; Standard starts at 99 CZK per apartment/month (1,190 CZK/year) via bank transfer invoice with unlimited guests, stays, and teammates.",
+        "sections": [
+          {
+            "id": "two-statutory-books",
+            "heading": "Home book vs. stay-fee register: two separate Czech statutes",
+            "paragraphs": [
+              "What hosts casually call a guest book actually covers two legal registers inspected by different authorities. The first is the home book (domovní kniha) under § 101 of Act No. 326/1999 Coll. on the Residence of Foreign Nationals, overseen by the Foreign Police and required for foreign guests.",
+              "The second is the local fee register (evidenční kniha) under Act No. 565/1990 Coll. on Local Fees, inspected by your municipality or city district. It covers every guest, including Czech citizens, along with the reason for any fee exemption."
+            ],
+            "bullets": [
+              "Home book (§ 101 Act 326/1999 Coll.): mandatory for foreign guests, mirroring UbyPort registration fields.",
+              "Stay-fee register (Act 565/1990 Coll.): mandatory for all guests in municipalities that charge a local stay fee, including Czech citizens.",
+              "A digital check-in workflow fills both registers from one form without double entry."
+            ]
+          },
+          {
+            "id": "six-year-retention",
+            "heading": "Mandatory 6-year retention and inspection readiness",
+            "paragraphs": [
+              "Both statutes require hosts to retain guest records for 6 years (from the last entry in the home book, and from the end of the calendar year in which an entry was made in the stay-fee register). Entries must be chronological, legible, and protected against loss.",
+              "During a Foreign Police or municipal audit, you must be able to present the register for the requested date range. Electronic registers are fully compliant when you can export a complete, readable PDF or CSV report containing all statutory columns on demand."
+            ],
+            "callout": {
+              "tone": "info",
+              "title": "Digital records satisfy the statutory format",
+              "body": "You can keep your home book either on paper (bound ledger or archived registration slips) or electronically in a system that maintains clarity, backups, and on-demand inspection exports."
+            }
+          },
+          {
+            "id": "paper-vs-digital",
+            "heading": "Comparison: paper ledger, spreadsheet, and online guest book",
+            "paragraphs": [
+              "Many hosts start with a notebook in the hallway or a manual spreadsheet. Once self-check-in and remote bookings grow, paper ledgers and ad-hoc spreadsheets create compliance and privacy gaps."
+            ],
+            "table": {
+              "headers": [
+                "Criterion",
+                "Paper ledger",
+                "Manual spreadsheet",
+                "Online guest book (UbyHost)"
+              ],
+              "rows": [
+                [
+                  "Pre-arrival collection",
+                  "Impossible (must fill on site)",
+                  "Manual retyping from chat or email",
+                  "Guest fills on mobile before arrival"
+                ],
+                [
+                  "UbyPort integration",
+                  "None, retype every guest",
+                  "Manual export or retyping",
+                  "Direct submission from the same record"
+                ],
+                [
+                  "GDPR data protection",
+                  "Risk of loss or other guests reading entries",
+                  "Unencrypted local file without retention rules",
+                  "Encrypted storage, access control, and retention schedules"
+                ],
+                [
+                  "Inspection export",
+                  "Hand over physical notebook",
+                  "Manual filtering and formatting",
+                  "One-click PDF/CSV export by date range"
+                ],
+                [
+                  "6-year retention",
+                  "Physical storage and fire/loss risk",
+                  "Risk of accidental deletion or corruption",
+                  "Backed up in the cloud with clear history"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "czech-vs-foreign-guests",
+            "heading": "What you must store for Czech vs. foreign guests",
+            "paragraphs": [
+              "Required fields depend on citizenship. For foreign guests, you record the full statutory set for the home book and UbyPort: first and last name, date of birth, nationality, travel document number, visa number if applicable, arrival and departure dates, and purpose of stay.",
+              "Czech citizens are not reported to UbyPort, but in municipalities with a local stay fee you must record their arrival and departure dates, full name, permanent residence address, date of birth, ID or passport number, and any applicable exemption reason."
+            ],
+            "links": [
+              {
+                "label": "Full list of required fields for UbyPort reporting",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              }
+            ]
+          },
+          {
+            "id": "gdpr-data-minimization",
+            "heading": "GDPR and data minimization in a digital guest book",
+            "paragraphs": [
+              "Processing guest data for the home book and stay-fee register relies on legal obligation under GDPR, so you do not ask guests for consent to collect mandatory fields. However, you must respect data minimization and avoid collecting data the law does not require.",
+              "Be especially careful with photographing or storing copies of passports and ID cards. Czech law requires recording specific data points, not archiving passport photos in your phone gallery or email inbox. A digital form that stores only statutory fields and deletes expired records after 6 years is the cleanest GDPR approach."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Privacy-first check-in with no tracking cookies",
+              "body": "UbyHost guest check-in pages use no tracking cookies, avoid storing unnecessary ID photos, and retain only the structured fields required by Czech law and stay management."
+            },
+            "links": [
+              {
+                "label": "Scanning IDs and passports under GDPR in Czech rentals",
+                "href": "/pruvodce/skenovani-obcanky-pasu-gdpr-ubytovani"
+              },
+              {
+                "label": "See how UbyHost works day to day",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Both the home book (foreign guests) and stay-fee register (all guests) are covered.",
+          "Czech guests and stay-fee exemption reasons are recorded accurately.",
+          "Records are securely backed up for the statutory 6-year retention period.",
+          "PDF and CSV exports can be generated immediately for any inspection period.",
+          "Passport photos are not left sitting in phones, chat apps, or email inboxes."
+        ],
+        "faqs": [
+          {
+            "q": "Is an electronic guest book fully legal in the Czech Republic?",
+            "a": "Yes. Both the home book under Act No. 326/1999 Coll. and the stay-fee register under Act No. 565/1990 Coll. may be kept electronically, provided all statutory fields are recorded and you can present readable exports on inspection."
+          },
+          {
+            "q": "How long do I have to keep my guest book records?",
+            "a": "For 6 years. The 6-year period runs from the last entry in the home book, and from the end of the calendar year of the entry for the local stay-fee register. Once the statutory period expires, old personal data should be deleted."
+          },
+          {
+            "q": "Do I need a stay-fee register if my municipality does not charge a stay fee?",
+            "a": "The local stay-fee register applies only in municipalities that have enacted a stay fee by local bylaw. Even if your municipality does not charge one, the Foreign Police home book for foreign guests still applies nationwide."
+          },
+          {
+            "q": "Do I need GDPR consent from guests to record their details?",
+            "a": "No. Collecting mandatory fields for the home book and local stay fee is based on compliance with a legal obligation. You must still inform guests about how their data is processed and never use statutory data for marketing without separate consent."
+          },
+          {
+            "q": "Does a guest need to hand-sign a digital home book?",
+            "a": "Act No. 326/1999 Coll. does not require a wet-ink paper signature when the home book and UbyPort reporting are handled electronically. What matters is accurate, complete guest data verified against the travel document."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "eturista-pro-airbnb-a-ubytovatele",
+      "category": "eturista",
+      "updated": "2026-11-19",
+      "reading_minutes": 7,
+      "featured": true,
+      "cs": {
+        "title": "eTurista v ČR: co se mění pro Airbnb, Booking.com a apartmány",
+        "description": "Co je registr eTurista od MMR, registrační čísla na Airbnb a Booking.com, jak mění hlášení do UbyPortu a jak se jako ubytovatel připravit už dnes.",
+        "eyebrow": "Legislativa a eTurista",
+        "lede": "Projekt eTurista pod Ministerstvem pro místní rozvoj (MMR) má v Česku zavést jednotný digitální registr ubytovacích zařízení a hlášení hostů na jednom místě. Dokud novela nenabude účinnosti, zůstává UbyPort i současná místní evidence beze změny povinná, ale vyplatí se připravit procesy už nyní.",
+        "official_url": "https://mmr.gov.cz/cs/microsites/eturista/uvod",
+        "official_label": "mmr.gov.cz",
+        "cta_title": "Připravte si digitální evidenci hostů ještě před startem eTuristy",
+        "cta_body": "UbyHost sleduje vývoj legislativy eTurista a plánuje podporu nového rozhraní v rámci stávajících tarifů bez ručního přepisování dat. Vyzkoušejte 30 dní zdarma bez karty, tarif Standard od 99 Kč za apartmán měsíčně (1 190 Kč ročně) na fakturu převodem s neomezeným počtem hostů, pobytů i členů týmu.",
+        "sections": [
+          {
+            "id": "co-je-eturista",
+            "heading": "Co je eTurista a proč jej MMR zavádí",
+            "paragraphs": [
+              "eTurista je připravovaný centrální informační systém cestovního ruchu pod správou Ministerstva pro místní rozvoj ČR. Navazuje na evropské nařízení o sběru a sdílení údajů o krátkodobých pronájmech a má sjednotit dosud roztříštěné povinnosti ubytovatelů.",
+              "Dnes musí majitel apartmánu zvlášť hlásit cizince cizinecké policii přes UbyPort, zvlášť vést evidenční knihu a podávat přiznání k místnímu poplatku obci a ve vybraných případech vykazovat statistiky pro ČSÚ. Cílem eTuristy je princip jedenkrát a dost, tedy jedno podání dat pro všechny oprávněné úřady."
+            ],
+            "bullets": [
+              "Jednotná registrace všech poskytovatelů ubytování včetně krátkodobých pronájmů bytů.",
+              "Přidělení unikátního registračního čísla pro každý nabízený apartmán nebo objekt.",
+              "Sdílení hlášených údajů mezi MMR, cizineckou policií, obcemi a Českým statistickým úřadem."
+            ]
+          },
+          {
+            "id": "registracni-cisla-platformy",
+            "heading": "Registrační čísla na Airbnb, Booking.com a dalších portálech",
+            "paragraphs": [
+              "Jednou z nejviditelnějších změn pro hostitele na Airbnb, Booking.com a dalších online platformách je povinné registrační číslo ubytovací jednotky. Bez platného čísla z registru eTurista nebudou moci platformy inzerát po spuštění systému v plném rozsahu zobrazovat.",
+              "Pro poctivé ubytovatele, kteří už dnes odvádějí poplatek z pobytu a hlásí cizince do UbyPortu, jde o narovnání podmínek na trhu. Pro provozovatele více bytů bude klíčové mít čistě oddělené údaje pro každou jednotku."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "UbyPort platí beze změny až do účinnosti eTuristy",
+              "body": "Dokud eTurista nenabude právní účinnosti a nespustí ostrý provoz, musíte dál hlásit všechny cizince přes UbyPort do 3 pracovních dnů, vést domovní a evidenční knihu a odvádět poplatek z pobytu obci podle platných pravidel."
+            }
+          },
+          {
+            "id": "srovnani-dnes-vs-eturista",
+            "heading": "Co zůstává stejné a co se s eTuristou změní",
+            "paragraphs": [
+              "Základní povinnost vědět, kdo u vás bydlí, a mít přesná data z dokladu hosta nikam nemizí. Mění se především technický kanál, kudy se data posílají, a míra kontroly u online zprostředkovatelů."
+            ],
+            "table": {
+              "headers": [
+                "Oblast",
+                "Dnešní stav (před eTuristou)",
+                "Cílový stav s eTuristou"
+              ],
+              "rows": [
+                [
+                  "Hlášení cizinců",
+                  "Samostatné hlášení přes UbyPort (IDUB)",
+                  "Jednotné hlášení v eTuristovi s předáním cizinecké policii"
+                ],
+                [
+                  "Evidence pro poplatek z pobytu",
+                  "Vlastní evidenční kniha + přiznání obci / MČ",
+                  "Strukturované podklady napojené na obecní správu poplatku"
+                ],
+                [
+                  "Statistika pro ČSÚ",
+                  "Samostatné výkazy u vybraných ubytovatelů",
+                  "Automatické statistické výstupy z centrálního registru"
+                ],
+                [
+                  "Inzerce na Airbnb a Booking.com",
+                  "Bez jednotného celostátního registračního čísla",
+                  "Povinné registrační číslo jednotky viditelné v inzerátu"
+                ],
+                [
+                  "Sběr dat od hosta",
+                  "Povinné údaje z dokladu před nebo při příjezdu",
+                  "Zůstává stejné: rozhoduje čistý digitální check-in"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "jak-se-pripravit-dnes",
+            "heading": "Jak se jako ubytovatel připravit už dnes",
+            "paragraphs": [
+              "Přechod na eTuristu bude snadný pro ty, kdo už mají pořádek v datech o svých jednotkách a sbírají údaje hostů digitálně. Pokud dnes vše přepisujete z papíru nebo zpráv na Airbnb, změna systému by pro vás znamenala zbytečný stres.",
+              "UbyHost průběžně sleduje legislativní proces i technickou specifikaci MMR a počítá s podporou eTuristy přímo v existujících tarifech, aby naši uživatelé nemuseli měnit svůj postup u hostů."
+            ],
+            "steps": [
+              "Přejděte z papírové knihy na strukturovaný online check-in hostů před příjezdem.",
+              "Zkontrolujte, že máte správně registrovanou každou provozovnu v UbyPortu a přihlášenou k místnímu poplatku.",
+              "Veďte přesnou evidenci všech pobytů včetně českých hostů a důvodů osvobození od poplatku.",
+              "Archivujte potvrzení z UbyPortu a podklady pro obec na jednom místě pro 6letou retenční lhůtu."
+            ],
+            "links": [
+              {
+                "label": "Aktuální pravidla pro hlášení cizinců přes UbyPort",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Poplatek z pobytu v Praze: sazba, hlášení MČ a Airbnb",
+                "href": "/pruvodce/poplatek-z-pobytu-praha"
+              }
+            ]
+          },
+          {
+            "id": "co-sledovat-dal",
+            "heading": "Na co si dát pozor při sledování novinek kolem eTuristy",
+            "paragraphs": [
+              "V médiích se často objevují nepřesné titulky o tom, že UbyPort už skončil nebo že platformy vyřeší veškerou administrativu za hostitele. Ani jedno neplatí. Platformy mohou v některých městech vybírat část poplatku nebo předávat přehled noclehů, ale právní odpovědnost za registraci a evidenci hostů zůstává na ubytovateli.",
+              "Sledujte oficiální stránky MMR a mějte nástroj, který zvládá dnešní povinnosti spolehlivě a na budoucí rozhraní přejde bez výpadku."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Jedna cena bez příplatků za legislativní změny",
+              "body": "V UbyHostu platíte přehlednou cenu podle počtu apartmánů (Standard od 99 Kč měsíčně). Neúčtujeme poplatky za jednotlivé hosty ani za členy týmu."
+            },
+            "links": [
+              {
+                "label": "Prohlédnout ceník UbyHostu",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Stále plním současnou povinnost hlášení cizinců v UbyPortu do 3 pracovních dnů.",
+          "Mám pořádek v evidenci jednotlivých apartmánů a jejich adres pro budoucí registraci.",
+          "Sbírám údaje hostů digitálně ve strukturované podobě ještě před příjezdem.",
+          "Eviduji i české hosty a poplatek z pobytu v souladu s vyhláškou mé obce.",
+          "Sleduji oficiální termín účinnosti eTuristy na webu MMR, nikoli neověřené zprávy."
+        ],
+        "faqs": [
+          {
+            "q": "Nahrazuje už eTurista systém UbyPort?",
+            "a": "Ne, dokud novela zákona o cestovním ruchu a samotný portál eTurista nenabudou účinnosti v ostrém provozu, zůstává UbyPort plně povinný pro hlášení všech cizinců."
+          },
+          {
+            "q": "Bude se eTurista týkat i majitelů jednoho bytu na Airbnb?",
+            "a": "Ano. Registrace a přidělení registračního čísla se má vztahovat na všechny poskytovatele krátkodobého ubytování za úplatu, včetně jednotlivého bytu nebo pokoje nabízeného přes Airbnb či Booking.com."
+          },
+          {
+            "q": "Budu muset kvůli eTuristovi měnit způsob, jakým hosté dělají online check-in?",
+            "a": "Ne. Hosté budou dál zadávat své identifikační údaje podle cestovního dokladu a termín pobytu. Změna proběhne na pozadí v napojení na státní rozhraní."
+          },
+          {
+            "q": "Vyřeší Airbnb za mě registraci v eTuristovi?",
+            "a": "Ne. Registraci jednotky provádí samotný ubytovatel. Platformy jako Airbnb a Booking.com budou vyžadovat vložení vašeho registračního čísla do inzerátu a budou sdílet přehledové údaje o pobytech s úřady."
+          },
+          {
+            "q": "Plánuje UbyHost podporu eTuristy?",
+            "a": "Ano. UbyHost průběžně sleduje vývoj legislativy a technických specifikací MMR a plánuje zapojení eTuristy přímo do stávajících tarifů tak, aby přechod pro hostitele proběhl plynule."
+          }
+        ]
+      },
+      "en": {
+        "title": "eTurista in Czechia: What Changes for Airbnb and Short-Term Rentals",
+        "description": "What Czechia's eTurista portal by MMR is, registration numbers on Airbnb and Booking.com, UbyPort vs eTurista, and how hosts can prepare now.",
+        "eyebrow": "Legislation & eTurista",
+        "lede": "eTurista is the Czech Ministry of Regional Development (MMR) initiative to create a unified digital register for accommodation providers and guest reporting. Until the legislation takes legal effect, UbyPort and current local fee records remain mandatory, so hosts should stay compliant today while preparing clean digital workflows.",
+        "official_url": "https://mmr.gov.cz/en/microsites/eturista/home",
+        "official_label": "mmr.gov.cz",
+        "cta_title": "Get your guest records digital before eTurista launches",
+        "cta_body": "UbyHost tracks the eTurista legislation and plans to support the new interface within existing plans with no manual data migration. Start a 30-day free trial with no card required; Standard starts at 99 CZK per apartment/month (1,190 CZK/year) via bank transfer invoice with unlimited guests, stays, and teammates.",
+        "sections": [
+          {
+            "id": "what-is-eturista",
+            "heading": "What eTurista is and why MMR is introducing it",
+            "paragraphs": [
+              "eTurista is a central tourism information system managed by the Czech Ministry of Regional Development (MMR). It aligns Czechia with the EU Short-Term Rental Regulation and aims to consolidate today's fragmented reporting obligations.",
+              "Currently, a short-term rental host reports foreign guests to the Foreign Police via UbyPort, keeps a separate stay-fee register and files returns with the local municipality, and in some cases reports statistics to the Czech Statistical Office (ČSÚ). eTurista is designed around the once-only principle so one structured submission serves all authorized bodies."
+            ],
+            "bullets": [
+              "Unified registration for all accommodation providers, including short-term apartment rentals.",
+              "A unique registration number issued for each advertised apartment or unit.",
+              "Shared guest reporting across MMR, the Foreign Police, municipalities, and ČSÚ."
+            ]
+          },
+          {
+            "id": "platform-registration-numbers",
+            "heading": "Registration numbers on Airbnb, Booking.com, and other OTAs",
+            "paragraphs": [
+              "One of the most visible changes for Airbnb and Booking.com hosts is the mandatory unit registration number. Once eTurista goes live, online platforms will require a valid registration number to keep listings active.",
+              "For compliant hosts who already pay local stay fees and report foreign guests via UbyPort, this levels the playing field. For multi-unit operators, keeping clean, unit-level records from the start will make onboarding straightforward."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "UbyPort remains mandatory until eTurista takes legal effect",
+              "body": "Until eTurista enters into force and launches live operations, you must continue reporting all foreign guests via UbyPort within 3 working days, maintaining your home and stay-fee books, and filing local stay fees with your municipality."
+            }
+          },
+          {
+            "id": "today-vs-eturista",
+            "heading": "What stays the same vs. what changes with eTurista",
+            "paragraphs": [
+              "Your core responsibility to collect accurate guest identity details does not disappear. What changes is the reporting channel and the level of verification on online booking platforms."
+            ],
+            "table": {
+              "headers": [
+                "Area",
+                "Today (before eTurista)",
+                "Target state with eTurista"
+              ],
+              "rows": [
+                [
+                  "Foreign guest reporting",
+                  "Separate filing via UbyPort (IDUB)",
+                  "Unified reporting via eTurista forwarded to the Foreign Police"
+                ],
+                [
+                  "Local stay-fee records",
+                  "Separate stay-fee book and municipal return",
+                  "Structured records connected to municipal fee administration"
+                ],
+                [
+                  "ČSÚ statistics",
+                  "Separate statistical forms for eligible properties",
+                  "Automated statistical reporting from the central portal"
+                ],
+                [
+                  "Airbnb / Booking.com listings",
+                  "No nationwide unit registration number",
+                  "Mandatory unit registration number displayed on the listing"
+                ],
+                [
+                  "Guest data collection",
+                  "Statutory ID fields collected before or at check-in",
+                  "Unchanged: clean digital check-in remains essential"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "how-to-prepare-now",
+            "heading": "How hosts should prepare right now",
+            "paragraphs": [
+              "Moving to eTurista will be seamless if your units are organized and guest data is already collected in structured digital form. Hosts still relying on paper notebooks or manual chat messages face unnecessary friction when reporting rules shift.",
+              "UbyHost actively monitors the MMR legislation and technical specifications and plans to add eTurista support directly inside existing plans so your guest check-in flow stays uninterrupted."
+            ],
+            "steps": [
+              "Switch from paper ledgers to structured pre-arrival online check-in.",
+              "Verify that every unit is properly registered in UbyPort and enrolled for local stay fees.",
+              "Keep complete records of all stays, including Czech guests and stay-fee exemptions.",
+              "Store UbyPort receipts and municipal fee summaries in one place for the 6-year retention period."
+            ],
+            "links": [
+              {
+                "label": "Current UbyPort foreign guest reporting guide",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Prague stay fee guide: 50 CZK rate, district filing, and Airbnb",
+                "href": "/pruvodce/poplatek-z-pobytu-praha"
+              }
+            ]
+          },
+          {
+            "id": "avoid-myths",
+            "heading": "Watch out for common myths about eTurista",
+            "paragraphs": [
+              "Online discussions often claim that UbyPort has already been retired or that Airbnb will handle all Czech legal filings for you. Neither is true. Platforms may collect part of a local fee or share stay counts, but legal responsibility for registration and guest records stays with the host.",
+              "Follow official MMR updates and rely on a tool that handles today's UbyPort and stay-fee rules reliably while staying ready for the transition."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Predictable per-apartment pricing",
+              "body": "UbyHost charges a flat rate per apartment (Standard from 99 CZK/month) with unlimited guests, stays, and teammates, and no extra fees per filing."
+            },
+            "links": [
+              {
+                "label": "View UbyHost pricing",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Continue submitting all foreign guest reports via UbyPort within 3 working days.",
+          "Keep clean unit-by-unit address and capacity details ready for registration.",
+          "Collect guest ID fields digitally in structured form before arrival.",
+          "Track Czech guests and local stay-fee exemptions according to municipal rules.",
+          "Follow official MMR announcements rather than unverified social media posts."
+        ],
+        "faqs": [
+          {
+            "q": "Has eTurista already replaced UbyPort?",
+            "a": "No. Until the tourism act amendment and the eTurista portal officially enter into force, UbyPort remains fully mandatory for reporting all foreign guests."
+          },
+          {
+            "q": "Will eTurista apply to hosts with just one Airbnb apartment?",
+            "a": "Yes. Registration and unit registration numbers are intended to cover all paid short-term accommodation providers, including single apartments and rooms on Airbnb or Booking.com."
+          },
+          {
+            "q": "Will I need to change how guests complete online check-in?",
+            "a": "No. Guests will still provide their passport or ID details and stay dates. The change happens behind the scenes in how your software transmits data to the state portal."
+          },
+          {
+            "q": "Will Airbnb register my property in eTurista for me?",
+            "a": "No. The accommodation provider must register each unit. Platforms like Airbnb and Booking.com will require you to enter your registration number in the listing and will share stay summaries with authorities."
+          },
+          {
+            "q": "Does UbyHost plan to support eTurista?",
+            "a": "Yes. UbyHost follows the MMR legislation and technical specifications and plans to include eTurista support in existing plans so hosts can transition smoothly."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "registrace-ubyport-krok-za-krokem",
+      "category": "ubyport",
+      "updated": "2026-08-14",
+      "reading_minutes": 6,
+      "featured": false,
+      "cs": {
+        "title": "Registrace do UbyPortu krok za krokem: datová schránka, IDUB a přístup",
+        "description": "Jak zaregistrovat apartmán nebo penzion do UbyPortu u cizinecké policie: datová schránka, IDUB, Zkratka, aktivace účtu a napojení na UbyHost.",
+        "eyebrow": "Registrace UbyPort",
+        "lede": "Než odešlete první hlášení cizinců, musíte své ubytovací zařízení zaregistrovat u cizinecké policie. Registrace je zdarma, nejrychleji proběhne přes datovou schránku a na jejím konci získáte unikátní IDUB, Zkratku a přístupové údaje pro automatické podávání.",
+        "official_url": "https://ubyport.pcr.cz/",
+        "official_label": "ubyport.pcr.cz",
+        "cta_title": "Připojte své IDUB a přihlašovací údaje do UbyHostu za 2 minuty",
+        "cta_body": "Jakmile vám cizinecká policie aktivuje přístup do UbyPortu, zadáte údaje do UbyHostu a hlášení odcházejí automaticky z online check-inu hostů. Zkuste 30 dní zdarma bez karty, tarif Standard od 99 Kč za apartmán měsíčně (1 190 Kč ročně) na fakturu převodem s neomezeným počtem hostů, pobytů i členů týmu.",
+        "sections": [
+          {
+            "id": "co-je-idub-a-zkratka",
+            "heading": "Co je IDUB, Zkratka a kdy registraci potřebujete",
+            "paragraphs": [
+              "Pro každé ubytovací zařízení (apartmán, dům, penzion) přiděluje Policie ČR při registraci do UbyPortu dva klíčové identifikátory: IDUB (jedinečné identifikační číslo ubytovacího zařízení) a Zkratku (krátký textový kód ubytovatele používaný v hlášeních).",
+              "Pokud provozujete byty na různých adresách, potřebuje každá adresa vlastní záznam a vlastní IDUB. Více apartmánů na stejné adrese (např. ve stejném domě) lze obvykle registrovat pod jedním IDUB s odpovídající kapacitou."
+            ],
+            "bullets": [
+              "IDUB identifikuje konkrétní ubytovací adresu v systému cizinecké policie.",
+              "Zkratka slouží společně s IDUB k párování elektronických XML/UNL dávek.",
+              "Registraci proveďte ideálně s předstihem před příjezdem prvního zahraničního hosta."
+            ]
+          },
+          {
+            "id": "zpusoby-registrace",
+            "heading": "Jak podat žádost o registraci do UbyPortu",
+            "paragraphs": [
+              "Žádost o registraci ubytovatele (oznámení o zahájení činnosti ubytovatele pro elektronické hlášení) se podává na místně příslušné oddělení pobytových agend Odboru cizinecké policie krajského ředitelství Policie ČR podle adresy ubytovacího zařízení."
+            ],
+            "table": {
+              "headers": [
+                "Způsob podání",
+                "Co potřebujete",
+                "Rychlost a poznámka"
+              ],
+              "rows": [
+                [
+                  "Datová schránka",
+                  "Aktivní datová schránka (FO nebo PO) a vyplněný registrační formulář",
+                  "Nejrychlejší a nejspolehlivější varianta, není třeba chodit na úřad"
+                ],
+                [
+                  "E-mail s uznávaným elektronickým podpisem",
+                  "Kvalifikovaný certifikát pro elektronický podpis a PDF formulář",
+                  "Rychlé elektronické vyřízení bez osobní návštěvy"
+                ],
+                [
+                  "Osobně nebo poštou (s ověřením na Czech POINT)",
+                  "Vytištěný formulář, doklad totožnosti, případně úředně ověřený podpis",
+                  "Vhodné, pokud nemáte datovou schránku ani elektronický podpis"
+                ]
+              ]
+            },
+            "callout": {
+              "tone": "info",
+              "title": "Vyplňujte přesnou adresu a kontaktní osobu",
+              "body": "V žádosti uveďte přesnou adresu provozovny (včetně čísla popisného a orientačního), předpokládanou kapacitu a aktuální e-mail i telefon kontaktní osoby. Překlep v adrese zdržuje vystavení IDUB."
+            }
+          },
+          {
+            "id": "aktivace-uctu-a-pristupy",
+            "heading": "Aktivace účtu a nastavení přihlašovacích údajů krok za krokem",
+            "paragraphs": [
+              "Po zpracování žádosti vám cizinecká policie doručí (do datové schránky nebo doporučeným dopisem) potvrzení o registraci s přiděleným IDUB, Zkratkou a pokyny k prvnímu přihlášení do portálu UbyPort."
+            ],
+            "steps": [
+              "Stáhněte a vyplňte žádost o registraci ubytovatele pro příslušné krajské ředitelství cizinecké policie.",
+              "Odešlete žádost datovou schránkou (nebo jiným ze tří povolených kanálů) na krajské ředitelství podle adresy apartmánu.",
+              "Vyčkejte na doručení aktivačních údajů s IDUB a Zkratkou (obvykle několik pracovních dnů až dva týdny podle kraje).",
+              "Přihlaste se poprvé na portál ubyport.pcr.cz, změňte dočasné heslo a zkontrolujte údaje o provozovně.",
+              "V nastavení portálu ověřte povolení pro elektronické podávání (webová služba / SOAP) nebo si vygenerujte přístup pro automatizované odesílání."
+            ]
+          },
+          {
+            "id": "napojeni-na-ubyhost",
+            "heading": "Napojení UbyPortu na UbyHost pro automatické hlášení",
+            "paragraphs": [
+              "Jakmile máte aktivní účet v UbyPortu, nemusíte se na portál policie přihlašovat kvůli každému hostovi zvlášť. V UbyHostu zadáte IDUB, Zkratku a přihlašovací údaje k webové službě UbyPortu do zabezpečeného nastavení objektu.",
+              "Přihlašovací údaje jsou uloženy šifrovaně a používají se výhradně k odesílání XML hlášení cizinecké policii. Před spuštěním ostrého provozu si můžete v UbyHostu ověřit spojení, abyste měli jistotu, že první hlášení odejde bez chyby."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Chystáte se hostit dříve, než přijde IDUB?",
+              "body": "Pokud vám cizinec přijede ještě před dokončením registrace v UbyPortu, zákon umožňuje ve výjimečných situacích odevzdat papírový přihlašovací tiskopis přímo na oddělení cizinecké policie do 3 pracovních dnů."
+            },
+            "links": [
+              {
+                "label": "Jak funguje online check-in a automatické hlášení v UbyHostu",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          },
+          {
+            "id": "caste-problemy-po-registraci",
+            "heading": "Časté potíže po registraci a jak je vyřešit",
+            "paragraphs": [
+              "Nejčastějším problémem po aktivaci účtu bývá expirované heslo v UbyPortu, záměna přihlašovacího jména za Zkratku nebo pokus o odeslání hlášení za adresu, která není pod daným IDUB registrovaná.",
+              "Pokud UbyPort vrátí technickou nebo validační chybu, neodkládejte řešení na konec 3denní lhůty. Přehled konkrétních chybových kódů a jejich opravy najdete v samostatném průvodci."
+            ],
+            "links": [
+              {
+                "label": "Kompletní postup hlášení cizinců přes UbyPort",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Nejčastější chyby UbyPort XML a jak je rychle vyřešit",
+                "href": "/pruvodce/chyby-ubyport-xml-reseni"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Zjistil jsem místně příslušné krajské ředitelství cizinecké policie podle adresy bytu.",
+          "Odeslal jsem žádost o registraci do UbyPortu (nejlépe přes datovou schránku).",
+          "Obdržel jsem IDUB, Zkratku a dokončil první přihlášení na ubyport.pcr.cz.",
+          "Ověřil jsem nastavení hesla a přístupu pro elektronické odesílání (SOAP/XML).",
+          "Propojil jsem údaje v UbyHostu a otestoval spojení před příjezdem hostů."
+        ],
+        "faqs": [
+          {
+            "q": "Jak dlouho trvá registrace do UbyPortu?",
+            "a": "Přes datovou schránku trvá vyřízení obvykle několik pracovních dnů až dva týdny podle vytíženosti příslušného krajského ředitelství cizinecké policie. Doporučujeme podat žádost co nejdříve před zahájením pronájmu."
+          },
+          {
+            "q": "Potřebuji živnostenský list nebo IČO, abych se mohl zaregistrovat do UbyPortu?",
+            "a": "Ne. Do UbyPortu se může zaregistrovat i fyzická osoba bez IČO, pokud poskytuje ubytování cizincům. Žádost podáte například z osobní datové schránky fyzické osoby."
+          },
+          {
+            "q": "Mám tři apartmány na různých adresách. Stačí mi jedno IDUB?",
+            "a": "Ne. Každá samostatná adresa ubytovacího zařízení potřebuje vlastní registraci a vlastní IDUB. Více apartmánů na jedné adrese v témže domě lze obvykle sdružit pod jedno IDUB."
+          },
+          {
+            "q": "Kolik stojí registrace a používání portálu UbyPort?",
+            "a": "Registrace ubytovacího zařízení i samotné podávání hlášení do státního portálu UbyPort jsou zcela zdarma."
+          },
+          {
+            "q": "Co dělat, když zapomenu heslo do UbyPortu nebo mi vyprší?",
+            "a": "Heslo lze obnovit přímo na portálu ubyport.pcr.cz nebo prostřednictvím žádosti na příslušném oddělení cizinecké policie. Po změně hesla nezapomeňte nové heslo aktualizovat také v nastavení UbyHostu."
+          }
+        ]
+      },
+      "en": {
+        "title": "UbyPort Registration Step by Step: Datová Schránka, IDUB and Setup",
+        "description": "How to register your Czech apartment or guesthouse in UbyPort with the Foreign Police: Datová schránka, IDUB, Zkratka, activation, and UbyHost setup.",
+        "eyebrow": "UbyPort Registration",
+        "lede": "Before you can file your first foreign guest report, you must register your accommodation facility with the Czech Foreign Police. Registration is free, fastest via Datová schránka (Czech data box), and provides your unique IDUB, Zkratka, and credentials for automated filing.",
+        "official_url": "https://ipc.gov.cz/en/accommodation-providers/general-information-for-accommodation-providers/",
+        "official_label": "ipc.gov.cz",
+        "cta_title": "Connect your IDUB and UbyPort credentials to UbyHost in 2 minutes",
+        "cta_body": "Once the Foreign Police activates your UbyPort account, add your credentials in UbyHost and guest reports are submitted automatically from online check-in. Start a 30-day free trial with no card required; Standard starts at 99 CZK per apartment/month (1,190 CZK/year) via bank transfer invoice with unlimited guests, stays, and teammates.",
+        "sections": [
+          {
+            "id": "what-is-idub-and-zkratka",
+            "heading": "What IDUB and Zkratka are and when you need them",
+            "paragraphs": [
+              "When you register an accommodation property with the Police of the Czech Republic, you receive two core identifiers: IDUB (the unique facility ID) and Zkratka (a short accommodation provider abbreviation used in electronic batches).",
+              "If you operate apartments at different street addresses, each address requires its own registration and its own IDUB. Multiple apartments at the exact same street address can usually share a single IDUB with combined bed capacity."
+            ],
+            "bullets": [
+              "IDUB identifies a specific property address inside the Foreign Police system.",
+              "Zkratka pairs with your IDUB to validate electronic XML/UNL submissions.",
+              "Submit your registration ahead of your first foreign guest's arrival."
+            ]
+          },
+          {
+            "id": "registration-channels",
+            "heading": "How to submit your UbyPort registration application",
+            "paragraphs": [
+              "You submit the accommodation provider registration form to the regional Foreign Police Department (Odbor cizinecké policie) responsible for the address where your property is located."
+            ],
+            "table": {
+              "headers": [
+                "Channel",
+                "What you need",
+                "Speed and practical note"
+              ],
+              "rows": [
+                [
+                  "Datová schránka (Data Box)",
+                  "Active personal or business data box and filled registration form",
+                  "Fastest and most reliable option, no in-person visit needed"
+                ],
+                [
+                  "Email with qualified e-signature",
+                  "Recognized qualified electronic signature certificate and PDF form",
+                  "Fast electronic delivery without visiting an office"
+                ],
+                [
+                  "In person or by post (Czech POINT)",
+                  "Printed form, ID card, or officially verified signature at Czech POINT",
+                  "Best fallback if you do not have a Datová schránka or e-signature"
+                ]
+              ]
+            },
+            "callout": {
+              "tone": "info",
+              "title": "Double-check the exact street address and contact details",
+              "body": "Include the exact Czech street address (with both building numbers if applicable), bed capacity, and an active phone number and email. Address typos are the top cause of delayed IDUB issuance."
+            }
+          },
+          {
+            "id": "activation-step-by-step",
+            "heading": "Account activation and credential setup step by step",
+            "paragraphs": [
+              "Once the Foreign Police processes your form, they send your activation notice (to your Datová schránka or by registered letter) containing your IDUB, Zkratka, and first-login instructions for UbyPort."
+            ],
+            "steps": [
+              "Download and complete the UbyPort provider registration form for your property's regional Foreign Police directorate.",
+              "Send the application via Datová schránka (or one of the other two accepted channels).",
+              "Wait for the activation letter with your IDUB and Zkratka (typically a few business days up to two weeks depending on the region).",
+              "Sign in for the first time at ubyport.pcr.cz, replace the temporary password, and verify your property details.",
+              "Confirm that web-service / SOAP electronic filing access is enabled for automated submissions."
+            ]
+          },
+          {
+            "id": "connect-to-ubyhost",
+            "heading": "Connecting UbyPort credentials to UbyHost",
+            "paragraphs": [
+              "Once your UbyPort account is active, you do not need to log into the police portal for every booking. Enter your IDUB, Zkratka, and UbyPort web-service credentials in your UbyHost property settings.",
+              "Credentials are stored encrypted and used strictly to submit XML guest reports to the Foreign Police. You can test the connection right inside UbyHost before your next guest checks in."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Hosting a foreign guest before your IDUB arrives?",
+              "body": "If a foreign guest checks in while your UbyPort registration is still pending, you can hand-deliver paper registration slips directly to your local Foreign Police office within the 3-working-day deadline."
+            },
+            "links": [
+              {
+                "label": "See how UbyHost automates check-in and UbyPort filing",
+                "href": "/jak-to-funguje"
+              }
+            ]
+          },
+          {
+            "id": "post-setup-issues",
+            "heading": "Common post-registration issues and how to fix them",
+            "paragraphs": [
+              "After activation, the most frequent snags are an expired UbyPort password, confusing the login username with the Zkratka code, or trying to file a guest under an address not linked to that IDUB.",
+              "If UbyPort returns a technical or validation error, resolve it right away so you stay well inside the 3-working-day window. See our dedicated troubleshooting guide for exact XML error fixes."
+            ],
+            "links": [
+              {
+                "label": "Complete guide to reporting foreign guests via UbyPort",
+                "href": "/pruvodce/hlaseni-cizincu-ubyport"
+              },
+              {
+                "label": "Common UbyPort XML errors and how to fix them",
+                "href": "/pruvodce/chyby-ubyport-xml-reseni"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Identified the regional Foreign Police department for the property address.",
+          "Submitted the UbyPort registration form (ideally via Datová schránka).",
+          "Received IDUB and Zkratka and completed first sign-in on ubyport.pcr.cz.",
+          "Updated the password and confirmed SOAP/XML electronic filing access.",
+          "Connected credentials in UbyHost and verified the connection before check-in."
+        ],
+        "faqs": [
+          {
+            "q": "How long does UbyPort registration take?",
+            "a": "Via Datová schránka it usually takes a few working days to two weeks depending on the regional Foreign Police workload. Apply well ahead of your first foreign booking."
+          },
+          {
+            "q": "Do I need a Czech trade license (IČO) to register in UbyPort?",
+            "a": "No. Individuals without a business ID (IČO) can also register as accommodation providers, for example using a personal Datová schránka."
+          },
+          {
+            "q": "I manage three apartments at different addresses. Can I use one IDUB?",
+            "a": "No. Each separate street address requires its own UbyPort registration and its own IDUB. Multiple apartments inside the same building can generally share one IDUB."
+          },
+          {
+            "q": "Is there a government fee for registering or using UbyPort?",
+            "a": "No. Registering your accommodation facility and submitting guest reports to UbyPort is completely free."
+          },
+          {
+            "q": "What if my UbyPort password expires or I forget it?",
+            "a": "You can reset your password on ubyport.pcr.cz or request a reset from your regional Foreign Police office. Remember to update the new password in UbyHost as well so automated filings continue smoothly."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "poplatek-z-pobytu-praha",
+      "category": "stay-fee",
+      "updated": "2026-11-11",
+      "reading_minutes": 7,
+      "featured": true,
+      "cs": {
+        "title": "Poplatek z pobytu Praha: sazba 50 Kč, hlášení MČ, Airbnb a osvobození",
+        "description": "Poplatek z pobytu v Praze: sazba 50 Kč za osobu a noc, tabulka osvobození, výběr přes Airbnb vs. Booking.com, hlášení MČ a evidenční kniha.",
+        "eyebrow": "Poplatek z pobytu",
+        "lede": "V Praze činí místní poplatek z pobytu 50 Kč za každého dospělého hosta a započatý den pobytu (nejvýše za 60 po sobě jdoucích dnů). I když Airbnb poplatek automaticky vybírá a odvádí za rezervace přes svou platformu, hostitel stále musí podávat hlášení své městské části a vést evidenční knihu po dobu 6 let.",
+        "official_url": "https://praha.eu/",
+        "official_label": "praha.eu",
+        "cta_title": "Automatický výpočet poplatku z pobytu a QR platba při check-inu",
+        "cta_body": "UbyHost spočítá poplatek z pobytu pro každou rezervaci s ohledem na věk a osvobození hostů a při online check-inu zobrazí hostovi QR kód pro rychlou úhradu převodem. Zkuste 30 dní zdarma bez karty, tarif Standard od 99 Kč za apartmán měsíčně (1 190 Kč ročně) na fakturu převodem s neomezeným počtem hostů, pobytů i členů týmu.",
+        "sections": [
+          {
+            "id": "sazba-a-pravni-zaklad",
+            "heading": "Sazba 50 Kč a zákonný rámec v Praze",
+            "paragraphs": [
+              "Místní poplatek z pobytu vychází ze zákona č. 565/1990 Sb. o místních poplatcích a z obecně závazné vyhlášky hlavního města Prahy. V Praze platí nejvyšší zákonná sazba 50 Kč za osobu a každý započatý den pobytu, s výjimkou dne počátku pobytu (v praxi tedy za každou noc).",
+              "Poplatek se vztahuje na úplatný pobyt trvající nejvýše 60 po sobě jdoucích kalendářních dnů u jednoho poskytovatele. Plátcem poplatku (osobou odpovědnou za výběr, evidenci a odvod) je ubytovatel, nikoli host."
+            ],
+            "bullets": [
+              "Sazba v Praze: 50 Kč za dospělou osobu a noc (poplatek se neplatí za den příjezdu, počítají se noci).",
+              "Maximální délka zpoplatněného pobytu: 60 po sobě jdoucích kalendářních dnů.",
+              "Správcem poplatku je úřad příslušné pražské městské části (MČ), kde se apartmán nachází."
+            ]
+          },
+          {
+            "id": "kdo-je-osvobozen",
+            "heading": "Kdo je od poplatku z pobytu osvobozen",
+            "paragraphs": [
+              "Zákon č. 565/1990 Sb. přesně vymezuje skupiny osob, které poplatek z pobytu neplatí. Důvod osvobození musíte vždy poznamenat v evidenční knize, abyste jej při kontrole městské části prokázali."
+            ],
+            "table": {
+              "headers": [
+                "Skupina hostů",
+                "Osvobození",
+                "Co zaznamenat do evidenční knihy"
+              ],
+              "rows": [
+                [
+                  "Osoby mladší 18 let",
+                  "Plně osvobozeny",
+                  "Datum narození (věk pod 18 let ke dni pobytu)"
+                ],
+                [
+                  "Držitelé průkazu ZTP/P a jejich průvodce",
+                  "Plně osvobozeni",
+                  "Skutečnost ZTP/P nebo doprovod držitele ZTP/P"
+                ],
+                [
+                  "Osoby nevidomé nebo závislé na pomoci jiné fyzické osoby",
+                  "Plně osvobozeny",
+                  "Zákonný důvod osvobození podle § 3b zákona č. 565/1990 Sb."
+                ],
+                [
+                  "Pobyt delší než 60 po sobě jdoucích dnů",
+                  "Nepodléhá poplatku",
+                  "Datum zahájení a délka souvislého pobytu nad 60 dnů"
+                ],
+                [
+                  "Školy v přírodě, zotavovací a obdobné akce pro děti",
+                  "Plně osvobozeny",
+                  "Účel pobytu a identifikace organizované akce"
+                ],
+                [
+                  "Osoby hospitalizované nebo pečující v rámci lázeňské/zdravotní péče (dle podmínek zákona)",
+                  "Osvobozeny dle zákona",
+                  "Důvod osvobození podle příslušného odstavce zákona"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "airbnb-vs-booking-a-naprimo",
+            "heading": "Airbnb automatický výběr vs. Booking.com a přímé rezervace",
+            "paragraphs": [
+              "Airbnb má s hlavním městem Prahou dohodu o automatickém výběru a odvodu poplatku z pobytu u rezervací uskutečněných přes Airbnb. Host tedy zaplatí poplatek přímo v ceně na Airbnb a vy jej u těchto pobytů znovu nevybíráte.",
+              "U rezervací z Booking.com, Vrbo, vlastního webu nebo přímých poptávek ale poplatek z pobytu vybíráte a odvádíte městské části vy sami. Zásadní omyl mnoha hostitelů spočívá v domnění, že s Airbnb odpadá hlášení na MČ. Neodpadá: i když 100 % rezervací tvoří Airbnb, musíte dál podat hlášení příslušné městské části a vést evidenční knihu po dobu 6 let."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Hlášení městské části a evidenční kniha platí i pro Airbnb",
+              "body": "U pobytů z Airbnb vykážete v hlášení pro MČ počet osobonocí a uvedete částku odvedenou prostřednictvím platformy, aby si úřad spároval odvod. Bez podaného hlášení a 6leté evidenční knihy porušujete vyhlášku."
+            }
+          },
+          {
+            "id": "terminy-hlaseni-mc",
+            "heading": "Ohlašovací povinnost a termíny hlášení podle městské části",
+            "paragraphs": [
+              "Před zahájením činnosti musíte podat ohlášení k místnímu poplatku z pobytu na úřadě své pražské městské části (obvykle do 15 nebo 30 dnů podle vyhlášky a pokynů MČ). Zde získáte variabilní symbol pro platby a potvrzení o periodicitě hlášení.",
+              "Většina pražských městských částí vyžaduje měsíční hlášení a odvod (typicky do 15. dne následujícího měsíce), případně čtvrtletní režim u menších provozovatelů podle podmínek dané MČ. Ověřte si přesný formulář a termín přímo na webu vaší městské části (Praha 1, Praha 2, Praha 3 atd.)."
+            ],
+            "steps": [
+              "Zaregistrujte se jako plátce poplatku z pobytu na úřadě své městské části (nejlépe přes datovou schránku).",
+              "Veďte průběžnou evidenční knihu pro všechny hosty (české i zahraniční) včetně důvodů osvobození.",
+              "U rezervací mimo Airbnb vyberte od hosta 50 Kč za dospělou osobu a noc.",
+              "Po konci měsíce (nebo čtvrtletí) podejte hlášení MČ a uhraďte vypočtený poplatek na účet MČ pod vaším variabilním symbolem.",
+              "Uchovejte evidenční knihu a podklady k hlášením po dobu 6 let od konce příslušného kalendářního roku."
+            ],
+            "links": [
+              {
+                "label": "Jak vést online evidenční a domovní knihu po dobu 6 let",
+                "href": "/pruvodce/online-ubytovaci-kniha"
+              }
+            ]
+          },
+          {
+            "id": "vypocet-a-qr-platba-ubyhost",
+            "heading": "Jak poplatek z pobytu automatizovat v UbyHostu",
+            "paragraphs": [
+              "Ruční počítání poplatku z pobytu u desítek rezervací, hlídání věku dětí pod 18 let a vybírání drobných v hotovosti při příjezdu zbytečně bere čas. V UbyHostu si pro každý apartmán nastavíte sazbu 50 Kč a systém automaticky vypočítá poplatek podle počtu nocí a zadaných hostů.",
+              "U rezervací, kde poplatek nevybírá platforma, může UbyHost hostovi rovnou na závěr online check-inu zobrazit platební QR kód pro úhradu bankovním převodem a na konci měsíce vám připraví čistý souhrn pro hlášení městské části."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Připraveno i na budoucí změny kolem eTuristy",
+              "body": "Strukturovaná evidence pobytů a poplatků v UbyHostu šetří čas dnes a usnadní i budoucí přechod na registr eTurista. Tarif Standard začíná na 99 Kč za apartmán měsíčně."
+            },
+            "links": [
+              {
+                "label": "Co změní eTurista pro pražské hostitele",
+                "href": "/pruvodce/eturista-pro-airbnb-a-ubytovatele"
+              },
+              {
+                "label": "Ceník UbyHostu (30 dní zdarma bez karty)",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Jsem přihlášen jako plátce poplatku z pobytu u své pražské městské části.",
+          "Počítám 50 Kč za každou dospělou osobu a noc (max. 60 po sobě jdoucích dnů).",
+          "V evidenční knize zaznamenávám i české hosty a zákonné důvody osvobození.",
+          "Podávám pravidelné měsíční nebo čtvrtletní hlášení MČ, i když část pobytů vybralo Airbnb.",
+          "Archivuji evidenční knihu a přehledy odvodů po dobu 6 let."
+        ],
+        "faqs": [
+          {
+            "q": "Kolik je poplatek z pobytu v Praze?",
+            "a": "V Praze činí poplatek z pobytu 50 Kč za každou dospělou osobu (18+) a každý započatý den pobytu kromě dne příjezdu, tedy 50 Kč za dospělou osobu a noc, maximálně za 60 po sobě jdoucích kalendářních dnů."
+          },
+          {
+            "q": "Když Airbnb vybírá poplatek z pobytu samo, musím ještě něco hlásit městské části?",
+            "a": "Ano. Automatický výběr přes Airbnb vás nezbavuje povinnosti podat pravidelné hlášení příslušné pražské městské části ani povinnosti vést evidenční knihu pro všechny hosty po dobu 6 let."
+          },
+          {
+            "q": "Vybírá Booking.com v Praze poplatek z pobytu automaticky jako Airbnb?",
+            "a": "Ne. U rezervací přes Booking.com (stejně jako u přímých rezervací) musí ubytovatel poplatek z pobytu vybrat od hosta sám a odvést jej příslušné městské části. V UbyHostu lze hostovi při online check-inu zobrazit QR kód pro bezhotovostní úhradu."
+          },
+          {
+            "q": "Platí poplatek z pobytu i občané České republiky?",
+            "a": "Ano. Poplatek z pobytu v Praze platí všichni dospělí hosté včetně českých občanů, pokud nespadají pod některou ze zákonných výjimek (např. osoby mladší 18 let, držitelé ZTP/P a jejich průvodce nebo pobyt delší než 60 dnů)."
+          },
+          {
+            "q": "Komu se poplatek z pobytu v Praze platí: magistrátu nebo městské části?",
+            "a": "Poplatek se hlásí a odvádí na úřad příslušné pražské městské části (např. MČ Praha 1, MČ Praha 2), v jejímž obvodu se ubytovací zařízení nachází."
+          }
+        ]
+      },
+      "en": {
+        "title": "Prague Stay Fee (Poplatek z pobytu): 50 CZK Rate, Exemptions and Filing",
+        "description": "Prague local stay fee (poplatek z pobytu): 50 CZK per adult/night, exemptions table, Airbnb auto-collection vs Booking.com, district filing, and 6-year book.",
+        "eyebrow": "Local Stay Fee",
+        "lede": "Prague charges a local stay fee (poplatek z pobytu) of 50 CZK per adult guest per night for up to 60 consecutive days. Even though Airbnb automatically collects and remits the fee for Airbnb bookings, hosts must still file declarations with their Prague city district (MČ) and maintain the statutory stay-fee register for 6 years.",
+        "official_url": "https://praha.eu/",
+        "official_label": "praha.eu",
+        "cta_title": "Calculate stay fees automatically and show guests a QR code at check-in",
+        "cta_body": "UbyHost calculates the stay fee for every booking based on guest ages and exemptions, and displays a bank-transfer QR payment code during mobile check-in. Try it free for 30 days with no card required; Standard starts at 99 CZK per apartment/month (1,190 CZK/year) via bank transfer invoice with unlimited guests, stays, and teammates.",
+        "sections": [
+          {
+            "id": "rate-and-legal-basis",
+            "heading": "The 50 CZK rate and Czech legal basis",
+            "paragraphs": [
+              "The local stay fee is governed by Act No. 565/1990 Coll. on Local Fees and Prague's municipal bylaw. Prague applies the statutory maximum rate of 50 CZK per adult per commenced day of stay, excluding the arrival day (effectively 50 CZK per adult per night).",
+              "The fee applies to paid stays of up to 60 consecutive calendar days with the same provider. Legally, the accommodation provider is the fee collector responsible for calculation, record-keeping, and remittance."
+            ],
+            "bullets": [
+              "Prague rate: 50 CZK per adult (18+) per night.",
+              "Maximum chargeable stay: 60 consecutive calendar days.",
+              "Administered by the Prague city district office (MČ) where the apartment is located."
+            ]
+          },
+          {
+            "id": "who-is-exempt",
+            "heading": "Who is exempt from the Prague stay fee",
+            "paragraphs": [
+              "Act No. 565/1990 Coll. lists specific categories of guests exempt from the local stay fee. You must always record the reason for exemption in your stay-fee register (evidenční kniha) so it can be verified during a district audit."
+            ],
+            "table": {
+              "headers": [
+                "Guest category",
+                "Exemption status",
+                "What to record in the register"
+              ],
+              "rows": [
+                [
+                  "Guests under 18 years old",
+                  "Fully exempt",
+                  "Date of birth proving age under 18 during the stay"
+                ],
+                [
+                  "ZTP/P disability card holders and their guide",
+                  "Fully exempt",
+                  "ZTP/P status or accompanying guide status"
+                ],
+                [
+                  "Blind persons or persons dependent on assistance",
+                  "Fully exempt",
+                  "Statutory exemption ground under § 3b of Act 565/1990 Coll."
+                ],
+                [
+                  "Stays longer than 60 consecutive days",
+                  "Not subject to fee",
+                  "Start date and continuous stay duration exceeding 60 days"
+                ],
+                [
+                  "Organized school trips and youth recovery events",
+                  "Fully exempt",
+                  "Purpose of stay and identification of the school/youth event"
+                ],
+                [
+                  "Qualifying medical or spa care stays under statute",
+                  "Exempt per law",
+                  "Applicable statutory exemption paragraph"
+                ]
+              ]
+            }
+          },
+          {
+            "id": "airbnb-vs-booking-direct",
+            "heading": "Airbnb automatic collection vs. Booking.com and direct stays",
+            "paragraphs": [
+              "Airbnb has an agreement with the City of Prague to automatically collect and remit the 50 CZK stay fee on bookings made through Airbnb. You do not charge those guests the stay fee a second time.",
+              "For Booking.com, Vrbo, your own website, or direct bookings, however, you must collect and remit the fee yourself. Crucially, even if 100% of your bookings come from Airbnb, you are still legally required to file periodic declarations with your Prague city district and keep your evidenční kniha for 6 years."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "City district filing and the 6-year register still apply to Airbnb",
+              "body": "In your Prague city district return, report total guest nights and note the portion remitted by Airbnb so the district office can reconcile the payment. Skipping the filing or the 6-year register violates local rules."
+            }
+          },
+          {
+            "id": "filing-cadence-mc",
+            "heading": "Registration and filing cadence by Prague city district",
+            "paragraphs": [
+              "When you start hosting, register as a stay-fee collector with your Prague city district office (usually within 15 or 30 days per local rules). The office issues your variable symbol for bank transfers and confirms your reporting schedule.",
+              "Most Prague city districts require monthly declarations and payments (typically due by the 15th of the following month), while some districts allow quarterly filing for smaller hosts. Always confirm the exact form and due date on your district's website (e.g. Praha 1, Praha 2, Praha 3)."
+            ],
+            "steps": [
+              "Register as a stay-fee payer with your Prague city district office (fastest via Datová schránka).",
+              "Keep a continuous evidenční kniha for all guests (Czech and foreign) including exemption reasons.",
+              "For non-Airbnb bookings, collect 50 CZK per adult per night from the guest.",
+              "File your monthly or quarterly declaration with the city district and transfer the balance using your variable symbol.",
+              "Archive your stay-fee register and filing summaries for 6 years from the end of each calendar year."
+            ],
+            "links": [
+              {
+                "label": "How to keep a compliant digital guest book for 6 years",
+                "href": "/pruvodce/online-ubytovaci-kniha"
+              }
+            ]
+          },
+          {
+            "id": "automate-with-ubyhost",
+            "heading": "Automating stay-fee calculation and guest QR payments",
+            "paragraphs": [
+              "Calculating stay fees by hand across dozens of bookings, checking whether children are under 18, and chasing cash on arrival wastes hours every month. In UbyHost, set the 50 CZK rate once per apartment and the system calculates the exact fee for every stay automatically.",
+              "For Booking.com and direct bookings, UbyHost can display a bank-transfer QR payment code right at the end of mobile check-in, and generates clean monthly totals for your Prague city district declaration."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Ready for both Prague MČ audits and eTurista",
+              "body": "Structured stay and fee records in UbyHost simplify monthly district filings today and prepare your property for eTurista. Standard starts at 99 CZK per apartment/month."
+            },
+            "links": [
+              {
+                "label": "What eTurista changes for Prague short-term rentals",
+                "href": "/pruvodce/eturista-pro-airbnb-a-ubytovatele"
+              },
+              {
+                "label": "View UbyHost pricing (30-day free trial, no card)",
+                "href": "/cenik"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Registered as a stay-fee collector with the relevant Prague city district (MČ).",
+          "Applying the 50 CZK per adult per night rate (up to 60 consecutive days).",
+          "Recording all guests (including Czech citizens) and exemption reasons in the evidenční kniha.",
+          "Filing monthly or quarterly district declarations even for Airbnb-collected stays.",
+          "Retaining the stay-fee register and filing records for 6 years."
+        ],
+        "faqs": [
+          {
+            "q": "How much is the Prague stay fee?",
+            "a": "The Prague stay fee is 50 CZK per adult guest (18+) per night (excluding the arrival day), up to a maximum of 60 consecutive calendar days."
+          },
+          {
+            "q": "If Airbnb collects the stay fee automatically, do I still file with my Prague district?",
+            "a": "Yes. Airbnb's automatic collection does not remove your legal duty to submit periodic declarations to your Prague city district office or to maintain your evidenční kniha for 6 years."
+          },
+          {
+            "q": "Does Booking.com collect the Prague stay fee automatically like Airbnb?",
+            "a": "No. For Booking.com and direct bookings, you must collect the stay fee from guests yourself and remit it to your Prague city district. UbyHost can show guests a QR code for instant bank transfer during online check-in."
+          },
+          {
+            "q": "Do Czech citizens also pay the Prague stay fee?",
+            "a": "Yes. All adult guests pay the stay fee regardless of nationality, unless they qualify for a statutory exemption such as being under 18, holding a ZTP/P card (plus guide), or staying more than 60 consecutive days."
+          },
+          {
+            "q": "Who do I pay the Prague stay fee to: Prague City Hall or my city district?",
+            "a": "You register, file declarations, and remit the fee to the Prague city district office (MČ, such as Praha 1 or Praha 2) where your apartment is located."
+          }
+        ]
+      }
+    }
+  ]
+}

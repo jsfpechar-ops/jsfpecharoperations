@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
@@ -106,7 +107,7 @@ type guidePageView struct {
 // guideLeonOn is the Leon chat gate of guest_guide_view._page: the feature is
 // on and the property has switched Leon on. Any error hides the chat.
 func (h *GuideHandlers) guideLeonOn(ctx context.Context, aptID int64) bool {
-	if !anthropic.ConfigFromEnv(h.store.HavelStore.Env).Enabled("leon") {
+	if !aigateway.ConfigFromEnv(h.store.HavelStore.Env).Enabled("leon") && !anthropic.ConfigFromEnv(h.store.HavelStore.Env).Enabled("leon") {
 		return false
 	}
 	var a ai.LeonApartment

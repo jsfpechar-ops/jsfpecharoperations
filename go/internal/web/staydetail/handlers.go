@@ -49,6 +49,8 @@ func detailHandler(deps Deps, now func() time.Time) http.HandlerFunc {
 			stayNotFound(w, r, 0, host.Workspace.ID)
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: deps.Pool, Getenv: deps.Getenv, Now: at}, host)
+		defer cancelShell()
 		v, ok, err := Build(r.Context(), deps, host.Workspace.ID, id, r.URL.Query().Get("return_to"), at)
 		if err != nil {
 			serverError(w, err)

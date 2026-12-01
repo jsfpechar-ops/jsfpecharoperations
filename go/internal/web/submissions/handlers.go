@@ -72,7 +72,7 @@ func detailHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			return
 		}
 		lang := hostweb.Lang(r)
-		p, ok, err := LoadDetail(r.Context(), pool, host.Workspace.ID, id, lang)
+		p, ok, err := LoadDetail(r.Context(), pool, getenv, host.Workspace.ID, id, lang)
 		if err != nil {
 			serverError(w, err)
 			return

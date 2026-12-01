@@ -1,9 +1,4 @@
-{{/* Port of App/app/templates/setup_wizard/police.html with _police_fields.html (police_in_wizard true)
-     and _police_letter_figure.html. Brief 1600. police_errors, letter_prefill, letter_saved, letter_message
-     and letter_status come only from the Python POSTs (/apartments/{id}, /test-connection, /police-letter),
-     so here the letter helpers are open (letter_first) and no box carries a read value. The Go refusals
-     (POST /setup, wait with a bad hour, brief 1602; RenderSetupPage, brief 1702e1) set OperatorError,
-     PoliceErrors and the draft in Values. */}}
+{{/* B7: Step 4 Friendly UbyPort Triage — open SVG letter figure, facility disclosure, calm automation default, Option B prefilled request. */}}
 {{define "wizard_help"}}{{help_tip "wiz-why-police" (print (t "why.police") " " (t "why.police_wait"))}}{{end}}
 {{define "wizard_police_box"}}
   <div class="field">
@@ -17,61 +12,105 @@
 <p class="err-text" id="{{.Field}}-error" role="alert">{{.Message}}</p>
 {{end}}
 
-<form method="post" action="/apartments/{{.Apt.ID}}" class="setup-wizard-form" id="police-form">
-  <button class="sr-only" type="submit" tabindex="-1" aria-hidden="true" formaction="/apartments/{{.Apt.ID}}/test-connection" formmethod="post" formnovalidate></button>
-  <input type="hidden" name="_csrf" value="{{csrf}}">
-  <input type="hidden" name="return_to" value="/apartments/{{.Apt.ID}}/setup/police">
-  <input type="hidden" name="setup_step" value="police">
-  <input type="hidden" name="internal_name" value="{{.Values.InternalName}}">
-  <input type="hidden" name="legal_entity_id" value="{{.Values.LegalEntityID}}">
-  <input type="hidden" name="city_en" value="{{.Values.CityEN}}">
-  <input type="hidden" name="default_purpose" value="{{or .Values.DefaultPurpose "10"}}">
-  <input type="hidden" name="step" value="police">
-      <div class="police-letter-helpers">
-      <details class="police-letter-find">
-        <summary>{{t "police_letter.find_title"}}</summary>
-        {{template "wizard_letter_figure" .}}
-      </details>
-      </div>
-      <div class="grid">
-        {{template "wizard_police_box" (kv "name" "uby_idub" "label" (t "setup.label.idub") "value" .Values.UbyIDUB "help" (t "apartment.form.ubyport.idub_hint") "optional" false "max" 14 "required" true)}}
-      </div>
-      <div class="grid two">
-        {{template "wizard_police_box" (kv "name" "uby_ws_user" "label" (t "setup.label.login") "value" .Values.UbyWSUser "help" (t "apartment.form.ubyport.login_hint") "optional" false "max" 0 "required" true)}}
-        <div class="field">
-          {{field_label "uby_ws_password" (t "setup.label.password") (t "apartment.form.ubyport.password_help") false "" (not .HasPassword)}}
-          <input type="text" id="uby_ws_password" name="uby_ws_password" autocomplete="off" autocapitalize="off" spellcheck="false"
-                 {{if .HasPassword}}placeholder="••••••••" {{end}}{{if not .HasPassword}}aria-required="true" {{end}}aria-describedby="uby_ws_password-help uby_ws_password-hint">
-          <div class="hint" id="uby_ws_password-hint">
-            {{if .HasPassword}}
-            {{t "apartment.form.ubyport.password_edit_hint"}}
-            {{else}}
-            {{t "apartment.form.ubyport.password_new_hint"}}
-            {{end}}
-          </div>
+<div class="wiz-police-triage" role="tablist" aria-label="{{t "wizard.question.police"}}">
+  <button class="wiz-triage-btn is-active" type="button" role="tab" aria-selected="true" data-police-triage="have">
+    <strong>{{t "wizard.police.tab_have"}}</strong>
+    <span>{{t "wizard.police.tab_have_sub"}}</span>
+  </button>
+  <button class="wiz-triage-btn" type="button" role="tab" aria-selected="false" data-police-triage="wait">
+    <strong>{{t "wizard.police.tab_wait"}}</strong>
+    <span>{{t "wizard.police.tab_wait_sub"}}</span>
+  </button>
+</div>
+
+<div class="wiz-police-panel" data-police-panel="have">
+  <form method="post" action="/apartments/{{.Apt.ID}}" class="setup-wizard-form" id="police-form">
+    <button class="sr-only" type="submit" tabindex="-1" aria-hidden="true" formaction="/apartments/{{.Apt.ID}}/test-connection" formmethod="post" formnovalidate></button>
+    <input type="hidden" name="_csrf" value="{{csrf}}">
+    <input type="hidden" name="return_to" value="/apartments/{{.Apt.ID}}/setup/police">
+    <input type="hidden" name="setup_step" value="police">
+    <input type="hidden" name="internal_name" value="{{.Values.InternalName}}">
+    <input type="hidden" name="legal_entity_id" value="{{.Values.LegalEntityID}}">
+    <input type="hidden" name="city_en" value="{{.Values.CityEN}}">
+    <input type="hidden" name="default_purpose" value="{{or .Values.DefaultPurpose "10"}}">
+    <input type="hidden" name="step" value="police">
+
+    <div class="wiz-police-letter-open">
+      <p class="wiz-police-letter-open-title">{{t "wizard.police.letter_heading"}}</p>
+      {{template "wizard_letter_figure" .}}
+    </div>
+
+    <div class="grid">
+      {{template "wizard_police_box" (kv "name" "uby_idub" "label" (t "setup.label.idub") "value" .Values.UbyIDUB "help" (t "apartment.form.ubyport.idub_hint") "optional" false "max" 14 "required" true)}}
+    </div>
+    <div class="grid two">
+      {{template "wizard_police_box" (kv "name" "uby_ws_user" "label" (t "setup.label.login") "value" .Values.UbyWSUser "help" (t "apartment.form.ubyport.login_hint") "optional" false "max" 0 "required" true)}}
+      <div class="field">
+        {{field_label "uby_ws_password" (t "setup.label.password") (t "apartment.form.ubyport.password_help") false "" (not .HasPassword)}}
+        <input type="text" id="uby_ws_password" name="uby_ws_password" autocomplete="off" autocapitalize="off" spellcheck="false"
+               {{if .HasPassword}}placeholder="••••••••" {{end}}{{if not .HasPassword}}aria-required="true" {{end}}aria-describedby="uby_ws_password-help uby_ws_password-hint">
+        <div class="hint" id="uby_ws_password-hint">
+          {{if .HasPassword}}
+          {{t "apartment.form.ubyport.password_edit_hint"}}
+          {{else}}
+          {{t "apartment.form.ubyport.password_new_hint"}}
+          {{end}}
         </div>
       </div>
-      <p class="small muted police-no-credentials">{{t "apartment.form.ubyport.no_credentials"}}
-        <a href="https://policie.gov.cz/reditelstvi-sluzby-cizinecke-policie/jake-jsou-moznosti-zasilani-dat-aplikaci-ubyport" target="_blank" rel="noopener">{{t "apartment.form.ubyport.no_credentials_link"}}</a></p>
-      <div class="field-label-row"><h2 class="property-section-title">{{t "property_page.police.facility"}}</h2></div>
-      <div class="grid">
-        {{template "wizard_police_box" (kv "name" "uby_mark" "label" (t "setup.label.mark") "value" .Values.UbyMark "help" (t "apartment.form.ubyport.mark_hint") "optional" false "max" 6 "required" true "mismatch" (t "apartment.form.ubyport.mark_mismatch"))}}
+    </div>
+
+    <details class="wiz-police-facility-details"{{if .HasFacilityError}} open{{end}}>
+      <summary>{{t "wizard.police.facility_summary"}}</summary>
+      <div class="welcome-details-body">
+        <div class="grid">
+          {{template "wizard_police_box" (kv "name" "uby_mark" "label" (t "setup.label.mark") "value" .Values.UbyMark "help" (t "apartment.form.ubyport.mark_hint") "optional" false "max" 6 "required" true "mismatch" (t "apartment.form.ubyport.mark_mismatch"))}}
+        </div>
+        <div class="grid two">
+          {{template "wizard_police_box" (kv "name" "uby_name" "label" (t "setup.label.facility") "value" .Values.UbyName "help" .FacilityHelp "optional" false "max" 35 "required" true)}}
+          {{template "wizard_police_box" (kv "name" "uby_contact" "label" (t "automation.contact") "value" .Values.UbyContact "help" (t "apartment.form.ubyport.contact_hint") "optional" true "max" 50 "required" false)}}
+        </div>
       </div>
-      <div class="grid two">
-        {{template "wizard_police_box" (kv "name" "uby_name" "label" (t "setup.label.facility") "value" .Values.UbyName "help" .FacilityHelp "optional" false "max" 35 "required" true)}}
-        {{template "wizard_police_box" (kv "name" "uby_contact" "label" (t "automation.contact") "value" .Values.UbyContact "help" (t "apartment.form.ubyport.contact_hint") "optional" true "max" 50 "required" false)}}
+    </details>
+
+    <p class="wiz-police-auto-summary">{{t "wizard.police.auto_default_line" "hours" (or .Values.SubmitAfterHours "24")}}</p>
+    <details class="wiz-police-auto-details">
+      <summary>{{t "wizard.police.auto_change"}}{{help_tip "wiz-why-automation" (t "why.automation")}}</summary>
+      <div class="welcome-details-body">
+        <div class="ui-choice-cards">
+          {{choice_card "automation_mode" "scheduled" (t "automation.mode.scheduled") (eq .AutoMode "scheduled") "wizard-scheduled-help" (t "wizard.automation.scheduled_detail") (kv "caller" .HoursField)}}
+          {{choice_card "automation_mode" "immediate" (t "automation.mode.immediate") (eq .AutoMode "immediate") "wizard-immediate-help" (t "wizard.automation.immediate_detail")}}
+          {{choice_card "automation_mode" "manual" (t "automation.mode.manual") (eq .AutoMode "manual") "wizard-manual-help" (t "wizard.automation.manual_detail")}}
+        </div>
       </div>
-  <h3 class="property-section-title">{{t "wizard.question.automation"}}{{help_tip "wiz-why-automation" (t "why.automation")}}</h3>
-  <div class="ui-choice-cards">
-    {{choice_card "automation_mode" "scheduled" (t "automation.mode.scheduled") (eq .AutoMode "scheduled") "wizard-scheduled-help" (t "wizard.automation.scheduled_detail") (kv "caller" .HoursField)}}
-    {{choice_card "automation_mode" "immediate" (t "automation.mode.immediate") (eq .AutoMode "immediate") "wizard-immediate-help" (t "wizard.automation.immediate_detail")}}
-    {{choice_card "automation_mode" "manual" (t "automation.mode.manual") (eq .AutoMode "manual") "wizard-manual-help" (t "wizard.automation.manual_detail")}}
-  </div>
-</form>
+    </details>
+  </form>
+</div>
+
+<div class="wiz-police-panel" data-police-panel="wait" hidden>
+  <section class="wiz-police-wait-card">
+    <h3 class="property-section-title">{{t "wizard.police.wait_heading"}}</h3>
+    <ol class="wiz-police-wait-steps">
+      <li>{{t "wizard.police.wait_step1"}}</li>
+      <li>{{t "wizard.police.wait_step2"}}</li>
+      <li>{{t "wizard.police.wait_step3"}}</li>
+    </ol>
+    <textarea id="police-request-text" class="wiz-police-request-box" readonly rows="9">{{.PoliceRequestText}}</textarea>
+    <div class="wiz-police-wait-actions">
+      <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="police-request-text" data-copy-label="{{t "wizard.police.copy_request"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.police.copy_request"}}</button>
+      <a class="ui-btn ui-btn-quiet" href="https://policie.gov.cz/reditelstvi-sluzby-cizinecke-policie/jake-jsou-moznosti-zasilani-dat-aplikaci-ubyport" target="_blank" rel="noopener">{{t "apartment.form.ubyport.no_credentials_link"}}</a>
+    </div>
+    <p class="setup-wizard-instruction">{{t "wizard.police.wait_reassurance"}}</p>
+    <form method="post" action="/apartments/{{.Apt.ID}}/setup" class="inline">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="step" value="police">
+      <button class="ui-btn ui-btn-primary" type="submit" name="action" value="wait" formnovalidate>{{t "wizard.police.continue_without"}}</button>
+    </form>
+  </section>
+</div>
 {{end}}
 {{define "wizard_actions"}}
 <div class="setup-wizard-actions">
-  <button class="ui-btn ui-btn-secondary setup-wizard-wait" type="submit" form="police-form" formaction="/apartments/{{.Apt.ID}}/setup" name="action" value="wait" formnovalidate>{{t "setup_guide.reporting.wait"}}</button>
+  <button class="ui-btn ui-btn-secondary setup-wizard-wait" type="submit" form="police-form" formaction="/apartments/{{.Apt.ID}}/setup" name="action" value="wait" formnovalidate>{{t "wizard.police.continue_without"}}</button>
   <button class="ui-btn ui-btn-primary" type="submit" form="police-form" formaction="/apartments/{{.Apt.ID}}/test-connection" formmethod="post" formnovalidate>{{t "apartment.form.test_connection"}}</button>
 </div>
 {{end}}

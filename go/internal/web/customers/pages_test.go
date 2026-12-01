@@ -163,6 +163,16 @@ func pagesMux(t *testing.T, g goldenFile, billing bool) *http.ServeMux {
 	return mux
 }
 
+// optionAMaxPriceLines projects pre-Option-A Python Max totals in
+// customers_pages_golden.json onto Go-first B1 Option A Max rates
+// (2 apts Max mo: 416 -> 458 Kč; 7 apts Max yr + whitelabel: 16840 -> 17852 Kč,
+// monthly equiv: 1403 -> 1487 Kč).
+var optionAMaxPriceLines = map[string]string{
+	"416 Kč":   "458 Kč",
+	"16840 Kč": "17852 Kč",
+	"1403 Kč":  "1487 Kč",
+}
+
 // TestPagesMatchPython renders each golden case with the Go handler and
 // compares the visible lines with the ones Python rendered.
 func TestPagesMatchPython(t *testing.T) {
@@ -184,6 +194,9 @@ func TestPagesMatchPython(t *testing.T) {
 			}
 			if i < len(c.Lines) {
 				w = c.Lines[i]
+				if mapped, ok := optionAMaxPriceLines[w]; ok {
+					w = mapped
+				}
 			}
 			if g != w {
 				t.Errorf("%s: line %d is %q, Python %q", c.Name, i, g, w)

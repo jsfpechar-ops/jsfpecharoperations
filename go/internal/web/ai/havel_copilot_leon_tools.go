@@ -1,0 +1,123 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+)
+
+// LeonCopilotTools returns read tools giving Havel Copilot and the UbyHost MCP
+// visibility into Leon guest questions and property guide cards.
+func LeonCopilotTools() []aigateway.ToolDef {
+	return []aigateway.ToolDef{
+		{
+			Name:        "list_guest_questions",
+			Description: "List questions guests asked Leon (the guest assistant) that were escalated to the host, including status (open/answered/dismissed) and property.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"property_id":{"type":"integer"},"status":{"type":"string","enum":["open","answered","dismissed","all"]},"limit":{"type":"integer"}}}`),
+		},
+		{
+			Name:        "list_property_guide_cards",
+			Description: "Inspect the published and draft guest guide cards that Leon uses to answer guest questions for a property (Wi-Fi, check-in, parking, house rules, emergency).",
+			Parameters:  json.RawMessage(`{"type":"object","required":["property_id"],"properties":{"property_id":{"type":"integer"}}}`),
+		},
+	}
+}
+
+// ExecuteLeonCopilotTool handles Leon-specific read tools, strictly scoped to tc.OwnerID.
+func ExecuteLeonCopilotTool(ctx context.Context, tc *CopilotToolContext, name string, args map[string]any) (any, bool, error) {
+	switch name {
+	case "list_guest_questions":
+		out, err := toolListGuestQuestions(ctx, tc, args)
+		return out, true, err
+	case "list_property_guide_cards":
+		out, err := toolListPropertyGuideCards(ctx, tc, args)
+		return out, true, err
+	default:
+		return nil, false, nil
+	}
+}
+
+func toolListGuestQuestions(ctx context.Context, tc *CopilotToolContext, args map[string]any) (any, error) {
+	lim := argInt(args, "limit", 15, 1, 30)
+	conds := []string{"a.owner_user_id = $1"}
+	qArgs := []any{tc.OwnerID}
+	addArg := func(v any) string {
+		qArgs = append(qArgs, v)
+		return fmt.Sprintf("$%d", len(qArgs))
+	}
+	if pid, ok := argInt64(args, "property_id"); ok {
+		conds = append(conds, "q.apartment_id = "+addArg(pid))
+	}
+	st := argStr(args, "status")
+	if st == "" {
+		st = "open"
+	}
+	if st != "all" {
+		conds = append(conds, "q.status = "+addArg(st))
+	}
+	qArgs = append(qArgs, lim)
+	sql := fmt.Sprintf(`SELECT q.id, q.apartment_id, a.internal_name, COALESCE(q.reservation_id, 0),
+	       q.status, COALESCE(q.summary,''), q.created_at
+	FROM guest_question q JOIN apartment a ON a.id = q.apartment_id
+	WHERE %s ORDER BY q.id DESC LIMIT $%d`, strings.Join(conds, " AND "), len(qArgs))
+	rows, err := tc.Pool.Query(ctx, sql, qArgs...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []map[string]any
+	for rows.Next() {
+		var id, aptID, rid int64
+		var aptName, status, summary, created string
+		if err := rows.Scan(&id, &aptID, &aptName, &rid, &status, &summary, &created); err != nil {
+			return nil, err
+		}
+		items = append(items, map[string]any{
+			"question_id": id, "property_id": aptID, "property_name": aptName,
+			"reservation_id": rid, "status": status, "summary": clipRunes(summary, 200),
+			"created_at": created, "url": fmt.Sprintf("/apartments/%d/leon", aptID),
+		})
+	}
+	return map[string]any{"count": len(items), "questions": items}, rows.Err()
+}
+
+func toolListPropertyGuideCards(ctx context.Context, tc *CopilotToolContext, args map[string]any) (any, error) {
+	pid, ok := argInt64(args, "property_id")
+	if !ok {
+		return nil, fmt.Errorf("property_id is required")
+	}
+	var aptName string
+	var leonOn int64
+	if err := tc.Pool.QueryRow(ctx,
+		`SELECT internal_name, COALESCE(leon_enabled, 0) FROM apartment WHERE id = $1 AND owner_user_id = $2`,
+		pid, tc.OwnerID,
+	).Scan(&aptName, &leonOn); err != nil {
+		return nil, fmt.Errorf("property not found")
+	}
+	rows, err := tc.Pool.Query(ctx,
+		`SELECT id, kind, COALESCE(title,''), state, COALESCE(location,''), COALESCE(steps,'')
+		 FROM guide_item WHERE apartment_id = $1 ORDER BY position ASC, id ASC LIMIT 50`, pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var cards []map[string]any
+	for rows.Next() {
+		var id int64
+		var kind, title, state, loc, steps string
+		if err := rows.Scan(&id, &kind, &title, &state, &loc, &steps); err != nil {
+			return nil, err
+		}
+		cards = append(cards, map[string]any{
+			"card_id": id, "kind": kind, "title": clipRunes(title, 80), "state": state,
+			"location": clipRunes(loc, 120), "steps": clipRunes(steps, 260),
+		})
+	}
+	return map[string]any{
+		"property_id": pid, "property_name": aptName, "leon_enabled": leonOn == 1,
+		"card_count": len(cards), "cards": cards, "url": fmt.Sprintf("/apartments/%d/leon", pid),
+	}, rows.Err()
+}

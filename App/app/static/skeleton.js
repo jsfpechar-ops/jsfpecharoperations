@@ -36,15 +36,7 @@
     safety = window.setTimeout(hide, SAFETY_MS);
   }
 
-  function hide() {
-    // A skeleton that flashes for less than MIN_VISIBLE_MS reads as a glitch;
-    // keep it up until the minimum has passed (MASTER 5.5).
-    var el0 = placeholder();
-    if (el0 && !el0.hidden && shownAt && Date.now() - shownAt < MIN_VISIBLE_MS) {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(function () { shownAt = 0; hide(); }, MIN_VISIBLE_MS - (Date.now() - shownAt));
-      return;
-    }
+  function hideImmediate() {
     window.clearTimeout(timer);
     window.clearTimeout(safety);
     timer = null;
@@ -54,6 +46,18 @@
     if (!el || !el.parentElement) return;
     el.hidden = true;
     el.parentElement.removeAttribute("aria-busy");
+  }
+
+  function hide() {
+    // A skeleton that flashes for less than MIN_VISIBLE_MS reads as a glitch;
+    // keep it up until the minimum has passed (MASTER 5.5).
+    var el0 = placeholder();
+    if (el0 && !el0.hidden && shownAt && Date.now() - shownAt < MIN_VISIBLE_MS) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { shownAt = 0; hide(); }, MIN_VISIBLE_MS - (Date.now() - shownAt));
+      return;
+    }
+    hideImmediate();
   }
 
   function start() {
@@ -113,15 +117,11 @@
   // still showing, so always start clean.
   window.addEventListener("pageshow", hide);
   document.addEventListener("turbo:load", hide);
-  // A page swap that lands before DELAY_MS must not show the placeholder on
-  // the new page: drop the pending timer and the minimum before it renders.
-  document.addEventListener("turbo:before-render", function () {
-    window.clearTimeout(timer);
-    window.clearTimeout(safety);
-    timer = null;
-    safety = null;
-    shownAt = 0;
-  });
+  // Never snapshot a visible skeleton or aria-busy into the Turbo page cache.
+  document.addEventListener("turbo:before-cache", hideImmediate);
+  // A page swap that lands before DELAY_MS or during MIN_VISIBLE_MS must not
+  // show or stall the placeholder on the incoming page.
+  document.addEventListener("turbo:before-render", hideImmediate);
 
   // For navigations started from script (clickable rows, the command palette).
   window.ubyhostSkeleton = { start: start, hide: hide };

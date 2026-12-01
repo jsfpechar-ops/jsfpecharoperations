@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 )
 
 // billingOn is billing.enabled() (UBYHOST_BILLING_ENABLED), as hostweb reads it.
@@ -32,11 +34,32 @@ type billingRow struct {
 	PeriodEnd   string `json:"period_end"`
 }
 
-// billingLine is billing_trial.banner's dict.
+// billingLine is billing_trial.banner's dict plus sidebar trial countdown state.
 type billingLine struct {
-	Kind    string
-	Warning bool
-	Date    string
+	Kind          string
+	Warning       bool
+	Date          string
+	TrialDaysLeft int
+	TrialUrgent   bool
+	ShowTrialPill bool
+}
+
+// trialCountdown computes the Europe/Prague days remaining on an active trial
+// (clamped >= 0) and whether the quiet sidebar trial pill should show an amber
+// dot (final 7 days and no plan chosen yet).
+func trialCountdown(on bool, acc billingRow, today time.Time) (daysLeft int, urgent bool, show bool) {
+	if !on || acc.Status != "trialing" || strings.TrimSpace(acc.TrialEndsAt) == "" {
+		return 0, false, false
+	}
+	ends, err := time.Parse("2006-01-02", first(acc.TrialEndsAt, 10))
+	if err != nil {
+		return 0, false, false
+	}
+	left := int(ends.Sub(today).Hours() / 24)
+	if left < 0 {
+		left = 0
+	}
+	return left, left <= 7 && strings.TrimSpace(acc.Plan) == "", true
 }
 
 // billingBanner is billing_trial.banner for the workspace's row. today is the
@@ -56,7 +79,15 @@ func billingBanner(on bool, acc billingRow, today time.Time) *billingLine {
 			return nil
 		}
 		left := int(ends.Sub(today).Hours() / 24)
-		return &billingLine{Kind: "trial", Warning: left <= 3, Date: ends.Format("02.01.2006")}
+		daysLeft, urgent, showPill := trialCountdown(on, acc, today)
+		return &billingLine{
+			Kind:          "trial",
+			Warning:       left <= 3,
+			Date:          ends.Format("02.01.2006"),
+			TrialDaysLeft: daysLeft,
+			TrialUrgent:   urgent,
+			ShowTrialPill: showPill,
+		}
 	case "overdue", "paused":
 		return &billingLine{Kind: acc.Status, Warning: true}
 	case "canceling":
@@ -99,18 +130,11 @@ func csvSet(raw string) map[string]bool {
 	return out
 }
 
-// havelOn is templating._havel_on: ai.enabled_for("havel", email): the feature
-// is listed in UBYHOST_AI_FEATURES, the provider's key is set, and the
-// signed-in account is on UBYHOST_AI_TEST_EMAILS while that list is set.
+// havelOn checks whether Havel is listed in UBYHOST_AI_FEATURES, has any
+// configured AI gateway provider/key (Anthropic, OpenAI, Mistral, Gemini,
+// OpenRouter, Groq, Ollama, or custom), and passes UBYHOST_AI_TEST_EMAILS.
 func havelOn(getenv func(string) string, email string) bool {
-	if !csvSet(getenv("UBYHOST_AI_FEATURES"))["havel"] {
-		return false
-	}
-	key := "UBYHOST_ANTHROPIC_API_KEY"
-	if strings.ToLower(strings.TrimSpace(getenv("UBYHOST_AI_PROVIDER"))) == "mistral" {
-		key = "UBYHOST_MISTRAL_API_KEY"
-	}
-	if strings.TrimSpace(getenv(key)) == "" {
+	if !aigateway.FeatureEnabled(getenv, "havel") {
 		return false
 	}
 	list := csvSet(getenv("UBYHOST_AI_TEST_EMAILS"))
