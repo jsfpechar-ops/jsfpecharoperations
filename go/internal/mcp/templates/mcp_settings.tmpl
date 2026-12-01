@@ -1,0 +1,55 @@
+{{define "mcp_settings"}}
+<section class="ui-section">
+  <p class="ui-sub">{{t "mcp.subtitle"}}</p>
+  {{if not .MCPEnabled}}
+  <div class="ui-card">
+    <p class="ui-sub">{{t "mcp.disabled_notice"}}</p>
+  </div>
+  {{else if not .OwnerAllowed}}
+  <div class="ui-card" data-mcp-upgrade>
+    <h2>{{t "mcp.max.heading"}}</h2>
+    <p>{{t "mcp.max.body"}}</p>
+    <p><a class="ui-btn ui-btn-primary" href="/predplatne">{{t "mcp.max.cta"}}</a></p>
+  </div>
+  {{else}}
+  <div class="ui-card" data-mcp-token-card>
+    <h2>{{t "mcp.token.heading"}}</h2>
+    {{if .NewToken}}
+    <p role="status"><strong>{{t "mcp.token.once_warning"}}</strong></p>
+    <p><code id="mcp-new-token">{{.NewToken}}</code> {{copy_button "mcp-new-token"}}</p>
+    {{end}}
+    {{if .Token}}
+    <dl class="ui-dl">
+      <div><dt>{{t "mcp.token.active"}}</dt><dd><code>{{.Token.Prefix}}...</code></dd></div>
+      <div><dt>{{t "mcp.token.created"}}</dt><dd>{{.Token.CreatedAt}}</dd></div>
+    </dl>
+    {{else}}
+    <p class="ui-sub">{{t "mcp.token.none"}}</p>
+    {{end}}
+    <div class="ui-actions">
+      <form method="post" action="/settings/mcp/token">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="action" value="generate">
+        <button class="ui-btn ui-btn-primary" type="submit">{{if .Token}}{{t "mcp.token.rotate"}}{{else}}{{t "mcp.token.generate"}}{{end}}</button>
+      </form>
+      {{if .Token}}
+      <form method="post" action="/settings/mcp/token">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="action" value="revoke">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "mcp.token.revoke"}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="ui-card" data-mcp-config-card>
+    <h2>{{t "mcp.config.heading"}}</h2>
+    <p class="ui-sub">{{t "mcp.config.help"}}</p>
+    <pre><code id="mcp-client-config">{{.ConfigSnippet}}</code></pre>
+    <p>{{copy_button "mcp-client-config"}}</p>
+    <p class="ui-sub">{{t "mcp.safety.note"}}</p>
+  </div>
+  {{end}}
+  <p><a class="ui-btn ui-btn-quiet" href="/settings">{{t "mcp.back"}}</a></p>
+</section>
+{{end}}
