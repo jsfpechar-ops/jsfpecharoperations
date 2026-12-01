@@ -86,7 +86,7 @@
 
   /* Multi-property compact left-aligned card: guest name + tag on row 1, dates on row 2, 5-step icons on row 3. */
   body.v2 .prop-rail-card {
-    flex: 0 0 276px;
+    flex: 0 0 296px;
     padding: 14px 16px;
     gap: 8px;
     align-items: stretch;
@@ -98,7 +98,7 @@
   body.v2 .prop-rail-card .prop-rail-top {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
 

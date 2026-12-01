@@ -688,11 +688,59 @@
     if (dayDialog.open) close(dayDialog);
     show(detailsDialog);
   }
+  function closeHavelIfDocked() {
+    if (!matchMedia("(min-width:1024px)").matches) return;
+    const havel = document.getElementById("havel-sheet");
+    if (havel && havel.open && typeof havel.close === "function") havel.close();
+  }
+  function formatNights(start, end) {
+    const nights = start && end ? distance(start, end) : 0;
+    if (nights <= 0) return "";
+    const plural = new Intl.PluralRules(locale).select(nights);
+    return format(plural === "one" ? "nights_one" : plural === "few" ? "nights_few" : "nights_many", { count: nights });
+  }
+  function ensureDayPanelChrome() {
+    if (!dayDialog) return;
+    if (!dayDialog.querySelector("[data-cal-day-meta]")) {
+      const meta = el("p", "cal-day-meta");
+      meta.setAttribute("data-cal-day-meta", "");
+      meta.hidden = true;
+      const heading = dayDialog.querySelector(".cal-dialog-heading");
+      if (heading) heading.insertAdjacentElement("afterend", meta);
+    }
+    if (!dayDialog.querySelector("[data-cal-day-empty]")) {
+      const empty = el("p", "cal-day-empty", labels.none_today || "");
+      empty.setAttribute("data-cal-day-empty", "");
+      empty.hidden = true;
+      const list = dayDialog.querySelector("[data-cal-day-list]");
+      if (list) list.insertAdjacentElement("afterend", empty);
+    }
+    if (!readOnly && !dayDialog.querySelector("[data-cal-day-add-alt]")) {
+      const actions = dayDialog.querySelector(".cal-dialog-actions");
+      if (actions) {
+        const alt = el("button", "btn soft cal-day-add-alt", cleaningMode ? labels.add_stay : labels.add_cleaning);
+        alt.type = "button";
+        alt.setAttribute("data-cal-day-add-alt", "");
+        actions.append(alt);
+      }
+    }
+  }
   function openSheet(start, end) {
+    closeHavelIfDocked();
+    ensureDayPanelChrome();
     dayListDate = start; dayListEnd = addDays(end, 1);
     $("[data-cal-day-dialog] #cal-day-title").textContent = end > start ? shortDate(start) + " – " + shortDate(dayListEnd) : shortDate(start);
+    const meta = dayDialog.querySelector("[data-cal-day-meta]");
+    if (meta) {
+      const nightsText = cleaningMode ? "" : formatNights(start, dayListEnd);
+      meta.textContent = nightsText;
+      meta.hidden = !nightsText;
+    }
     const list = $("[data-cal-day-list]"); list.replaceChildren(); list.className = "cal-day-list";
-    state.events.filter(event => displayOverlap(event, start, dayListEnd)).forEach(event => list.append(eventLink(event)));
+    const matching = state.events.filter(event => displayOverlap(event, start, dayListEnd));
+    matching.forEach(event => list.append(eventLink(event)));
+    const empty = dayDialog.querySelector("[data-cal-day-empty]");
+    if (empty) empty.hidden = matching.length > 0 || !labels.none_today;
     root.classList.add("has-panel");
     if (!dayDialog.open) { focusReturn.set(dayDialog, document.activeElement); dayDialog.show(); }
   }
@@ -704,7 +752,13 @@
     paintSelection(); openSheet(from, date);
   }
   function openDay(day) {
+    closeHavelIfDocked();
+    ensureDayPanelChrome();
     dayListDate = day; dayListEnd = addDays(day, 1); $("[data-cal-day-dialog] #cal-day-title").textContent = cleaningMode ? fullDate(day) : format("day_stays", { date: fullDate(day) });
+    const meta = dayDialog.querySelector("[data-cal-day-meta]");
+    if (meta) { meta.textContent = ""; meta.hidden = true; }
+    const empty = dayDialog.querySelector("[data-cal-day-empty]");
+    if (empty) empty.hidden = true;
     const list = $("[data-cal-day-list]"); list.replaceChildren(); list.className = "cal-day-list";
     const events = state.events.filter(event => displayOverlap(event, day, addDays(day, 1)));
     events.forEach(event => list.append(eventLink(event)));
@@ -932,6 +986,7 @@
       load(); return;
     }
     if (target.closest("[data-cal-day-add]") && dayListDate) openCreate(dayListDate, dayListEnd, state.property, cleaningMode ? "cleaning" : "stay", target.closest("[data-cal-day-add]"));
+    if (target.closest("[data-cal-day-add-alt]") && dayListDate) openCreate(dayListDate, dayListEnd, state.property, cleaningMode ? "stay" : "cleaning", target.closest("[data-cal-day-add-alt]"));
   });
   document.querySelectorAll("[data-calendar-add]").forEach(link => link.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0 || !state.properties.length) return;

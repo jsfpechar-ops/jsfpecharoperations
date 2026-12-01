@@ -76,28 +76,42 @@
   function inferContext() {
     var path = window.location.pathname || "/";
     var parts = path.replace(/^\/+|\/+$/g, "").split("/");
+    var l = lang();
     var info = { path: path, page: "", entityKind: "", entityId: null, label: "" };
     if (parts[0] === "reservations" || parts[0] === "stays") {
       info.page = "reservations";
-      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "stay"; info.entityId = parseInt(parts[1], 10); info.label = (lang() === "cs" ? "Pobyt #" : "Stay #") + parts[1]; }
-      else info.label = lang() === "cs" ? "Pobyty" : "Stays";
+      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "stay"; info.entityId = parseInt(parts[1], 10); info.label = (l === "cs" ? "Pobyt #" : l === "vi" ? "Lưu trú #" : "Stay #") + parts[1]; }
+      else info.label = l === "cs" ? "Pobyty" : l === "vi" ? "Lượt lưu trú" : "Stays";
     } else if (parts[0] === "apartments" || parts[0] === "properties") {
       info.page = "apartments";
-      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "property"; info.entityId = parseInt(parts[1], 10); info.label = (lang() === "cs" ? "Ubytování #" : "Property #") + parts[1]; }
-      else info.label = lang() === "cs" ? "Ubytování" : "Properties";
+      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "property"; info.entityId = parseInt(parts[1], 10); info.label = (l === "cs" ? "Ubytování #" : l === "vi" ? "Chỗ nghỉ #" : "Property #") + parts[1]; }
+      else info.label = l === "cs" ? "Ubytování" : l === "vi" ? "Chỗ nghỉ" : "Properties";
     } else if (parts[0] === "invoices") {
       info.page = "invoices";
-      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "invoice"; info.entityId = parseInt(parts[1], 10); info.label = (lang() === "cs" ? "Faktura #" : "Invoice #") + parts[1]; }
-      else info.label = lang() === "cs" ? "Faktury" : "Invoices";
-    } else if (parts[0] === "stay-fees") { info.page = "stay_fees"; info.label = lang() === "cs" ? "Poplatky z pobytu" : "Stay fees"; }
-    else if (parts[0] === "cleaning") { info.page = "cleaning"; info.label = lang() === "cs" ? "Úklid" : "Cleaning"; }
-    else if (path === "/") { info.page = "dashboard"; info.label = lang() === "cs" ? "Přehled" : "Dashboard"; }
+      if (parts[1] && /^\d+$/.test(parts[1])) { info.entityKind = "invoice"; info.entityId = parseInt(parts[1], 10); info.label = (l === "cs" ? "Faktura #" : l === "vi" ? "Hóa đơn #" : "Invoice #") + parts[1]; }
+      else info.label = l === "cs" ? "Faktury" : l === "vi" ? "Hóa đơn" : "Invoices";
+    } else if (parts[0] === "stay-fees") { info.page = "stay_fees"; info.label = l === "cs" ? "Poplatky z pobytu" : l === "vi" ? "Phí lưu trú" : "Stay fees"; }
+    else if (parts[0] === "cleaning") { info.page = "cleaning"; info.label = l === "cs" ? "Úklid" : l === "vi" ? "Dọn dẹp" : "Cleaning"; }
+    else if (path === "/") {
+      var calView = new URLSearchParams(window.location.search || "").get("cal_view");
+      if (calView === "calendar") {
+        info.page = "calendar";
+        info.label = l === "cs" ? "Kalendář" : l === "vi" ? "Lịch" : "Calendar";
+      } else {
+        info.page = "dashboard";
+        info.label = l === "cs" ? "Přehled" : l === "vi" ? "Tổng quan" : "Dashboard";
+      }
+    }
     return info;
   }
 
   function syncDockClass() {
     var p = panelEl();
     var isOpen = !!(p && p.open);
+    if (isOpen && DESKTOP.matches) {
+      var calPanel = document.querySelector("[data-cal-day-dialog][open]");
+      if (calPanel && typeof calPanel.close === "function") calPanel.close();
+    }
     document.body.classList.toggle("havel-docked", isOpen && DESKTOP.matches);
     try {
       if (isOpen) sessionStorage.setItem(DOCK_KEY, "1");

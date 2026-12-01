@@ -12,6 +12,7 @@ body.v2 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;ov
 /* v2 form controls (shared, generic) */
 :where(body.v2 label){display:block;font-size:13px;color:var(--ink2)}
 :where(body.v2 input:not([type]),body.v2 input[type=text],body.v2 input[type=number],body.v2 input[type=email],body.v2 input[type=password],body.v2 input[type=tel],body.v2 input[type=url],body.v2 input[type=date],body.v2 input[type=time],body.v2 input[type=datetime-local],body.v2 input[type=search],body.v2 select,body.v2 textarea){margin-top:4px;border:1px solid #dcdcd7;border-radius:8px;padding:9px 10px;background:var(--s);color:var(--ink);font:inherit;width:100%;box-sizing:border-box}
+:where(body.v2 select:not([multiple]):not([size])){appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23625f5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
 :where(body.v2 .hint){font-size:12px;color:var(--ink3)}
 :where(body.v2 .err-text){color:var(--bad)}
 :where(body.v2 .field){display:block;margin-bottom:12px}
@@ -2351,6 +2352,10 @@ body.v2 .savebar[data-for="property-settings-form"] [hidden]{display:none}
 /* 0852 */
 body.v2 a.ui-btn-primary{color:#fff}
 body.v2 .e-page .stay-command-actions .ui-btn-quiet{align-self:stretch;font-size:14px}
+body.v2 #stay-fee-settings > .fee-return-note{grid-column:1 / -1;margin:0 0 8px}
+body.v2 #stay-fee-settings .fee-return-note a{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:999px;background:#f2f2f0;color:var(--ink);font-size:13.5px;font-weight:600;text-decoration:none;transition:background-color .15s ease}
+body.v2 #stay-fee-settings .fee-return-note a:hover{background:#e6e6e2}
+body.v2 #stay-fee-settings .fee-return-note a::before{content:"\2190";font-size:14px;line-height:1}
 body.v2 #stay-fee-settings > .field:has(> .copyrow){grid-column:1 / -1}
 body.v2 .prop-sec .copyrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 body.v2 .prop-sec .copyrow > select#fee-copy-source{margin-bottom:0;flex:1 1 220px;min-width:0}
@@ -3935,7 +3940,7 @@ body.v2 #stay-fee-settings button.help-tip-btn::after{content:none}
   body.v2 .cleaning-single-title{margin:4px 0 12px;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
   body.v2 .cleaning-mobile-actions{display:flex;flex-direction:column;gap:12px;margin-top:16px}
   body.v2 .cleaning-mobile-actions-row{display:flex;flex-wrap:wrap;gap:12px}
-  body.v2 .cleaning-mobile-actions-row .ui-btn{flex:1 1 160px;min-width:0}
+  body.v2 .cleaning-mobile-actions-row .ui-btn{flex:1 1 220px;min-width:0}
   body.v2 .cleaning-mobile-actions .ui-btn{width:100%;min-height:44px;justify-content:center;text-align:center;box-sizing:border-box;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:600;line-height:1.25;white-space:normal}
   body.v2 .cleaning-mobile-actions .ui-btn-primary{background:var(--acc);color:#fff;border:1px solid var(--acc)}
   body.v2 .cleaning-mobile-actions .ui-btn-secondary{background:var(--s);color:var(--ink);border:1px solid var(--line)}
