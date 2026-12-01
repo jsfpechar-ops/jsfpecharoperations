@@ -136,3 +136,38 @@ func TestLoadAlertsDeduplicatesAndOrders(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildAlertStackSuppressesCurrentReservation(t *testing.T) {
+	id42 := int64(42)
+	id99 := int64(99)
+	cards := []alertCard{
+		{ID: 1, Level: "critical", Kind: "deadline_overdue", ReservationID: &id42, ActionKey: "notification.open_stay", ActionHref: "/reservations/42"},
+		{ID: 2, Level: "critical", Kind: "deadline_overdue", ReservationID: &id99, ActionKey: "notification.open_stay", ActionHref: "/reservations/99"},
+		{ID: 3, Level: "warning", Kind: "ubyport_auth_failed"},
+	}
+	noopT := func(k string, _ ...any) string { return k }
+
+	st := buildAlertStack(cards, 0, "/reservations/42", "", true, false, noopT)
+	if !st.Show {
+		t.Fatalf("expected stack to show for remaining alerts")
+	}
+	if len(st.Lines) != 2 {
+		t.Fatalf("got %d lines, want 2: %+v", len(st.Lines), st.Lines)
+	}
+	for _, line := range st.Lines {
+		if line.ReservationID != nil && *line.ReservationID == 42 {
+			t.Fatalf("expected reservation 42 alert to be suppressed on /reservations/42")
+		}
+	}
+
+	onlySelf := buildAlertStack(cards[:1], 0, "/reservations/42", "", true, false, noopT)
+	if onlySelf.Show || len(onlySelf.Lines) != 0 {
+		t.Fatalf("expected empty hidden stack when only current reservation alert exists, got %+v", onlySelf)
+	}
+
+	onDash := buildAlertStack(cards[:1], 0, "/", "", true, false, noopT)
+	if !onDash.Show || len(onDash.Lines) != 1 || onDash.Lines[0].ID != 1 {
+		t.Fatalf("expected reservation 42 alert to still show on /, got %+v", onDash)
+	}
+}
+
