@@ -24,6 +24,8 @@ chmod +x scripts/*.sh
 ```
 
 Useful later: `./scripts/status.sh`, `./scripts/backup.sh`, `./scripts/restore.sh`, `./scripts/smoke-remote.sh`.
+
+**App container helpers (`scripts/lib-docker.sh`):** backup, deploy and restore scripts source this file. `ubyhost_app_service` returns the running web slot (`ubyhost-go`, `ubyhost-go-b`, or legacy `ubyhost`). `ubyhost_app_exec` runs a command in that container (Go profile when needed). Prefer these over hard-coded `docker compose exec ubyhost` on Go-only production.
 PostgreSQL cutover (0463, owner runs it once): `./scripts/pg-cutover.sh rehearse`, then `cutover`; `rollback` returns `.env` to SQLite.
 After cutover, `AGE_IDENTITY_FILE=/root/ubyhost-backup.agekey ./scripts/pg-restore.sh <stamp>` restores the PostgreSQL dump (`ubyhost-pg.dump.age`) that each snapshot folder carries; it refuses while `.env` still has `UBYHOST_DB`.
 

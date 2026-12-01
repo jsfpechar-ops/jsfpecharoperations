@@ -9,11 +9,7 @@
 
 **Production** (`deploy/lightsail/`)
 
-- Lightsail 8 GB, Docker Compose (`deploy/lightsail/docker-compose.yml`) running:
-  - `ubyhost`: web, uvicorn, 2 workers, port 8080.
-  - `worker`: scheduler.
-  - `caddy`.
-  - `mock-ubyport`.
+- Lightsail 8 GB, Docker Compose (`deploy/lightsail/docker-compose.yml`): `ubyhost-go` (profile `go`, port 8081, in-process scheduler/poller when `UBYHOST_SCHEDULER=go`), `postgres`, `caddy`, optional `mock-ubyport`. Legacy Python `ubyhost`/`worker` retired (1782); SQLite frozen for rollback.
 - Cloudflare proxy in front, with origin certs.
 - Optional host subdomain: `site_urls.py` validates the app/public split and canonical login redirects; public guest links and passkey RP ID stay on the root host. See [deployment](../APP_SUBDOMAIN.md).
 - Staging: Render `ubyhost-staging` with mock UbyPort (`render.yaml`).
@@ -46,20 +42,9 @@
 
 **Property setup:** `routes/onboarding_wizard.py` serves the eight-step `/apartments/{id}/setup` wizard (0102). Brief 0101 removed the older `/setup*`, `routes/setup_wizard.py`, `/automation` and old settings adapters; `/guest-links` remains for sent lifecycle e-mails.
 
-**Tests:** `App/tests/` (about 240 files). Key guards:
+**Tests:** `App/tests/` (~240 files). Key guards: `test_privacy_first.py` (cookies), `test_no_tracking.py` (CSP), `test_auth_forms_no_js.py`, `test_guest_browser_e2e.py`, `test_host_geometry.py`.
 
-- `App/tests/test_privacy_first.py` (cookies)
-- `App/tests/test_no_tracking.py` (CSP)
-- `App/tests/test_auth_forms_no_js.py`
-- `App/tests/test_guest_browser_e2e.py`
-- `App/tests/test_host_geometry.py`
-
-**Numbering**
-
-- Tasks are `docs/tasks/NNNN-*.md`.
-- Migrations are `App/app/migrations/NNNN_*.sql`; `0001` is the frozen `db.SCHEMA`.
-- Run `python3 scripts/context_lint.py` to get the next free task and migration numbers.
-- The historic WP/patch series (WP01–WP33, patches 0001–0034) is done and lives in `docs/archive/UbyHost_workplan/`.
+**Numbering:** Tasks `docs/tasks/NNNN-*.md`; migrations `App/app/migrations/NNNN_*.sql` (`0001` frozen `db.SCHEMA`). Run `python3 scripts/context_lint.py` for next free numbers. Historic WP01–WP33 / patches 0001–0034 live in `docs/archive/UbyHost_workplan/`.
 **Cleaning:** `routes/cleaning.py` serves host CRUD/settings and separately token-authorized team views. `cleaning.py` reconciles persisted checkout events and preserves overrides/dismissals. `cleaning_codes.py` provisions permanent property codes in the existing serial door-code worker. Both layouts reuse `dashboard-calendar.js` and the server-rendered `_cleaning_list.html`; no cleaner identities, claims or completion state.
 
 **Operator customers:** `admin_customers.py` and `routes/admin_customers.py` provide a read-only, admin-only customer list and detail with fixed-size keyset pagination, filters and batched active-property counts. Existing account support and billing pages retain all mutations.

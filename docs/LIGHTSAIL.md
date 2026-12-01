@@ -215,6 +215,8 @@ The quicker undo of the last deploy is the automatic one: `deploy.sh` restores `
 
 **Rollback after migration 00024:** the column `guide_import.codes_left_out` makes older app images refuse to start. Automatic `deploy.sh` rollback drops that column before it restores `:previous` images. For a manual rollback use `./scripts/rollback-prod.sh` (dry-run by default) or `ROLLBACK_CONFIRM=yes ./scripts/rollback-prod.sh` from the repo root on the server. Leaving `apartment_entry_code` and widened CHECK constraints is safe for older code.
 
+**Rollback target files (brief 2044):** a successful deploy writes the new HEAD to `deploy/lightsail/.deployed-sha` and moves the previous `.deployed-sha` to `.previous-deployed-sha` (gitignored). While `.deploy-in-progress` exists, a deploy did not finish — do not re-run deploy blindly. After a **successful** deploy, `rollback-prod.sh` prefers `.previous-deployed-sha` over `.deployed-sha` so the restored `docker-compose.yml` and Caddyfile match the `:previous` images, not the current git checkout.
+
 
 Rollback **UbyPort target** (test ↔ prod): edit `.env` `UBYHOST_UBYPORT_ENV`, then `./scripts/deploy.sh`.
 
@@ -312,12 +314,16 @@ WAL-G point-in-time recovery (production only, after the rollout in [OPERATIONS]
 
 ## Restore runbook (same instance)
 
-1. `AGE_IDENTITY_FILE=/path/on/host ./scripts/restore.sh <stamp>` — the age identity must be on the host, never on the volume.
-2. List stamps: `docker compose exec ubyhost ls -1 /data/backups | sort -r`
-3. `cd /opt/ubyhost/deploy/lightsail && ./scripts/restore.sh 20260915T030000Z`
-4. Type `yes`. The script stops `ubyhost`, copies `ubyhost.db` (+ `secret_key` if present), `chown 10001:10001`, starts the service, waits for `/healthz`.
-5. Sign in. Open **one stay** and **Reports** — confirm guests and a known Doručenka still exist.
-6. If login fails after restore, `UBYHOST_SECRET_KEY` in `.env` does not match the restored `secret_key` / Fernet key. Set `.env` to the key that was in force when the backup was taken, then `./scripts/deploy.sh`.
+The age identity stays on the host, never on the volume. Backup scripts pick the running app slot through `scripts/lib-docker.sh` (`ubyhost_app_service`, `ubyhost_app_exec`); do not hard-code `docker compose exec ubyhost` on Go-only production.
+
+**PostgreSQL (production):**
+
+1. List stamps (from `deploy/lightsail/`): `. scripts/lib-docker.sh && ubyhost_app_exec sh -c 'ls -1 /data/backups 2>/dev/null | sort -r'`
+2. `AGE_IDENTITY_FILE=/path/on/host ./scripts/pg-restore.sh <stamp>` (or `./scripts/pg-restore.sh --file /path/to/ubyhost-pg.dump.age`).
+3. Sign in. Open **one stay** and **Reports** — confirm guests and a known Doručenka still exist.
+4. If login fails after restore, `UBYHOST_SECRET_KEY` in `.env` does not match the key in force when the dump was taken. Set `.env` to that key, then `./scripts/deploy.sh`.
+
+**SQLite (legacy / rollback):** `./scripts/restore.sh` with no stamp lists stamps interactively; with a stamp it restores `ubyhost.db` from the age snapshot and waits for `/healthz`.
 
 ### Restore onto a **new** Lightsail instance
 
