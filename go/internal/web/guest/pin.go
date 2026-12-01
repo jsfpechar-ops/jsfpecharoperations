@@ -13,13 +13,13 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/turnstile"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -45,8 +45,23 @@ type PinView struct {
 // T delegates to Page.T for templates.
 func (p PinView) T(key string, kv ...any) string { return p.Page.T(key, kv...) }
 
+var claimFragmentRe = regexp.MustCompile(`^c=[A-Za-z0-9_-]{16,128}$`)
+
+func safeClaimFragment(value string) string {
+	i := strings.IndexByte(value, '#')
+	if i < 0 {
+		return ""
+	}
+	frag := value[i+1:]
+	if !claimFragmentRe.MatchString(frag) {
+		return ""
+	}
+	return "#" + frag
+}
+
 func safeReturnTo(requested, token, lang string) string {
 	fallback := GuestLink(token, 0, "") + LangQuery(GuestLanguage(lang), "")
+	fragment := safeClaimFragment(requested)
 	raw := ai.HavelSafeLocalPath(requested, "")
 	if raw == "" {
 		return fallback
@@ -64,7 +79,7 @@ func safeReturnTo(requested, token, lang string) string {
 	if u.RawQuery != "" {
 		out += "?" + u.RawQuery
 	}
-	return out + u.Fragment
+	return out + fragment
 }
 
 func linkChallenged(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, apt *Apartment, secret string, now time.Time) (bool, error) {
@@ -129,11 +144,8 @@ func sharedPinPage(r *http.Request, pool *pgxpool.Pool, getenv func(string) stri
 }
 
 func writePinPage(w http.ResponseWriter, r *http.Request, status int, p PinView, extra map[string]string, csrfCookie *http.Cookie, lang string, getenv func(string) string) {
+	WithLang(w, getenv, lang)
 	if csrfCookie != nil {
-		http.SetCookie(w, &http.Cookie{
-			Name: LangCookie, Value: lang, Path: "/", MaxAge: langCookieAge,
-			SameSite: http.SameSiteLaxMode, Secure: hostweb.SecureCookies(getenv),
-		})
 		http.SetCookie(w, csrfCookie)
 	}
 	var buf strings.Builder

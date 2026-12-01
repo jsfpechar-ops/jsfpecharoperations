@@ -6,42 +6,106 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
+
+const maxDataKeysCacheEntries = 64
+
+type dataKeysCacheKey struct {
+	dataKeys string
+	legacy   bool
+	secret   string
+}
+
+var (
+	dataKeysCacheMu sync.RWMutex
+	dataKeysCache   = make(map[dataKeysCacheKey]*MultiFernet)
+)
+
+func lookupDataKeysCache(key dataKeysCacheKey) *MultiFernet {
+	dataKeysCacheMu.RLock()
+	mf := dataKeysCache[key]
+	dataKeysCacheMu.RUnlock()
+	return mf
+}
+
+func storeDataKeysCache(key dataKeysCacheKey, mf *MultiFernet) {
+	dataKeysCacheMu.Lock()
+	if len(dataKeysCache) >= maxDataKeysCacheEntries {
+		clear(dataKeysCache)
+	}
+	dataKeysCache[key] = mf
+	dataKeysCacheMu.Unlock()
+}
 
 // LoadDataKeys reproduces db._fernet and config.data_keys / legacy_data_key_enabled
 // / _load_secret in App/app/config.py (lines 210-300) and App/app/db.py (2216-2260).
 // It never creates a file: a missing secret is an error, where Python would mint one.
 // Error messages never contain a key or the secret.
 func LoadDataKeys(getenv func(string) string) (*MultiFernet, error) {
+	rawDataKeys := getenv("UBYHOST_DATA_KEYS")
+	legacy := legacyDataKeyEnabled(getenv("UBYHOST_DATA_KEY_LEGACY"))
+
+	var secret string
+	if legacy {
+		if env := getenv("UBYHOST_SECRET_KEY"); env != "" {
+			secret = env
+			cacheKey := dataKeysCacheKey{dataKeys: rawDataKeys, legacy: true, secret: secret}
+			if mf := lookupDataKeysCache(cacheKey); mf != nil {
+				return mf, nil
+			}
+			if utf8.RuneCountInString(secret) < 32 {
+				return nil, errors.New("UBYHOST_SECRET_KEY must contain at least 32 characters.")
+			}
+		} else {
+			// Always read disk-backed secret files fresh so test fixtures that
+			// swap temp secret files never hit stale cache entries.
+			s, err := loadSecretFromFile(getenv)
+			if err != nil {
+				return nil, err
+			}
+			secret = s
+			cacheKey := dataKeysCacheKey{dataKeys: rawDataKeys, legacy: true, secret: secret}
+			if mf := lookupDataKeysCache(cacheKey); mf != nil {
+				return mf, nil
+			}
+		}
+	} else {
+		cacheKey := dataKeysCacheKey{dataKeys: rawDataKeys, legacy: false}
+		if mf := lookupDataKeysCache(cacheKey); mf != nil {
+			return mf, nil
+		}
+	}
+
 	var keys [][]byte
-	for _, part := range strings.Split(getenv("UBYHOST_DATA_KEYS"), ",") {
+	for _, part := range strings.Split(rawDataKeys, ",") {
 		if p := strings.TrimSpace(part); p != "" {
 			keys = append(keys, []byte(p))
 		}
 	}
-	legacy := legacyDataKeyEnabled(getenv("UBYHOST_DATA_KEY_LEGACY"))
 	if len(keys) == 0 && !legacy {
 		return nil, errors.New("UBYHOST_DATA_KEY_LEGACY=0 needs at least one key in UBYHOST_DATA_KEYS")
 	}
-	// Read the secret only when the legacy key is in use, as Python does.
-	var secret string
-	if legacy || len(keys) == 0 {
-		s, err := loadSecret(getenv)
+
+	fernets := make([]*Fernet, 0, len(keys)+1)
+	for i, k := range keys {
+		f, err := NewFernet(k)
+		if err != nil {
+			return nil, fmt.Errorf("UBYHOST_DATA_KEYS entry %d is not a valid Fernet key", i+1)
+		}
+		fernets = append(fernets, f)
+	}
+	if secret != "" {
+		f, err := NewFernet(LegacyKey(secret))
 		if err != nil {
 			return nil, err
 		}
-		secret = s
+		fernets = append(fernets, f)
 	}
-	for i, k := range keys {
-		if _, err := NewFernet(k); err != nil {
-			return nil, fmt.Errorf("UBYHOST_DATA_KEYS entry %d is not a valid Fernet key", i+1)
-		}
-	}
-	if secret != "" {
-		keys = append(keys, LegacyKey(secret))
-	}
-	return NewMultiFernet(keys...)
+	mf := &MultiFernet{fernets: fernets}
+	storeDataKeysCache(dataKeysCacheKey{dataKeys: rawDataKeys, legacy: legacy, secret: secret}, mf)
+	return mf, nil
 }
 
 // EncryptString encrypts text with the first key, so a MultiFernet fits
@@ -53,7 +117,15 @@ func (m *MultiFernet) EncryptString(plain string) (string, error) {
 // legacyDataKeyEnabled is config.legacy_data_key_enabled: on unless the trimmed,
 // lower-cased value is one of 0, false, no, off.
 func legacyDataKeyEnabled(value string) bool {
-	switch strings.ToLower(strings.TrimSpace(value)) {
+	v := strings.TrimSpace(value)
+	if len(v) == 0 || len(v) > 5 {
+		return true
+	}
+	switch v {
+	case "0", "false", "no", "off":
+		return false
+	}
+	switch strings.ToLower(v) {
 	case "0", "false", "no", "off":
 		return false
 	}
@@ -70,6 +142,10 @@ func loadSecret(getenv func(string) string) (string, error) {
 		}
 		return env, nil
 	}
+	return loadSecretFromFile(getenv)
+}
+
+func loadSecretFromFile(getenv func(string) string) (string, error) {
 	dir := getenv("UBYHOST_DATA_DIR")
 	if dir == "" {
 		dir = "data"

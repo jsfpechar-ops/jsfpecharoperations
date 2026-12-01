@@ -44,6 +44,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	_ "time/tzdata" // Prague must exist on a bare container
 
@@ -178,9 +180,20 @@ const shellSQL = `SELECT COALESCE(u.display_name, ''), COALESCE(u.deletion_due_a
   LEFT JOIN billing_account ab ON ab.owner_user_id = $2
  WHERE u.id = $1`
 
-// loadShell reads the shell data: shellSQL, the open alerts with their stays
-// (openAlertsSQL), the guests of those stays (one read, none without a stay
-// card) and, only while Havel is on, the rate-limit counts. All reads only.
+// shellNoBillingSQL skips the billing_account joins when hostweb.Login already
+// loaded the workspace/account billing row on this request.
+const shellNoBillingSQL = `SELECT COALESCE(u.display_name, ''), COALESCE(u.deletion_due_at, ''),
+       (SELECT COUNT(*) FROM apartment a WHERE a.owner_user_id = u.id AND a.archived_at IS NULL),
+       COALESCE(acc.email, ''),
+       (acc.id IS NULL OR COALESCE(acc.two_factor_prompted_at::text, '') != '' OR COALESCE(acc.totp_enabled, 0) != 0),
+       COALESCE(acc.signup_at::text, '')
+  FROM user_account u
+  LEFT JOIN user_account acc ON acc.id = $2
+ WHERE u.id = $1`
+
+// loadShell reads the shell data concurrently: shellSQL (or shellNoBillingSQL),
+// the open alerts with their stays (openAlertsSQL) followed by their guests'
+// progress, and (while Havel is on) the rate-limit counts. All reads only.
 func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host) (shell, error) {
 	if host == nil {
 		return shell{}, nil
@@ -196,31 +209,102 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		TwoFactorDone:      true,
 		HavelState:         "off",
 	}
+
+	haveBilling := host.WorkspaceBilling != nil && host.WorkspaceBilling.Loaded && !host.Impersonating
+	if haveBilling {
+		s.Billing = billingRow{
+			Status:      host.WorkspaceBilling.Status,
+			Plan:        host.WorkspaceBilling.Plan,
+			TrialEndsAt: host.WorkspaceBilling.TrialEndsAt,
+			PeriodEnd:   host.WorkspaceBilling.PeriodEnd,
+		}
+	}
+
+	qCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var wg sync.WaitGroup
 	var name, email string
 	var count int64
 	var acct billingRow
-	err := env.Pool.QueryRow(ctx, shellSQL, host.Workspace.ID, host.Account.ID).Scan(&name, &s.DeletionDueAt, &count,
-		&email, &s.TwoFactorDone, &s.SignupAt,
-		&s.Billing.Status, &s.Billing.Plan, &s.Billing.TrialEndsAt, &s.Billing.PeriodEnd, &acct.Status, &acct.Plan)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return shell{}, err
+	var errShell error
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if haveBilling {
+			acct = billingRow{Status: s.Billing.Status, Plan: s.Billing.Plan}
+			errShell = env.Pool.QueryRow(qCtx, shellNoBillingSQL, host.Workspace.ID, host.Account.ID).
+				Scan(&name, &s.DeletionDueAt, &count, &email, &s.TwoFactorDone, &s.SignupAt)
+		} else {
+			errShell = env.Pool.QueryRow(qCtx, shellSQL, host.Workspace.ID, host.Account.ID).
+				Scan(&name, &s.DeletionDueAt, &count, &email, &s.TwoFactorDone, &s.SignupAt,
+					&s.Billing.Status, &s.Billing.Plan, &s.Billing.TrialEndsAt, &s.Billing.PeriodEnd, &acct.Status, &acct.Plan)
+		}
+		if errShell != nil && !errors.Is(errShell, pgx.ErrNoRows) {
+			cancel()
+		}
+	}()
+
+	var alerts []alertRow
+	var progress map[int64]calendar.AlertProgress
+	var errAlerts error
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		alerts, errAlerts = loadAlerts(qCtx, env.Pool, host.Workspace.ID)
+		if errAlerts != nil {
+			cancel()
+			return
+		}
+		shown := alerts
+		if r.URL.Path != "/" {
+			shown, _ = shellSlice(shown)
+		}
+		progress, errAlerts = calendar.AlertProgresses(qCtx, env.Pool, env.Getenv, progressStays(shown), env.Now)
+		if errAlerts != nil {
+			cancel()
+		}
+	}()
+
+	var counts havelCounts
+	var errHavel error
+	havelPreloaded := false
+	if havelOn(env.Getenv, "") && len(csvSet(env.Getenv("UBYHOST_AI_TEST_EMAILS"))) == 0 {
+		havelPreloaded = true
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			counts, errHavel = loadHavelCounts(qCtx, env.Pool, host.Account.ID, env.Now)
+			if errHavel != nil {
+				cancel()
+			}
+		}()
 	}
+
+	wg.Wait()
+
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, context.Canceled) {
+			return shell{}, e
+		}
+	}
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return shell{}, e
+		}
+	}
+
+	s.Alerts = alerts
+	s.Progress = progress
 	if s.HavelOn = havelOn(env.Getenv, email); s.HavelOn {
-		counts, err := loadHavelCounts(ctx, env.Pool, host.Account.ID, env.Now)
-		if err != nil {
-			return shell{}, err
+		if !havelPreloaded {
+			var err error
+			counts, err = loadHavelCounts(ctx, env.Pool, host.Account.ID, env.Now)
+			if err != nil {
+				return shell{}, err
+			}
 		}
 		s.HavelState = havelLimitState(env.Getenv, counts, aiMultiplier(billingOn(env.Getenv), acct))
-	}
-	if s.Alerts, err = loadAlerts(ctx, env.Pool, host.Workspace.ID); err != nil {
-		return shell{}, err
-	}
-	shown := s.Alerts
-	if r.URL.Path != "/" {
-		shown, _ = shellSlice(shown)
-	}
-	if s.Progress, err = calendar.AlertProgresses(ctx, env.Pool, env.Getenv, progressStays(shown), env.Now); err != nil {
-		return shell{}, err
 	}
 	s.PropertyCount = int(count)
 	s.WorkspaceName = name
@@ -272,13 +356,91 @@ func impersonationMaxAge(getenv func(string) string) int64 {
 	return hours * 3600
 }
 
+type preloadedShellKey struct{}
+
+type preloadedShell struct {
+	workspaceID int64
+	accountID   int64
+	path        string
+	done        chan struct{}
+	consumed    atomic.Bool
+	sh          shell
+	err         error
+	dur         time.Duration
+}
+
+func requestPath(r *http.Request) string {
+	if r == nil || r.URL == nil {
+		return ""
+	}
+	return r.URL.Path
+}
+
+// PreloadShell starts loadShell concurrently in the background and returns
+// a derived request carrying the pending result so layout.Render awaits it
+// instead of running shell queries serially after page queries.
+// Callers must invoke the returned cleanup function (typically via defer)
+// so an early exit cancels in-flight shell queries and waits for the
+// background goroutine to finish cleanly.
+func PreloadShell(r *http.Request, env Env, host *session.Host) (*http.Request, func()) {
+	if r == nil || host == nil || env.Pool == nil {
+		return r, func() {}
+	}
+	reqPath := requestPath(r)
+	shellCtx, cancel := context.WithCancel(r.Context())
+	ps := &preloadedShell{
+		workspaceID: host.Workspace.ID,
+		accountID:   host.Account.ID,
+		path:        reqPath,
+		done:        make(chan struct{}),
+	}
+	go func() {
+		defer close(ps.done)
+		start := time.Now()
+		ps.sh, ps.err = loadShell(shellCtx, r, env, host)
+		ps.dur = time.Since(start)
+	}()
+	ctx := context.WithValue(r.Context(), preloadedShellKey{}, ps)
+	return r.WithContext(ctx), func() {
+		cancel()
+		<-ps.done
+	}
+}
+
+func resolveShell(r *http.Request, env Env, host *session.Host, recordTiming bool) (shell, error) {
+	if host != nil && r != nil {
+		if ps, ok := r.Context().Value(preloadedShellKey{}).(*preloadedShell); ok &&
+			ps != nil &&
+			ps.workspaceID == host.Workspace.ID &&
+			ps.accountID == host.Account.ID &&
+			ps.path == requestPath(r) &&
+			ps.consumed.CompareAndSwap(false, true) {
+			select {
+			case <-ps.done:
+				if recordTiming {
+					hostweb.TimingFromContext(r.Context()).AddShell(ps.dur)
+				}
+				return ps.sh, ps.err
+			case <-r.Context().Done():
+				return shell{}, r.Context().Err()
+			}
+		}
+	}
+	shellStart := time.Now()
+	sh, err := loadShell(r.Context(), r, env, host)
+	if recordTiming {
+		hostweb.TimingFromContext(r.Context()).AddShell(time.Since(shellStart))
+	}
+	return sh, err
+}
+
 // Render writes the page: the shell around the page template name, executed
 // with data. It loads the shell data (one query) and issues the CSRF token.
 func Render(w http.ResponseWriter, r *http.Request, env Env, host *session.Host, p Page, tpl *Templates, name string, data any) error {
 	if tpl.master.Lookup(name) == nil {
 		return fmt.Errorf("layout: no template %q", name)
 	}
-	sh, err := loadShell(r.Context(), r, env, host)
+	sh, err := resolveShell(r, env, host, true)
 	if err != nil {
 		return err
 	}
@@ -301,31 +463,58 @@ func RenderPinnedCSRF(w http.ResponseWriter, r *http.Request, env Env, host *ses
 	if tpl.master.Lookup(name) == nil {
 		return fmt.Errorf("layout: no template %q", name)
 	}
-	sh, err := loadShell(r.Context(), r, env, host)
+	sh, err := resolveShell(r, env, host, false)
 	if err != nil {
 		return err
 	}
 	return render(w, r, env, sh, "GOLDEN-CSRF", p, tpl, name, data)
 }
 
+const (
+	defaultRenderBufCap   = 4 << 10
+	maxPooledRenderBufCap = 256 << 10
+)
+
+var renderBufPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, defaultRenderBufCap))
+	},
+}
+
+func getRenderBuf() *bytes.Buffer {
+	b := renderBufPool.Get().(*bytes.Buffer)
+	b.Reset()
+	return b
+}
+
+func putRenderBuf(b *bytes.Buffer) {
+	if b == nil || b.Cap() > maxPooledRenderBufCap {
+		return
+	}
+	b.Reset()
+	renderBufPool.Put(b)
+}
+
 // render is Render after the reads: everything it needs is given, so the
 // golden test runs it without a database.
 func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token string, p Page, tpl *Templates, name string, data any) error {
+	renderStart := time.Now()
 	lang := resolveLang(r, sh.SignedIn, p)
 	c := &reqCtx{lang: lang, page: tpl.cat, layout: Strings, csrf: token, v2: p.V2, now: env.Now, getenv: env.Getenv}
 	clone, err := tpl.master.Clone()
 	if err != nil {
 		return err
 	}
-	clone.Funcs(c.funcs())
+	clone.Funcs(c.reqFuncs())
 	v := buildView(r, env, sh, c, p)
 	if p.BodyAlerts && v.ShowNav {
 		// The same stack base.html would show, written where the page body
 		// includes _host_alerts.html. For a v2 page base.html shows none.
 		stack := bodyAlertStack(r, env, sh, c, p)
 		c.bodyAlerts = func() (template.HTML, error) {
-			var b bytes.Buffer
-			err := clone.ExecuteTemplate(&b, "layout.host_alerts", struct{ Alerts alertStack }{stack})
+			b := getRenderBuf()
+			defer putRenderBuf(b)
+			err := clone.ExecuteTemplate(b, "layout.host_alerts", struct{ Alerts alertStack }{stack})
 			return template.HTML(b.String()), err
 		}
 	}
@@ -334,8 +523,9 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 		if t == nil {
 			return "", false, nil
 		}
-		var b bytes.Buffer
-		if err := t.Execute(&b, data); err != nil {
+		b := getRenderBuf()
+		defer putRenderBuf(b)
+		if err := t.Execute(b, data); err != nil {
 			return "", true, err
 		}
 		return template.HTML(b.String()), true, nil
@@ -377,8 +567,9 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 	if v.BackLabel == "" {
 		v.BackLabel = template.HTML(escText(c.t("common.back")))
 	}
-	var out bytes.Buffer
-	if err := clone.ExecuteTemplate(&out, "layout.base", v); err != nil {
+	out := getRenderBuf()
+	defer putRenderBuf(out)
+	if err := clone.ExecuteTemplate(out, "layout.base", v); err != nil {
 		return err
 	}
 	if asked := supportedLang(lastQuery(r, "lang")); asked != "" && hostweb.Cookie(r, langCookie) != asked {
@@ -391,6 +582,7 @@ func render(w http.ResponseWriter, r *http.Request, env Env, sh shell, token str
 			Secure:   strings.HasPrefix(strings.ToLower(hostweb.PublicBase(env.Getenv)), "https://"),
 		})
 	}
+	hostweb.TimingFromContext(r.Context()).AddRender(time.Since(renderStart))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	status := p.Status
 	if status == 0 {
@@ -752,7 +944,7 @@ func passkeysAvailable(getenv func(string) string) bool {
 // alerts of the shell, sliced off the dashboard (shellSlice), presented and
 // folded as the template does.
 func bodyAlertStack(r *http.Request, env Env, sh shell, c *reqCtx, p Page) alertStack {
-	rows, more := sh.Alerts, 0
+	rows, more := filterTier1AlertRows(sh.Alerts, sh.Progress), 0
 	if r.URL.Path != "/" {
 		rows, more = shellSlice(rows)
 	}

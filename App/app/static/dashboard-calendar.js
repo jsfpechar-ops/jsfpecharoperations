@@ -1,6 +1,7 @@
 /* UbyHost reservation calendar. Date arithmetic uses UTC date-only values. */
 (function () {
   "use strict";
+  if (document.documentElement.hasAttribute("data-turbo-preview")) return;
   const DAY = 86400000, MONTHS = 6; // 0891: the Month scale shows MONTHS month sections in one scroll.
   function dateValue(value) { return new Date(value + "T00:00:00Z"); }
   function iso(value) { return value.toISOString().slice(0, 10); }
@@ -156,7 +157,10 @@
     if (state.scale === "month") params.delete("cal_scale"); else params.set("cal_scale", state.scale);
     if (state.property) params.set("cal_property", state.property); else params.delete("cal_property");
     const search = params.toString();
-    history.replaceState(null, "", location.pathname + (search ? "?" + search : "") + location.hash);
+    const nextURL = location.pathname + (search ? "?" + search : "") + location.hash;
+    if (nextURL !== location.pathname + location.search + location.hash) {
+      history.replaceState(history.state, "", nextURL);
+    }
   }
   function setMessage(text, retry = false, href = "", linkLabel = labels.open) {
     message.replaceChildren();
@@ -684,11 +688,59 @@
     if (dayDialog.open) close(dayDialog);
     show(detailsDialog);
   }
+  function closeHavelIfDocked() {
+    if (!matchMedia("(min-width:1024px)").matches) return;
+    const havel = document.getElementById("havel-sheet");
+    if (havel && havel.open && typeof havel.close === "function") havel.close();
+  }
+  function formatNights(start, end) {
+    const nights = start && end ? distance(start, end) : 0;
+    if (nights <= 0) return "";
+    const plural = new Intl.PluralRules(locale).select(nights);
+    return format(plural === "one" ? "nights_one" : plural === "few" ? "nights_few" : "nights_many", { count: nights });
+  }
+  function ensureDayPanelChrome() {
+    if (!dayDialog) return;
+    if (!dayDialog.querySelector("[data-cal-day-meta]")) {
+      const meta = el("p", "cal-day-meta");
+      meta.setAttribute("data-cal-day-meta", "");
+      meta.hidden = true;
+      const heading = dayDialog.querySelector(".cal-dialog-heading");
+      if (heading) heading.insertAdjacentElement("afterend", meta);
+    }
+    if (!dayDialog.querySelector("[data-cal-day-empty]")) {
+      const empty = el("p", "cal-day-empty", labels.none_today || "");
+      empty.setAttribute("data-cal-day-empty", "");
+      empty.hidden = true;
+      const list = dayDialog.querySelector("[data-cal-day-list]");
+      if (list) list.insertAdjacentElement("afterend", empty);
+    }
+    if (!readOnly && !dayDialog.querySelector("[data-cal-day-add-alt]")) {
+      const actions = dayDialog.querySelector(".cal-dialog-actions");
+      if (actions) {
+        const alt = el("button", "btn soft cal-day-add-alt", cleaningMode ? labels.add_stay : labels.add_cleaning);
+        alt.type = "button";
+        alt.setAttribute("data-cal-day-add-alt", "");
+        actions.append(alt);
+      }
+    }
+  }
   function openSheet(start, end) {
+    closeHavelIfDocked();
+    ensureDayPanelChrome();
     dayListDate = start; dayListEnd = addDays(end, 1);
     $("[data-cal-day-dialog] #cal-day-title").textContent = end > start ? shortDate(start) + " – " + shortDate(dayListEnd) : shortDate(start);
+    const meta = dayDialog.querySelector("[data-cal-day-meta]");
+    if (meta) {
+      const nightsText = cleaningMode ? "" : formatNights(start, dayListEnd);
+      meta.textContent = nightsText;
+      meta.hidden = !nightsText;
+    }
     const list = $("[data-cal-day-list]"); list.replaceChildren(); list.className = "cal-day-list";
-    state.events.filter(event => displayOverlap(event, start, dayListEnd)).forEach(event => list.append(eventLink(event)));
+    const matching = state.events.filter(event => displayOverlap(event, start, dayListEnd));
+    matching.forEach(event => list.append(eventLink(event)));
+    const empty = dayDialog.querySelector("[data-cal-day-empty]");
+    if (empty) empty.hidden = matching.length > 0 || !labels.none_today;
     root.classList.add("has-panel");
     if (!dayDialog.open) { focusReturn.set(dayDialog, document.activeElement); dayDialog.show(); }
   }
@@ -700,7 +752,13 @@
     paintSelection(); openSheet(from, date);
   }
   function openDay(day) {
+    closeHavelIfDocked();
+    ensureDayPanelChrome();
     dayListDate = day; dayListEnd = addDays(day, 1); $("[data-cal-day-dialog] #cal-day-title").textContent = cleaningMode ? fullDate(day) : format("day_stays", { date: fullDate(day) });
+    const meta = dayDialog.querySelector("[data-cal-day-meta]");
+    if (meta) { meta.textContent = ""; meta.hidden = true; }
+    const empty = dayDialog.querySelector("[data-cal-day-empty]");
+    if (empty) empty.hidden = true;
     const list = $("[data-cal-day-list]"); list.replaceChildren(); list.className = "cal-day-list";
     const events = state.events.filter(event => displayOverlap(event, day, addDays(day, 1)));
     events.forEach(event => list.append(eventLink(event)));
@@ -928,6 +986,7 @@
       load(); return;
     }
     if (target.closest("[data-cal-day-add]") && dayListDate) openCreate(dayListDate, dayListEnd, state.property, cleaningMode ? "cleaning" : "stay", target.closest("[data-cal-day-add]"));
+    if (target.closest("[data-cal-day-add-alt]") && dayListDate) openCreate(dayListDate, dayListEnd, state.property, cleaningMode ? "stay" : "cleaning", target.closest("[data-cal-day-add-alt]"));
   });
   document.querySelectorAll("[data-calendar-add]").forEach(link => link.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0 || !state.properties.length) return;
@@ -1093,5 +1152,36 @@
     if (!readOnly) $("[data-cal-day-add]").textContent = labels.add_cleaning;
     root.querySelectorAll("[data-cal-display='guests']").forEach(input => { input.closest("label").hidden = true; });
   }
-  load();
+  function hydrateInitial() {
+    const node = $("[data-cal-initial]");
+    if (!node) return false;
+    let initial = null;
+    try { initial = JSON.parse(node.textContent); } catch (_) { initial = null; }
+    node.remove();
+    if (!initial || typeof initial !== "object") return false;
+    const initProps = Array.isArray(initial.properties) ? initial.properties : null;
+    const initEvents = Array.isArray(initial.events) ? initial.events : (initial.events === null ? [] : null);
+    if (!initProps || !initEvents) return false;
+    if (phoneDots() && state.scale === "year") state.scale = "month";
+    const [from, to] = range();
+    const rawProp = initial.property;
+    const initialProp = rawProp === null || rawProp === undefined || rawProp === "" || rawProp === 0 || rawProp === "0" ? "" : String(rawProp);
+    if (initial.from !== from || initial.to !== to || initialProp !== String(state.property || "")) return false;
+    state.properties = initProps;
+    state.events = initEvents;
+    state.loading = false;
+    const actualRange = range();
+    if (actualRange[0] !== from || actualRange[1] !== to) return false;
+    lastLoadedRange = [from, to];
+    render();
+    body.setAttribute("aria-busy", "false");
+    setMessage("");
+    if (cleaningMode) {
+      root.cleaningSnapshot = initial;
+      root.dispatchEvent(new CustomEvent("calendar:loaded", { detail: initial }));
+    }
+    rememberURL();
+    return true;
+  }
+  if (!hydrateInitial()) load();
 })();

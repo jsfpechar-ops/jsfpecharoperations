@@ -186,7 +186,7 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 		formStep.LinkHref, formStep.LinkKey = "/housebook", "stays.journey.housebook_link"
 	case hasAnyGuest:
 		formStep.Tone, formStep.StateKey = "progress", "partial"
-	case isCheckInDayOrPast:
+	case isCheckInDayOrPast && emailState != "not_sent":
 		formStep.Tone, formStep.StateKey = "progress", "missing_today"
 	default:
 		formStep.Tone, formStep.StateKey = "waiting", "empty"
@@ -231,6 +231,13 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			} else {
 				polStep.StateKey = "filed"
 			}
+		case !sig.FilesUbyPort:
+			// Check before overdue/failed so an unconnected property never mixes
+			// "Connect UbyPort" on current stays with "Police filing overdue" on older ones.
+			polStep.StateKey = "not_connected"
+			if prog.ReportableCount > 0 || prog.Status == "ready" || prog.Status == "awaiting_verification" || prog.Filled > 0 || prog.Cell.Level == "overdue" || prog.Status == "failed" {
+				polStep.Tone = "bad"
+			}
 		case prog.Status == "failed" || prog.Cell.Level == "overdue":
 			polStep.Tone = "bad"
 			if prog.Cell.Level == "overdue" {
@@ -238,13 +245,6 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			} else {
 				polStep.StateKey = "failed"
 			}
-		case !sig.FilesUbyPort:
-			polStep.StateKey = "not_connected"
-			if prog.ReportableCount > 0 || prog.Status == "ready" || prog.Status == "awaiting_verification" || prog.Filled > 0 {
-				polStep.Tone = "bad"
-			}
-		case prog.Status == "awaiting_verification":
-			polStep.Tone, polStep.StateKey = "progress", "verify_id"
 		case prog.ReportedCount > 0 && (prog.Status == "incomplete" || (prog.ReportableCount > 0 && prog.ReportedCount < prog.ReportableCount)):
 			denom := prog.ReportableCount
 			if prog.Status == "incomplete" && prog.Expected != nil && *prog.Expected > denom {
@@ -255,7 +255,7 @@ func BuildJourney(res Reservation, prog Progress, sig JourneySignal, today time.
 			}
 			polStep.Tone, polStep.StateKey = "progress", "partial"
 			polStep.Counter = fmt.Sprintf("%d/%d", prog.ReportedCount, denom)
-		case prog.Status == "ready":
+		case prog.Status == "ready" || prog.Status == "awaiting_verification":
 			if mode == "scheduled" || mode == "immediate" {
 				polStep.Tone, polStep.StateKey, polStep.Extra = "scheduled", "scheduled", prog.ScheduledSendLabel
 			} else {
@@ -339,8 +339,6 @@ func JourneySummary(lang string, j StayJourney) (text, tone string) {
 		return catalog.T(lang, "stays.journey.summary.email_failed", nil), "bad"
 	case code.Tone == "bad":
 		return catalog.T(lang, "stays.journey.summary.code_failed", nil), "bad"
-	case hasPol && pol.StateKey == "verify_id":
-		return catalog.T(lang, "stays.journey.summary.verify_id", nil), "progress"
 	case hasPol && pol.StateKey == "ready_manual":
 		return catalog.T(lang, "stays.journey.summary.ready_manual", nil), "progress"
 	case hasPol && pol.StateKey == "partial":
@@ -350,7 +348,7 @@ func JourneySummary(lang string, j StayJourney) (text, tone string) {
 			return catalog.T(lang, "stays.journey.summary.scheduled", map[string]any{"when": pol.Extra}), "scheduled"
 		}
 		return catalog.T(lang, "stays.journey.summary.scheduled_soon", nil), "scheduled"
-	case form.StateKey == "missing_today":
+	case form.StateKey == "missing_today" || email.StateKey == "not_sent":
 		return catalog.T(lang, "stays.journey.summary.missing_today", nil), "progress"
 	case form.StateKey == "partial":
 		return catalog.T(lang, "stays.journey.summary.form_partial", map[string]any{"counter": form.Counter}), "progress"

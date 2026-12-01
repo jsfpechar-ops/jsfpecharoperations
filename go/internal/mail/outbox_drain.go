@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
 )
 
 // Summary counts what one Drain did.
@@ -152,13 +153,20 @@ func (c Config) sendNow(ctx context.Context, pool *pgxpool.Pool, outboxID int64)
 func (c Config) deliver(ctx context.Context, pool *pgxpool.Pool, r obRow) (string, error) {
 	providerID, sendErr := c.send(ctx, pool, r)
 	if sendErr == nil {
+		if !statemachine.Allowed("email_outbox.state", "sending", "sent") {
+			return "", errors.New("mail drain: illegal transition sending -> sent")
+		}
 		stamp := obStamp(c.now())
-		_, err := pool.Exec(ctx,
+		tag, err := pool.Exec(ctx,
 			`UPDATE email_outbox SET state = 'sent', provider_id = $1, sent_at = $2, updated_at = $2,
-			        last_error = NULL, attempts = $3 WHERE id = $4`,
+			        last_error = NULL, attempts = $3 WHERE id = $4 AND state = 'sending'`,
 			providerID, stamp, r.Attempts+1, r.ID)
 		if err != nil {
 			return "", errors.New("mail drain: sent row not saved")
+		}
+		if tag.RowsAffected() == 0 {
+			slog.Warn("mail drain: row no longer sending on sent settle", "id", r.ID)
+			return "skipped", nil
 		}
 		return "sent", nil
 	}
@@ -182,17 +190,25 @@ func (c Config) deliver(ctx context.Context, pool *pgxpool.Pool, r obRow) (strin
 	}
 	now := c.now()
 	next := now.Add(ObBackoff(int(attempts))).Format("2006-01-02T15:04:05") + "Z"
+	if !statemachine.Allowed("email_outbox.state", "sending", state) {
+		return "", fmt.Errorf("mail drain: illegal transition sending -> %s", state)
+	}
 	safe := obSafeError(sendErr)
-	if _, err := pool.Exec(ctx,
+	tag, err := pool.Exec(ctx,
 		`UPDATE email_outbox SET state = $1, attempts = $2, last_error = $3, next_attempt_at = $4, updated_at = $5
-		 WHERE id = $6`, state, attempts, safe, next, obStamp(now), r.ID); err != nil {
+		 WHERE id = $6 AND state = 'sending'`, state, attempts, safe, next, obStamp(now), r.ID)
+	if err != nil {
 		return "", errors.New("mail drain: failed row not saved")
+	}
+	if tag.RowsAffected() == 0 {
+		slog.Warn("mail drain: row no longer sending on failure settle", "id", r.ID)
+		return "skipped", nil
 	}
 	if !terminal {
 		return "skipped", nil
 	}
 	masked := MaskEmail(r.To)
-	err := obRaiseAlert(ctx, pool, now, "warning", "mail_failed",
+	err = obRaiseAlert(ctx, pool, now, "warning", "mail_failed",
 		fmt.Sprintf("E-mail could not be sent (%s).", r.Kind),
 		fmt.Sprintf("To %s: %s", masked, safe),
 		fmt.Sprintf("mail_failed:%d", r.ID), r.ApartmentID, r.ReservationID,
@@ -210,6 +226,10 @@ func (c Config) send(ctx context.Context, pool *pgxpool.Pool, r obRow) (string, 
 		return "", err
 	}
 	if c.Backend == BackendConsole {
+		return c.sendConsole(ctx, pool, r, p)
+	}
+	if c.Deployment != "production" && !c.AllowsRecipient(r.To) {
+		slog.Warn("staging ses blocked non-allowlisted recipient", "id", r.ID, "kind", r.Kind, "to", MaskEmail(r.To))
 		return c.sendConsole(ctx, pool, r, p)
 	}
 	body, err := c.deliveryBody(ctx, pool, p)

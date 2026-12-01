@@ -49,6 +49,9 @@ var guideDefaultKinds = []string{
 // guideMustHave is guest_guide.MUST_HAVE.
 var guideMustHave = []string{"checkin", "wifi", "heating", "checkout", "emergency"}
 
+// guideEssentialsKinds are the cards highlighted at the top of the host editor.
+var guideEssentialsKinds = []string{"checkin", "keys", "wifi", "heating", "checkout", "emergency"}
+
 // guideVisibility is guest_guide.VISIBILITY.
 var guideVisibility = []string{"everyone", "booked", "host"}
 
@@ -427,14 +430,26 @@ func guideProgressOf(rows []guideItem) guideProgress {
 		}
 	}
 	p.Cards, p.MustHaveTotal = len(rows), len(guideMustHave)
-	p.Live = p.MustHaveDone == len(guideMustHave)
+	return p
+}
+
+func guideProgressOfPublished(rows []guideItem, published bool) guideProgress {
+	p := guideProgressOf(rows)
+	p.Live = GuideGuestVisible(published, rows)
 	return p
 }
 
 // progress reads the items and counts them.
 func (s *guideServer) progress(ctx context.Context, apt int64) (guideProgress, error) {
 	rows, err := s.items(ctx, apt)
-	return guideProgressOf(rows), err
+	if err != nil {
+		return guideProgress{}, err
+	}
+	pub, err := s.guidePublished(ctx, apt)
+	if err != nil {
+		return guideProgress{}, err
+	}
+	return guideProgressOfPublished(rows, pub), nil
 }
 
 // guideNextOpen is _next_open: the next card in guest order that still needs

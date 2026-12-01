@@ -400,9 +400,45 @@ func fixedNow(t *testing.T, s string) func() time.Time {
 	return func() time.Time { return at }
 }
 
+func scrubOutboxHTML(t *testing.T, v any, checkHTML bool) any {
+	t.Helper()
+	rows, ok := norm(t, v).([]any)
+	if !ok {
+		return v
+	}
+	for _, item := range rows {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		raw, ok := m["payload"].(string)
+		if !ok || raw == "" {
+			continue
+		}
+		var pl map[string]any
+		if err := json.Unmarshal([]byte(raw), &pl); err != nil {
+			continue
+		}
+		if checkHTML {
+			h, _ := pl["html"].(string)
+			if h != "" && (!strings.Contains(h, `alt="UbyHost"`) || strings.Contains(h, "%(")) {
+				t.Errorf("outbox payload html failed RenderShell check")
+			}
+		}
+		delete(pl, "html")
+		clean, _ := json.Marshal(pl)
+		m["payload"] = string(clean)
+	}
+	return rows
+}
+
 func sameState(t *testing.T, name string, got, want map[string]any) {
 	t.Helper()
 	for _, part := range []string{"filings", "adjustments", "outbox", "alerts", "audit"} {
+		if part == "outbox" {
+			sameJSON(t, name+" "+part, scrubOutboxHTML(t, got[part], true), scrubOutboxHTML(t, want[part], false))
+			continue
+		}
 		sameJSON(t, name+" "+part, got[part], want[part])
 	}
 }

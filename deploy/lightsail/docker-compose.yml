@@ -28,7 +28,17 @@ services:
       - -c
       - max_connections=50
       - -c
-      - log_min_duration_statement=1000
+      - log_min_duration_statement=100
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - jit=off
+      - -c
+      - shared_preload_libraries=pg_stat_statements
       # 1022: WAL archiving, on only when .env sets UBYHOST_PG_ARCHIVE=on
       # (production). No network here: archive_command only copies each WAL file
       # durably into the spool (tmp, sync, rename, sync dir; identical re-copy is
@@ -109,6 +119,7 @@ services:
     # do not write NAME: ${NAME:-}, an empty string is not the same as unset.
     # A new variable read in go/ must be added here.
     environment:
+      GOMEMLIMIT: ${UBYHOST_GO_MEMLIMIT:-100MiB}
       UBYHOST_ADMIN_EMAIL:
       UBYHOST_ADMIN_USERNAME:
       UBYHOST_ADS_CONVERSION_NAME:
@@ -119,13 +130,13 @@ services:
       UBYHOST_AUDIT_RETENTION_DAYS:
       UBYHOST_DATABASE_URL: ${UBYHOST_DATABASE_URL:-}
       UBYHOST_DEMO_ENABLED:
-      UBYHOST_GO_ACCESS_PAGE:
       UBYHOST_GO_JOB_KINDS: ${UBYHOST_GO_JOB_KINDS:-}
       UBYHOST_GO_RETENTION_APPLY:
       UBYHOST_GUEST_LANGS:
       UBYHOST_GUEST_NOTICE_VERSION:
       UBYHOST_GUEST_PIN:
       UBYHOST_GUIDE_PHOTOS_DIR:
+      UBYHOST_HAVEL_ACTIONS:
       UBYHOST_HAVEL_MONTHLY:
       UBYHOST_HAVEL_WEEKLY:
       UBYHOST_HEADCOUNT_LEAD_LIVE:
@@ -158,6 +169,38 @@ services:
       UBYHOST_AI_PRICE_INPUT:
       UBYHOST_AI_PRICE_OUTPUT:
       UBYHOST_AI_PROVIDER:
+      UBYHOST_AI_ALLOW_HOSTS:
+      UBYHOST_AI_ALLOW_LOCAL:
+      UBYHOST_AI_ALLOW_NO_KEY:
+      UBYHOST_AI_API_KEY:
+      UBYHOST_AI_AUTH_HEADER:
+      UBYHOST_AI_AUTH_PREFIX:
+      UBYHOST_AI_BASE_URL:
+      UBYHOST_AI_EXTRA_HEADERS:
+      UBYHOST_AI_FALLBACK_PROVIDERS:
+      UBYHOST_AI_PROTOCOL:
+      UBYHOST_AI_TIMEOUT_SECONDS:
+      UBYHOST_DEEPSEEK_API_KEY:
+      UBYHOST_DEEPSEEK_MODEL:
+      UBYHOST_FIREWORKS_API_KEY:
+      UBYHOST_FIREWORKS_MODEL:
+      UBYHOST_GEMINI_API_KEY:
+      UBYHOST_GEMINI_MODEL:
+      UBYHOST_GROQ_API_KEY:
+      UBYHOST_GROQ_MODEL:
+      UBYHOST_OLLAMA_API_KEY:
+      UBYHOST_OLLAMA_MODEL:
+      UBYHOST_OPENAI_API_KEY:
+      UBYHOST_OPENAI_MODEL:
+      UBYHOST_OPENROUTER_API_KEY:
+      UBYHOST_OPENROUTER_MODEL:
+      UBYHOST_PERPLEXITY_API_KEY:
+      UBYHOST_PERPLEXITY_MODEL:
+      UBYHOST_TIMEZONE:
+      UBYHOST_TOGETHER_API_KEY:
+      UBYHOST_TOGETHER_MODEL:
+      UBYHOST_XAI_API_KEY:
+      UBYHOST_XAI_MODEL:
       UBYHOST_AI_TEST_EMAILS:
       UBYHOST_ANTHROPIC_API_KEY:
       UBYHOST_APIFY_MONTHLY_RUNS:
@@ -184,9 +227,12 @@ services:
       UBYHOST_ICAL_POLL_MINUTES:
       UBYHOST_IMPERSONATION_MAX_HOURS:
       UBYHOST_JOB_QUEUE_KINDS:
+      UBYHOST_MAIL_ALLOWLIST:
       UBYHOST_MAIL_BACKEND:
       UBYHOST_MAIL_FROM:
       UBYHOST_MAX_BATCH:
+      UBYHOST_MCP_ENABLED:
+      UBYHOST_MCP_TOKENS:
       UBYHOST_META_ACCESS_TOKEN:
       UBYHOST_META_DATASET_ID:
       UBYHOST_META_GRAPH_VERSION:
@@ -230,6 +276,7 @@ services:
       POSTHOG_ASSETS_HOST:
       POSTHOG_HOST:
       POSTHOG_PROJECT_API_KEY:
+      TURNSTILE_ENFORCE:
       TURNSTILE_HOSTNAMES:
       TURNSTILE_SECRET:
       TURNSTILE_SITE_KEY:

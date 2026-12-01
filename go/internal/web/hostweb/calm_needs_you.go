@@ -3,14 +3,18 @@ package hostweb
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	hw "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/stays"
 )
@@ -28,11 +32,6 @@ func init() {
 			dashStrings[lang][k] = v
 		}
 	}
-}
-
-type aptNudgeMeta struct {
-	EarliestFeedDate string
-	HasAnyClaim      bool
 }
 
 const guestLinkNudgeKind = "guest_link_nudge"
@@ -73,37 +72,6 @@ func isNudgeSnoozed(raw string, today time.Time) bool {
 	return !d.Before(today.AddDate(0, 0, -14))
 }
 
-func loadAptNudgeMeta(ctx context.Context, pool *pgxpool.Pool, owner int64) (map[int64]aptNudgeMeta, error) {
-	out := map[int64]aptNudgeMeta{}
-	rows, err := pool.Query(ctx,
-		`SELECT a.id,
-		   COALESCE((SELECT MIN(f.created_at) FROM ical_feed f WHERE f.apartment_id = a.id), '') AS earliest_feed,
-		   EXISTS (
-		     SELECT 1 FROM reservation_claim rc
-		     JOIN reservation r ON r.id = rc.reservation_id
-		     WHERE r.apartment_id = a.id AND rc.state = 'claimed'
-		   ) AS has_claim
-		 FROM apartment a
-		 WHERE a.owner_user_id IS NOT DISTINCT FROM $1 AND a.archived_at IS NULL`, owner)
-	if err != nil {
-		return out, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var earliest string
-		var hasClaim bool
-		if err := rows.Scan(&id, &earliest, &hasClaim); err != nil {
-			return out, err
-		}
-		out[id] = aptNudgeMeta{
-			EarliestFeedDate: feedCreatedPragueDate(earliest),
-			HasAnyClaim:      hasClaim,
-		}
-	}
-	return out, rows.Err()
-}
-
 func loadGuestLinkNudgeSnoozed(ctx context.Context, pool *pgxpool.Pool, owner int64, today time.Time) bool {
 	var val *string
 	err := pool.QueryRow(ctx, `SELECT value FROM settings WHERE key = $1`, guestLinkNudgeSettingKey(owner)).Scan(&val)
@@ -114,20 +82,25 @@ func loadGuestLinkNudgeSnoozed(ctx context.Context, pool *pgxpool.Pool, owner in
 }
 
 func applyCalmNeedsYou(ctx context.Context, pool *pgxpool.Pool, owner int64, today time.Time, out *DashboardData) error {
-	meta, err := loadAptNudgeMeta(ctx, pool, owner)
+	meta, err := calendar.LoadAptActivityMeta(ctx, pool, &owner)
+	if err != nil {
+		return err
+	}
+	dismissed, err := calendar.LoadDismissedAlertKeys(ctx, pool, &owner)
 	if err != nil {
 		return err
 	}
 	snoozed := loadGuestLinkNudgeSnoozed(ctx, pool, owner, today)
-	out.NyLines, out.NyCount = calmNeedsYouLines(out.Rows, today, out.Lang, out.SetupBanner, out.filesByStay, meta, snoozed)
+	out.NyLines, out.NyCount = calmNeedsYouLines(out.Rows, today, out.Lang, out.SetupBanner, out.filesByStay, meta, dismissed, snoozed)
 	return nil
 }
 
-// calmNeedsYouLines applies the 2087 calm-notification rules on top of stayLine:
+// calmNeedsYouLines applies the unified calm-notification rules on top of stayLine:
 //   - Rule 1: stays with submitted guests (filled > 0) and failed/overdue UbyPort filing NEVER get suppressed.
+//   - Host archive: empty stays dismissed via stay_dismissed:<id> are suppressed.
 //   - iCal backfill cutoff: non-manual, non-demo unfilled stays whose date_from < earliest feed date are suppressed.
 //   - Past unfilled horizon: unfilled stays whose date_to < today - 7d are suppressed.
-//   - Root-cause collapse: for apartments with 0 claimed stays ever and >=2 unfilled-form nags,
+//   - Root-cause collapse: for pre-live apartments (!HasActivity) with >=1 unfilled-form stay,
 //     collapse those lines into ONE dismissible setup card.
 func calmNeedsYouLines(
 	rows []stays.Row,
@@ -135,7 +108,8 @@ func calmNeedsYouLines(
 	lang string,
 	bannerShowing bool,
 	files map[int64]bool,
-	aptMeta map[int64]aptNudgeMeta,
+	aptMeta map[int64]calendar.AptActivityMeta,
+	dismissed map[string]bool,
 	nudgeSnoozed bool,
 ) ([]nyLine, int) {
 	t := func(key string, params map[string]any) string {
@@ -160,6 +134,10 @@ func calmNeedsYouLines(
 		meta := aptMeta[r.ApartmentID]
 
 		if !hasGuests {
+			// Host-archived stay tombstone (Rule 1: only applies when !hasGuests).
+			if dismissed[calendar.StayDismissedKey(r.ID)] {
+				continue
+			}
 			// iCal backfill cutoff: ignore pre-connection historical bookings.
 			if r.Source != "manual" && !isDemoStay(r) && meta.EarliestFeedDate != "" && r.DateFrom < meta.EarliestFeedDate {
 				continue
@@ -174,8 +152,11 @@ func calmNeedsYouLines(
 		if !ok {
 			continue
 		}
+		if !hasGuests && r.ID > 0 && line.Kind == "stay" {
+			line.Archivable = true
+		}
 		covered[r.ID] = true
-		unfilledNag := !hasGuests && (row.Progress.Status == "awaiting_guest" || row.Progress.Status == "incomplete") && !meta.HasAnyClaim
+		unfilledNag := !hasGuests && (row.Progress.Status == "awaiting_guest" || row.Progress.Status == "incomplete") && !meta.HasActivity
 		if unfilledNag {
 			unfilledByApt[r.ApartmentID]++
 		}
@@ -186,7 +167,7 @@ func calmNeedsYouLines(
 	nudgeStays := 0
 	var collapsedAptIDs []int64
 	for aptID, cnt := range unfilledByApt {
-		if cnt >= 2 {
+		if cnt >= 1 {
 			collapsedApts[aptID] = true
 			nudgeStays += cnt
 			collapsedAptIDs = append(collapsedAptIDs, aptID)
@@ -207,14 +188,14 @@ func calmNeedsYouLines(
 
 	if len(collapsedAptIDs) > 0 && !nudgeSnoozed {
 		bodyKey := "needs_you.guest_link_nudge.body"
-		if len(collapsedAptIDs) == 1 {
+		if nudgeStays == 1 {
 			bodyKey = "needs_you.guest_link_nudge.body.one"
 		}
 		lines = append(lines, nyLine{
 			Kind:    guestLinkNudgeKind,
 			Tone:    "amber",
 			Text:    t("needs_you.guest_link_nudge.title", map[string]any{"stays": nudgeStays}),
-			Subject: t(bodyKey, map[string]any{"properties": len(collapsedAptIDs)}),
+			Subject: t(bodyKey, map[string]any{"count": nudgeStays}),
 			Action:  t("needs_you.guest_link_nudge.action", nil),
 			Href:    propertyGuestsURL(collapsedAptIDs[0]),
 		})
@@ -250,6 +231,103 @@ func DismissGuestLinkNudgeHandler(pool *pgxpool.Pool, getenv func(string) string
 			`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 			key, val); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}
+}
+
+// DismissStayNotificationHandler handles POST /dashboard/dismiss-stay/{id}.
+// It archives operational notifications for an empty stay by resolving open
+// operational alerts and inserting a stay_dismissed tombstone.
+//
+// Hard Rule 1 (UBYPORT_CORE): stays with unfiled guests cannot be archived.
+func DismissStayNotificationHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := now()
+		if !hw.CSRF(w, r, getenv, at) {
+			return
+		}
+		host, err := hw.Login(w, r, pool, getenv, at)
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		if host == nil {
+			return
+		}
+		stayID, err := strconv.ParseInt(strings.TrimSpace(r.PathValue("id")), 10, 64)
+		if err != nil || stayID <= 0 {
+			http.NotFound(w, r)
+			return
+		}
+		ctx := r.Context()
+		var aptID int64
+		err = pool.QueryRow(ctx,
+			`SELECT r.apartment_id
+			 FROM reservation r
+			 JOIN apartment a ON a.id = r.apartment_id
+			 WHERE r.id = $1 AND a.owner_user_id IS NOT DISTINCT FROM $2`,
+			stayID, host.Workspace.ID,
+		).Scan(&aptID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+
+		// Hard Rule 1 guard: never archive a stay with unfiled guests.
+		var unfiled int
+		if err := pool.QueryRow(ctx,
+			`SELECT COUNT(*)
+			 FROM guest
+			 WHERE reservation_id = $1
+			   AND archived_at IS NULL
+			   AND submit_state NOT IN ('sent', 'not_required')`,
+			stayID,
+		).Scan(&unfiled); err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		fetch := r.Header.Get("X-Requested-With") == "fetch"
+		if unfiled > 0 {
+			if fetch {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+
+		stamp := at.UTC().Format("2006-01-02T15:04:05")
+		if _, err := pool.Exec(ctx,
+			`UPDATE alert
+			 SET resolved_at = $1, user_dismissed = 1
+			 WHERE reservation_id = $2
+			   AND resolved_at IS NULL
+			   AND kind IN ('deadline', 'headcount_mismatch', 'guest_incomplete_checkin')`,
+			stamp, stayID,
+		); err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		dedupeKey := calendar.StayDismissedKey(stayID)
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO alert (level, kind, apartment_id, reservation_id, owner_user_id, dedupe_key, message, detail, created_at, resolved_at, user_dismissed)
+			 SELECT 'info', 'stay_dismissed', $1, $2, $3, $4, 'Archived by host', '', $5, $5, 1
+			 WHERE NOT EXISTS (
+			     SELECT 1 FROM alert WHERE dedupe_key = $4 AND user_dismissed = 1
+			 )`,
+			aptID, stayID, host.Workspace.ID, dedupeKey, stamp,
+		); err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		if fetch {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)

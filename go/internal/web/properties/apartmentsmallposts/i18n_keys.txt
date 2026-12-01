@@ -12,6 +12,16 @@ flash.feeds.added.one
 flash.feeds.added.few
 flash.error.feed_duplicate
 flash.error.feed_added_unreadable
+flash.error.feed_url_malformed
+flash.error.feed_url_scheme
+flash.error.feed_url_no_host
+flash.error.feed_url_credentials
+flash.error.feed_url_port
+flash.error.feed_url_host
+flash.error.feed_host_blocked
+flash.error.feed_host_private
+flash.error.feed_host_unresolved
+flash.error.feed_redirect_insecure
 calendar.error.platform_required
 calendar.error.other_required
 calendar.error.other_invalid
@@ -20,3 +30,10 @@ calendar.error.url_required
 police_letter.empty
 police_letter.too_long
 police_letter.failed
+police_letter.filled
+police_letter.type_rest
+setup.label.facility
+setup.label.idub
+setup.label.login
+setup.label.mark
+setup.label.password

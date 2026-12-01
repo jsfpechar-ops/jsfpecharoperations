@@ -127,7 +127,8 @@ body.v2 .stays-desk tbody td.row-actions {
     gap: 4px;
     border-bottom: 1px solid var(--line);
     padding-bottom: 0;
-    margin-bottom: var(--space-3);
+    margin-bottom: 0;
+    overflow: visible;
   }
 
   body.v2 .stays-pills .settings-pill {

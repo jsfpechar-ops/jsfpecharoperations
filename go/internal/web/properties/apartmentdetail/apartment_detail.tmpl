@@ -63,8 +63,9 @@
 {{define "apartmentdetail.doorwindow"}}<div data-door-code-window data-buffer="{{.Buffer}}"
      data-checkin="{{.Checkin}}" data-checkout="{{.Checkout}}"
      data-arrival="{{t "door_code.window.arrival"}}" data-departure="{{t "door_code.window.departure"}}"
-     data-previous="{{t "door_code.window.previous"}}" data-next="{{t "door_code.window.next"}}">
-  <p><strong>{{t "door_code.window.title"}}</strong><br>{{t "door_code.window.margin" "hours" .Buffer}}</p>
+     data-previous="{{t "door_code.window.previous"}}" data-next="{{t "door_code.window.next"}}"
+     data-margin-one="{{t "door_code.window.margin" "hours" 1}}" data-margin-exact="{{t "door_code.window.margin_exact"}}">
+  <p><strong>{{t "door_code.window.title"}}</strong><br><span data-window-margin>{{if eq .Buffer 0}}{{t "door_code.window.margin_exact"}}{{else}}{{t "door_code.window.margin" "hours" .Buffer}}{{end}}</span></p>
   <div aria-live="polite" aria-atomic="true">
     <dl class="ui-facts" data-window-values{{if not .Complete}} hidden{{end}}>
       <div><dt>{{t "door_code.window.from"}}</dt>
@@ -119,7 +120,7 @@
 {{define "apartmentdetail"}}
 {{$a := .A}}
 <div class="airbnb-header">
-  <a class="airbnb-back" href="/apartments" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <a class="airbnb-back" href="{{if .BackHref}}{{.BackHref}}{{else}}/apartments{{end}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <div class="airbnb-title-row"><h1 class="airbnb-title">{{$a.InternalName}}</h1>{{page_help "property"}}</div>
 {{if .CopyPeers}}<div class="airbnb-actions">{{template "apartmentdetail.copy" .}}</div>{{end}}
 </div>
@@ -130,7 +131,7 @@
 </div>
 {{end}}
 <nav class="prop-strip prop-strip-v2" aria-label="{{t "property_page.strip.aria"}}">
-  <div class="sc sc-link" data-strip="guest" data-state="{{.Guest.State}}">
+  <div class="sc sc-link" data-prop-tier="core" data-strip="guest" data-state="{{.Guest.State}}">
     <a class="sc-main" href="#sec-messages"><i class="sd" aria-hidden="true"></i><span class="sc-copy"><b>{{t "property_page.guest_link.title"}}</b><small{{if .Guest.Problem}} class="is-problem"{{end}}>{{if .Guest.Problem}}{{t .Guest.TextKey}}{{else}}{{t "wizard.guest_link.ready"}}{{end}}</small></span>{{if .Pin}}<small class="sc-pin" data-guest-pin>PIN {{.Pin}}</small>{{end}}</a>
     <div class="sc-actions">
       <input class="sr-only" type="text" id="overview-guest-url" readonly value="{{.Permalink}}" tabindex="-1" aria-hidden="true"><button class="ui-btn ui-btn-primary" type="button" data-copy="overview-guest-url" data-copy-label="{{t "wizard.guest_link.copy_link"}}" data-copied-label="{{t "common.copied"}}" data-guest-copy-link>{{t "wizard.guest_link.copy_link"}}</button>
@@ -138,11 +139,12 @@
     </div>
   </div>
   <div class="prop-strip-list">
-    <a class="sc" href="#sec-calendars" data-strip="calendars" data-state="{{.Cal.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.calendars.title"}}</b><small{{if .Cal.Problem}} class="is-problem"{{end}}>{{if .Cal.Problem}}{{t .Cal.TextKey}}{{else if .CalendarErrors}}{{t "property_page.strip.calendar_error"}}{{else}}{{tp "apartment.form.calendars_count" .FeedsCount}}{{end}}</small></a>
-    <a class="sc" href="#sec-police" data-strip="police" data-state="{{.Police.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.police.title"}}</b><small{{if .Police.Problem}} class="is-problem"{{end}}>{{if .Police.Problem}}{{t .Police.TextKey}}{{else}}{{t "wizard.guest_link.ready"}}{{end}}</small></a>
-    <a class="sc" href="#sec-basics" data-strip="business" data-state="{{.Biz.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "health.business"}}</b><small{{if .Biz.Problem}} class="is-problem"{{end}}>{{if not $a.LegalEntityID}}{{t "property_page.strip.operator_missing"}}{{else if .Biz.Problem}}{{t .Biz.TextKey}}{{else if .Operator}}{{.Operator.Name}}{{else}}{{t "health.business.ok"}}{{end}}</small></a>
-    <a class="sc" href="#sec-fee" data-strip="fee" data-state="{{if $a.StayFeeRateCZK}}ok{{else}}off{{end}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.fee.title"}}</b><small>{{if $a.StayFeeRateCZK}}{{$a.StayFeeRateCZK}} Kč{{else}}{{t "property_nav.switch_off"}}{{end}}</small></a>
-    <a class="sc" href="#sec-lock" data-strip="door" data-state="{{.DoorPill}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.lock.title"}}</b><small{{if eq .DoorPill "bad"}} class="is-problem"{{end}}>{{if and .Door (eq .Door.State "on")}}{{t "property_nav.switch_enabled"}}{{else if and .Door (eq .Door.State "times")}}{{t "property_page.strip.door_times"}}{{else if and .Door (eq .Door.State "offline")}}{{t "property_page.strip.door_offline"}}{{else}}{{t "property_nav.switch_off"}}{{end}}</small></a>
+    <a class="sc" href="#sec-calendars" data-prop-tier="core" data-strip="calendars" data-state="{{.Cal.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.calendars.title"}}</b><small{{if .Cal.Problem}} class="is-problem"{{end}}>{{if .Cal.Problem}}{{t .Cal.TextKey}}{{else if .CalendarErrors}}{{t "property_page.strip.calendar_error"}}{{else}}{{tp "apartment.form.calendars_count" .FeedsCount}}{{end}}</small></a>
+    <a class="sc" href="#sec-police" data-prop-tier="core" data-strip="police" data-state="{{.Police.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.police.title"}}</b><small{{if .Police.Problem}} class="is-problem"{{end}}>{{if .Police.Problem}}{{t .Police.TextKey}}{{else}}{{t "wizard.guest_link.ready"}}{{end}}</small></a>
+    <a class="sc" href="#sec-basics" data-prop-tier="core" data-strip="business" data-state="{{.Biz.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "health.business"}}</b><small{{if .Biz.Problem}} class="is-problem"{{end}}>{{if not $a.LegalEntityID}}{{t "property_page.strip.operator_missing"}}{{else if .Biz.Problem}}{{t .Biz.TextKey}}{{else if .Operator}}{{.Operator.Name}}{{else}}{{t "health.business.ok"}}{{end}}</small></a>
+    <a class="sc" href="#sec-fee" data-prop-tier="optional" data-strip="fee" data-state="{{if $a.StayFeeRateCZK}}ok{{else}}off{{end}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.fee.title"}}</b><small>{{if $a.StayFeeRateCZK}}{{$a.StayFeeRateCZK}} Kč{{else}}{{t "property_nav.switch_off"}}{{end}}</small></a>
+    <a class="sc" href="#sec-guide" data-prop-tier="optional" data-strip="guide" data-state="{{.GuidePill}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.guide.title"}}</b><small>{{if .Guide.Live}}{{t "property_page.strip.guide_live"}}{{else if gt .Guide.Cards 0}}{{t "property_page.strip.guide_draft"}}{{else}}{{t "setup.sec.optional"}}{{end}}</small></a>
+    <a class="sc" href="#sec-lock" data-prop-tier="optional" data-strip="door" data-state="{{.DoorPill}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.strip.door"}}</b><small{{if eq .DoorPill "bad"}} class="is-problem"{{end}}>{{if and .Door (eq .Door.State "on")}}{{t "property_nav.switch_enabled"}}{{else if and .Door (eq .Door.State "times")}}{{t "property_page.strip.door_times"}}{{else if and .Door (eq .Door.State "offline")}}{{t "property_page.strip.door_offline"}}{{else if and .EntryCodes (gt .EntryCodes.Active 0)}}{{t "property_page.strip.entry_codes"}}{{else}}{{t "property_nav.switch_off"}}{{end}}</small></a>
   </div>
 </nav>
 <div class="prop-after-strip">
@@ -166,7 +168,7 @@
   <button class="ui-btn ui-btn-quiet" type="submit" name="action" value="show">{{t "setup_guide.show"}}</button>
 </form>
 {{end}}
-  {{if .LeonCard}}<div class="pv"><a class="r" href="{{.Base}}/leon{{if ne .LeonCard "on"}}/setup{{end}}" data-leon-card="{{.LeonCard}}"><span>{{t "leon_page.title"}} <small>{{t "leon_page.card.hint"}}</small></span>{{t (print "leon_page.card." .LeonCard)}}</a></div>{{end}}
+  {{if .LeonCard}}<div class="pv"><a class="r" href="{{.Base}}/leon{{if ne .LeonCard "on"}}/setup?return_to={{.Base}}{{end}}" data-leon-card="{{.LeonCard}}"><span>{{t "leon_page.title"}} <small>{{t "leon_page.card.hint"}}</small></span>{{t (print "leon_page.card." .LeonCard)}}</a></div>{{end}}
 {{if not .WizardActive}}<div hidden>
 <section class="readiness">
   <div class="readiness-group">
@@ -223,12 +225,13 @@
 <div class="form-main">
 <div class="prop-layout"{{if and .FirstSetup .SetupOpen (not .SectionExplicit)}} data-start-section="{{.SetupOpen}}"{{else if eq .SettingsSection "reporting"}} data-start-section="sec-fee"{{end}}>
 <nav class="prop-nav prop-wide-only" aria-label="{{t "nav.settings"}}">
-<a href="#sec-basics"><span class="dot {{if .Address}}g{{else}}r{{end}}" aria-hidden="true"></span>{{t "property_page.sec.basics.title"}}</a>
-<a href="#sec-police"><span class="dot {{if .PoliceOK}}g{{else}}r{{end}}" aria-hidden="true"></span>{{t "property_page.sec.police.title"}}</a>
-<a href="#sec-calendars"><span class="dot {{if .CalendarErrors}}r{{else if .FeedsCount}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.calendars.title"}}</a>
-<a href="#sec-messages"><span class="dot n" aria-hidden="true"></span>{{t "property_page.sec.messages.title"}}</a>
-<a href="#sec-lock"><span class="dot {{if and .Door (eq .Door.State "on")}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.lock.title"}}</a>
-<a href="#sec-fee"><span class="dot {{if $a.StayFeeRateCZK}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.fee.title"}}</a>
+<a href="#sec-basics" data-prop-tier="core"><span class="dot {{if .Address}}g{{else}}r{{end}}" aria-hidden="true"></span>{{t "property_page.sec.basics.title"}}</a>
+<a href="#sec-police" data-prop-tier="core"><span class="dot {{if .PoliceOK}}g{{else}}r{{end}}" aria-hidden="true"></span>{{t "property_page.sec.police.title"}}</a>
+<a href="#sec-calendars" data-prop-tier="core"><span class="dot {{if .CalendarErrors}}r{{else if .FeedsCount}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.calendars.title"}}</a>
+<a href="#sec-messages" data-prop-tier="core"><span class="dot n" aria-hidden="true"></span>{{t "property_page.sec.messages.title"}}</a>
+<a href="#sec-guide" data-prop-tier="optional"><span class="dot {{if .Guide.Live}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.guide.title"}}</a>
+<a href="#sec-lock" data-prop-tier="optional"><span class="dot {{if or (and .Door (eq .Door.State "on")) (and .EntryCodes (gt .EntryCodes.Active 0))}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.lock.title"}}</a>
+<a href="#sec-fee" data-prop-tier="optional"><span class="dot {{if $a.StayFeeRateCZK}}g{{else}}n{{end}}" aria-hidden="true"></span>{{t "property_page.sec.fee.title"}}</a>
 </nav>
 <form method="post" action="{{.Base}}" enctype="multipart/form-data" class="property-settings-form" id="property-settings-form" data-property-settings-form data-unsaved-guard{{if .OperatorError}} data-dirty-start="1"{{end}}>
   <p class="required-legend">{{t "common.required_legend"}}</p>
@@ -239,7 +242,7 @@
   <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
 
 <h2 class="sec prop-phone-only">{{t "nav.settings"}}</h2>
-<details class="prop-sec" id="sec-basics"{{if index .Open "sec-basics"}} open{{end}}><summary><span class="dot {{if .Address}}g{{else}}r{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.basics.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "basics" "root" $ "text" .BasicsState)}}</summary>
+<details class="prop-sec" id="sec-basics"{{if index .Open "sec-basics"}} open{{end}} data-prop-tier="core"><summary><span class="dot {{if .Address}}g{{else}}r{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.basics.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "basics" "root" $ "text" .BasicsState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "basics")}}
   {{template "apartmentdetail.missing" (kv "key" "basics" "items" .MissBasics)}}
@@ -272,7 +275,7 @@
         <p class="err-text" id="operator-message" role="alert">{{t .OpError}}</p>
         {{end}}
       </div>
-      {{if .Entities}}<div class="hint property-operator-hint"><a href="{{if $a.LegalEntityID}}/entities?edit={{$a.LegalEntityID}}{{else}}/apartments/{{$a.ID}}?view=settings&amp;section=property#operator-picker{{end}}">{{t "host.business"}} </a> {{help_tip "legal_entity_id-help" (t "apartment.form.entity.hint")}}</div>{{end}}
+      {{if .Entities}}<div class="hint property-operator-hint"><a href="{{if $a.LegalEntityID}}/entities?edit={{$a.LegalEntityID}}&amp;next={{.Base}}{{else}}/apartments/{{$a.ID}}?view=settings&amp;section=property#operator-picker{{end}}">{{t "host.business"}} </a> {{help_tip "legal_entity_id-help" (t "apartment.form.entity.hint")}}</div>{{end}}
       <div class="field" style="max-width:420px" id="alternate-controller">
         <label for="data_controller_entity_id">{{t "apartment.form.controller.alternate_label"}}</label>
         <select id="data_controller_entity_id" name="data_controller_entity_id"{{if .ControllerError}} aria-describedby="controller-message" aria-invalid="true"{{end}}>
@@ -344,7 +347,7 @@
 </div>
 {{end}}
 
-<details class="prop-sec" id="sec-messages"{{if index .Open "sec-messages"}} open{{end}}><summary><span class="dot n" aria-hidden="true"></span><div><b>{{t "property_page.sec.messages.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "messages" "root" $ "text" (t "setup.sec.optional"))}}</summary>
+<details class="prop-sec" id="sec-messages"{{if index .Open "sec-messages"}} open{{end}} data-prop-tier="core"><summary><span class="dot n" aria-hidden="true"></span><div><b>{{t "property_page.sec.messages.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "messages" "root" $ "text" (t "setup.sec.optional"))}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "messages")}}
   {{if .Guest.Problem}}<div class="prop-sec-missing" data-missing="messages" role="note"><p>{{t .Guest.TextKey}}</p></div>{{end}}
@@ -417,8 +420,9 @@
   </div>
   </details>
 
+{{template "apartmentdetail.guide" .}}
 {{/* The Reporting section starts here; the Stay fee section follows it (define apartmentdetail.fee). */}}
-<details class="prop-sec" id="sec-police"{{if index .Open "sec-police"}} open{{end}}><summary><span class="dot {{if .PoliceOK}}g{{else}}r{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.police.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "police" "root" $ "text" .PoliceState)}}</summary>
+<details class="prop-sec" id="sec-police"{{if index .Open "sec-police"}} open{{end}} data-prop-tier="core"><summary><span class="dot {{if .PoliceOK}}g{{else}}r{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.police.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "police" "root" $ "text" .PoliceState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "police")}}
   {{if and (not .PoliceOK) .HavelOn}}<p class="havel-ask-line"><a class="havel-ask-link" href="/havel?topic=reporting" data-sheet-open="havel-sheet" data-havel-launcher data-havel-topic="reporting">{{t "nav.ask_havel"}}</a></p>{{end}}
@@ -492,7 +496,7 @@
 {{template "apartmentdetail.fee" .}}
 
 </form>
-<details class="prop-sec" id="sec-calendars"{{if index .Open "sec-calendars"}} open{{end}}><summary><span class="dot {{if .CalendarErrors}}r{{else if .FeedsCount}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.calendars.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "calendars" "root" $ "text" .CalendarsState)}}</summary>
+<details class="prop-sec" id="sec-calendars"{{if index .Open "sec-calendars"}} open{{end}} data-prop-tier="core"><summary><span class="dot {{if .CalendarErrors}}r{{else if .FeedsCount}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.calendars.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "calendars" "root" $ "text" .CalendarsState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "calendars")}}
   {{template "apartmentdetail.missing" (kv "key" "calendars" "items" .MissCalendars)}}
@@ -512,7 +516,7 @@
 {{end}}
 
 {{define "apartmentdetail.fee"}}{{$a := .A}}
-<details class="prop-sec" id="sec-fee"{{if index .Open "sec-fee"}} open{{end}}><summary><span class="dot {{if $a.StayFeeRateCZK}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.fee.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "fee" "root" $ "text" (or (and $a.StayFeeRateCZK (print $a.StayFeeRateCZK " Kč")) (t "apartments.chip_state.off")))}}</summary>
+<details class="prop-sec" id="sec-fee"{{if index .Open "sec-fee"}} open{{end}} data-prop-tier="optional"><summary><span class="dot {{if $a.StayFeeRateCZK}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.fee.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "fee" "root" $ "text" (or (and $a.StayFeeRateCZK (print $a.StayFeeRateCZK " Kč")) (t "apartments.chip_state.off")))}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "fee")}}
     <section class="panel property-section ui-section" id="stay-fee-settings">
@@ -818,7 +822,7 @@
 
 {{define "apartmentdetail.lock"}}
 {{$a := .A}}{{$d := .Door}}
-<details class="prop-sec" id="sec-lock"{{if index .Open "sec-lock"}} open{{end}}><summary><span class="dot {{if and $d (eq $d.State "on")}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.lock.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "lock" "root" $ "text" .LockState)}}</summary>
+<details class="prop-sec" id="sec-lock"{{if index .Open "sec-lock"}} open{{end}} data-prop-tier="optional"><summary><span class="dot {{if or (and $d (eq $d.State "on")) (and $.EntryCodes (gt $.EntryCodes.Active 0))}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.lock.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "lock" "root" $ "text" .LockState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "lock")}}
   {{if and $d (or (eq $d.State "offline") (eq $d.State "times"))}}<div class="prop-sec-missing" data-missing="lock" role="note"><p>{{if eq $d.State "offline"}}{{t "health.door.offline"}} {{t "smart_locks.offline_fix"}}{{else}}{{t "health.door.times"}}{{end}}</p></div>{{end}}
@@ -861,6 +865,13 @@
             {{range $.Hours}}<option value="{{.}}"{{if $.HourSelected "checkout_hour" .}} selected{{end}}>{{printf "%02d:00" .}}</option>{{end}}
           </select></div>
       </div>
+      <div class="field">
+        <label id="door-code-buffer-label">{{t "apartment.form.door_code.buffer_label"}}</label>
+        <div class="ui-choice-cards" id="door_code_buffer_hours" role="radiogroup" aria-labelledby="door-code-buffer-label">
+          {{choice_card "door_code_buffer_hours" "1" (t "apartment.form.door_code.buffer_1h") (ne $d.Buffer 0) "door-code-buffer-1h-help" (t "apartment.form.door_code.buffer_1h_help") (kv "form" "property-settings-form")}}
+          {{choice_card "door_code_buffer_hours" "0" (t "apartment.form.door_code.buffer_0h") (eq $d.Buffer 0) "door-code-buffer-0h-help" (t "apartment.form.door_code.buffer_0h_help") (kv "form" "property-settings-form")}}
+        </div>
+      </div>
       <div class="field-label-row"><h2 class="property-section-title">{{t "host.door_code"}}{{help_tip "door-code-help" (print (t "apartment.form.door_code.lede") " " (t "apartment.form.door_code.manual")) "/guide#door-codes"}}</h2></div>
         {{if $d.TestMode}}<p class="ui-sub"><strong>{{t "apartment.form.door_code.test_mode"}}</strong></p>{{end}}
         <div class="field" style="max-width:320px"><label for="lock_id">{{t "apartment.form.door_code.lock"}}</label>
@@ -891,6 +902,7 @@
     {{template "apartmentdetail.locks" .}}
   </section>
     {{end}}
+    {{template "apartmentdetail.entrycodes" .}}
   </div>
 </details>
 {{end}}
@@ -961,4 +973,112 @@
 </section>
 {{end}}
 {{end}}
+{{end}}
+
+
+{{define "apartmentdetail.entrycodes"}}
+{{$ec := .EntryCodes}}{{if $ec}}
+<section class="panel property-section ui-section entry-codes-panel" id="entry-codes">
+  <div class="field-label-row"><h2 class="property-section-title">{{t "property_page.entry_codes.title"}}{{help_tip "entry-codes-help" (t "property_page.entry_codes.help")}}</h2>
+    <a class="ui-btn ui-btn-secondary ui-btn-compact" href="{{$ec.AccessURL}}">{{t "property_page.entry_codes.full_page"}}</a></div>
+{{if not $ec.Codes}}
+{{if and $ec.Form $ec.Form.Open $ec.Form.IsNew}}
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
+<div class="field"><label for="entry-code-type">{{t "property_page.entry_codes.field.type"}}</label>
+<select id="entry-code-type" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help"><p class="hint" id="entry-custom-label-help">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field"><label for="entry-code-value">{{t "property_page.entry_codes.field.code"}}</label>
+<input id="entry-code-value" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
+<div class="field"><label for="entry-valid-until">{{t "property_page.entry_codes.field.valid_until"}}</label>
+<input id="entry-valid-until" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
+<div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
+<a class="ui-btn ui-btn-quiet" href="{{$ec.ReturnTo}}">{{t "property_page.entry_codes.cancel"}}</a></div>
+</form>
+{{else}}
+<p class="entry-codes-empty">{{t "property_page.entry_codes.empty"}}</p>
+<a class="ui-btn ui-btn-secondary entry-codes-add" href="{{$.Base}}?view=settings&amp;section=lock&amp;entry_add=1#sec-lock">{{t "property_page.entry_codes.add"}}</a>
+{{end}}
+{{else}}
+{{range $ec.Codes}}
+<div class="entry-code-card">
+{{if and $ec.Form $ec.Form.Open (eq $ec.Form.Position .Position)}}
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="position" value="{{.Position}}">
+<input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
+<div class="field"><label for="entry-code-type-{{.Position}}">{{t "property_page.entry_codes.field.type"}}</label>
+<select id="entry-code-type-{{.Position}}" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label-{{.Position}}">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label-{{.Position}}" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-{{.Position}}"><p class="hint" id="entry-custom-label-help-{{.Position}}">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field"><label for="entry-code-value-{{.Position}}">{{t "property_page.entry_codes.field.code"}}</label>
+<input id="entry-code-value-{{.Position}}" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
+<div class="field"><label for="entry-valid-until-{{.Position}}">{{t "property_page.entry_codes.field.valid_until"}}</label>
+<input id="entry-valid-until-{{.Position}}" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
+<div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
+<a class="ui-btn ui-btn-quiet" href="{{$ec.ReturnTo}}">{{t "property_page.entry_codes.cancel"}}</a></div>
+</form>
+{{else}}
+<div class="ui-kv">
+<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.type"}}</span><span class="ui-kv-value">{{if eq .Type "other"}}{{t "property_page.entry_codes.type.other"}}{{else}}{{t (printf "property_page.entry_codes.type.%s" .Type)}}{{end}}</span></div>
+{{if eq .Type "other"}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.name"}}</span><span class="ui-kv-value">{{.Label}}</span></div>{{end}}
+<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.code"}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>
+{{if .Until}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.valid_until_label"}}</span><span class="ui-kv-value">{{.Until}}</span></div>{{end}}
+</div>
+{{if .Expired}}<p class="entry-codes-expired" role="note">{{t "property_page.entry_codes.expired" "date" .Until}}</p>{{end}}
+<div class="action-group entry-code-card-actions">
+<a class="ui-btn ui-btn-secondary" href="{{$.Base}}?view=settings&amp;section=lock&amp;entry_edit={{.Position}}#sec-lock">{{t "property_page.entry_codes.replace"}}</a>
+<form method="post" action="{{$ec.PostURL}}" class="inline">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+<input type="hidden" name="action" value="clear">
+<input type="hidden" name="position" value="{{.Position}}">
+<input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
+<button class="ui-btn ui-btn-quiet" type="submit">{{t "property_page.entry_codes.clear"}}</button></form></div>
+{{end}}
+</div>
+{{end}}
+{{if and $ec.Form $ec.Form.Open $ec.Form.IsNew}}
+<form method="post" action="{{$ec.PostURL}}" class="entry-codes-form entry-codes-form-new" data-entry-codes-form data-code-type="{{$ec.Form.CodeType}}">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
+<div class="field"><label for="entry-code-type-new">{{t "property_page.entry_codes.field.type"}}</label>
+<select id="entry-code-type-new" name="code_type" required>{{range $ec.TypeOptions}}<option value="{{index . 0}}"{{if eq $ec.Form.CodeType (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+<div class="field" data-entry-custom-label-field><label for="entry-custom-label-new">{{t "property_page.entry_codes.field.name"}}</label>
+<input id="entry-custom-label-new" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-new"><p class="hint" id="entry-custom-label-help-new">{{t "property_page.entry_codes.field.name_help"}}</p></div>
+<div class="field"><label for="entry-code-value-new">{{t "property_page.entry_codes.field.code"}}</label>
+<input id="entry-code-value-new" name="code" type="text" maxlength="32" autocomplete="off" required class="mono"></div>
+<div class="field"><label for="entry-valid-until-new">{{t "property_page.entry_codes.field.valid_until"}}</label>
+<input id="entry-valid-until-new" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
+<div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button>
+<a class="ui-btn ui-btn-quiet" href="{{$ec.ReturnTo}}">{{t "property_page.entry_codes.cancel"}}</a></div>
+</form>
+{{end}}
+{{if and $ec.CanAdd (not (and $ec.Form $ec.Form.Open))}}<a class="ui-btn ui-btn-secondary entry-codes-add" href="{{$.Base}}?view=settings&amp;section=lock&amp;entry_add=1#sec-lock">{{t "property_page.entry_codes.add"}}</a>{{end}}
+{{end}}
+  <div class="entry-codes-preview">
+    <h3 class="entry-codes-preview-title">{{t "property_page.entry_codes.preview.title"}}</h3>
+    {{if $ec.PreviewEmpty}}<p class="entry-codes-empty">{{t "property_page.entry_codes.preview.empty"}}</p>{{else}}
+    <div class="ui-kv">
+    {{range $ec.Preview}}{{if .Door}}
+    <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.preview.door"}}</span><span class="ui-kv-value">{{t "property_page.entry_codes.preview.door_value"}}</span></div>
+    {{else}}<div class="ui-kv-row"><span class="ui-kv-label">{{.Label}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>{{end}}{{end}}
+    </div>{{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+
+{{define "apartmentdetail.guide"}}
+{{$a := .A}}
+<details class="prop-sec" id="sec-guide"{{if index .Open "sec-guide"}} open{{end}} data-prop-tier="optional"><summary><span class="dot {{if .Guide.Live}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.guide.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "guide" "root" $ "text" .GuideState)}}</summary>
+  <div class="fields-wrap">
+    <p class="prop-sec-lede">{{t "property_page.guide.section.intro"}}</p>
+    <div class="action-group"><a class="ui-btn ui-btn-primary" href="{{.Guide.URL}}">{{t "property_page.guide.open"}}</a></div>
+  </div>
+</details>
 {{end}}

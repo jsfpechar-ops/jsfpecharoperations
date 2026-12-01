@@ -29,8 +29,10 @@
 
 {% block page_title %}{{ t('guest.admin.title_edit') if editing else t('guest.admin.title_add') }}{% endblock %}
 {% block meta %}{{ reservation.internal_name ~ ' · ' ~ (reservation.date_from | date_cz) ~ ' – ' ~ (reservation.date_to | date_cz) }}{% endblock %}
-{% block back_url %}/reservations/{{ reservation.id }}{% endblock %}
-{% block back_label %}{{ t('guest.admin.back_to_stay') }}{% endblock %}
+{% set back_target = return_to or ('/reservations/' ~ reservation.id) %}
+{% set back_is_stay = back_target == ('/reservations/' ~ reservation.id) or back_target.startswith('/reservations/' ~ reservation.id ~ '?') %}
+{% block back_url %}{{ back_target }}{% endblock %}
+{% block back_label %}{{ t('guest.admin.back_to_stay') if back_is_stay else t('common.back') }}{% endblock %}
 {% block body %}
 
 {% if editing and guest.submit_state in ('error', 'blocked') %}
@@ -68,6 +70,7 @@
 
 <form method="post" class="guest-admin-form" action="{{ ('/guests/' ~ guest.id) if editing else ('/reservations/' ~ reservation.id ~ '/guests') }}">
   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  {% if return_to and return_to != ('/reservations/' ~ reservation.id) %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
   <div class="ui-section">
     <h2>{{ t('guest.admin.identity.title') }}</h2>
     <p class="required-legend">{{ t('common.required_legend') }}</p>
@@ -261,7 +264,7 @@
   </div>
 
   <div class="ui-form-actions">
-    <a class="ui-btn ui-btn-quiet" href="/reservations/{{ reservation.id }}">{{ t('confirm.cancel') }}</a>
+    <a class="ui-btn ui-btn-quiet" href="{{ back_target }}">{{ t('confirm.cancel') }}</a>
     <button class="ui-btn ui-btn-primary" type="submit">{{ t('common.save_changes') if editing else t('guest.admin.submit_add') }}</button>
   </div>
   {% if editing and guest.id %}
@@ -281,7 +284,7 @@
 {% if identity_hidden %}
 <form id="reveal-identity" method="post" action="/guests/{{ guest.id }}/reveal-identity">
   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-  <input type="hidden" name="return_to" value="/guests/{{ guest.id }}?return_to=/reservations/{{ reservation.id }}">
+  <input type="hidden" name="return_to" value="/guests/{{ guest.id }}?return_to={{ back_target | urlencode }}">
 </form>
 {% endif %}
 

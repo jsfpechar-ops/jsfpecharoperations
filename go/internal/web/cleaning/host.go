@@ -10,6 +10,7 @@ package cleaning
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
@@ -128,7 +129,11 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 func (s *hostServer) page(w http.ResponseWriter, r *http.Request, h *session.Host, at time.Time, status int, title, name, bodyKind string, data any) {
 	setPrivate(w)
 	env := layout.Env{Pool: s.pool, Getenv: s.getenv, Now: at}
-	p := layout.Page{Title: title, Nav: "cleaning", BodyKind: bodyKind, V2: true, Status: status}
+	turboCache := ""
+	if (status == 0 || status == http.StatusOK) && name != "cleaning_edit" {
+		turboCache = "cache"
+	}
+	p := layout.Page{Title: title, Nav: "cleaning", BodyKind: bodyKind, V2: true, Status: status, TurboCache: turboCache}
 	if err := layout.Render(w, r, env, h, p, hostPages, name, data); err != nil {
 		serverError(w)
 	}
@@ -206,6 +211,8 @@ func (s *hostServer) index() http.HandlerFunc {
 		if !ok {
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: at}, h)
+		defer cancelShell()
 		q := r.URL.Query()
 		first, last, err := period(q, at)
 		var p *payload
@@ -233,11 +240,53 @@ func (s *hostServer) index() http.HandlerFunc {
 		data := indexPage{
 			Lang: lang, Today: iso(today(at)), Date: iso(first), Source: "/cleaning/schedule",
 			From: iso(first), To: iso(last), Notice: notice, Props: p.Properties,
-			ListHTML: template.HTML(p.ListHTML), LabelsScript: labelsScript(lang), CalScripts: calScripts(lang, p.Properties),
+			ListHTML: template.HTML(p.ListHTML), LabelsScript: labelsScript(lang),
+			CalScripts:         calScripts(lang, p.Properties) + calInitialScript(p, selectedProperty(q)),
 			cleaningPickerView: buildCleaningPicker(p, rawProp, today(at)),
 		}
 		s.page(w, r, h, at, 0, ct(lang, "title")+suffix, "cleaning", "list", data)
 	}
+}
+
+// calInitialPayload is the initial schedule JSON embedded on GET /cleaning so
+// the calendar hydrates without firing a redundant GET /cleaning/schedule XHR.
+type calInitialPayload struct {
+	From       string          `json:"from"`
+	To         string          `json:"to"`
+	Property   string          `json:"property"`
+	Properties []propOut       `json:"properties"`
+	Events     []any           `json:"events"`
+	Cleanings  []*cleaningItem `json:"cleanings"`
+}
+
+func selectedProperty(q url.Values) string {
+	raw := q.Get("property")
+	if raw == "" {
+		raw = q.Get("cal_property")
+	}
+	if raw == "" {
+		return ""
+	}
+	if n, ok := pyInt(raw); ok && n != 0 {
+		return strconv.FormatInt(n, 10)
+	}
+	return raw
+}
+
+func calInitialScript(p *payload, prop string) template.HTML {
+	b, err := json.Marshal(calInitialPayload{
+		From:       p.From,
+		To:         p.To,
+		Property:   prop,
+		Properties: p.Properties,
+		Events:     p.Events,
+		Cleanings:  p.Cleanings,
+	})
+	if err != nil {
+		return ""
+	}
+	safe := strings.ReplaceAll(string(b), "</", `<\/`)
+	return template.HTML("\n  <script type=\"application/json\" data-cal-initial>" + safe + "</script>")
 }
 
 // editPage is what cleaning_edit.tmpl reads.
@@ -248,6 +297,22 @@ type editPage struct {
 	Homes    []home
 	Error    string
 	TimesURL string
+	BackHref string
+}
+
+func cleaningBackHref(r *http.Request) string {
+	q := r.URL.Query()
+	if raw, ok := lastOf(q, "return_to"); ok && raw != "" && !strings.ContainsAny(raw, "\r\n\\") && !strings.Contains(raw, "://") {
+		if raw == "/cleaning" || strings.HasPrefix(raw, "/cleaning?") {
+			return raw
+		}
+	}
+	if raw, ok := lastOf(q, "cal_property"); ok && raw != "" {
+		if _, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			return "/cleaning?cal_property=" + raw
+		}
+	}
+	return "/cleaning"
 }
 
 // eventView is the part of the cleaning_event row the editor shows.
@@ -269,7 +334,11 @@ func (s *hostServer) editor(w http.ResponseWriter, r *http.Request, h *session.H
 	lang := hostweb.Lang(r)
 	times := "/apartments/"
 	if v.ApartmentID != "" {
-		times = "/apartments/" + v.ApartmentID + "?view=settings&section=property#arrival-departure"
+		timesRet := "/cleaning/new"
+		if ev != nil {
+			timesRet = "/cleaning/events/" + strconv.FormatInt(ev.ID, 10) + "/edit"
+		}
+		times = "/apartments/" + v.ApartmentID + "?view=settings&section=property&return_to=" + url.QueryEscape(timesRet) + "#arrival-departure"
 	}
 	title := ct(lang, "add")
 	if ev != nil {
@@ -277,7 +346,7 @@ func (s *hostServer) editor(w http.ResponseWriter, r *http.Request, h *session.H
 	}
 	title += suffix
 	s.page(w, r, h, at, status, title, "cleaning_edit", "list",
-		editPage{Lang: lang, Event: ev, Values: v, Homes: homes, Error: errKey, TimesURL: times})
+		editPage{Lang: lang, Event: ev, Values: v, Homes: homes, Error: errKey, TimesURL: times, BackHref: cleaningBackHref(r)})
 }
 
 func init() { hostAdd("GET /cleaning/new", (*hostServer).newEvent) }
@@ -342,8 +411,9 @@ func (s *hostServer) editEvent() http.HandlerFunc {
 
 // propertiesPage is what cleaning_properties.tmpl reads.
 type propertiesPage struct {
-	Lang  string
-	Homes []home
+	Lang     string
+	Homes    []home
+	BackHref string
 }
 
 func init() { hostAdd("GET /cleaning/properties", (*hostServer).chooseProperty) }
@@ -362,6 +432,6 @@ func (s *hostServer) chooseProperty() http.HandlerFunc {
 			return
 		}
 		lang := hostweb.Lang(r)
-		s.page(w, r, h, at, 0, ct(lang, "settings")+suffix, "cleaning_properties", "list", propertiesPage{Lang: lang, Homes: homes})
+		s.page(w, r, h, at, 0, ct(lang, "settings")+suffix, "cleaning_properties", "list", propertiesPage{Lang: lang, Homes: homes, BackHref: cleaningBackHref(r)})
 	}
 }

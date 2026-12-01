@@ -85,8 +85,12 @@ func LoadHousebookPage(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	if err != nil {
 		return nil, err
 	}
+	stamps, err := loadPseudoStamps(ctx, pool, guests)
+	if err != nil {
+		return nil, err
+	}
 	for _, g := range guests {
-		f, err := housebookRow(ctx, d, g)
+		f, err := housebookRow(ctx, d, g, stamps)
 		if err != nil {
 			return nil, err
 		}

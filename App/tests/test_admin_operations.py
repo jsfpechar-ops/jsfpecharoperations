@@ -299,3 +299,32 @@ def test_drill_down_is_admin_only(_drill_rows):
     resp = admin.get("/admin/operations/alerts?kind=no_such_kind&level=critical")
     assert resp.status_code == 200
     assert "Nothing here." in resp.text or "Nic tu není." in resp.text
+
+
+def test_drill_down_error_level_uses_action_badge(_drill_rows):
+    _drill_alert("deadline_at_risk", "critical", "crit", "2026-11-01T10:00:00+00:00")
+    _drill_alert("job_failed", "error", "err", "2026-11-01T11:00:00+00:00")
+    _drill_alert("feed_error", "warning", "warn", "2026-11-01T12:00:00+00:00")
+    _drill_alert("other_info", "info", "inf", "2026-11-01T13:00:00+00:00")
+
+    _account("drill-badge", "admin")
+    admin = _login("drill-badge")
+    resp = admin.get("/admin/operations/alerts?lang=en")
+    assert resp.status_code == 200
+    assert '<span class="ui-badge ui-badge-action">critical</span>' in resp.text
+    assert '<span class="ui-badge ui-badge-action">error</span>' in resp.text
+    assert '<span class="ui-badge ui-badge-attention">warning</span>' in resp.text
+    assert '<span class="ui-badge ui-badge-neutral">info</span>' in resp.text
+
+
+def test_stripe_sweep_excluded_from_job_intervals_when_payments_hidden_or_retired(monkeypatch):
+    monkeypatch.setattr(config, "PAYMENTS_HIDDEN", False)
+    monkeypatch.setattr(config, "PAYMENTS_RETIRED", False)
+    assert "stripe_sweep" in scheduler.job_intervals()
+
+    for attr in ("PAYMENTS_HIDDEN", "PAYMENTS_RETIRED"):
+        monkeypatch.setattr(config, "PAYMENTS_HIDDEN", attr == "PAYMENTS_HIDDEN")
+        monkeypatch.setattr(config, "PAYMENTS_RETIRED", attr == "PAYMENTS_RETIRED")
+        assert "stripe_sweep" not in scheduler.job_intervals()
+        rows = {row["job_id"]: row for row in admin_ops.job_health()["rows"]}
+        assert "stripe_sweep" not in rows

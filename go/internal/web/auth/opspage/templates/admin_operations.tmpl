@@ -1,19 +1,55 @@
-{{- /* Go twin of App/app/templates/admin_operations.html (brief 1508). page.go builds the
-     translated rows, ages and lines that Jinja builds inline (macros age and workspace_link). */ -}}
-{{define "admin_operations.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e">{{end}}
+{{- /* Go twin of App/app/templates/admin_operations.html (brief 1508 + Admin Facelift PR B). */ -}}
+{{define "admin_operations.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261129-admin-facelift-b">{{end}}
 {{define "admin_operations.title"}}{{tip_label (t "ops.title") "admin-ops-help" (t "ops.lede") (kv "tag" "span")}}{{end}}
 {{define "admin_operations.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "ops_workspace"}}{{if .OwnerID}}<a data-turbo="false" href="/admin/customers/{{.OwnerID}}">{{.Label}}</a>{{else}}<span class="ui-sub">{{t "ops.no_workspace"}}</span>{{end}}{{end}}
 {{define "admin_operations"}}
-<details class="ui-section" id="ops-filings"{{if or .FilingsCount .StuckCount}} open{{end}}>
-  <summary><h2><span class="tip-label">{{t "ops.filings.title"}}{{help_tip "ops-filings-help" (t "ops.filings.help")}}</span> <span class="ui-badge {{if .FilingsCount}}ui-badge-action{{else}}ui-badge-done{{end}}">{{.FilingsCount}}</span></h2></summary>
+<nav class="ops-health-strip" aria-label="{{t "ops.title"}}">
+  <a class="ops-health-tile {{if .FilingsTotal}}ops-health-tile-danger{{else}}ops-health-tile-ok{{end}}" href="#ops-filings">
+    <strong class="ops-health-count">{{.FilingsTotal}}</strong>
+    <span class="ops-health-label">{{t "ops.filings.title"}}</span>
+  </a>
+  <a class="ops-health-tile {{if .FeedsCount}}ops-health-tile-warn{{else}}ops-health-tile-ok{{end}}" href="#ops-feeds">
+    <strong class="ops-health-count">{{.FeedsCount}}</strong>
+    <span class="ops-health-label">{{t "ops.feeds.title"}}</span>
+  </a>
+  <a class="ops-health-tile {{if .JobsCount}}ops-health-tile-danger{{else}}ops-health-tile-ok{{end}}" href="#ops-jobs">
+    <strong class="ops-health-count">{{.JobsCount}}</strong>
+    <span class="ops-health-label">{{t "ops.jobs.title"}}</span>
+  </a>
+  <a class="ops-health-tile {{if .MailCount}}ops-health-tile-warn{{else}}ops-health-tile-ok{{end}}" href="#ops-mail">
+    <strong class="ops-health-count">{{.MailCount}}</strong>
+    <span class="ops-health-label">{{t "ops.mail.title"}}</span>
+  </a>
+  <a class="ops-health-tile {{if .AlertsCount}}ops-health-tile-warn{{else}}ops-health-tile-ok{{end}}" href="#ops-alerts">
+    <strong class="ops-health-count">{{.AlertsCount}}</strong>
+    <span class="ops-health-label">{{t "ops.alerts.title"}}</span>
+  </a>
+  {{if .TTLockEnabled}}
+  <a class="ops-health-tile {{if .TTLockOpen}}ops-health-tile-warn{{else}}ops-health-tile-ok{{end}}" href="#ops-ttlock">
+    <strong class="ops-health-count">{{.TTLockBadge}}</strong>
+    <span class="ops-health-label">{{t "ops.ttlock.title"}}</span>
+  </a>
+  {{end}}
+</nav>
+
+<details class="ui-section-card admin-disclosure" id="ops-filings"{{if or .FilingsCount .StuckCount}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title"><span class="tip-label">{{t "ops.filings.title"}}{{help_tip "ops-filings-help" (t "ops.filings.help")}}</span></h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .FilingsCount}}ui-badge-action{{else}}ui-badge-done{{end}}">{{.FilingsCount}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   {{if .Filings}}
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.workspace"}}</th><th>{{t "ops.col.property"}}</th><th>{{t "ops.col.stay"}}</th><th>{{t "ops.col.state"}}</th><th>{{t "ops.col.age"}}</th></tr></thead>
     <tbody>
     {{range .Filings}}
-      <tr>
-        <td data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
+      <tr class="ui-row">
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
         <td data-label="{{t "ops.col.property"}}">{{.Property}}</td>
         <td data-label="{{t "ops.col.stay"}}" class="ui-mono">#{{.StayID}}</td>
         <td data-label="{{t "ops.col.state"}}">{{.State}}</td>
@@ -22,15 +58,17 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
   {{if .StuckCount}}
   <h3>{{t "ops.stuck.title"}} <span class="ui-badge ui-badge-action">{{.StuckCount}}</span></h3>
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.workspace"}}</th><th>{{t "ops.col.property"}}</th><th>{{t "ops.col.submission"}}</th><th>{{t "ops.col.age"}}</th></tr></thead>
     <tbody>
     {{range .Stuck}}
-      <tr>
-        <td data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
+      <tr class="ui-row">
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
         <td data-label="{{t "ops.col.property"}}">{{.Property}}</td>
         <td data-label="{{t "ops.col.submission"}}" class="ui-mono">#{{.SubmissionID}}</td>
         <td data-label="{{t "ops.col.age"}}">{{.Age}}</td>
@@ -38,18 +76,28 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{end}}
+  </div>
 </details>
 
-<details class="ui-section" id="ops-feeds"{{if .FeedsCount}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.feeds.title") "ops-feeds-help" (t "ops.feeds.help") (kv "tag" "span")}} <span class="ui-badge {{if .FeedsCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.FeedsCount}}</span></h2></summary>
+<details class="ui-section-card admin-disclosure" id="ops-feeds"{{if .FeedsCount}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.feeds.title") "ops-feeds-help" (t "ops.feeds.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .FeedsCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.FeedsCount}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   {{if .Feeds}}
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.workspace"}}</th><th>{{t "ops.col.property"}}</th><th>{{t "ops.col.feed"}}</th><th>{{t "ops.col.state"}}</th><th>{{t "ops.col.last_sync"}}</th></tr></thead>
     <tbody>
     {{range .Feeds}}
-      <tr>
-        <td data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
+      <tr class="ui-row">
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.workspace"}}">{{template "ops_workspace" .Workspace}}</td>
         <td data-label="{{t "ops.col.property"}}">{{.Property}}</td>
         <td data-label="{{t "ops.col.feed"}}"><span class="ui-mono">#{{.FeedID}}</span> {{.Label}}</td>
         <td data-label="{{t "ops.col.state"}}">{{.StateText}}</td>
@@ -58,17 +106,27 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
+  </div>
 </details>
 
-<details class="ui-section" id="ops-jobs"{{if .JobsCount}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.jobs.title") "ops-jobs-help" (t "ops.jobs.help") (kv "tag" "span")}} <span class="ui-badge {{if .JobsCount}}ui-badge-action{{else}}ui-badge-done{{end}}">{{.JobsCount}}</span></h2></summary>
-  <table class="ui-table ui-table-stack">
+<details class="ui-section-card admin-disclosure" id="ops-jobs"{{if .JobsCount}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.jobs.title") "ops-jobs-help" (t "ops.jobs.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .JobsCount}}ui-badge-action{{else}}ui-badge-done{{end}}">{{.JobsCount}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.job"}}</th><th>{{t "ops.col.interval"}}</th><th>{{t "ops.col.last_ok"}}</th><th>{{t "ops.col.state"}}</th></tr></thead>
     <tbody>
     {{range .Jobs}}
-      <tr>
-        <td data-label="{{t "ops.col.job"}}">{{.Name}}</td>
+      <tr class="ui-row">
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.job"}}">{{.Name}}</td>
         <td data-label="{{t "ops.col.interval"}}">{{.Interval}}</td>
         <td data-label="{{t "ops.col.last_ok"}}">{{.LastOK}}</td>
         <td data-label="{{t "ops.col.state"}}">
@@ -80,17 +138,27 @@
     {{end}}
     </tbody>
   </table>
+  </div>
+  </div>
 </details>
 
-<details class="ui-section" id="ops-mail"{{if .MailCount}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.mail.title") "ops-mail-help" (t "ops.mail.help") (kv "tag" "span")}} <span class="ui-badge {{if .MailCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.MailCount}}</span></h2></summary>
+<details class="ui-section-card admin-disclosure" id="ops-mail"{{if .MailCount}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.mail.title") "ops-mail-help" (t "ops.mail.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .MailCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.MailCount}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   {{if .Mail}}
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.mail"}}</th><th>{{t "ops.col.kind"}}</th><th>{{t "ops.col.state"}}</th><th>{{t "ops.col.attempts"}}</th><th>{{t "ops.col.age"}}</th></tr></thead>
     <tbody>
     {{range .Mail}}
-      <tr>
-        <td data-label="{{t "ops.col.mail"}}" class="ui-mono">#{{.OutboxID}}</td>
+      <tr class="ui-row">
+        <td class="ui-cell-first ui-mono" data-card="primary" data-label="{{t "ops.col.mail"}}">#{{.OutboxID}}</td>
         <td data-label="{{t "ops.col.kind"}}" class="ui-mono">{{.Kind}}</td>
         <td data-label="{{t "ops.col.state"}}" class="ui-mono">{{.State}}</td>
         <td data-label="{{t "ops.col.attempts"}}">{{.Attempts}}</td>
@@ -99,25 +167,43 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
+  </div>
 </details>
 
 {{if .TTLockEnabled}}
-<details class="ui-section" id="ops-ttlock"{{if .TTLockOpen}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.ttlock.title") "ops-ttlock-help" (t "ops.ttlock.help") (kv "tag" "span")}} <span class="ui-badge {{if .TTLockHigh}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.TTLockBadge}}</span></h2></summary>
+<details class="ui-section-card admin-disclosure" id="ops-ttlock"{{if .TTLockOpen}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.ttlock.title") "ops-ttlock-help" (t "ops.ttlock.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .TTLockHigh}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.TTLockBadge}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   <p class="ui-sub">{{.TTLockLine}}</p>
+  </div>
 </details>
 {{end}}
 
-<details class="ui-section" id="ops-alerts"{{if .AlertsCount}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.alerts.title") "ops-alerts-help" (t "ops.alerts.help") (kv "tag" "span")}} <span class="ui-badge {{if .AlertsCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.AlertsCount}}</span></h2></summary>
+<details class="ui-section-card admin-disclosure" id="ops-alerts"{{if .AlertsCount}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.alerts.title") "ops-alerts-help" (t "ops.alerts.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .AlertsCount}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{.AlertsCount}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   {{if .Alerts}}
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.kind"}}</th><th>{{t "ops.col.level"}}</th><th>{{t "ops.col.count"}}</th><th>{{t "ops.col.oldest"}}</th></tr></thead>
     <tbody>
     {{range .Alerts}}
-      <tr>
-        <td data-label="{{t "ops.col.kind"}}"><a href="/admin/operations/alerts?kind={{.Kind}}&amp;level={{.Level}}">{{if .KindLabel}}{{.KindLabel}} {{end}}<code class="ui-mono ui-sub">{{.Kind}}</code></a></td>
+      <tr class="ui-row">
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.col.kind"}}"><a href="/admin/operations/alerts?kind={{.Kind}}&amp;level={{.Level}}">{{if .KindLabel}}{{.KindLabel}} {{end}}<code class="ui-mono ui-sub">{{.Kind}}</code></a></td>
         <td data-label="{{t "ops.col.level"}}">{{.Level}}</td>
         <td data-label="{{t "ops.col.count"}}"><a href="/admin/operations/alerts?kind={{.Kind}}&amp;level={{.Level}}">{{.Count}}</a></td>
         <td data-label="{{t "ops.col.oldest"}}">{{.Age}}</td>
@@ -125,10 +211,20 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
+  </div>
 </details>
-<details class="ui-section" id="ops-havel"{{if .HavelOpen}} open{{end}}>
-  <summary><h2>{{tip_label (t "ops.havel.title") "ops-havel-help" (t "ops.havel.help") (kv "tag" "span")}}</h2></summary>
+
+<details class="ui-section-card admin-disclosure" id="ops-havel"{{if .HavelOpen}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{tip_label (t "ops.havel.title") "ops-havel-help" (t "ops.havel.help") (kv "tag" "span")}}</h2>
+    <span class="admin-disclosure-meta">
+      <span class="ui-badge {{if .Gaps}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{len .Gaps}}</span>
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   <p class="ui-sub">{{.HavelLine}}</p>
   <h3>{{t "ops.havel.how_title"}}</h3>
   <ol>
@@ -138,13 +234,14 @@
   </ol>
   <h3>{{t "ops.havel.gaps"}}</h3>
   {{if .Gaps}}
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.havel.col.count"}}</th><th>{{t "ops.havel.col.question"}}</th><th>{{t "ops.havel.col.why"}}</th><th>{{t "ops.havel.col.fix"}}</th><th>{{t "ops.havel.col.where"}}</th></tr></thead>
     <tbody>
     {{range .Gaps}}
-      <tr>
+      <tr class="ui-row">
         <td data-label="{{t "ops.havel.col.count"}}">{{.Count}}</td>
-        <td data-label="{{t "ops.havel.col.question"}}">{{.Question}}</td>
+        <td class="ui-cell-first" data-card="primary" data-label="{{t "ops.havel.col.question"}}">{{.Question}}</td>
         <td data-label="{{t "ops.havel.col.why"}}">{{.Why}}</td>
         <td data-label="{{t "ops.havel.col.fix"}}"><a href="/guide#{{.Anchor}}">{{.Label}}</a></td>
         <td data-label="{{t "ops.havel.col.where"}}">{{.Where}}</td>
@@ -152,25 +249,31 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="ui-sub">{{t "ops.none"}}</p>{{end}}
   {{if .HavelStats}}
   <h3>{{t "ops.havel.stats"}}</h3>
-  <table class="ui-table ui-table-stack">
+  <div class="admin-table-card">
+  <table class="ui-table">
     <thead><tr><th>{{t "ops.col.kind"}}</th><th>{{t "ops.col.count"}}</th></tr></thead>
     <tbody>
-    {{range .HavelStats}}<tr><td data-label="{{t "ops.col.kind"}}" class="ui-mono">{{.Kind}}</td><td data-label="{{t "ops.col.count"}}">{{.N}}</td></tr>{{end}}
+    {{range .HavelStats}}<tr class="ui-row"><td class="ui-cell-first ui-mono" data-card="primary" data-label="{{t "ops.col.kind"}}">{{.Kind}}</td><td data-label="{{t "ops.col.count"}}">{{.N}}</td></tr>{{end}}
     </tbody>
   </table>
+  </div>
   {{end}}
+  </div>
 </details>
+
 <div id="incidents">
 <h2>{{t "incidents.title"}}</h2>
 
-
 {{if .ReviewAlerts}}
-<div class="ui-section">
-  <h2>{{tip_label (t "incidents.review_title") "incidents-review-help" (t "incidents.review_help") (kv "tag" "span")}}</h2>
-    <ul>
+<div class="ui-section-card">
+  <div class="ui-section-h">
+    <h2>{{tip_label (t "incidents.review_title") "incidents-review-help" (t "incidents.review_help") (kv "tag" "span")}}</h2>
+  </div>
+  <ul>
     {{range .ReviewAlerts}}
     <li>{{.Message}} <span class="ui-sub">{{.Detail}}</span></li>
     {{end}}
@@ -178,11 +281,17 @@
 </div>
 {{end}}
 
-<details class="ui-section" {{if not .Incidents}}open{{end}}>
-  <summary>{{t "incidents.create_title"}}</summary>
+<details class="ui-section-card admin-disclosure"{{if not .Incidents}} open{{end}}>
+  <summary class="admin-disclosure-summary">
+    <h3 class="admin-disclosure-title">{{t "incidents.create_title"}}</h3>
+    <span class="admin-disclosure-meta">
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
   <form method="post" action="/admin/incidents">
     <input type="hidden" name="_csrf" value="{{csrf}}">
-    <div class="ui-pair">
+    <div class="admin-form-grid">
       <div class="ui-field"><label for="summary">{{t "incidents.summary"}}</label>
         <input id="summary" name="summary" required></div>
       <div class="ui-field"><label for="detected_at">{{t "incidents.detected_at"}}</label>
@@ -205,24 +314,30 @@
     </div>
     <div class="ui-field">
       <label>{{t "incidents.affected"}}</label>
+      <div>
       {{range .Owners}}
       <label class="checkline"><input type="checkbox" name="owner_ids" value="{{.ID}}"> {{.Username}}</label>
       {{end}}
+      </div>
     </div>
     <div class="ui-btn-group"><button class="ui-btn ui-btn-primary" type="submit">{{t "incidents.create"}}</button></div>
   </form>
+  </div>
 </details>
 
 {{range .Incidents}}
-<div class="ui-section">
-  <h2>{{.Summary}}</h2>
+<div class="ui-section-card">
+  <div class="ui-section-h">
+    <h2>{{.Summary}}</h2>
+    <span class="ui-badge ui-badge-neutral">{{.RiskText}}</span>
+  </div>
   <p class="ui-sub">
     {{t "incidents.detected_at"}}: {{.DetectedAt}}
     &middot; {{t "incidents.risk"}}: {{.RiskText}}
   </p>
   <form method="post" action="/admin/incidents/{{.ID}}">
     <input type="hidden" name="_csrf" value="{{csrf}}">
-    <div class="ui-pair">
+    <div class="ops-incident-stamps">
       {{range .Stamps}}
       <div class="ui-field">
         <label>{{.Label}}</label>
@@ -234,7 +349,7 @@
     </div>
     <div class="ui-btn-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "incidents.save"}}</button></div>
   </form>
-  <details>
+  <details class="admin-inline-disclosure">
     <summary>{{tip_label (t "incidents.draft_title") "incidents-draft-help" (t "incidents.draft_help") (kv "tag" "span")}}</summary>
     <pre class="ui-sub">{{.Draft}}</pre>
   </details>

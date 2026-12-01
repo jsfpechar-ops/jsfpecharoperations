@@ -28,31 +28,41 @@ type detailItem struct {
 }
 
 type detailData struct {
-	Invoice      invoiceRow
-	Heading      string
-	StateNote    string
-	StatePill    template.HTML
-	CanMarkPaid  bool
-	CanSend      bool
-	CanCancel    bool
-	StayID       int64
-	SettingsHref string
-	Total        string
-	IssueDate    string
-	PaidRecorded string
-	Payer        bool
-	Items        []detailItem
-	BaseTotal    string
-	VATTotal     string
+	Invoice           invoiceRow
+	Heading           string
+	StateNote         string
+	StatePill         template.HTML
+	CanMarkPaid       bool
+	CanSend           bool
+	CanCancel         bool
+	StayID            int64
+	SettingsHref      string
+	Total             string
+	IssueDate         string
+	PaidRecorded      string
+	EmailedRecorded   string
+	CorrectsID        int64
+	CorrectsNumber    string
+	CorrectedByID     int64
+	CorrectedByNumber string
+	Payer             bool
+	Items             []detailItem
+	BaseTotal         string
+	VATTotal          string
+	BackHref          string
 }
 
-// invoiceGet routes GET /invoices/{id}: "<n>.pdf" is the download, "preview"
-// is a path only POST serves (Starlette answers 405), a number is the detail
-// page, anything else is a 404.
+// invoiceGet routes GET /invoices/{id}: "<n>.pdf" is the PDF download,
+// "<n>.isdoc" is the ISDOC 6.0.2 XML download, "preview" is POST-only (405),
+// a number is the detail page, anything else is 404.
 func (d deps) invoiceGet(w http.ResponseWriter, r *http.Request) {
 	raw := r.PathValue("id")
 	if strings.HasSuffix(raw, ".pdf") {
 		d.pdfDownload(w, r, strings.TrimSuffix(raw, ".pdf"))
+		return
+	}
+	if strings.HasSuffix(raw, ".isdoc") {
+		d.isdocDownload(w, r, strings.TrimSuffix(raw, ".isdoc"))
 		return
 	}
 	if raw == "preview" {
@@ -113,10 +123,28 @@ func (c *call) detail(id int64) error {
 		d.StateNote = c.t("invoice.detail.note_unpaid", nil)
 	}
 	d.CanMarkPaid = inv.Kind == "invoice" && !inv.paid()
-	d.CanSend = inv.BuyerEmail != "" && inv.Kind == "invoice"
+	d.CanSend = inv.BuyerEmail != ""
 	d.CanCancel = inv.Kind == "invoice" && inv.CorrectsInvoiceID == nil
 	if inv.ReservationID != nil {
 		d.StayID = *inv.ReservationID
+	}
+	var emailedAt string
+	_ = c.pool.QueryRow(ctx, `SELECT COALESCE(emailed_at,'') FROM invoice WHERE id = $1`, id).Scan(&emailedAt)
+	if emailedAt != "" {
+		d.EmailedRecorded = fmtDate(isoDate(emailedAt))
+	}
+	if inv.CorrectsInvoiceID != nil {
+		var num string
+		if err := c.pool.QueryRow(ctx, `SELECT number FROM invoice WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2::bigint`,
+			*inv.CorrectsInvoiceID, ownerArg(c.owner)).Scan(&num); err == nil {
+			d.CorrectsID, d.CorrectsNumber = *inv.CorrectsInvoiceID, num
+		}
+	}
+	var childID int64
+	var childNum string
+	if err := c.pool.QueryRow(ctx, `SELECT id, number FROM invoice WHERE corrects_invoice_id = $1 AND owner_user_id IS NOT DISTINCT FROM $2::bigint ORDER BY id DESC LIMIT 1`,
+		id, ownerArg(c.owner)).Scan(&childID, &childNum); err == nil {
+		d.CorrectedByID, d.CorrectedByNumber = childID, childNum
 	}
 	if inv.Kind == "invoice" && inv.paid() {
 		when := inv.PaidOn
@@ -143,7 +171,8 @@ func (c *call) detail(id int64) error {
 		}
 		d.Items = append(d.Items, di)
 	}
-	page := layout.Page{Title: d.Heading, Nav: "invoices", BodyKind: "detail", V2: true, BackURL: "/invoices"}
+	d.BackHref = invoiceReturnTo(c.r, "/invoices")
+	page := layout.Page{Title: d.Heading, Nav: "invoices", BodyKind: "detail", V2: true, BackURL: d.BackHref, TurboCache: "cache"}
 	return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoice_detail", d)
 }
 

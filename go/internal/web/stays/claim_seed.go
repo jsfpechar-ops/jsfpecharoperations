@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailjob"
@@ -38,6 +39,7 @@ type SeedApartment struct {
 	OwnerUserID    int64
 	Name           string
 	PermalinkToken string
+	LegalEntityID  *int64
 }
 
 // ClaimSeedDeps wires database, env and clock (same roles as claimOpsDeps).
@@ -114,31 +116,19 @@ func startClaimSeed(ctx context.Context, d ClaimSeedDeps, res SeedReservation, a
 		}
 	}
 	sameEmail := ubyport.NormaliseEmail(row.Email) == addr
-	if row.State == claimStateProvisional && !resend {
-		if holdStillActive(row.ProvisionalUntil, at) {
-			if sameEmail {
-				return false, "already_sent", "", nil
-			}
+	if row.State == claimStateProvisional && holdStillActive(row.ProvisionalUntil, at) {
+		if !sameEmail {
 			age := holdAgeSeconds(row.ProvisionalUntil, at)
 			if age == nil || *age < claimHoldTakeover.Seconds() {
 				return false, "held", "", nil
 			}
+		} else if !resend {
+			return false, "already_sent", "", nil
 		}
 	}
-	if resend || row.State == claimStateClaimed {
-		if resendTooSoon(row.UpdatedAt, at) {
-			return false, "cooldown", "", nil
-		}
-		st := &claimStay{id: res.ID, apartmentID: res.ApartmentID, status: res.Status}
-		a := &claimApt{id: apt.ID, ownerID: apt.OwnerUserID, name: apt.Name, permalink: apt.PermalinkToken}
-		ok, code, secret, err := startClaimResend(ctx, d.ops(), st, a, row, addr, partySize, lang, at)
-		if err != nil {
-			return false, "", "", err
-		}
-		if !ok {
-			return false, code, "", nil
-		}
-		return true, "", secret, nil
+	isResend := row.State == claimStateClaimed || (resend && row.State == claimStateProvisional)
+	if isResend && resendTooSoon(row.UpdatedAt, at) {
+		return false, "cooldown", "", nil
 	}
 
 	if code, err := claimMailBlocked(ctx, d.Pool, res.ID, addr, at); err != nil {
@@ -153,11 +143,18 @@ func startClaimSeed(ctx context.Context, d ClaimSeedDeps, res SeedReservation, a
 	}
 	until := at.UTC().Add(claimHoldMinutes * time.Minute).Truncate(time.Second).Format("2006-01-02T15:04:05+00:00")
 	version := row.TokenVersion + 1
-	var declared any = partySize
+	nextState := claimStateProvisional
+	var nextUntil any = until
+	var nextDeclared any = partySize
+	if row.State == claimStateClaimed {
+		nextState = claimStateClaimed
+		nextUntil = row.ProvisionalUntil
+		nextDeclared = nil
+	}
 	tag, err := d.Pool.Exec(ctx, `UPDATE reservation_claim SET state = $1, email = $2, email_masked = $3, lang = $4,
 		token_hash = $5, token_version = $6, provisional_until = $7, declared_guests = $8, updated_at = $9
 		WHERE reservation_id = $10 AND state = $11 AND token_version = $12`,
-		claimStateProvisional, addr, mail.MaskEmail(addr), lang, claimTokenHash(secret), version, until, declared, stamp,
+		nextState, addr, mail.MaskEmail(addr), lang, claimTokenHash(secret), version, nextUntil, nextDeclared, stamp,
 		res.ID, row.State, row.TokenVersion)
 	if err != nil {
 		return false, "", "", err
@@ -169,8 +166,8 @@ func startClaimSeed(ctx context.Context, d ClaimSeedDeps, res SeedReservation, a
 		return false, "held", "", nil
 	}
 	st := &claimStay{id: res.ID, apartmentID: res.ApartmentID, status: res.Status}
-	a := &claimApt{id: apt.ID, ownerID: apt.OwnerUserID, name: apt.Name, permalink: apt.PermalinkToken}
-	if err := enqueueClaimStart(ctx, d.ops(), st, a, addr, lang, secret, version, resend || row.State == claimStateClaimed, stamp); err != nil {
+	a := &claimApt{id: apt.ID, ownerID: apt.OwnerUserID, name: apt.Name, permalink: apt.PermalinkToken, legalEntityID: apt.LegalEntityID}
+	if err := enqueueClaimStart(ctx, d.ops(), st, a, addr, lang, secret, version, isResend, stamp); err != nil {
 		return false, "", "", err
 	}
 	recKey := "claim_to:" + fmt.Sprintf("%x", sha256Sum([]byte(addr)))
@@ -336,6 +333,11 @@ func enqueueClaimStart(ctx context.Context, d claimOpsDeps, st *claimStay, apt *
 }
 
 func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *claimApt, addr, lang, secret string, version int64, resend bool, link, stamp string) error {
+	var from, to, source string
+	_ = d.pool.QueryRow(ctx, `SELECT COALESCE(date_from::text,''), COALESCE(date_to::text,''), COALESCE(source,'') FROM reservation WHERE id = $1`, st.id).Scan(&from, &to, &source)
+	if source == "demo" {
+		return nil
+	}
 	keys, err := secure.LoadDataKeys(d.getenv)
 	if err != nil {
 		return err
@@ -345,18 +347,28 @@ func enqueueClaimMail(ctx context.Context, d claimOpsDeps, st *claimStay, apt *c
 	if err != nil {
 		return err
 	}
-	var from, to string
-	_ = d.pool.QueryRow(ctx, `SELECT COALESCE(date_from::text,''), COALESCE(date_to::text,'') FROM reservation WHERE id = $1`, st.id).Scan(&from, &to)
 	var host *mailnotify.Host
 	var contact string
-	if apt.legalEntityID != nil {
+	entityID := apt.legalEntityID
+	if entityID == nil && apt.id > 0 {
+		var lookedUp *int64
+		if err := d.pool.QueryRow(ctx, `SELECT legal_entity_id FROM apartment WHERE id = $1`, apt.id).Scan(&lookedUp); err == nil {
+			entityID = lookedUp
+		}
+	}
+	if entityID != nil && *entityID > 0 {
 		var h mailnotify.Host
-		if err := d.pool.QueryRow(ctx, `SELECT COALESCE(name,''), COALESCE(seat,''), COALESCE(contact_email,''), COALESCE(contact_phone,'') FROM legal_entity WHERE id = $1`, *apt.legalEntityID).Scan(&h.Name, &h.Seat, &h.Email, &h.Phone); err == nil {
+		if err := d.pool.QueryRow(ctx, `SELECT COALESCE(name,''), COALESCE(seat,''), COALESCE(contact_email,''), COALESCE(contact_phone,'') FROM legal_entity WHERE id = $1`, *entityID).Scan(&h.Name, &h.Seat, &h.Email, &h.Phone); err == nil {
 			host = &h
 			contact = ubyport.NormaliseEmail(h.Email)
 		}
 	}
-	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, Host: host})
+	guide, err := guidemail.Load(ctx, d.pool, base, apt.id, st.id)
+	if err != nil {
+		return err
+	}
+	stayComplete := claimStayFormsComplete(ctx, d.pool, d.getenv, st, d.now())
+	content := mailnotify.BuildClaim(base, mailnotify.ClaimInput{Lang: lang, PropertyName: apt.name, Dates: mailnotify.CompletionDateRange(from, to), Link: link, Resend: resend, StayComplete: stayComplete, Host: host, Guide: guide})
 	kind, key := "claim", fmt.Sprintf("claim:%d:v%d", st.id, version)
 	if resend {
 		kind, key = "claim_resend", fmt.Sprintf("claim_resend:%d:v%d", st.id, version)

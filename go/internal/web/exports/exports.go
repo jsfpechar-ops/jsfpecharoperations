@@ -92,10 +92,22 @@ func plain(w http.ResponseWriter, status int, text string) {
 // attachment writes a 200 download, as Response(..., headers={"Content-Disposition": ...})
 // and FileResponse(filename=...) do for an ASCII file name.
 func attachment(w http.ResponseWriter, contentType, filename string, body []byte) {
+	startAttachment(w, contentType, filename)
+	_, _ = w.Write(body)
+}
+
+// startAttachment sets download headers and writes 200 OK for a streamed
+// response without Content-Length so net/http streams via chunked encoding.
+func startAttachment(w http.ResponseWriter, contentType, filename string) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+}
+
+func flushResponse(w http.ResponseWriter) {
+	if fl, ok := w.(http.Flusher); ok {
+		fl.Flush()
+	}
 }
 
 // flash is admin_helpers.flash: the text in the host's language with its key.

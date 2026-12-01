@@ -71,6 +71,7 @@ type ReminderGuestInput struct {
 	Expected     *int   `json:"expected"`
 	Stage        string `json:"stage,omitempty"`
 	CheckInHour  int    `json:"checkin_hour,omitempty"`
+	Guide        *GuestGuide
 }
 
 // BuildReminderGuest is build_reminder_guest: the incomplete-registration
@@ -151,20 +152,23 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 	note := GuestText(lang, noteKey, nil)
 	device := GuestText(lang, "mail_reminder_guest_device", nil)
 	fallback := GuestText(lang, "mail_link_fallback", nil)
-	footerLines := GuestFooterLines(lang, in.PropertyName, in.Host)
-	oneReminder := noteLabel + " \u2014 " + note
+	footerLines := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
+	oneReminder := noteLabel + ": " + note
 
-	blocks := GuestBlocks(
-		GuestText(lang, headingKey, nil),
-		intro,
-		in.StayURL,
-		action,
-		[]string{
-			BlockParagraph(device, true),
-			BlockLink(in.StayURL, fallback),
-			BlockParagraph(oneReminder, true),
-		},
+	var blocks []string
+	if in.Stage == GuestReminderCheckInDay {
+		blocks = append(blocks, BlockStatusPill(GuestStatusPillLabel(lang, "checkin_today"), "warning"))
+	}
+	blocks = append(blocks,
+		BlockHeading(GuestText(lang, headingKey, nil)),
+		BlockParagraph(intro, false),
+		BlockActionButton(in.StayURL, action),
+		BlockFinePrint(device+" "+note),
 	)
+	sec := GuestGuideBlocks(lang, in.Guide, GuideBlockSecondary, false)
+	if len(sec.Blocks) > 0 {
+		blocks = append(blocks, sec.Blocks...)
+	}
 	lines := []string{
 		intro,
 		"",
@@ -173,20 +177,25 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 		device,
 		"",
 		oneReminder,
-		"",
-		"--",
 	}
+	if len(sec.Lines) > 0 {
+		lines = append(lines, sec.Lines...)
+	}
+	lines = append(lines, "", "--")
 	lines = append(lines, FooterText(footerLines)...)
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML: Shell(ShellParams{
-			PublicBaseURL: publicBaseURL,
-			Lang:          in.Lang,
-			Title:         in.PropertyName,
-			Preheader:     GuestText(lang, preheaderKey, Args{"hour": hourLabel}),
-			Blocks:        blocks,
-			FooterLines:   footerLines,
+		HTML: RenderShell(RenderShellParams{
+			PublicBaseURL:  publicBaseURL,
+			Lang:           GuestLanguage(in.Lang),
+			Title:          in.PropertyName,
+			Preheader:      GuestText(lang, preheaderKey, Args{"hour": hourLabel}),
+			PropertyHeader: in.PropertyName,
+			Blocks:         blocks,
+			FooterLines:    footerLines,
+			FallbackURL:    in.StayURL,
+			FallbackLabel:  fallback,
 		}),
 	}
 }
@@ -263,15 +272,27 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 	}
 	nextSteps := HostText(lang, nextKey, Args{"filled": in.Filled, "expected": optInt(in.Expected)})
 	action := HostText(lang, "mail.reminder_host.action_stay", nil)
-	fallback := GuestText(lang, "mail_link_fallback", nil)
+	fallback := HostLinkFallback(lang)
 	footer := HostText(lang, "mail.reminder_host.footer"+when, Args{"hour": hourLabel})
 
-	extra := []string{BlockLink(in.StayURL, fallback)}
-	if in.Claimed {
-		extra = append(extra, BlockFact(assignedLabel, assignedValue))
+	var blocks []string
+	if in.CheckInStarted {
+		pill := map[string]string{
+			"cs": "Check-in začal",
+			"vi": "Đã đến giờ nhận phòng",
+			"en": "Check-in started",
+		}[lang]
+		blocks = append(blocks, BlockStatusPill(pill, "warning"))
 	}
-	extra = append(extra, BlockSection(nextLabel, nextSteps))
-	blocks := GuestBlocks(heading, intro, in.StayURL, action, extra)
+	blocks = append(blocks,
+		BlockHeading(heading),
+		BlockParagraph(intro, false),
+		BlockActionButton(in.StayURL, action),
+	)
+	if in.Claimed {
+		blocks = append(blocks, BlockFinePrint(assignedLabel+": "+assignedValue))
+	}
+	blocks = append(blocks, BlockFinePrint(nextSteps))
 
 	lines := []string{intro, ""}
 	if in.Claimed {
@@ -289,13 +310,15 @@ func BuildReminderHost(publicBaseURL string, in ReminderHostInput) Content {
 	return Content{
 		Subject: subject,
 		Text:    strings.Join(lines, "\n"),
-		HTML: Shell(ShellParams{
+		HTML: RenderShell(RenderShellParams{
 			PublicBaseURL: publicBaseURL,
 			Lang:          lang,
 			Title:         in.PropertyName,
 			Preheader:     preheader,
 			Blocks:        blocks,
 			FooterLines:   []any{"UbyHost", footer},
+			FallbackURL:   in.StayURL,
+			FallbackLabel: fallback,
 		}),
 	}
 }
@@ -304,4 +327,134 @@ func twoDigitHour(h int) string {
 	d1 := byte('0' + (h / 10))
 	d2 := byte('0' + (h % 10))
 	return string([]byte{d1, d2, ':', '0', '0'})
+}
+
+// ReminderHostDigestItem is one arriving stay listed in BuildReminderHostDigest.
+type ReminderHostDigestItem struct {
+	PropertyName string
+	Date         string
+	Filled       int
+	Expected     *int
+	Claimed      bool
+}
+
+// ReminderHostDigestInput is the input to BuildReminderHostDigest.
+type ReminderHostDigestInput struct {
+	Lang      string
+	Date      string
+	ActionURL string
+	Stays     []ReminderHostDigestItem
+}
+
+type digestHostCopy struct {
+	pill        string
+	subjectFmt  string
+	heading     string
+	introFmt    string
+	preheader   string
+	panelTitle  string
+	action      string
+	footer      string
+	countPair   string
+	countSingle string
+}
+
+var reminderHostDigestCopy = map[string]digestHostCopy{
+	"en": {
+		pill:        "Check-in started",
+		subjectFmt:  "UbyHost: %d stays arriving today need guest forms",
+		heading:     "Today's check-ins missing guest forms",
+		introFmt:    "%d stays arriving on %s still have incomplete guest registration.",
+		preheader:   "Guests arriving today still need to complete registration.",
+		panelTitle:  "Stays needing forms",
+		action:      "Review stays",
+		footer:      "Sent once a day when check-in starts and guest forms are still missing.",
+		countPair:   "%d/%d forms",
+		countSingle: "%d forms",
+	},
+	"cs": {
+		pill:        "Check-in začal",
+		subjectFmt:  "UbyHost: %d dnešních pobytů čeká na údaje hostů",
+		heading:     "Dnešní příjezdy bez kompletní registrace",
+		introFmt:    "U %d pobytů s příjezdem %s zatím hosté nedokončili registraci.",
+		preheader:   "U dnešních příjezdů stále chybí údaje hostů.",
+		panelTitle:  "Pobyty čekající na údaje",
+		action:      "Otevřít pobyty",
+		footer:      "Odesíláno jednou denně po začátku check-inu, pokud stále chybí údaje hostů.",
+		countPair:   "%d/%d vyplněno",
+		countSingle: "%d vyplněno",
+	},
+	"vi": {
+		pill:        "Đã đến giờ nhận phòng",
+		subjectFmt:  "UbyHost: %d lượt lưu trú hôm nay chưa đủ thông tin khách",
+		heading:     "Các lượt nhận phòng hôm nay chưa hoàn tất đăng ký",
+		introFmt:    "%d lượt lưu trú nhận phòng ngày %s vẫn chưa hoàn tất đăng ký khách.",
+		preheader:   "Khách nhận phòng hôm nay vẫn chưa hoàn tất đăng ký.",
+		panelTitle:  "Lượt lưu trú cần hoàn tất",
+		action:      "Xem các lượt lưu trú",
+		footer:      "Gửi một lần mỗi ngày khi đến giờ nhận phòng mà vẫn thiếu thông tin khách.",
+		countPair:   "%d/%d đã điền",
+		countSingle: "%d đã điền",
+	},
+}
+
+// BuildReminderHostDigest builds a single coalesced check-in summary email for
+// a host who has multiple stays arriving today without complete guest forms.
+func BuildReminderHostDigest(publicBaseURL string, in ReminderHostDigestInput) Content {
+	lang := HostLanguage(in.Lang)
+	cp := reminderHostDigestCopy[lang]
+	n := len(in.Stays)
+	subject := fmt.Sprintf(cp.subjectFmt, n)
+	intro := fmt.Sprintf(cp.introFmt, n, in.Date)
+
+	rows := make([]PanelRow, 0, n)
+	textItems := make([]string, 0, n)
+	for _, s := range in.Stays {
+		var status string
+		if s.Expected != nil {
+			status = fmt.Sprintf(cp.countPair, s.Filled, *s.Expected)
+		} else {
+			status = fmt.Sprintf(cp.countSingle, s.Filled)
+		}
+		rows = append(rows, PanelRow{
+			Label: s.PropertyName,
+			Value: status,
+		})
+		textItems = append(textItems, "- "+s.PropertyName+": "+status)
+	}
+
+	blocks := []string{
+		BlockStatusPill(cp.pill, "warning"),
+		BlockHeading(cp.heading),
+		BlockParagraph(intro, false),
+		BlockActionPanel(cp.panelTitle, rows, nil, ""),
+		BlockActionButton(in.ActionURL, cp.action),
+	}
+
+	lines := make([]string, 0, len(textItems)+8)
+	lines = append(lines, intro, "")
+	lines = append(lines, textItems...)
+	lines = append(lines,
+		"",
+		cp.action+": "+in.ActionURL,
+		"",
+		"--",
+		"UbyHost",
+		cp.footer,
+	)
+
+	return Content{
+		Subject: subject,
+		Text:    strings.Join(lines, "\n"),
+		HTML: RenderShell(RenderShellParams{
+			PublicBaseURL: publicBaseURL,
+			Lang:          lang,
+			Title:         cp.heading,
+			Preheader:     cp.preheader,
+			Blocks:        blocks,
+			FooterLines:   []any{"UbyHost", cp.footer},
+			FallbackURL:   in.ActionURL,
+			FallbackLabel: HostLinkFallback(lang),
+		}),
+	}
 }

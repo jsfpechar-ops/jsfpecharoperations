@@ -29,15 +29,16 @@ var archivedTypes = map[string]bool{"all": true, "stays": true, "properties": tr
 
 // The reads of settings_archived_view (db.null_safe_eq is IS NOT DISTINCT FROM).
 const (
-	archivedStaysCountSQL = `SELECT COUNT(*) FROM reservation r JOIN apartment a ON a.id = r.apartment_id
-		WHERE r.archived_at IS NOT NULL AND a.owner_user_id IS NOT DISTINCT FROM $1`
-	archivedPropertiesCountSQL = `SELECT COUNT(*) FROM apartment
-		WHERE archived_at IS NOT NULL AND owner_user_id IS NOT DISTINCT FROM $1`
-	archivedGuestsCountSQL = `SELECT COUNT(*) FROM guest g JOIN reservation r ON r.id = g.reservation_id
-		JOIN apartment a ON a.id = r.apartment_id
-		WHERE g.archived_at IS NOT NULL AND a.owner_user_id IS NOT DISTINCT FROM $1`
-	archivedEntitiesCountSQL = `SELECT COUNT(*) FROM legal_entity
-		WHERE archived_at IS NOT NULL AND owner_user_id IS NOT DISTINCT FROM $1`
+	archivedCountsSQL = `SELECT
+		(SELECT COUNT(*) FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+			WHERE r.archived_at IS NOT NULL AND a.owner_user_id IS NOT DISTINCT FROM $1),
+		(SELECT COUNT(*) FROM apartment
+			WHERE archived_at IS NOT NULL AND owner_user_id IS NOT DISTINCT FROM $1),
+		(SELECT COUNT(*) FROM guest g JOIN reservation r ON r.id = g.reservation_id
+			JOIN apartment a ON a.id = r.apartment_id
+			WHERE g.archived_at IS NOT NULL AND a.owner_user_id IS NOT DISTINCT FROM $1),
+		(SELECT COUNT(*) FROM legal_entity
+			WHERE archived_at IS NOT NULL AND owner_user_id IS NOT DISTINCT FROM $1)`
 	archivedStaysSQL = `SELECT r.id, r.date_from, r.date_to, a.internal_name, r.archived_at FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
 		WHERE r.archived_at IS NOT NULL AND a.owner_user_id IS NOT DISTINCT FROM $1
@@ -105,27 +106,17 @@ type archivedData struct {
 // Show is "item_type in ('all', kind)".
 func (d archivedData) Show(kind string) bool { return d.Type == "all" || d.Type == kind }
 
-func scanCount(ctx context.Context, pool *pgxpool.Pool, sql string, owner any) (int, error) {
-	var n int64
-	err := pool.QueryRow(ctx, sql, owner).Scan(&n)
-	return int(n), err
-}
-
 // loadArchived reads the counts and the lists of item type kind.
 func loadArchived(ctx context.Context, d deps, owner any, kind string) (*archivedData, error) {
 	a := &archivedData{Type: kind}
-	var err error
-	for _, c := range []struct {
-		sql string
-		dst *int
-	}{
-		{archivedStaysCountSQL, &a.Counts.Stays}, {archivedPropertiesCountSQL, &a.Counts.Properties},
-		{archivedGuestsCountSQL, &a.Counts.Housebook}, {archivedEntitiesCountSQL, &a.Counts.Entities},
-	} {
-		if *c.dst, err = scanCount(ctx, d.pool, c.sql, owner); err != nil {
-			return nil, err
-		}
+	var stays, props, guests, entities int64
+	if err := d.pool.QueryRow(ctx, archivedCountsSQL, owner).Scan(&stays, &props, &guests, &entities); err != nil {
+		return nil, err
 	}
+	a.Counts.Stays = int(stays)
+	a.Counts.Properties = int(props)
+	a.Counts.Housebook = int(guests)
+	a.Counts.Entities = int(entities)
 	a.Counts.All = a.Counts.Stays + a.Counts.Properties + a.Counts.Housebook + a.Counts.Entities
 	if a.Show("stays") {
 		rows, err := d.pool.Query(ctx, archivedStaysSQL, owner)
@@ -262,6 +253,6 @@ func renderArchived(w http.ResponseWriter, r *http.Request, d deps, h *session.H
 	if data.Type != "all" {
 		data.ReturnTo += "?type=" + data.Type
 	}
-	page := layout.Page{Title: title, Nav: "settings", BodyKind: "list", V2: true, BackURL: "/settings", BodyAlerts: true}
+	page := layout.Page{Title: title, Nav: "settings", BodyKind: "list", V2: true, BackURL: "/settings", BodyAlerts: true, TurboCache: "cache"}
 	return layout.Render(w, r, layout.Env{Pool: d.pool, Getenv: d.getenv, Now: at}, h, page, pages, "archived", data)
 }

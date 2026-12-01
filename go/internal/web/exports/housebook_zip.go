@@ -6,9 +6,11 @@ package exports
 
 import (
 	"archive/zip"
-	"bytes"
+	"bufio"
 	"context"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -34,12 +36,10 @@ func pdfEntryName(g row) string {
 	return firstRunes(wordSafe(stem), 96) + ".pdf"
 }
 
-// housebookPDFsZip is build_housebook_pdfs_zip: one deflated registration
-// form per row, in row order. It returns the zip and the number of entries.
-func housebookPDFsZip(ctx context.Context, d deps, guests []row, at time.Time) ([]byte, int, error) {
-	var buf bytes.Buffer
-	archive := zip.NewWriter(&buf)
-	count := 0
+// writeHousebookPDFsZip streams build_housebook_pdfs_zip: one deflated
+// registration form per row, in row order.
+func writeHousebookPDFsZip(ctx context.Context, d deps, out io.Writer, guests []row, at time.Time) error {
+	archive := zip.NewWriter(out)
 	for _, g := range guests {
 		id := g.int("id")
 		if id == 0 {
@@ -47,21 +47,17 @@ func housebookPDFsZip(ctx context.Context, d deps, guests []row, at time.Time) (
 		}
 		form, err := registrationFormPDF(ctx, d, id, at)
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		f, err := archive.CreateHeader(&zip.FileHeader{Name: pdfEntryName(g), Method: zip.Deflate, Modified: at.Local()})
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		if _, err := f.Write(form); err != nil {
-			return nil, 0, err
+			return err
 		}
-		count++
 	}
-	if err := archive.Close(); err != nil {
-		return nil, 0, err
-	}
-	return buf.Bytes(), count, nil
+	return archive.Close()
 }
 
 // HousebookPDFsHandler is exports.housebook_pdfs_download.
@@ -95,12 +91,14 @@ func HousebookPDFsHandler(pool *pgxpool.Pool, getenv func(string) string, now fu
 				map[string]any{"count": len(guests), "limit": maxInspectionPDFs})
 			return
 		}
-		body, written, err := housebookPDFsZip(ctx, d, guests, at)
-		if err != nil {
-			serverError(w, err)
-			return
+		hasGuest := false
+		for _, g := range guests {
+			if g.int("id") != 0 {
+				hasGuest = true
+				break
+			}
 		}
-		if written == 0 {
+		if !hasGuest {
 			backErr(w, r, "/housebook", "flash.error.no_housebook_matches", nil)
 			return
 		}
@@ -108,6 +106,16 @@ func HousebookPDFsHandler(pool *pgxpool.Pool, getenv func(string) string, now fu
 			serverError(w, err)
 			return
 		}
-		attachment(w, "application/zip", "domovni-kniha-pdf-"+dayStamp(at)+".zip", body)
+		startAttachment(w, "application/zip", "domovni-kniha-pdf-"+dayStamp(at)+".zip")
+		bw := bufio.NewWriter(w)
+		if err := writeHousebookPDFsZip(ctx, d, bw, guests, at); err != nil {
+			log.Printf("exports housebook pdfs zip write failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports housebook pdfs zip flush failed: %v", err)
+			return
+		}
+		flushResponse(w)
 	}
 }

@@ -175,12 +175,26 @@ func RecoverStaleSubmissions(ctx context.Context, pool *pgxpool.Pool, aptID int6
 }
 
 // RefreshRegistrationCompletedAt is reporting.refresh_registration_completed_at
-// (reporting.py 923-972). A stay is complete when its declared headcount is
-// filled, or when every form on file is complete and no form was touched for
-// 12 hours. The first such instant is stored; a stay with an incomplete form
-// loses a stored stamp. A guest filed by hand counts as complete. It returns the
-// stored stamp, nil for none.
+// (reporting.py 923-972). For guest-facing and sweep paths it waits for explicit
+// guest confirmation or 12 hours of quiet after all forms are complete.
 func RefreshRegistrationCompletedAt(ctx context.Context, pool *pgxpool.Pool, reservationID int64, decrypt FieldDecrypter, now func() time.Time) (*string, error) {
+	return RefreshRegistrationCompletedAtWithConfirm(ctx, pool, reservationID, decrypt, now, true)
+}
+
+// RefreshRegistrationCompletedAtHost stamps registration_completed_at immediately
+// when all declared guests are complete (host-initiated actions).
+func RefreshRegistrationCompletedAtHost(ctx context.Context, pool *pgxpool.Pool, reservationID int64, decrypt FieldDecrypter, now func() time.Time) (*string, error) {
+	return RefreshRegistrationCompletedAtWithConfirm(ctx, pool, reservationID, decrypt, now, false)
+}
+
+// RefreshRegistrationCompletedAtWithConfirm refreshes registration_completed_at
+// for reservationID. A stay is complete when its declared headcount is filled,
+// or when every form on file is complete and no form was touched for 12 hours.
+// When requireGuestConfirm is true, only formsSettled (12h quiet) auto-stamps;
+// when false, complete (declaredFilled || formsSettled) stamps immediately.
+// A stay with an incomplete form loses a stored stamp. A guest filed by hand
+// counts as complete. It returns the stored stamp, nil for none.
+func RefreshRegistrationCompletedAtWithConfirm(ctx context.Context, pool *pgxpool.Pool, reservationID int64, decrypt FieldDecrypter, now func() time.Time, requireGuestConfirm bool) (*string, error) {
 	var dateFrom, dateTo string
 	var existing *string
 	var override, declared, reduced *int64
@@ -252,7 +266,11 @@ func RefreshRegistrationCompletedAt(ctx context.Context, pool *pgxpool.Pool, res
 	formsSettled := len(guests) > 0 && allComplete && quiet
 	complete := declaredFilled || formsSettled
 
-	if formsSettled && existing == nil {
+	shouldStamp := formsSettled
+	if !requireGuestConfirm {
+		shouldStamp = complete
+	}
+	if shouldStamp && existing == nil {
 		if _, err := pool.Exec(ctx,
 			`UPDATE reservation SET registration_completed_at = $1, updated_at = $2
 			  WHERE id = $3 AND registration_completed_at IS NULL`,

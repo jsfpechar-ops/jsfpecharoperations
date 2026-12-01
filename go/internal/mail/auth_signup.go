@@ -6,7 +6,11 @@
 // compares every byte with Python.
 package mail
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
+)
 
 // authStrings holds the host_i18n keys these mails read, per language.
 // signup_admin is always English (HOST_MAIL_LANGUAGE).
@@ -14,8 +18,8 @@ var authStrings = map[string]map[string]string{
 	"en": {
 		"mail.signup_verify.subject":     "Confirm your UbyHost account",
 		"mail.signup_verify.heading":     "Confirm your e-mail address",
-		"mail.signup_verify.intro":       "Thanks for signing up for UbyHost with the workspace “%(workspace)s”. Open the link below and press the button to activate the account.",
-		"mail.signup_verify.action":      "Confirm e-mail",
+		"mail.signup_verify.intro":       "Thanks for signing up for UbyHost. Open the link below and start your 30 days free with one click.",
+		"mail.signup_verify.action":      "Start UbyHost (30 days free)",
 		"mail.signup_verify.expiry":      "The link works for 24 hours. If you did not sign up, ignore this e-mail: the unconfirmed account is deleted after 7 days.",
 		"mail.signup_exists.subject":     "Someone tried to create a UbyHost account with your e-mail",
 		"mail.signup_exists.heading":     "You already have an account",
@@ -40,8 +44,8 @@ var authStrings = map[string]map[string]string{
 	"cs": {
 		"mail.signup_verify.subject":     "Potvrďte svůj účet UbyHost",
 		"mail.signup_verify.heading":     "Potvrďte svou e-mailovou adresu",
-		"mail.signup_verify.intro":       "Děkujeme za registraci do UbyHostu s pracovním prostorem „%(workspace)s“. Otevřete odkaz níže a stisknutím tlačítka účet aktivujte.",
-		"mail.signup_verify.action":      "Potvrdit e-mail",
+		"mail.signup_verify.intro":       "Děkujeme za registraci do UbyHostu. Otevřete odkaz níže a jedním kliknutím spustíte 30 dní zdarma.",
+		"mail.signup_verify.action":      "Spustit UbyHost (30 dní zdarma)",
 		"mail.signup_verify.expiry":      "Odkaz platí 24 hodin. Pokud jste se neregistrovali, e-mail ignorujte: nepotvrzený účet se po 7 dnech smaže.",
 		"mail.signup_exists.subject":     "Někdo se pokusil založit účet UbyHost s vaším e-mailem",
 		"mail.signup_exists.heading":     "Účet už máte",
@@ -54,8 +58,8 @@ var authStrings = map[string]map[string]string{
 	"vi": {
 		"mail.signup_verify.subject":     "Xác nhận tài khoản UbyHost của bạn",
 		"mail.signup_verify.heading":     "Xác nhận địa chỉ e-mail",
-		"mail.signup_verify.intro":       "Cảm ơn bạn đã đăng ký UbyHost với không gian làm việc “%(workspace)s”. Mở liên kết bên dưới và nhấn nút để kích hoạt tài khoản.",
-		"mail.signup_verify.action":      "Xác nhận e-mail",
+		"mail.signup_verify.intro":       "Cảm ơn bạn đã đăng ký UbyHost. Mở liên kết bên dưới và bắt đầu 30 ngày miễn phí chỉ với một lần nhấn.",
+		"mail.signup_verify.action":      "Bắt đầu dùng UbyHost (30 ngày miễn phí)",
 		"mail.signup_verify.expiry":      "Liên kết có hiệu lực trong 24 giờ. Nếu bạn không đăng ký, hãy bỏ qua e-mail này: tài khoản chưa xác nhận sẽ bị xóa sau 7 ngày.",
 		"mail.signup_exists.subject":     "Có người đã thử tạo tài khoản UbyHost bằng e-mail của bạn",
 		"mail.signup_exists.heading":     "Bạn đã có tài khoản",
@@ -63,7 +67,7 @@ var authStrings = map[string]map[string]string{
 		"mail.signup_exists.action":      "Đăng nhập",
 		"mail.signup_exists.help":        "Đăng nhập từ trang đăng nhập bằng địa chỉ này: chúng tôi sẽ gửi liên kết qua e-mail. Nếu không phải bạn, hãy bỏ qua e-mail này.",
 		"mail.workspace_deletion.footer": "Thắc mắc: %(support)s",
-		"mail_link_fallback":             "If the button does not work, copy this address into your browser:",
+		"mail_link_fallback":             "Nếu nút không hoạt động, hãy sao chép địa chỉ này vào trình duyệt của bạn:",
 	},
 }
 
@@ -100,10 +104,26 @@ func authParagraph15(text string) string {
 		fontStack + `;color:` + colInkSecondary + `;">` + esc(text) + `</p></td></tr>`
 }
 
-// authShell is _shell with the page language set (shell writes lang="en").
+// authShell delegates to the unified mailnotify.RenderShell with the host UbyHost header.
 func authShell(publicBaseURL, lang, title, preheader string, blocks, footer []string) string {
-	page := shell(publicBaseURL, title, preheader, blocks, footer)
-	return strings.Replace(page, `<html lang="en">`, `<html lang="`+esc(lang)+`">`, 1)
+	return authShellWithFallback(publicBaseURL, lang, title, preheader, blocks, footer, "", "")
+}
+
+func authShellWithFallback(publicBaseURL, lang, title, preheader string, blocks, footer []string, fallbackURL, fallbackLabel string) string {
+	fl := make([]any, len(footer))
+	for i, s := range footer {
+		fl[i] = s
+	}
+	return mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: publicBaseURL,
+		Lang:          lang,
+		Title:         title,
+		Preheader:     preheader,
+		Blocks:        blocks,
+		FooterLines:   fl,
+		FallbackURL:   fallbackURL,
+		FallbackLabel: fallbackLabel,
+	})
 }
 
 // authFooter is _signup_footer.
@@ -117,20 +137,18 @@ func BuildSignupVerify(publicBaseURL, operatorEmail, lang, workspace, username, 
 	lang = authLanguage(lang)
 	subject := authText(lang, "mail.signup_verify.subject")
 	heading := authText(lang, "mail.signup_verify.heading")
-	intro := authText(lang, "mail.signup_verify.intro", "%(workspace)s", workspace)
+	intro := authText(lang, "mail.signup_verify.intro")
 	action := authText(lang, "mail.signup_verify.action")
 	expiry := authText(lang, "mail.signup_verify.expiry")
-	fallback := authText(lang, "mail_link_fallback")
 	footer := authFooter(lang, operatorEmail)
 	text := strings.Join(append([]string{intro, "", action + ": " + link, "", expiry, "", "--"}, footer...), "\n")
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
-		authParagraph15(expiry),
-		blockLink(link, fallback),
+		mailnotify.BlockActionButton(link, action),
+		mailnotify.BlockFinePrint(expiry),
 	}
-	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}
+	return Content{Subject: subject, Text: text, HTML: authShellWithFallback(publicBaseURL, lang, heading, intro, blocks, footer, link, mailnotify.HostLinkFallback(lang))}
 }
 
 // BuildSignupExists is build_signup_exists: the "you already have an
@@ -148,8 +166,8 @@ func BuildSignupExists(publicBaseURL, appBaseURL, operatorEmail, lang string) Co
 	blocks := []string{
 		blockHeading(heading),
 		blockParagraph(intro, false),
-		blockButton(link, action),
-		authParagraph15(help),
+		mailnotify.BlockActionButton(link, action),
+		mailnotify.BlockFinePrint(help),
 	}
 	return Content{Subject: subject, Text: text, HTML: authShell(publicBaseURL, lang, heading, intro, blocks, footer)}
 }

@@ -14,6 +14,11 @@ func TestWizardRoutesRegistered(t *testing.T) {
 		{http.MethodGet, "/apartments/7/setup", "GET /apartments/{id}/setup"},
 		{http.MethodGet, "/apartments/7/setup/calendar", "GET /apartments/{id}/setup/{step}"},
 		{http.MethodGet, "/apartments/7/setup/done", "GET /apartments/{id}/setup/{step}"},
+		{http.MethodGet, "/welcome", "GET /welcome"},
+		{http.MethodGet, "/welcome/property", "GET /welcome/property"},
+		{http.MethodPost, "/welcome/property", "POST /welcome/property"},
+		{http.MethodPost, "/welcome/ares", "POST /welcome/ares"},
+		{http.MethodGet, "/apartments/7/qr-card.pdf", "GET /apartments/{id}/qr-card.pdf"},
 	} {
 		_, pattern := mux.Handler(httptest.NewRequest(c.method, c.path, nil))
 		if pattern != c.pattern {

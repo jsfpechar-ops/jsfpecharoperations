@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -40,7 +41,8 @@ case "$*" in
   *"pg_restore"*) cat >/dev/null ;;
   *"cat >"*) cat >/dev/null ;;
   *"docker cp"*) ;;
-  *"ls -1 /data/backups"*) echo 20260101T000000Z ;;
+  *"ls -1 /data/backups/"*"*.age"*) [ "${NO_AGE_ARCHIVE:-0}" = 1 ] && exit 1 ;;
+  *"ls -1 /data/backups"*) echo "${BACKUP_LATEST:-20260101T000000Z}" ;;
   *"wc -c"*) echo 5 ;;
 esac
 exit 0
@@ -58,7 +60,10 @@ def make_tree(tmp_path, env_text):
     """Copy the scripts into a throwaway tree with its own .env and stub binaries."""
     root = tmp_path / "deploy" / "lightsail"
     (root / "scripts").mkdir(parents=True)
-    for name in ("backup.sh", "backup_snapshot.sh", "lib-docker.sh", "pg-restore.sh", "restore.sh", "filing-guard.sh"):
+    for name in (
+        "backup.sh", "backup_snapshot.sh", "backup-s3.sh", "backup-gdrive.sh",
+        "lib-docker.sh", "pg-restore.sh", "restore.sh", "filing-guard.sh", "status.sh",
+    ):
         shutil.copy(SCRIPTS / name, root / "scripts" / name)
     (root / ".env").write_text(env_text)
     bindir = tmp_path / "bin"
@@ -84,7 +89,19 @@ def calls(log):
     return log.read_text() if log.exists() else ""
 
 
-@pytest.mark.parametrize("name", ["backup.sh", "pg-restore.sh", "pg-cutover.sh", "filing-guard.sh", "preflight.sh"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "backup.sh",
+        "backup-s3.sh",
+        "backup-gdrive.sh",
+        "pg-restore.sh",
+        "pg-cutover.sh",
+        "filing-guard.sh",
+        "preflight.sh",
+        "status.sh",
+    ],
+)
 def test_scripts_pass_bash_syntax(name):
     result = subprocess.run(["bash", "-n", str(SCRIPTS / name)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
@@ -1012,3 +1029,293 @@ def test_ubyhost_app_service_prefers_live_slot_from_dot_go_slot_when_both_runnin
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ubyhost-go-b"
+
+
+def _make_rollback_repo(tmp_path):
+    repo = tmp_path / "repo"
+    lightsail = repo / "deploy" / "lightsail"
+    scripts = lightsail / "scripts"
+    scripts.mkdir(parents=True)
+    repo_scripts = repo / "scripts"
+    repo_scripts.mkdir(parents=True)
+    shutil.copy(ROOT / "scripts" / "rollback-prod.sh", repo_scripts / "rollback-prod.sh")
+    shutil.copy(SCRIPTS / "rollback-schema-prep.sh", scripts / "rollback-schema-prep.sh")
+    shutil.copy(SCRIPTS / "go-slot.sh", scripts / "go-slot.sh")
+    (lightsail / ".env").write_text(PG_ENV + "UBYHOST_PUBLIC_BASE_URL=https://ubyhost.test\n", encoding="utf-8")
+
+    # Initialise a real git repo with two commits so git rev-parse HEAD works.
+    git_env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(["git", "init", "-q"], cwd=repo, env=git_env, check=True)
+    (lightsail / "docker-compose.yml").write_text("version: v1\n", encoding="utf-8")
+    caddy = lightsail / "caddy"
+    caddy.mkdir(parents=True)
+    (caddy / "Caddyfile.acme").write_text("acme-v1\n", encoding="utf-8")
+    (caddy / "Caddyfile.cloudflare").write_text("cf-v1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "v1"], cwd=repo, env=git_env, check=True)
+    sha1 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    (lightsail / "docker-compose.yml").write_text("version: v2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "v2"], cwd=repo, env=git_env, check=True)
+    sha2 = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "stub.log"
+    docker = bindir / "docker"
+    docker.write_text(DOCKER_STUB, encoding="utf-8")
+    docker.chmod(0o755)
+    curl = bindir / "curl"
+    curl.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    curl.chmod(0o755)
+    env = {
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
+        "PG_RUNNING": "1",
+    }
+    return repo, lightsail, repo_scripts, env, sha1, sha2
+
+
+def test_rollback_prod_post_deploy_targets_previous_deployed_sha(tmp_path):
+    """After a finished deploy, .deployed-sha equals HEAD so rollback must use .previous-deployed-sha."""
+    repo, lightsail, repo_scripts, env, sha1, sha2 = _make_rollback_repo(tmp_path)
+    (lightsail / ".deployed-sha").write_text(f"{sha2}\n", encoding="utf-8")
+    (lightsail / ".previous-deployed-sha").write_text(f"{sha1}\n", encoding="utf-8")
+
+    result = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"Rollback target commit: {sha1}" in result.stdout
+
+
+def test_rollback_prod_mid_deploy_targets_deployed_sha_and_clears_marker(tmp_path):
+    """When .deploy-in-progress exists, .deployed-sha still holds the pre-deploy release."""
+    repo, lightsail, repo_scripts, env, sha1, sha2 = _make_rollback_repo(tmp_path)
+    (lightsail / ".deploy-in-progress").write_text(f"{sha2}\n", encoding="utf-8")
+    (lightsail / ".deployed-sha").write_text(f"{sha1}\n", encoding="utf-8")
+    (lightsail / ".previous-deployed-sha").write_text("0000000000000000000000000000000000000000\n", encoding="utf-8")
+
+    dry = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert dry.returncode == 0, dry.stderr
+    assert f"Rollback target commit: {sha1}" in dry.stdout
+    assert (lightsail / ".deploy-in-progress").exists()
+
+    exec_env = {**env, "ROLLBACK_CONFIRM": "yes"}
+    live = subprocess.run(
+        ["bash", str(repo_scripts / "rollback-prod.sh")],
+        cwd=repo,
+        env=exec_env,
+        capture_output=True,
+        text=True,
+    )
+    assert live.returncode == 0, live.stderr
+    assert f"Rollback target commit: {sha1}" in live.stdout
+    assert (lightsail / "docker-compose.yml").read_text(encoding="utf-8") == "version: v1\n"
+    assert not (lightsail / ".deploy-in-progress").exists()
+
+
+def test_deploy_records_previous_deployed_sha_and_gates_staging_pg_backup():
+    text = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
+    assert ".previous-deployed-sha" in text
+    assert 'if [ "${UBYHOST_DEPLOYMENT:-}" = "production" ] || [ -n "${UBYHOST_BACKUP_AGE_RECIPIENT:-}" ]; then' in text
+    assert "skipping encrypted PostgreSQL backup check" in text
+
+
+def add_rclone_stub(bindir):
+    """An rclone stub on PATH that advertises s3:/gdrive: and logs every call."""
+    rclone = bindir / "rclone"
+    rclone.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "rclone $*" >> "$STUB_LOG"\n'
+        'if [ "${1:-}" = "listremotes" ]; then\n'
+        "  printf '%s\\n' s3: gdrive:\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    rclone.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "slot, service, cid",
+    [("a", "ubyhost-go", "goid"), ("b", "ubyhost-go-b", "gobid")],
+)
+def test_backup_s3_go_only_runs_on_either_slot(tmp_path, slot, service, cid):
+    root, bindir, log = make_tree(tmp_path, PROD_ENV + PG_ENV)
+    (root / ".go-slot").write_text(f"{slot}\n")
+    add_curl_stub(bindir)
+    add_rclone_stub(bindir)
+    result = run_script(
+        "backup-s3.sh",
+        root,
+        bindir,
+        log,
+        extra_env={
+            "PG_RUNNING": "1",
+            "GO_ONLY": "1",
+            "GO_SLOT": slot,
+            "UBYHOST_S3_BUCKET": "test-bucket",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    recorded = calls(log)
+    assert "exec -T ubyhost " not in recorded
+    assert (
+        f"compose --profile go exec -T {service} sh -c "
+        "ls -1 /data/backups 2>/dev/null | sort -r | head -1"
+    ) in recorded
+    assert (
+        f"compose --profile go exec -T {service} sh -c "
+        "ls -1 /data/backups/20260101T000000Z/*.age >/dev/null 2>&1"
+    ) in recorded
+    assert (
+        f"cp {cid}:/data/backups/20260101T000000Z /tmp/ubyhost-s3-upload/20260101T000000Z"
+    ) in recorded
+    assert (
+        "rclone copy /tmp/ubyhost-s3-upload/20260101T000000Z "
+        "s3:test-bucket/UbyHost-backups/20260101T000000Z --include *.age"
+    ) in recorded
+
+
+def test_backup_s3_go_only_refuses_without_age_archive(tmp_path):
+    root, bindir, log = make_tree(tmp_path, PROD_ENV + PG_ENV)
+    add_curl_stub(bindir)
+    add_rclone_stub(bindir)
+    result = run_script(
+        "backup-s3.sh",
+        root,
+        bindir,
+        log,
+        extra_env={
+            "PG_RUNNING": "1",
+            "GO_ONLY": "1",
+            "GO_SLOT": "a",
+            "UBYHOST_S3_BUCKET": "test-bucket",
+            "NO_AGE_ARCHIVE": "1",
+        },
+    )
+    assert result.returncode != 0
+    assert "no .age archive" in result.stderr
+    assert "rclone copy" not in calls(log)
+
+
+@pytest.mark.parametrize(
+    "slot, service, cid",
+    [("a", "ubyhost-go", "goid"), ("b", "ubyhost-go-b", "gobid")],
+)
+def test_backup_gdrive_go_only_runs_on_either_slot(tmp_path, slot, service, cid):
+    today_stamp = f"{datetime.now(timezone.utc).strftime('%Y%m%d')}T030000Z"
+    root, bindir, log = make_tree(tmp_path, PROD_ENV + PG_ENV)
+    (root / ".go-slot").write_text(f"{slot}\n")
+    add_rclone_stub(bindir)
+    result = run_script(
+        "backup-gdrive.sh",
+        root,
+        bindir,
+        log,
+        extra_env={
+            "GO_ONLY": "1",
+            "GO_SLOT": slot,
+            "BACKUP_LATEST": today_stamp,
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    recorded = calls(log)
+    assert "exec -T ubyhost " not in recorded
+    assert (
+        f"compose --profile go exec -T {service} sh -c "
+        "ls -1 /data/backups 2>/dev/null | sort -r | head -1"
+    ) in recorded
+    assert (
+        f"compose --profile go exec -T {service} sh -c "
+        f"ls -1 /data/backups/{today_stamp}/*.age >/dev/null 2>&1"
+    ) in recorded
+    assert (
+        f"cp {cid}:/data/backups/{today_stamp} /tmp/ubyhost-gdrive-upload/{today_stamp}"
+    ) in recorded
+    assert (
+        f"rclone copy /tmp/ubyhost-gdrive-upload/{today_stamp} "
+        f"gdrive:UbyHost-backups/{today_stamp} --include *.age"
+    ) in recorded
+    assert "rclone delete --min-age 30d gdrive:UbyHost-backups" in recorded
+
+
+def test_backup_gdrive_go_only_refuses_without_age_archive(tmp_path):
+    today_stamp = f"{datetime.now(timezone.utc).strftime('%Y%m%d')}T030000Z"
+    root, bindir, log = make_tree(tmp_path, PROD_ENV + PG_ENV)
+    add_rclone_stub(bindir)
+    result = run_script(
+        "backup-gdrive.sh",
+        root,
+        bindir,
+        log,
+        extra_env={
+            "GO_ONLY": "1",
+            "GO_SLOT": "a",
+            "BACKUP_LATEST": today_stamp,
+            "NO_AGE_ARCHIVE": "1",
+        },
+    )
+    assert result.returncode != 0
+    assert "no .age archive" in result.stderr
+    recorded = calls(log)
+    assert "rclone copy" not in recorded
+    assert "rclone delete" not in recorded
+
+
+def test_status_go_only_slot_b_checks_go_healthz_and_hides_secrets(tmp_path):
+    env_text = (
+        "UBYHOST_DEPLOYMENT=staging\n"
+        "UBYHOST_UBYPORT_ENV=mock\n"
+        "UBYHOST_ENABLE_SCHEDULER=1\n"
+        "UBYHOST_GUEST_PIN=1\n"
+        "UBYHOST_PUBLIC_BASE_URL=https://staging.example.test\n"
+        "UBYHOST_SECRET_KEY=super-secret-key-do-not-leak\n"
+        "UBYHOST_AWS_SECRET_ACCESS_KEY=aws-secret-do-not-leak\n"
+    )
+    root, bindir, log = make_tree(tmp_path, env_text)
+    (root / ".go-slot").write_text("b\n")
+    add_curl_stub(bindir)
+    result = run_script(
+        "status.sh",
+        root,
+        bindir,
+        log,
+        extra_env={"GO_ONLY": "1", "GO_SLOT": "b"},
+    )
+    assert result.returncode == 0, result.stderr
+    recorded = calls(log)
+    assert "compose --profile go ps" in recorded
+    assert (
+        "compose --profile go exec -T ubyhost-go-b wget -qO- --timeout=3 http://127.0.0.1:8081/healthz"
+    ) in recorded
+    assert "exec -T ubyhost " not in recorded
+    assert "exec -T worker" not in recorded
+    assert "active_go_slot= ubyhost-go-b" in result.stdout
+    assert "healthz= ok" in result.stdout
+    assert "deployment= staging" in result.stdout
+    assert "ubyport_env= mock" in result.stdout
+    assert "scheduler= 1" in result.stdout
+    assert "guest_pin= 1" in result.stdout
+    assert "public_base_url= https://staging.example.test" in result.stdout
+    assert "super-secret-key-do-not-leak" not in result.stdout
+    assert "super-secret-key-do-not-leak" not in result.stderr
+    assert "aws-secret-do-not-leak" not in result.stdout
+    assert "aws-secret-do-not-leak" not in result.stderr

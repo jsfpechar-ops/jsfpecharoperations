@@ -1,6 +1,6 @@
 {% extends "host_page.html" %}
 {% set v2 = true %}
-{% block head_extra %}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261105-0974a">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261129-admin-facelift-a">{% endblock %}
 {% set nav = 'users' %}
 {% set body_kind = 'list' %}
 {% from "_ui_layout.html" import ui_section_tabs with context %}
@@ -8,24 +8,42 @@
 {% block title %}{{ t('customers.title') }}{% endblock %}
 {% block page_title %}{{ tip_label(self.title(), 'admin-customers-help', t('customers.meta'), tag='span') }}{% endblock %}
 {% block tabs %}{{ ui_section_tabs() }}{% endblock %}
-{% block secondary_actions %}{{ ui_button(t('customers.payments'), 'secondary', href='/admin/fakturace') }}{% endblock %}
 {% block toolbar %}
-<form method="get" action="/admin/customers" class="ui-section">
-  <div class="ui-pair">
+<div class="admin-customers-toolbar">
+  <details class="admin-create-disclosure" id="create-host">
+    <summary>+ {{ t('users.create.title') }}</summary>
+    <div class="admin-create-panel">
+      <div class="admin-create-head">
+        <h2>{{ tip_label(t('users.create.title'), 'create-host-help', t('users.create.lede'), tag='span') }}</h2>
+      </div>
+      <form method="post" action="/admin/users">
+        <div class="ui-field">
+          <label for="display_name">{{ t('users.create.name') }}</label>
+          <input type="text" id="display_name" name="display_name" autocomplete="off">
+        </div>
+        <div class="ui-field">
+          <label for="email">{{ t('users.email.label') }}</label>
+          <input type="email" id="email" name="email" required maxlength="254" autocomplete="off"
+                 autocapitalize="none" spellcheck="false">
+          <div class="ui-help">{{ t('users.email.create_hint') }}</div>
+        </div>
+        <div class="ui-form-actions"><button class="ui-btn ui-btn-primary" type="submit">{{ t('users.create.submit') }}</button></div>
+      </form>
+    </div>
+  </details>
+  <form method="get" action="/admin/customers" class="admin-filter-bar">
     {{ ui_field('customer-search', t('customers.search'), name='q', value=q, type='search', attrs='maxlength="120" enterkeyhint="search"') }}
     {% set options = [('', t('customers.all')), ('ending', t('customers.ending'))] %}
     {% for value in states %}{% set _ = options.append((value, t('customers.state.' ~ value))) %}{% endfor %}
     {{ ui_select('customer-state', t('customers.state'), options, selected=state, name='state') }}
-  </div>
-  <div class="ui-pair">
     {{ ui_select('customer-plan', t('customers.plan'), [('', t('customers.all')), ('standard', 'UbyHost'), ('max', 'UbyHost Max')], selected=plan, name='plan') }}
-    <div class="ui-form-actions">{{ ui_button(t('customers.apply'), 'primary', type='submit') }}</div>
-  </div>
-</form>
+    <div class="admin-filter-submit">{{ ui_button(t('customers.apply'), 'primary', type='submit') }}</div>
+  </form>
+</div>
 {% endblock %}
 {% block body %}
 {% if missing_email_count %}
-<div class="ui-section" role="status" id="users-missing-email">
+<div class="ui-section-card" role="status" id="users-missing-email">
   <p class="ui-sub"><strong>{{ t('users.email.missing_banner', count=missing_email_count) }}</strong></p>
 </div>
 {% endif %}
@@ -37,39 +55,25 @@
 <div class="customers-metrics">{{ ui_stats(stats, label=t('customers.overview')) }}</div>
 <p class="ui-sub">{{ t('customers.as_of', date=today) }}</p>
 {% if customers %}
+<div class="admin-table-card">
 {{ ui_table_begin([(t('customers.customer'), ''), (t('customers.properties'), 'r'), (t('customers.plan'), ''), (t('customers.state'), ''), (t('customers.period'), ''), (t('common.actions'), '')], label=t('customers.title')) }}
 {% for customer in customers %}
+{% set badge_kind = 'done' if customer.customer_state == 'active' else 'action' if customer.customer_state in ['overdue', 'unverified'] else 'attention' if customer.customer_state in ['trialing', 'canceling', 'paused'] else 'neutral' %}
 <tr class="ui-row" data-customer-id="{{ customer.id }}">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{ customer.id }}">{{ customer.display_name or customer.username }}</a></td>
-  <td class="ui-cell-r" data-card="meta">{{ customer.active_properties }}</td>
-  <td data-card="secondary">{{ 'UbyHost Max' if customer.plan == 'max' else 'UbyHost' if customer.plan == 'standard' else t('customers.not_ordered') }}{% if customer.email %}<span class="ui-sub">{{ customer.email }}</span>{% endif %}</td>
-  <td data-card="badge">{{ ui_badge('action' if customer.customer_state in ['overdue', 'unverified'] else 'neutral', t('customers.state.' ~ customer.customer_state)) }}</td>
-  <td data-card="meta">{{ t('customers.' ~ customer.billing_interval) if customer.billing_interval else t('customers.not_recorded') }}</td>
-  <td class="ui-cell-acts" data-card="actions">{{ ui_button(t('common.open'), 'secondary', href='/admin/customers/' ~ customer.id, size='compact') }}</td>
+  <td class="ui-cell-first" data-card="primary" data-label="{{ t('customers.customer') }}"><a data-turbo="false" href="/admin/customers/{{ customer.id }}">{{ customer.display_name or customer.username }}</a></td>
+  <td class="ui-cell-r" data-card="meta" data-label="{{ t('customers.properties') }}">{{ customer.active_properties }}</td>
+  <td data-card="secondary" data-label="{{ t('customers.plan') }}">{{ 'UbyHost Max' if customer.plan == 'max' else 'UbyHost' if customer.plan == 'standard' else t('customers.not_ordered') }}{% if customer.email %}<span class="ui-sub">{{ customer.email }}</span>{% endif %}</td>
+  <td data-card="badge" data-label="{{ t('customers.state') }}">{{ ui_badge(badge_kind, t('customers.state.' ~ customer.customer_state)) }}</td>
+  <td data-card="meta" data-label="{{ t('customers.period') }}">{{ t('customers.' ~ customer.billing_interval) if customer.billing_interval else t('customers.not_recorded') }}</td>
+  <td class="ui-cell-acts" data-card="actions" data-label="">{{ ui_button(t('common.open'), 'secondary', href='/admin/customers/' ~ customer.id, size='compact') }}</td>
 </tr>
 {% endfor %}
 {{ ui_table_end() }}
+</div>
 {% else %}{{ ui_empty(t('customers.empty'), '') }}{% endif %}
 <nav class="ui-form-actions" aria-label="{{ t('customers.title') }}">
 {% if newer_url %}{{ ui_button(t('customers.newer'), 'secondary', href=newer_url) }}{% endif %}
 {% if older_url %}{{ ui_button(t('customers.older'), 'secondary', href=older_url) }}{% endif %}
 {% if newer_url or older_url %}{{ ui_button(t('customers.reset'), 'quiet', href=href()) }}{% endif %}
 </nav>
-
-<section class="ui-section" id="create-host">
-  <h2>{{ tip_label(t('users.create.title'), 'create-host-help', t('users.create.lede'), tag='span') }}</h2>
-  <form method="post" action="/admin/users">
-    <div class="ui-field">
-      <label for="display_name">{{ t('users.create.name') }}</label>
-      <input type="text" id="display_name" name="display_name" autocomplete="off">
-    </div>
-    <div class="ui-field">
-      <label for="email">{{ t('users.email.label') }}</label>
-      <input type="email" id="email" name="email" required maxlength="254" autocomplete="off"
-             autocapitalize="none" spellcheck="false">
-      <div class="ui-help">{{ t('users.email.create_hint') }}</div>
-    </div>
-    <div class="ui-form-actions"><button class="ui-btn ui-btn-primary" type="submit">{{ t('users.create.submit') }}</button></div>
-  </form>
-</section>
 {% endblock %}

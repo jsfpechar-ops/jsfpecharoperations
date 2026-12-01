@@ -66,7 +66,7 @@ prometheus.scrape "cadvisor" {
 // up{instance="ubyhost-go-b:8081"} == 0 is normal (and both are 0 while the
 // "go" profile is off). The live slot serves ubyhost_go_up and
 // ubyhost_go_http_requests_total{route,code}.
-prometheus.scrape "ubyhost-go" {
+prometheus.scrape "ubyhost_go" {
   targets = [
     { "__address__" = "ubyhost-go:8081",   "job" = "ubyhost-go" },
     { "__address__" = "ubyhost-go-b:8081", "job" = "ubyhost-go" },

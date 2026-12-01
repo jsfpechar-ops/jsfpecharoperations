@@ -23,7 +23,7 @@ func TestPageDetailPage(t *testing.T) {
 		`action="/stay-fees/12/finalize"`, `name="confirm_collected" value="1"`, `name="collected_1" value="200"`,
 		pgText("stay_fees.save_period"),
 		// guests: names, facts (born, age, country), the status badges, decisions
-		`href="/reservations/1"`, "Jan Novak", `data-fee-guest-facts`, "01.01.1980", pgText("stay_fees.guest.age", "age", 46), "Germany",
+		`href="/reservations/1?return_to=%2fstay-fees%2f12%3fmonth%3d2026-10"`, "Jan Novak", `data-fee-guest-facts`, "01.01.1980", pgText("stay_fees.guest.age", "age", 46), "Germany",
 		pgText("stay_fees.status.liable"), pgText("stay_fees.status.under_18"),
 		pgText("stay_fees.hint.local_resident"), pgText("stay_fees.label.obec_resident"), `id="obec-1"`,
 		`action="/stay-fees/guest-decision"`, `name="guest_id" value="3"`, `name="apartment_id" value="12"`, `name="month" value="2026-10"`,

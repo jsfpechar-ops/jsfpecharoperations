@@ -40,7 +40,9 @@ const (
 
 // Invoicer issues UbyHost's invoices to hosts.
 type Invoicer struct {
-	Pool *pgxpool.Pool
+	Pool               *pgxpool.Pool
+	ActorUserID        *int64
+	ImpersonatorUserID *int64
 }
 
 // item is one (description, whole Kč) line.
@@ -273,8 +275,8 @@ func (v *Invoicer) issue(ctx context.Context, d document) (int64, error) {
 	}
 	if _, err := v.Pool.Exec(ctx,
 		`INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id, impersonator_user_id)
-		 VALUES ($1, 'system', 'platform_invoice_issued', $2, $3, NULL, NULL)`,
-		ubyport.UTCNow(), number+" "+d.Kind, d.OwnerUserID); err != nil {
+		 VALUES ($1, 'system', 'platform_invoice_issued', $2, $3, $4, $5)`,
+		ubyport.UTCNow(), number+" "+d.Kind, d.OwnerUserID, v.ActorUserID, v.ImpersonatorUserID); err != nil {
 		// The document is committed: report it as issued so no caller retries.
 		slog.Error("platform_invoice_issued audit failed", "number", number, "err", err)
 	}

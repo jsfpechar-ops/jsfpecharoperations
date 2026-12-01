@@ -1,13 +1,15 @@
-{{- /* Go twin of App/app/templates/guest_guide.html (brief 1445). The import_section macro is the "guide.import_section" template. */ -}}
+{{- /* Host guest guide index (phase 3): publish bar, essentials first, folded import. */ -}}
 {{define "guide_index.title"}}{{end}}
 {{define "guide_index.back_label"}}{{.Apartment.InternalName}}{{end}}
-{{define "guide.import_section"}}
-{{guide_section_open "import" (t "guest_guide.import.title") (or (and (not .ImportOn) (help_tip "guide-import-off-help" (t "guest_guide.import.off"))) (help_tip "guide-import-help" (printf "%s %s" (t "guest_guide.import.help") (t "guest_guide.import.left" "n" .ImportLeft))))}}
+{{define "guide.import_inner"}}
 {{if .ImportOn}}
-{{if .ImportBusy}}{{ui_banner "neutral" (t "guest_guide.import.running")}}{{end}}
+<div data-guide-import{{if .ImportActive}} data-guide-import-poll="{{.Base}}/import/status"{{end}} data-label-running="{{t "guest_guide.import.state.running"}}" data-label-drafting="{{t "guest_guide.import.state.drafting"}}" data-label-done="{{t "guest_guide.import.state.done"}}" data-label-failed="{{t "guest_guide.import.state.failed"}}">
+{{if .ImportActive}}
+<div class="guide-import-progress" role="status" aria-live="polite"><span class="ui-spinner" aria-hidden="true"></span><span>{{t "guest_guide.import.running"}}</span></div>
+{{end}}
 {{if .ImportDrafts}}<p class="ui-sub">{{t "guest_guide.import.drafted" "n" .ImportDrafts}}</p>{{end}}
 {{if and (gt .ImportLeft 0) (not .ImportBusy)}}
-<form method="post" action="{{.Base}}/import">
+<form method="post" action="{{.Base}}/import" data-guide-import-form>
 <input type="hidden" name="_csrf" value="{{csrf}}">
 {{if .WantBooking}}{{ui_field "guide-import-booking" (t "guest_guide.import.booking_url") (kv "name" "booking_url" "type" "url" "placeholder" "https://www.booking.com/hotel/cz/..." "attrs" (safe `maxlength="2048" inputmode="url" autocomplete="off"`))}}{{end}}
 {{if .WantAirbnb}}{{ui_field "guide-import-airbnb" (t "guest_guide.import.airbnb_url") (kv "name" "airbnb_url" "type" "url" "placeholder" "https://www.airbnb.com/rooms/..." "attrs" (safe `maxlength="2048" inputmode="url" autocomplete="off"`))}}{{end}}
@@ -19,40 +21,97 @@
 {{if .Imports}}
 {{ui_table_begin (guide_pairs (t "guest_guide.import.col.source") "" (t "guest_guide.import.col.state") "r") (t "guest_guide.import.title")}}
 {{range .Imports}}
-<tr class="ui-row">
+<tr class="ui-row" data-import-source="{{.Source}}" data-import-status="{{.Status}}">
   <td class="ui-cell-first" data-card="primary">{{t (printf "guest_guide.import.source.%s" .Source)}}<span class="ui-sub"> {{.CreatedDay}}</span>{{if .MergeFailed}}<p class="ui-sub">{{t "guest_guide.import.merge_failed"}}</p>{{end}}</td>
-  <td class="ui-cell-r" data-card="badge">{{if or (eq .Status "queued") (eq .Status "running")}}{{ui_badge "action" (t "guest_guide.import.state.running")}}{{else if eq .Status "failed"}}{{ui_badge "attention" (t "guest_guide.import.state.failed")}}{{else if eq .Status "done"}}{{ui_badge "action" (t "guest_guide.import.state.drafting")}}{{else}}{{ui_badge "done" (t "guest_guide.import.state.done")}}{{end}}</td>
+  <td class="ui-cell-r" data-card="badge">{{if or (eq .Status "queued") (eq .Status "running")}}<span class="guide-import-state is-loading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>{{ui_badge "action" (t "guest_guide.import.state.running")}}</span>{{else if eq .Status "failed"}}{{ui_badge "attention" (t "guest_guide.import.state.failed")}}{{else if eq .Status "done"}}<span class="guide-import-state is-loading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>{{ui_badge "action" (t "guest_guide.import.state.drafting")}}</span>{{else}}{{ui_badge "done" (t "guest_guide.import.state.done")}}{{end}}</td>
 </tr>
 {{end}}
 {{ui_table_end}}
 {{end}}
+</div>
 {{end}}
-{{guide_section_close}}
 {{end}}
-{{define "guide_index"}}
-<div class="guide-page">
-<div class="head guide-hd"><div><a class="guide-back" href="/apartments/{{.Apartment.ID}}">{{.Apartment.InternalName}}</a><h1 class="big">{{t "guest_guide.title"}}</h1><p class="sub">{{if .Progress.Live}}{{t "guest_guide.progress_live" "answered" .Progress.Answered "total" .Progress.Cards}}{{else}}{{t "guest_guide.progress" "answered" .Progress.Answered "total" .Progress.Cards}}{{end}}</p><p class="guide-links"><a href="{{.Base}}/quick">{{t "guest_guide.quick.link"}}</a><a href="{{.Base}}/questions">{{t "guest_questions.link" "n" .QuestionsOpen}}</a><a class="ph-hide" href="{{.Base}}/qr">{{t "guest_guide.qr.link"}}</a>{{if .AccessLink}} <a href="/apartments/{{.Apartment.ID}}/access">{{t "access_page.index_link"}}</a>{{end}}</p></div>{{if .NextID}}<div class="guide-acts"><a class="btn" href="{{.Base}}/{{.NextID}}">{{t "guest_guide.continue"}}</a></div>{{end}}</div>
-{{if .Progress.Live}}
-{{ui_banner "neutral" (t "guest_guide.live")}}
-{{else}}
-{{ui_banner "attention" (t "guest_guide.not_live" "done" .Progress.MustHaveDone "total" .Progress.MustHaveTotal)}}
-{{end}}
-{{if .Progress.Check}}{{ui_banner "attention" (t "guest_guide.check_waiting")}}{{end}}
-{{if .QuickNext}}{{ui_banner "neutral" (t "guest_guide.quick.banner") (t "guest_guide.quick.start") (printf "%s/quick" .Base)}}{{end}}
-{{if or .Usage.Leon .Usage.Languages}}<p class="ui-sub" data-guide-usage>{{if .Usage.Leon}}{{t "guest_guide.usage.leon" "n" .Usage.Leon}}{{end}}{{if and .Usage.Leon .Usage.Languages}} · {{end}}{{if .Usage.Languages}}{{t "guest_guide.usage.languages" "langs" .UsageLangs}}{{end}}</p>{{end}}
-{{if .ImportFirst}}{{template "guide.import_section" .}}{{end}}
-
-{{range .Groups}}
-{{guide_section_open (printf "topic-%s" .Topic) (t (printf "guest_guide.topic.%s" .Topic)) ""}}
-{{ui_table_begin (guide_pairs (t "guest_guide.col.card") "" (t "guest_guide.col.state") "r") (t (printf "guest_guide.topic.%s" .Topic))}}
+{{define "guide_index.card_rows"}}
+{{$base := .Base}}
+{{ui_table_begin (guide_pairs (t "guest_guide.col.card") "" (t "guest_guide.col.state") "r") ""}}
 {{range .Cards}}
-<tr class="ui-row clickable-row" data-href="{{$.Base}}/{{.ID}}" tabindex="0" role="link" aria-label="{{template "guide.card_title" .}}">
-  <td class="ui-cell-first" data-card="primary"><a href="{{$.Base}}/{{.ID}}">{{template "guide.card_title" .}}</a>{{if .MustHave}} <span class="ui-sub">{{t "guest_guide.must_have"}}</span>{{end}}</td>
+<tr class="ui-row clickable-row" data-href="{{$base}}/{{.ID}}" tabindex="0" role="link" aria-label="{{template "guide.card_title" .}}">
+  <td class="ui-cell-first" data-card="primary"><a href="{{$base}}/{{.ID}}">{{template "guide.card_title" .}}</a>{{if .MustHave}} <span class="ui-sub">{{t "guest_guide.must_have"}}</span>{{end}}</td>
   <td class="ui-cell-r" data-card="badge">{{if eq .State "done"}}{{ui_badge "done" (t "guest_guide.state.done")}}{{else if eq .State "check"}}{{ui_badge "attention" (t "guest_guide.state.check")}}{{else if eq .State "skipped"}}{{ui_badge "neutral" (t "guest_guide.state.skipped")}}{{else}}{{ui_badge "action" (t "guest_guide.state.missing")}}{{end}}</td>
 </tr>
 {{end}}
 {{ui_table_end}}
+{{end}}
+{{define "guide_index"}}
+<div class="guide-page">
+<div class="head guide-hd"><div><a class="guide-back" href="/apartments/{{.Apartment.ID}}">{{.Apartment.InternalName}}</a><h1 class="big">{{t "guest_guide.title"}}</h1><p class="sub">{{if .Progress.Live}}{{t "guest_guide.progress_live" "answered" .Progress.Answered "total" .Progress.Cards}}{{else}}{{t "guest_guide.progress" "answered" .Progress.Answered "total" .Progress.Cards}}{{end}}</p><p class="guide-links"><a href="{{.Base}}/quick">{{t "guest_guide.quick.link"}}</a><a href="{{.Base}}/questions">{{t "guest_questions.link" "n" .QuestionsOpen}}</a><a class="ph-hide" href="{{.Base}}/qr">{{t "guest_guide.qr.link"}}</a>{{if .AccessLink}} <a href="/apartments/{{.Apartment.ID}}/access?return_to={{.Base}}">{{t "access_page.index_link"}}</a>{{end}}</p></div>
+<div class="guide-acts">
+{{if and .GuestPreviewURL .Progress.Live}}<a class="btn line" href="{{.GuestPreviewURL}}" target="_blank" rel="noopener noreferrer">{{t "guest_guide.preview_guest"}}</a>{{end}}
+{{if .NextID}}<a class="btn{{if not .GuidePublished}} line{{end}}" href="{{.Base}}/{{.NextID}}">{{t "guest_guide.continue"}}</a>{{end}}
+</div></div>
+
+<section class="guide-publish-bar ui-section" aria-labelledby="guide-publish-h">
+<div class="guide-publish-bar-inner">
+<div class="guide-publish-msg" id="guide-publish-h">
+{{if .Progress.Live}}
+<p>{{t "guest_guide.live"}}</p>
+{{else if .GuidePublished}}
+<p>{{t "guest_guide.published_waiting_card"}}</p>
+{{else}}
+<p>{{t "guest_guide.not_published"}}</p>
+{{end}}
+</div>
+<form class="guide-publish-form" method="post" action="{{.Base}}/publish">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+{{if .GuidePublished}}
+<input type="hidden" name="action" value="off">
+{{ui_button (t "guest_guide.publish_off") "secondary" (kv "type" "submit")}}
+{{else}}
+<input type="hidden" name="action" value="on">
+{{ui_button (t "guest_guide.publish_on") "primary" (kv "type" "submit")}}
+{{end}}
+</form>
+</div>
+</section>
+
+{{if and .GuidePublished (gt .Progress.MustHaveDone 0) (lt .Progress.MustHaveDone .Progress.MustHaveTotal)}}{{ui_banner "neutral" (t "guest_guide.essentials_hint" "done" .Progress.MustHaveDone "total" .Progress.MustHaveTotal)}}{{end}}
+{{if .Progress.Check}}{{ui_banner "attention" (t "guest_guide.check_waiting")}}{{end}}
+{{if .QuickNext}}{{ui_banner "neutral" (t "guest_guide.quick.banner") (t "guest_guide.quick.start") (printf "%s/quick" .Base)}}{{end}}
+{{if or .Usage.Leon .Usage.Languages}}<p class="ui-sub" data-guide-usage>{{if .Usage.Leon}}{{t "guest_guide.usage.leon" "n" .Usage.Leon}}{{end}}{{if and .Usage.Leon .Usage.Languages}} · {{end}}{{if .Usage.Languages}}{{t "guest_guide.usage.languages" "langs" .UsageLangs}}{{end}}</p>{{end}}
+
+{{guide_section_open "essentials" (t "guest_guide.essentials.title") (help_tip "guide-essentials-help" (t "guest_guide.essentials.help"))}}
+{{template "guide_index.card_rows" (kv "Base" .Base "Cards" .Essentials)}}
 {{guide_section_close}}
+
+{{if .MoreGroups}}
+<details class="guide-more-topics ui-section">
+<summary><h2 class="guide-more-title">{{t "guest_guide.more_topics.title"}}</h2></summary>
+{{range .MoreGroups}}
+{{guide_section_open (printf "topic-%s" .Topic) (t (printf "guest_guide.topic.%s" .Topic)) ""}}
+{{template "guide_index.card_rows" (kv "Base" $.Base "Cards" .Cards)}}
+{{guide_section_close}}
+{{end}}
+</details>
+{{end}}
+
+{{guide_section_open "guide-mode" (t "guest_guide.mode.title") (help_tip "guide-mode-help" (t "guest_guide.mode.help"))}}
+<p class="ui-sub">{{t "guest_guide.mode.ubyhost_lede"}}</p>
+<details class="guide-external-fold" id="external"{{if .ExternalURL}} open{{end}}>
+<summary><span class="guide-more-title">{{t "guest_guide.mode.link_own"}}</span></summary>
+{{if .ExternalHost}}<p class="ui-sub" data-guide-external>{{t "guest_guide.external.current" "host" .ExternalHost}}</p>{{end}}
+<form method="post" action="{{.Base}}/external">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+{{ui_field "guide-external-url" (t "guest_guide.external.label") (kv "name" "guide_external_url" "type" "url" "value" .ExternalURL "help" (t "guest_guide.external.help") "placeholder" "https://" "attrs" (safe `maxlength="2048" inputmode="url"`))}}
+<div class="ui-form-actions">{{ui_button (t "guest_guide.external.save") "secondary" (kv "type" "submit")}}{{if .ExternalHost}}{{ui_button (t "guest_guide.external.clear") "quiet" (kv "type" "submit" "attrs" (safe `name="action" value="clear"`))}}{{end}}</div>
+</form>
+</details>
+{{guide_section_close}}
+
+{{if .ImportOn}}
+<details class="guide-import-fold ui-section" id="import"{{if or .ImportActive (gt .ImportDrafts 0)}} open{{end}}>
+<summary><h2 class="guide-more-title">{{t "guest_guide.import.title"}}</h2></summary>
+{{template "guide.import_inner" .}}
+</details>
 {{end}}
 
 {{if .LeonOffer}}
@@ -61,15 +120,6 @@
 <div class="ui-form-actions">{{ui_button (t "guest_guide.leon.open") "secondary" (kv "href" (printf "/apartments/%d/leon" .Apartment.ID))}}</div>
 {{guide_section_close}}
 {{end}}
-{{guide_section_open "external" (t "guest_guide.external.title") (help_tip "guide-external-help" (t "guest_guide.external.help"))}}
-{{if .ExternalHost}}<p class="ui-sub" data-guide-external>{{t "guest_guide.external.current" "host" .ExternalHost}}</p>{{end}}
-<form method="post" action="{{.Base}}/external">
-<input type="hidden" name="_csrf" value="{{csrf}}">
-{{ui_field "guide-external-url" (t "guest_guide.external.label") (kv "name" "guide_external_url" "type" "url" "value" .ExternalURL "placeholder" "https://" "attrs" (safe `maxlength="2048" inputmode="url"`))}}
-<div class="ui-form-actions">{{ui_button (t "guest_guide.external.save") "secondary" (kv "type" "submit")}}{{if .ExternalHost}}{{ui_button (t "guest_guide.external.clear") "quiet" (kv "type" "submit" "attrs" (safe `name="action" value="clear"`))}}{{end}}</div>
-</form>
-{{guide_section_close}}
-{{if not .ImportFirst}}{{template "guide.import_section" .}}{{end}}
 
 {{guide_section_open "add-card" (t "guest_guide.add.title") ""}}
 <form method="post" action="{{.Base}}/cards">

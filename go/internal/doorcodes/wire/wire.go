@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
@@ -59,6 +60,14 @@ func (m *Mailer) BuildDoorCode(ctx context.Context, in doorcodes.DoorCodeMail) (
 		}
 		fee = &f
 	}
+	var guide *mailnotify.GuestGuide
+	if in.ApartmentID != 0 && in.ReservationID != 0 {
+		g, err := guidemail.Load(ctx, m.Pool, m.Env.PublicBaseURL, in.ApartmentID, in.ReservationID)
+		if err != nil {
+			return doorcodes.DoorCodeContent{}, err
+		}
+		guide = g
+	}
 	out := mailnotify.BuildDoorCode(m.Env.PublicBaseURL, mailnotify.DoorCodeInput{
 		Lang:         in.Lang,
 		PropertyName: in.PropertyName,
@@ -66,6 +75,7 @@ func (m *Mailer) BuildDoorCode(ctx context.Context, in doorcodes.DoorCodeMail) (
 		Checkout:     in.Checkout,
 		FirstUseBy:   in.FirstUseBy,
 		Fee:          fee,
+		Guide:        guide,
 	})
 	return doorcodes.DoorCodeContent{
 		Subject: out.Subject,

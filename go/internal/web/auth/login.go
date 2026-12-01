@@ -328,7 +328,7 @@ func (d deps) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	data := authpage.LoginSentData{Email: email, Remember: remember, Next: next}
+	data := authpage.LoginSentData{Email: email, Remember: remember, Next: next, SkipTurnstile: trusted}
 	account, err := session.AccountByEmail(ctx, d.pool, email)
 	if err != nil {
 		serverError(w, err)
@@ -354,7 +354,7 @@ func (d deps) loginSubmit(w http.ResponseWriter, r *http.Request) {
 			data.DevLink = "/login/link?t=" + link
 		}
 	}
-	if deployment(d.getenv) == "staging" {
+	if stagingConsoleMail(d.getenv) {
 		data.StagingConsoleMail = true
 	}
 	h, ok := d.current(w, r, at)
@@ -365,6 +365,13 @@ func (d deps) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	if outboxID > 0 {
 		sendLinkNow(d, outboxID)
 	}
+}
+
+// stagingConsoleMail reports whether staging is running without real SES
+// delivery (so the login-sent screen notes that staging sends no mail).
+func stagingConsoleMail(getenv func(string) string) bool {
+	backend := strings.ToLower(strings.TrimSpace(getenv("UBYHOST_MAIL_BACKEND")))
+	return deployment(getenv) == "staging" && backend != "ses"
 }
 
 // devLinkVisible is _dev_link_visible: a local run with the console mail backend.

@@ -16,12 +16,19 @@ func overdueUnfinishedIDs(ctx context.Context, pool *pgxpool.Pool, getenv func(s
 	today := civilDate(deadlines.LocalNow(at))
 	start := formatISODate(today.AddDate(0, 0, -45))
 	end := formatISODate(today.AddDate(0, 0, 21))
+	todayISO := formatISODate(today)
 	rows, err := pool.Query(ctx, `SELECT r.id, r.date_from, r.date_to, r.declared_guests,
 		r.expected_guests_override, r.lead_reduced_guests
 		FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 		WHERE r.status = 'active' AND a.active = 1 AND a.archived_at IS NULL AND r.archived_at IS NULL
 		AND a.owner_user_id = $1 AND r.date_from BETWEEN $2 AND $3
-		ORDER BY r.date_from`, ownerID, start, end)
+		AND (r.date_from <= $4 OR EXISTS (
+			SELECT 1 FROM guest g
+			WHERE g.reservation_id = r.id AND g.archived_at IS NULL
+			AND COALESCE(g.stay_from, '') <> ''
+			AND (LEFT(g.stay_from, 10) <= $4 OR g.stay_from !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}')
+		))
+		ORDER BY r.date_from`, ownerID, start, end, todayISO)
 	if err != nil {
 		return nil, err
 	}

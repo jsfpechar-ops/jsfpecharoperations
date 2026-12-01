@@ -119,9 +119,8 @@
  ],
  "terms_version": "2026-10-25",
  "setup_steps": [
-  "switch_on",
-  "import",
-  "cards",
-  "try"
+  "guide",
+  "terms",
+  "switch_on"
  ]
 }

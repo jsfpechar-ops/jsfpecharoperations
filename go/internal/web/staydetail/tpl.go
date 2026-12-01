@@ -49,6 +49,8 @@ var tplFuncs = map[string]any{
 	"deref_int":          derefInt,
 	"py_int":             pyInt,
 	"fix_href":           fixHref,
+	"self_return":        staySelfReturn,
+	"is_stays_return":    isStaysReturn,
 	"any_receipt":        anyReceipt,
 	"displayName":        displayName,
 }
@@ -66,16 +68,23 @@ func pragueToday(at time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// weekdayAbbr is strftime("%a") in the server's C locale.
-var weekdayAbbr = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+var weekdayAbbrByLang = map[string][7]string{
+	"en": {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+	"cs": {"po", "út", "st", "čt", "pá", "so", "ne"},
+	"vi": {"T2", "T3", "T4", "T5", "T6", "T7", "CN"},
+}
 
-// weekday is the weekday filter (templating._weekday).
-func weekday(v string) string {
+// weekday formats the short weekday abbreviation localized for lang (Mon..Sun, po..ne, T2..CN).
+func weekday(lang, v string) string {
 	t, ok := validation.ParseISODate(v)
 	if !ok {
 		return ""
 	}
-	return weekdayAbbr[(int(t.Weekday())+6)%7]
+	names, found := weekdayAbbrByLang[lang]
+	if !found {
+		names = weekdayAbbrByLang["en"]
+	}
+	return names[(int(t.Weekday())+6)%7]
 }
 
 // dateShort is validation.fmt_date_short: "d. m." and the year when it is not
@@ -307,11 +316,23 @@ func pyInt(p *int) any {
 	return *p
 }
 
+func staySelfReturn(reservationID int64, returnTo string) string {
+	base := fmt.Sprintf("/reservations/%d", reservationID)
+	if returnTo == "" || returnTo == "/reservations" {
+		return base
+	}
+	return base + "?return_to=" + urlencode(returnTo)
+}
+
+func isStaysReturn(returnTo string) bool {
+	return returnTo == "" || returnTo == "/reservations" || strings.HasPrefix(returnTo, "/reservations?")
+}
+
 // fixHref is stay_cta's fix_href: the first refused guest's page, else #guests.
-func fixHref(rows []GuestRow, reservationID int64) string {
+func fixHref(rows []GuestRow, reservationID int64, returnTo string) string {
 	for _, row := range rows {
 		if row.Guest.SubmitState == "error" || row.Guest.SubmitState == "blocked" {
-			return fmt.Sprintf("/guests/%d?return_to=/reservations/%d", row.Guest.ID, reservationID)
+			return fmt.Sprintf("/guests/%d?return_to=%s", row.Guest.ID, urlencode(staySelfReturn(reservationID, returnTo)))
 		}
 	}
 	return "#guests"

@@ -23,6 +23,18 @@ type StayClaim struct {
 const claimRowSQL = `SELECT COALESCE(state,''), COALESCE(email_masked,''), COALESCE(guest_access_locked_at,'')
   FROM reservation_claim WHERE reservation_id = $1`
 
+// loadClaimRow reads the stay's claim row without writing on a GET miss.
+// When no row exists yet, it returns the default unclaimed state that renders
+// identically to an auto-created unclaimed row.
+func loadClaimRow(ctx context.Context, pool *pgxpool.Pool, reservationID int64) (StayClaim, error) {
+	var c StayClaim
+	err := pool.QueryRow(ctx, claimRowSQL, reservationID).Scan(&c.State, &c.EmailMasked, &c.GuestAccessLockedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return StayClaim{State: "unclaimed"}, nil
+	}
+	return c, err
+}
+
 // ensureClaimRow is claim.ensure_row: the stay's claim row, created unclaimed when missing.
 func ensureClaimRow(ctx context.Context, pool *pgxpool.Pool, reservationID int64) (StayClaim, error) {
 	var c StayClaim

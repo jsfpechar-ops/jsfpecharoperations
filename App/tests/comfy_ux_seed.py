@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import time
+from zoneinfo import ZoneInfo
 
 import itsdangerous
 import psycopg
@@ -14,7 +15,7 @@ def session_cookie(secret: str, uid: int) -> str:
 
 
 def seed_comfy_world(db_url: str) -> dict[str, int]:
-    today = dt.date.today()
+    today = dt.datetime.now(ZoneInfo("Europe/Prague")).date()
     iso = lambda delta: (today + dt.timedelta(days=delta)).isoformat()
     now_ts = dt.datetime.now(dt.timezone.utc).isoformat()
 

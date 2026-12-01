@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import hashlib
 import json
+import re
 import os
 import sqlite3
 import sys
@@ -18,6 +19,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import config, db  # noqa: E402
 from app import db_postgres  # noqa: E402
+
+def coerce_pg_boolean_transfer_value(val, default: bool = False) -> bool:
+    """Coerce SQLite boolean-like values for Postgres BOOLEAN columns."""
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        return bool(val)
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in ("0", "false", "f", "no", "off", ""):
+            return False
+        if s in ("1", "true", "t", "yes", "on"):
+            return True
+    return bool(val)
+
+
 
 REPORT_VERSION = 1
 # Columns left by an old stay-fee build (see docs/tasks/0470-transfer-retired-stay-fee-columns.md).
@@ -323,6 +342,29 @@ def transfer(source_path: Path, report_path: Path, expected_database: str, verif
                     # application unique constraints remain immediate for ON CONFLICT.
                     target.execute("SET CONSTRAINTS ALL DEFERRED")
                 order = db.table_copy_order(source, tables)
+                bool_cols: dict[tuple[str, str], bool] = {}
+                for table, column, _decl, _notnull, pg_type in db._goose_only_add_column_specs():
+                    if not pg_type.strip().lower().startswith("boolean"):
+                        continue
+                    default = False
+                    m = re.search(r"\bDEFAULT\s+(TRUE|FALSE)\b", pg_type, re.IGNORECASE)
+                    if m:
+                        default = m.group(1).upper() == "TRUE"
+                    bool_cols[(table, column)] = default
+
+                def _coerce_pg_bool(val, default: bool) -> bool:
+                    return coerce_pg_boolean_transfer_value(val, default)
+                def _coerce_row(table: str, columns: list[str], row: tuple) -> tuple:
+                    if not bool_cols:
+                        return row
+                    out = list(row)
+                    for i, col in enumerate(columns):
+                        spec = bool_cols.get((table, col))
+                        if spec is None:
+                            continue
+                        out[i] = _coerce_pg_bool(out[i], spec)
+                    return tuple(out)
+
                 for table in order:
                     columns = _table_columns(source, table)
                     quoted = ", ".join('"' + c.replace('"', '""') + '"' for c in columns)
@@ -334,7 +376,7 @@ def transfer(source_path: Path, report_path: Path, expected_database: str, verif
                             rows = cursor.fetchmany(500)
                             if not rows:
                                 break
-                            target.executemany(sql, [tuple(row) for row in rows])
+                            target.executemany(sql, [_coerce_row(table, columns, tuple(row)) for row in rows])
                         db.restore_postgres_sequence(target, table, source)
                 with _sanitized_target_errors():
                     db_postgres.install_pg_triggers(target)

@@ -22,6 +22,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guidemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -34,7 +35,6 @@ const (
 	incompleteCheckinKind = "guest_incomplete_checkin"
 	claimStateClaimed     = "claimed" // claim.CLAIMED
 	// mail.GUEST_KINDS contains reminder_guest, so the demo-stay gate applies to it.
-	hostLanguage = "en" // mail_notify.HOST_MAIL_LANGUAGE
 )
 
 // guestLanguagesOnce applies UBYHOST_GUEST_LANGS to mailnotify once per process.
@@ -138,6 +138,14 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 	if err != nil {
 		return nil, err
 	}
+	aptMeta, err := calendar.LoadAptActivityMeta(ctx, pool, nil)
+	if err != nil {
+		return nil, err
+	}
+	dismissed, err := calendar.LoadDismissedAlertKeys(ctx, pool, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	for _, r := range rows {
 		start, ok := starts[r.ID]
@@ -176,6 +184,10 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 				if err != nil {
 					return nil, err
 				}
+				guide, gerr := guidemail.Load(ctx, pool, publicBase(getenv), r.ApartmentID, r.ID)
+				if gerr != nil {
+					return nil, gerr
+				}
 				content := mailnotify.BuildReminderGuest(publicBase(getenv), mailnotify.ReminderGuestInput{
 					Lang:         lang,
 					PropertyName: propertyLabel(r, lang),
@@ -185,6 +197,7 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 					Expected:     p.Expected,
 					Stage:        plan.Stage,
 					CheckInHour:  plan.CheckInHour,
+					Guide:        guide,
 				})
 				replyTo, err := entityContactEmail(ctx, pool, r.LegalEntityID)
 				if err != nil {
@@ -210,9 +223,27 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 			}
 		}
 
+		stayOrAlertDismissed := dismissed[incompleteKey(r.ID)] || dismissed[calendar.StayDismissedKey(r.ID)]
+		suppressed, _ := calendar.ShouldSuppressEmptyStay(calendar.EmptyStayPolicyInput{
+			Filled:    p.Filled,
+			Source:    r.Source,
+			DateFrom:  r.DateFrom,
+			DateTo:    r.DateTo,
+			Today:     today,
+			Meta:      aptMeta[r.ApartmentID],
+			Dismissed: stayOrAlertDismissed,
+		})
+		if suppressed {
+			if err := ubyport.ResolveAlert(ctx, pool, incompleteKey(r.ID)); err != nil {
+				return nil, err
+			}
+			continue
+		}
+
 		// 2094: day-before 18:00 nudge and check-in-time alarm use distinct idempotency keys
 		// so the day-before reminder never suppresses the check-in-time email.
-		early := start.Equal(tomorrow) && hour >= 18 && !complete &&
+		// Calm policy: skip redundant day-before host email when p.Filled == 0.
+		early := start.Equal(tomorrow) && hour >= 18 && !complete && p.Filled > 0 &&
 			p.Status != "reported" && p.Status != "not_required" && r.Source != "demo"
 		checkInDue := start.Equal(today) && hour >= checkInHour && !complete &&
 			p.Status != "reported" && p.Status != "not_required" && r.Source != "demo"
@@ -222,14 +253,15 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 				return nil, err
 			}
 			if hostEmail != "" {
+				lang := mailnotify.HostMailLanguagePtr(ctx, pool, r.OwnerUserID)
 				mailKey := fmt.Sprintf("reminder_host:checkin:%d:%s", r.ID, start.Format("2006-01-02"))
 				if early {
 					mailKey = fmt.Sprintf("reminder_host:day_before:%d:%s", r.ID, start.Format("2006-01-02"))
 				}
 				content := mailnotify.BuildReminderHost(publicBase(getenv), mailnotify.ReminderHostInput{
-					Lang:           hostLanguage,
+					Lang:           lang,
 					PropertyName:   propertyTitle(r),
-					Date:           start.Format("02.01.2006"),
+					Date:           mailnotify.FormatDateLocale(lang, start.Format("2006-01-02")),
 					Assigned:       r.EmailMasked,
 					StayURL:        strings.TrimRight(hostweb.AppBase(getenv), "/") + fmt.Sprintf("/reservations/%d#now", r.ID),
 					Claimed:        r.ClaimState == claimStateClaimed,
@@ -244,7 +276,7 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 					key:     mailKey,
 					to:      hostEmail,
 					subject: content.Subject,
-					payload: encodePayload(kv{"text", content.Text}, kv{"lang", hostLanguage}, kv{"html", content.HTML}),
+					payload: encodePayload(kv{"text", content.Text}, kv{"lang", lang}, kv{"html", content.HTML}),
 				}); err != nil {
 					return nil, err
 				}
@@ -253,10 +285,12 @@ func SweepReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map
 				summary["host_early"]++
 				continue
 			}
-			if err := ubyport.RaiseAlert(ctx, pool, "warning", incompleteCheckinKind,
-				propertyTitle(r)+" · check-in today", "Forms incomplete", incompleteKey(r.ID),
-				ptr(r.ApartmentID), ptr(r.ID), nil, nil); err != nil {
-				return nil, err
+			if !stayOrAlertDismissed {
+				if err := ubyport.RaiseAlert(ctx, pool, "warning", incompleteCheckinKind,
+					propertyTitle(r)+" · check-in today", "Forms incomplete", incompleteKey(r.ID),
+					ptr(r.ApartmentID), ptr(r.ID), nil, nil); err != nil {
+					return nil, err
+				}
 			}
 			summary["host"]++
 		}

@@ -274,8 +274,8 @@ func TestBookingRefundReplayAfterFailure(t *testing.T) {
 	if err := bw.Process(context.Background(), ev, "test"); err == nil {
 		t.Fatal("first delivery: want an error (Stripe failed)")
 	}
-	if n := count(t, pool, `SELECT COUNT(*) FROM site_booking WHERE id = 6 AND status = 'pending'`); n != 1 {
-		t.Fatal("booking 6 left pending after the failed refund")
+	if n := count(t, pool, `SELECT COUNT(*) FROM site_booking WHERE id = 6 AND status = 'clash_refund_pending'`); n != 1 {
+		t.Fatal("booking 6 left in clash_refund_pending after the failed refund")
 	}
 	for i := 0; i < 2; i++ {
 		if err := bw.Process(context.Background(), ev, "test"); err != nil {

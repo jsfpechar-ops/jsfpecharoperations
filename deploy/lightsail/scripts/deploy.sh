@@ -282,14 +282,19 @@ if ubyhost_app_service >/dev/null; then
   # age file (or, outside production, a non-empty plaintext copy), then
   # integrity-check a fresh copy of the live database.
   if [ "${PG_MODE}" = "1" ]; then
-    # PostgreSQL: backup.sh writes an age-encrypted pg_dump. The SQLite copy
-    # and integrity check below do not apply to it.
-    PG_DUMP="/data/backups/${BACKUP_STAMP}/ubyhost-pg.dump.age"
-    if ! app_data_exec "[ -s '${PG_DUMP}' ] && head -c 21 '${PG_DUMP}' | grep 'age-encryption.org/v1' >/dev/null"; then
-      echo "PostgreSQL backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
-      exit 1
+    # PostgreSQL: backup.sh writes an age-encrypted pg_dump in production or
+    # whenever UBYHOST_BACKUP_AGE_RECIPIENT is set. The SQLite copy and
+    # integrity check below do not apply to it.
+    if [ "${UBYHOST_DEPLOYMENT:-}" = "production" ] || [ -n "${UBYHOST_BACKUP_AGE_RECIPIENT:-}" ]; then
+      PG_DUMP="/data/backups/${BACKUP_STAMP}/ubyhost-pg.dump.age"
+      if ! app_data_exec "[ -s '${PG_DUMP}' ] && head -c 21 '${PG_DUMP}' | grep 'age-encryption.org/v1' >/dev/null"; then
+        echo "PostgreSQL backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
+        exit 1
+      fi
+      echo "PostgreSQL backup ${BACKUP_STAMP} is valid."
+    else
+      echo "WARNING: no UBYHOST_BACKUP_AGE_RECIPIENT outside production; skipping encrypted PostgreSQL backup check." >&2
     fi
-    echo "PostgreSQL backup ${BACKUP_STAMP} is valid."
   else
     if ! app_data_exec "f=/data/backups/${BACKUP_STAMP}/ubyhost-backup.tar.age; p=/data/backups/${BACKUP_STAMP}/ubyhost.db; if [ -s \"\$f\" ]; then head -c 21 \"\$f\" | grep 'age-encryption.org/v1' >/dev/null; else [ -s \"\$p\" ]; fi"; then
       echo "Backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
@@ -614,7 +619,16 @@ if [ "${SKIP_PUBLIC_SMOKE:-0}" != "1" ]; then
   fi
 fi
 
-# 0710: this commit is now the rollback target.
+# 0710: this commit is now the rollback target. Keep the prior SHA in
+# .previous-deployed-sha so post-deploy rollback-prod.sh restores the
+# compose/Caddyfile matching the :previous images instead of HEAD.
+CUR_SHA="$(git rev-parse HEAD)"
+if [ "${KEEP_ROLLBACK_COPIES}" != "1" ] && [ -f .deployed-sha ]; then
+  OLD_SHA="$(cat .deployed-sha 2>/dev/null || true)"
+  if [ -n "${OLD_SHA}" ] && [ "${OLD_SHA}" != "${CUR_SHA}" ]; then
+    printf '%s\n' "${OLD_SHA}" > .previous-deployed-sha
+  fi
+fi
 git rev-parse HEAD > .deployed-sha
 rm -f .deploy-in-progress
 

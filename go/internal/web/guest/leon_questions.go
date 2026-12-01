@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guesthandoff"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guideimport"
@@ -210,7 +210,7 @@ var lqPages = layout.MustParseFuncs(hostCatalog, template.FuncMap{
 
 // RegisterLeonQuestions wires all nine routes (dormant until UBYHOST_GO_PATHS).
 func RegisterLeonQuestions(mux *http.ServeMux, pool *pgxpool.Pool, getenv func(string) string, lookupEnv func(string) (string, bool), now func() time.Time, wrap func(string, http.HandlerFunc) http.Handler) {
-	s := &lqServer{pool: pool, getenv: getenv, lookupEnv: lookupEnv, now: now, model: anthropic.NewService(pool, anthropic.ConfigFromEnv(lookupEnv))}
+	s := &lqServer{pool: pool, getenv: getenv, lookupEnv: lookupEnv, now: now, model: aigateway.New(pool, aigateway.ConfigFromEnv(lookupEnv)).Structured()}
 	routes := []struct {
 		method, path, label string
 		h                   http.HandlerFunc
@@ -597,7 +597,7 @@ func (s *lqServer) renderHost(w http.ResponseWriter, r *http.Request, q *lqHostR
 	}
 	p := layout.Page{
 		Title: s.lqPageTitle(q.lang, name, aptName), Nav: "apartments",
-		BodyKind: s.lqBodyKind(name), V2: true, BackURL: fmt.Sprintf("/apartments/%d/page", q.apt),
+		BodyKind: s.lqBodyKind(name), V2: true, BackURL: fmt.Sprintf("/apartments/%d/guide", q.apt),
 		Status: http.StatusOK,
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -648,7 +648,7 @@ func (s *lqServer) renderQuestion(w http.ResponseWriter, r *http.Request, q *lqH
 	}
 	p := layout.Page{
 		Title: s.lqPageTitle(q.lang, "guest_question.html", aptName), Nav: "apartments",
-		BodyKind: "form", V2: true, BackURL: fmt.Sprintf("/apartments/%d/page", q.apt), Status: status,
+		BodyKind: "form", V2: true, BackURL: fmt.Sprintf("/apartments/%d/guide/questions", q.apt), Status: status,
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	env := layout.Env{Pool: s.pool, Getenv: s.getenv, Now: q.at}
@@ -686,7 +686,11 @@ func (s *lqServer) guideLive(ctx context.Context, apt int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return ai.LeonProgressOf(items).Live, nil
+	pub, err := ai.GuidePublished(ctx, s.pool, apt)
+	if err != nil {
+		return false, err
+	}
+	return ai.LeonGuestLive(pub, items), nil
 }
 
 func (s *lqServer) leonOn(a leonApt) bool {
@@ -890,7 +894,7 @@ func (s *lqServer) qrLeonPost(w http.ResponseWriter, r *http.Request) {
 	if fresh {
 		http.SetCookie(w, &http.Cookie{
 			Name: leonCookieName, Value: cid, Path: "/g/" + token, MaxAge: leonCookieDays * 24 * 3600,
-			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.getenv("UBYHOST_SECURE_COOKIES") == "1",
+			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: hostweb.SecureCookies(s.getenv),
 		})
 	}
 	s.leonJSON(w, body, http.StatusOK)

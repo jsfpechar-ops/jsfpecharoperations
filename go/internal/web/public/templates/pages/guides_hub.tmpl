@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>{{.M "guides.page_title"}}</title>
+  <meta name="description" content="{{.M "guides.meta_description"}}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{.Canonical}}">
+  {{range .Alternates}}
+  <link rel="alternate" hreflang="{{.Code}}" href="{{.Href}}">
+  {{end}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UbyHost">
+  <meta property="og:title" content="{{.M "guides.page_title"}}">
+  <meta property="og:description" content="{{.M "guides.meta_description"}}">
+  <meta property="og:url" content="{{.Canonical}}">
+  <meta property="og:locale" content="{{.OGLocale}}">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
+  <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
+  <link rel="stylesheet" href="/static/landing.css?v=20261201-growth">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo2">
+  {{range .JSONBlocks}}
+  <script type="application/ld+json">
+  {{.ExtraJSON}}
+  </script>
+  {{end}}
+  {{template "pposthog" .}}
+</head>
+<body>
+{{template "pheader" .}}
+
+  <main id="content" class="mkt-page">
+    <nav class="guide-breadcrumbs" aria-label="{{.T "guide.breadcrumb_nav"}}">
+      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><span aria-current="page">{{.M "header.guides"}}</span>
+    </nav>
+
+    <header class="mkt-hero">
+      <p class="landing-eyebrow">{{.M "guides.eyebrow"}}</p>
+      <h1>{{.M "guides.h1"}}</h1>
+      <p class="landing-lede">{{.M "guides.lede"}}</p>
+    </header>
+
+    <nav class="mkt-pills" aria-label="{{.M "guides.eyebrow"}}">
+      {{range .Categories}}
+        <a href="/pruvodce?{{if .Key}}cat={{$.E .Key}}&amp;{{end}}lang={{$.Lang}}" class="mkt-pill{{if .Active}} is-active{{end}}"{{if .Active}} aria-current="true"{{end}}>{{$.E .Label}}</a>
+      {{end}}
+    </nav>
+
+    {{if .FeaturedCards}}
+    <section class="mkt-section" aria-labelledby="featured-guides-title">
+      <h2 id="featured-guides-title" class="mkt-section-title">{{.M "guides.featured_title"}}</h2>
+      <div class="mkt-card-grid">
+        {{range .FeaturedCards}}
+        <a class="mkt-guide-card is-featured" href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">
+          <span class="mkt-badge">{{$.E .CategoryLbl}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Description}}</p>
+          <span class="mkt-card-meta">{{$.E .ReadMins}} {{$.M "guides.min_read"}} · {{$.E .Updated}}</span>
+        </a>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    <section class="mkt-section" aria-labelledby="all-guides-title">
+      <h2 id="all-guides-title" class="mkt-section-title">{{.M "guides.all_title"}}</h2>
+      {{if .Cards}}
+      <div class="mkt-card-grid">
+        {{range .Cards}}
+        <a class="mkt-guide-card" href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">
+          <span class="mkt-badge">{{$.E .CategoryLbl}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Description}}</p>
+          <span class="mkt-card-meta">{{$.E .ReadMins}} {{$.M "guides.min_read"}} · {{$.E .Updated}}</span>
+        </a>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="mkt-empty">{{.M "guides.empty"}}</p>
+      {{end}}
+    </section>
+
+    <aside class="mkt-banner" aria-labelledby="calc-banner-title">
+      <div>
+        <p class="landing-eyebrow">{{.M "guides.calc.eyebrow"}}</p>
+        <h2 id="calc-banner-title">{{.M "guides.calc.title"}}</h2>
+        <p>{{.M "guides.calc.body"}}</p>
+      </div>
+      <a class="landing-button primary" href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}">{{.M "guides.calc.cta"}}</a>
+    </aside>
+
+    {{template "privacy_first" .}}
+
+    <section class="mkt-cta-box" aria-labelledby="guides-cta-title">
+      <h2 id="guides-cta-title">{{.M "guides.cta.title"}}</h2>
+      <p>{{.M "guides.cta.body"}}</p>
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button secondary" href="/cenik?lang={{.Lang}}">{{.T "landing.nav.pricing"}}</a>
+      </div>
+      <p class="landing-trust">{{.M "home.chips"}}</p>
+    </section>
+  </main>
+
+{{template "pfooter" .}}
+</body>
+</html>

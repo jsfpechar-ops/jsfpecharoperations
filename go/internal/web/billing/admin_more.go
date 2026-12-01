@@ -5,10 +5,13 @@ package billingweb
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
+	"context"
 	"errors"
+	"io"
+	"log"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
@@ -18,6 +21,22 @@ import (
 // stornoRefusals are the ValueError messages billing_invoices.storno and issue raise.
 var stornoRefusals = []error{billingjob.ErrNotAnInvoice, billingjob.ErrAlreadyVoided, billingjob.ErrPaid,
 	billingjob.ErrWorkspaceDeleted, billingjob.ErrBuyerMissing, billingjob.ErrNoPlan, billingjob.ErrBelowMinimum}
+
+// invoicer returns an Invoicer attributed to the signed-in admin (and
+// impersonator_user_id when previewing another workspace, matching db.set_current_actor).
+func (c *call) invoicer() *billingjob.Invoicer {
+	actorID := c.h.Account.ID
+	var imp *int64
+	if c.h.Impersonating {
+		id := c.h.Account.ID
+		imp = &id
+	}
+	return &billingjob.Invoicer{
+		Pool:               c.pool,
+		ActorUserID:        &actorID,
+		ImpersonatorUserID: imp,
+	}
+}
 
 // adminStorno serves POST /admin/fakturace/{invoice_id}/storno (billing_admin_storno, lines 104-120).
 func (d deps) adminStorno(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +60,7 @@ func (d deps) adminStorno(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Not mailed: the invoice mail asks for payment. The host sees the storno on /predplatne.
-	inv := &billingjob.Invoicer{Pool: d.pool}
+	inv := c.invoicer()
 	if _, err := inv.Storno(r.Context(), id, reason, c.today()); err != nil {
 		for _, e := range stornoRefusals {
 			if errors.Is(err, e) {
@@ -55,11 +74,10 @@ func (d deps) adminStorno(w http.ResponseWriter, r *http.Request) {
 	c.back(adminPage, c.flash("billing.admin.storno.done", nil), hostweb.Flash{})
 }
 
-func writeZip(w http.ResponseWriter, blob []byte, name string) {
+func startZip(w http.ResponseWriter, name string) {
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Content-Length", strconv.Itoa(len(blob)))
-	_, _ = w.Write(blob)
+	w.WriteHeader(http.StatusOK)
 }
 
 // adminExportAll serves GET /admin/fakturace/export-vse (billing_admin_export_all, lines 123-130).
@@ -68,58 +86,74 @@ func (d deps) adminExportAll(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
-	blob, err := ExportAllZip(r.Context(), d.pool, c.today())
+	tables, err := exportAllCSVTables(r.Context(), d.pool, c.today())
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeZip(w, blob, "ubyhost-billing-all.zip")
+	startZip(w, "ubyhost-billing-all.zip")
+	bw := bufio.NewWriter(w)
+	if err := writeAllCSVZip(bw, tables); err != nil {
+		log.Printf("billing adminExportAll zip failed: %v", err)
+		return
+	}
+	if err := bw.Flush(); err != nil {
+		log.Printf("billing adminExportAll flush failed: %v", err)
+		return
+	}
+	if fl, ok := w.(http.Flusher); ok {
+		fl.Flush()
+	}
 }
 
 // ExportZip is billing_admin.export_zip (lines 103-110): faktury-YYYY-MM.csv and
 // one PDF per document, exactly as stored. A document without its stored PDF is an error (a 500).
 func ExportZip(r *http.Request, pool DB, month string) ([]byte, error) {
-	csvData, err := ExportCSV(r.Context(), pool, month)
+	invs, err := Invoices(r.Context(), pool, month)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := Invoices(r.Context(), pool, month)
+	csvRows, err := buildExportCSVRows(invs)
 	if err != nil {
 		return nil, err
 	}
 	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	put := func(name string, data []byte) error {
-		w, err := zw.Create(name)
-		if err != nil {
-			return err
-		}
-		_, err = w.Write(data)
-		return err
-	}
-	if err := put("faktury-"+month+".csv", csvData); err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		f, err := getInvoiceFile(r.Context(), pool, row.ID)
-		if err != nil {
-			return nil, err
-		}
-		if f == nil {
-			return nil, errors.New("platform_invoice_pdf_missing")
-		}
-		blob, err := f.pdfBytes()
-		if err != nil {
-			return nil, err
-		}
-		if err := put("pdf/"+row.Number+".pdf", blob); err != nil {
-			return nil, err
-		}
-	}
-	if err := zw.Close(); err != nil {
+	if err := streamMonthExportZip(r.Context(), pool, month, invs, csvRows, &buf); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func streamMonthExportZip(ctx context.Context, pool DB, month string, invs []Invoice, csvRows [][]string, out io.Writer) error {
+	zw := zip.NewWriter(out)
+	cw, err := zw.Create("faktury-" + month + ".csv")
+	if err != nil {
+		return err
+	}
+	if err := writeCSV(cw, CSVHeader, csvRows); err != nil {
+		return err
+	}
+	for _, row := range invs {
+		f, err := getInvoiceFile(ctx, pool, row.ID)
+		if err != nil {
+			return err
+		}
+		if f == nil {
+			return errors.New("platform_invoice_pdf_missing")
+		}
+		blob, err := f.pdfBytes()
+		if err != nil {
+			return err
+		}
+		pw, err := zw.Create("pdf/" + row.Number + ".pdf")
+		if err != nil {
+			return err
+		}
+		if _, err := pw.Write(blob); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
 }
 
 // adminExport serves GET /admin/fakturace/export (billing_admin_export, lines 133-143).
@@ -129,10 +163,47 @@ func (d deps) adminExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	month := MonthOrCurrent(lastQuery(r, "mesic"), c.today())
-	blob, err := ExportZip(r, d.pool, month)
+	ctx := r.Context()
+	invs, err := Invoices(ctx, d.pool, month)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeZip(w, blob, "ubyhost-faktury-"+month+".zip")
+	csvRows, err := buildExportCSVRows(invs)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if len(invs) > 0 {
+		ids := make([]int64, len(invs))
+		for i, row := range invs {
+			ids[i] = row.ID
+		}
+		var missing bool
+		err := d.pool.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM platform_invoice WHERE id = ANY($1) AND (pdf_blob IS NULL OR octet_length(pdf_blob) = 0))`,
+			ids,
+		).Scan(&missing)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if missing {
+			fail(w, errors.New("platform_invoice_pdf_missing"))
+			return
+		}
+	}
+	startZip(w, "ubyhost-faktury-"+month+".zip")
+	bw := bufio.NewWriter(w)
+	if err := streamMonthExportZip(ctx, d.pool, month, invs, csvRows, bw); err != nil {
+		log.Printf("billing adminExport zip failed: %v", err)
+		return
+	}
+	if err := bw.Flush(); err != nil {
+		log.Printf("billing adminExport flush failed: %v", err)
+		return
+	}
+	if fl, ok := w.(http.Flusher); ok {
+		fl.Flush()
+	}
 }

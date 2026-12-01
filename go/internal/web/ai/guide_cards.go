@@ -117,7 +117,7 @@ func (s *guideServer) leonAfterSave(w http.ResponseWriter, q *guideReq, itemID i
 			return
 		}
 	}
-	q.back(w, "/apartments/"+strconv.FormatInt(q.apt, 10)+"/leon/setup/cards", hostweb.Flash{}, hostweb.Flash{})
+	q.back(w, "/apartments/"+strconv.FormatInt(q.apt, 10)+"/leon/setup", hostweb.Flash{}, hostweb.Flash{})
 }
 
 // cardSave is POST /apartments/{id}/guide/{item} (guide_card_save, 333-357).

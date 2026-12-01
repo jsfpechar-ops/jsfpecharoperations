@@ -1,18 +1,18 @@
 {{- /* Brief 2036: Access & guide — entry codes (up to 3), guest preview, door status. */ -}}
 {{define "access.title"}}{{end}}
-{{define "access.back_label"}}{{.Apartment.InternalName}}{{end}}
+{{define "access.back_label"}}{{.BackLabel}}{{end}}
 {{define "access"}}
 <div class="guide-page guide-form-page">
-<div class="head guide-hd"><div><a class="guide-back" href="/apartments/{{.Apartment.ID}}">{{.Apartment.InternalName}}</a><div class="heading-with-tip"><h1 class="big">{{t "access_page.title"}}{{help_tip "access-page-help" (t "access_page.help")}}</h1></div></div></div>
+<div class="head guide-hd"><div><a class="guide-back" href="{{.BackHref}}">{{.BackLabel}}</a><div class="heading-with-tip"><h1 class="big">{{t "access_page.title"}}{{help_tip "access-page-help" (t "access_page.help")}}</h1></div></div></div>
 
 {{guide_section_open "entry-codes" (t "access_page.codes.title") (help_tip "access-codes-help" (t "access_page.codes.help"))}}
 {{if not .Codes}}
 {{if and .Form .Form.Open .Form.IsNew}}
-<form method="post" action="{{.Base}}" id="access-form">
+<form method="post" action="{{.Base}}" id="access-form" class="entry-codes-form" data-entry-codes-form data-code-type="{{.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 {{ui_select "access-type" (t "access_page.field.type") .TypeOptions (kv "name" "code_type" "selected" .Form.CodeType)}}
-{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" .Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" .Base)}}</div>
@@ -35,12 +35,12 @@
 {{if .Expired}}{{ui_banner "attention" (t "access_page.expired" "date" .Until)}}{{end}}
 {{end}}
 {{if and $.Form $.Form.Open (eq $.Form.Position .Position)}}
-<form method="post" action="{{$.Base}}" id="access-form">
+<form method="post" action="{{$.Base}}" id="access-form" class="entry-codes-form" data-entry-codes-form data-code-type="{{$.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="position" value="{{.Position}}">
 {{ui_select "access-type" (t "access_page.field.type") $.TypeOptions (kv "name" "code_type" "selected" $.Form.CodeType)}}
-{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" $.Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" $.Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" $.Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" $.Base)}}</div>
@@ -59,11 +59,11 @@
 </div>
 {{end}}
 {{if and .Form .Form.Open .Form.IsNew}}
-<form method="post" action="{{.Base}}" id="access-form">
+<form method="post" action="{{.Base}}" id="access-form" class="entry-codes-form" data-entry-codes-form data-code-type="{{.Form.CodeType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
 {{ui_select "access-type" (t "access_page.field.type") .TypeOptions (kv "name" "code_type" "selected" .Form.CodeType)}}
-{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60" id="access-custom-label"`))}}
+<div data-entry-custom-label-field>{{ui_field "access-name" (t "access_page.field.name") (kv "name" "custom_label" "value" .Form.CustomLabel "help" (t "access_page.field.name_help") "attrs" (safe `maxlength="60"`))}}</div>
 {{ui_field "access-code" (t "access_page.field.code") (kv "name" "code" "type" "text" "attrs" (safe `maxlength="32" autocomplete="off" required inputmode="text" class="ui-mono"`))}}
 {{ui_field "access-until" (t "access_page.field.valid_until") (kv "name" "valid_until" "type" "date" "value" .Form.ValidUntil)}}
 <div class="ui-form-actions">{{ui_button (t "access_page.save") "secondary" (kv "type" "submit")}}{{ui_button (t "access_page.cancel") "quiet" (kv "href" .Base)}}</div>
@@ -96,14 +96,4 @@
 {{guide_section_close}}
 {{end}}
 </div>
-<script>
-(function(){
-  var sel=document.querySelector('#access-type select,[name=code_type]');
-  var name=document.getElementById('access-custom-label');
-  if(!sel||!name)return;
-  var row=name.closest('.ui-field')||name.closest('div');
-  function sync(){if(!row)return;row.style.display=sel.value==='other'?'':'none';}
-  sel.addEventListener('change',sync);sync();
-})();
-</script>
 {{end}}

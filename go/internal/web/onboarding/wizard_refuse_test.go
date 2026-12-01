@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // wizardRefuseCall draws step of apartment apt for user 1 through
@@ -21,9 +23,17 @@ import (
 // return_to links match), or through GET /apartments/{id}/setup/{step} when get is true.
 func wizardRefuseCall(t *testing.T, apt int, step string, p SetupPage, get bool) *httptest.ResponseRecorder {
 	t.Helper()
+	return wizardRefuseCallWithSeed(t, apt, step, p, get, nil)
+}
+
+func wizardRefuseCallWithSeed(t *testing.T, apt int, step string, p SetupPage, get bool, seedExtra func(*pgxpool.Pool)) *httptest.ResponseRecorder {
+	t.Helper()
 	g := wizardLoadGolden(t, "testdata/wizard_golden_post.json")
 	pool := testPool(t)
 	wizardGoldenSeed(t, pool, g)
+	if seedExtra != nil {
+		seedExtra(pool)
+	}
 	env := wizardGoldenEnv(g)
 	now := func() time.Time { return wizardGoldenNow }
 	mux := http.NewServeMux()
@@ -116,10 +126,18 @@ func TestWizardRefuseProperty(t *testing.T) {
 
 // TestWizardRefuseEmptyIsTheStepPage: no extra context draws exactly what GET does.
 func TestWizardRefuseEmptyIsTheStepPage(t *testing.T) {
-	// Apartment 12 has no details yet (GET shows its property step); 11 is complete.
+	// Apartment 12 has no details yet (GET shows its property step); 11 is
+	// complete once guest_link is marked done under the B6 step order
+	// (property -> guest_link -> calendar -> police).
 	for step, apt := range map[string]int{"property": 12, "police": 11} {
-		got := wizardRefuseCall(t, apt, step, SetupPage{}, false)
-		want := wizardRefuseCall(t, apt, step, SetupPage{}, true)
+		var extra func(*pgxpool.Pool)
+		if step == "police" {
+			extra = func(pool *pgxpool.Pool) {
+				mustExec(t, pool, `UPDATE settings SET value = '{"celebrated": false, "finished": false, "hidden": false, "legacy": false, "steps": {"guest_link": "done"}, "tested": false}' WHERE key = 'property_setup:11'`)
+			}
+		}
+		got := wizardRefuseCallWithSeed(t, apt, step, SetupPage{}, false, extra)
+		want := wizardRefuseCallWithSeed(t, apt, step, SetupPage{}, true, extra)
 		if got.Code != http.StatusOK || want.Code != http.StatusOK {
 			t.Fatalf("%s: status %d and %d", step, got.Code, want.Code)
 		}

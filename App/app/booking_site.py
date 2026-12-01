@@ -23,7 +23,7 @@ from . import db
 PRAGUE = ZoneInfo("Europe/Prague")
 POLICIES = ("non_refundable", "flexible", "moderate")
 NOTICE_DAYS = (0, 1, 2, 3, 7)
-STATUSES = ("pending", "requested", "paid", "expired", "cancelled", "refunded", "clash_refunded")
+STATUSES = ("pending", "requested", "paid", "expired", "cancelled", "refunded", "clash_refund_pending", "clash_refunded")
 MAX_NIGHTS = 30
 MAX_PRICE_CZK = 1_000_000
 MAX_GUESTS = 60
@@ -335,12 +335,13 @@ def by_session(session_id: str) -> Optional[Dict[str, Any]]:
 
 
 _TRANSITIONS = {
-    "pending": {"paid", "expired", "clash_refunded"},
+    "pending": {"paid", "expired", "clash_refund_pending"},
     "requested": {"paid", "expired", "cancelled"},
     "paid": {"cancelled", "refunded", "clash_refunded"},
     "cancelled": {"refunded"},
-    "expired": {"paid", "clash_refunded", "cancelled"},
+    "expired": {"paid", "clash_refund_pending", "cancelled"},
     "refunded": set(),
+    "clash_refund_pending": {"clash_refunded"},
     "clash_refunded": set(),
 }
 

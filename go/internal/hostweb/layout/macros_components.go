@@ -108,13 +108,17 @@ func (c *reqCtx) tipLabel(in ...any) (template.HTML, error) {
 }
 
 func (c *reqCtx) choiceCard(in ...any) (template.HTML, error) {
-	a, err := bind("choice_card", []string{"name", "value", "label", "checked", "help_id", "help_text", "type"}, in)
+	a, err := bind("choice_card", []string{"name", "value", "label", "checked", "help_id", "help_text", "type", "form"}, in)
 	if err != nil {
 		return "", err
 	}
 	chk := ""
 	if a.b("checked", false) {
 		chk = " checked"
+	}
+	formAttr := ""
+	if form := a.e("form", ""); form != "" {
+		formAttr = ` form="` + form + `"`
 	}
 	label := `<strong>` + a.e("label", "") + `</strong>`
 	if a.b("help_text", false) {
@@ -128,7 +132,7 @@ func (c *reqCtx) choiceCard(in ...any) (template.HTML, error) {
 	if a.has("caller") {
 		extra = `<div class="ui-choice-card-extra">` + a.raw("caller") + `</div>`
 	}
-	return html(`<div class="ui-choice-card"><label class="ui-choice-card-label"><input type="` + a.e("type", "radio") + `" name="` + a.e("name", "") + `" value="` + a.e("value", "") + `"` + chk + `>` + label + `</label>` + extra + `</div>`), nil
+	return html(`<div class="ui-choice-card"><label class="ui-choice-card-label"><input` + formAttr + ` type="` + a.e("type", "radio") + `" name="` + a.e("name", "") + `" value="` + a.e("value", "") + `"` + chk + `>` + label + `</label>` + extra + `</div>`), nil
 }
 
 func (c *reqCtx) fieldLabel(in ...any) (template.HTML, error) {

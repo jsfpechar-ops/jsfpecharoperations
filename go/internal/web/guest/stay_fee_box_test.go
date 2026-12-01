@@ -68,6 +68,7 @@ func renderFeeBox(t *testing.T, declared int, guestPay string) string {
 		doc_number, res_street, res_city, res_country, purpose, is_lead, signature_png)
 		VALUES ($1, $2, $3, $3, 'Fee', 'Guest', '01011990', 'CZE', 'FB123456', 'Street 1', 'City', 'CZE', '03', 0, $4)`,
 		resID*10, resID, stamp, sig)
+	mustExec(t, pool, `UPDATE reservation SET registration_completed_at = $1 WHERE id = $2`, stamp, resID)
 
 	getenv := func(k string) string {
 		switch k {
@@ -84,6 +85,11 @@ func renderFeeBox(t *testing.T, declared int, guestPay string) string {
 	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d?lang=en", tok, resID), nil)
 	req.SetPathValue("token", tok)
 	req.SetPathValue("reservation_id", fmt.Sprintf("%d", resID))
+	set := httptest.NewRecorder()
+	rememberClaim(set, req, getenv, resID, 1)
+	for _, c := range set.Result().Cookies() {
+		req.AddCookie(c)
+	}
 	rec := httptest.NewRecorder()
 	d.stayOverview(rec, req)
 	if rec.Code != http.StatusOK {

@@ -76,12 +76,13 @@ type listRow struct {
 }
 
 type listData struct {
-	SettingsURL string
-	Filter      filterView
-	Rows        []listRow
-	Page, Pages int
-	PrevURL     string
-	NextURL     string
+	SettingsURL  string
+	ExportZipURL string
+	Filter       filterView
+	Rows         []listRow
+	Page, Pages  int
+	PrevURL      string
+	NextURL      string
 }
 
 // invoiceDetailsURL is access.invoice_details_url: where "Invoice settings"
@@ -201,8 +202,13 @@ func (c *call) list() error {
 		return err
 	}
 	data.SettingsURL = invoiceDetailsURL(list)
+	exportMonth := today.Format("2006-01")
+	if view.Month != nil {
+		exportMonth = view.Month.Format("2006-01")
+	}
+	data.ExportZipURL = "/invoices/export.zip?month=" + exportMonth
 	data.Filter = c.filterContext(view, today, props, invoiceStatuses)
-	page := layout.Page{Title: c.t("invoices.title", nil), Nav: "invoices", BodyKind: "list", V2: true, HowKey: "invoices"}
+	page := layout.Page{Title: c.t("invoices.title", nil), Nav: "invoices", BodyKind: "list", V2: true, HowKey: "invoices", TurboCache: "cache"}
 	return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoices", data)
 }
 

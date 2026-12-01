@@ -57,7 +57,7 @@ func TestApartmentUpdatePoliceUnderscoreMatch(t *testing.T) {
 	adCheck(t, "mismatch error", resp, []string{
 		`id="uby_mark-error"`,
 		`Zkratka musí odpovídat části za UBY-WS_ v přihlašovacím jménu.`,
-		`<details class="prop-sec" id="sec-police" open>`,
+		`<details class="prop-sec" id="sec-police" open data-prop-tier="core">`,
 	}, nil)
 	var savedMark string
 	if err := pool.QueryRow(t.Context(), `SELECT uby_mark FROM apartment WHERE id = $1`, adLoft).Scan(&savedMark); err != nil {

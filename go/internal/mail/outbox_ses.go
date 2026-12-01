@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -189,6 +190,43 @@ var obLifecycleKinds = map[string]bool{
 	"lifecycle_no_guest":    true,
 }
 
+// AllowsRecipient reports whether addr may be sent via real SES.
+// Production without an explicit allowlist allows every recipient.
+// Non-production deployments fail closed: addr must match an exact email
+// address or @domain entry in Allowlist.
+func (c Config) AllowsRecipient(addr string) bool {
+	if c.Deployment == "production" && len(c.Allowlist) == 0 {
+		return true
+	}
+	if len(c.Allowlist) == 0 {
+		return false
+	}
+	norm := obNormaliseEmail(addr)
+	if norm == "" {
+		return false
+	}
+	_, domain, ok := strings.Cut(norm, "@")
+	if !ok || domain == "" {
+		return false
+	}
+	for _, raw := range c.Allowlist {
+		entry := strings.ToLower(strings.TrimSpace(raw))
+		if entry == "" {
+			continue
+		}
+		if strings.HasPrefix(entry, "@") {
+			if len(entry) > 1 && domain == entry[1:] {
+				return true
+			}
+			continue
+		}
+		if norm == entry {
+			return true
+		}
+	}
+	return false
+}
+
 // obSendSES is mail._send_ses over SES v2: Simple for plain mail, Raw when
 // there are files.
 func (c Config) obSendSES(ctx context.Context, row obRow, p obPayload, body, html string, parts []obAttachment) (string, error) {
@@ -197,6 +235,9 @@ func (c Config) obSendSES(ctx context.Context, row obRow, p obPayload, body, htm
 	}
 	if c.From == "" {
 		return "", obConfigErr("UBYHOST_MAIL_FROM is required for SES sending.")
+	}
+	if c.Deployment != "production" && !c.AllowsRecipient(row.To) {
+		return "", obConfigErr("SES recipient is not in UBYHOST_MAIL_ALLOWLIST")
 	}
 	req, err := c.obBuildSESRequest(row, p, body, html, parts)
 	if err != nil {
@@ -210,6 +251,10 @@ func (c Config) obSendSES(ctx context.Context, row obRow, p obPayload, body, htm
 func (c Config) obBuildSESRequest(row obRow, p obPayload, body, html string, parts []obAttachment) (sesRequest, error) {
 	replyTo := obNormaliseEmail(p.str("reply_to"))
 	cc := obNormaliseEmail(row.CC)
+	if cc != "" && c.Deployment != "production" && !c.AllowsRecipient(cc) {
+		slog.Warn("staging ses stripped non-allowlisted cc", "id", row.ID, "kind", row.Kind, "cc", MaskEmail(cc))
+		cc = ""
+	}
 	headers := obListUnsubscribeHeaders(row.Kind, p)
 	req := sesRequest{
 		FromEmailAddress: c.DisplayFrom(),

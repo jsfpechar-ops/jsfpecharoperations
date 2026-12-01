@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -38,13 +39,49 @@ type postCall struct {
 	owner int64
 }
 
+const (
+	postFormMaxBytes = 1 << 20
+	postFormMaxMem   = 1 << 20
+)
+
+func parseBoundedForm(w http.ResponseWriter, r *http.Request, maxBytes int64) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	var tooBig *http.MaxBytesError
+	if mediaType == "multipart/form-data" {
+		if r.MultipartForm != nil {
+			return true
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+		if err := r.ParseMultipartForm(postFormMaxMem); err != nil {
+			if errors.As(err, &tooBig) {
+				http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+				return false
+			}
+			log.Printf("stays: multipart form: %v", err)
+		}
+		return true
+	}
+	if r.PostForm != nil {
+		return true
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseForm(); err != nil {
+		if errors.As(err, &tooBig) {
+			http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		log.Printf("stays: form: %v", err)
+	}
+	return true
+}
+
 func (d postDeps) enterPost(w http.ResponseWriter, r *http.Request) *postCall {
 	at := d.now()
 	if !hostweb.CSRF(w, r, d.getenv, at) {
 		return nil
 	}
-	if err := r.ParseForm(); err != nil {
-		log.Printf("stays create: form: %v", err)
+	if !parseBoundedForm(w, r, postFormMaxBytes) {
+		return nil
 	}
 	h, err := hostweb.Login(w, r, d.pool, d.getenv, at)
 	if err != nil {
@@ -99,19 +136,20 @@ func isoStamp(t time.Time) string {
 }
 
 type createApt struct {
-	id        int64
-	name      string
-	permalink string
-	active    bool
-	archived  bool
+	id            int64
+	name          string
+	permalink     string
+	legalEntityID *int64
+	active        bool
+	archived      bool
 }
 
 func (c *postCall) apartment(ctx context.Context, id int64) (*createApt, error) {
 	var a createApt
 	var archived *string
 	var active int
-	err := c.pool.QueryRow(ctx, `SELECT id, COALESCE(internal_name, ''), COALESCE(permalink_token, ''), active, archived_at FROM apartment
-		WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`, id, c.owner).Scan(&a.id, &a.name, &a.permalink, &active, &archived)
+	err := c.pool.QueryRow(ctx, `SELECT id, COALESCE(internal_name, ''), COALESCE(permalink_token, ''), legal_entity_id, active, archived_at FROM apartment
+		WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`, id, c.owner).Scan(&a.id, &a.name, &a.permalink, &a.legalEntityID, &active, &archived)
 	if errorsIsNoRows(err) {
 		return nil, nil
 	}
@@ -282,7 +320,7 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 				ctx,
 				ClaimSeedDeps{Pool: pool, Getenv: d.getenv, Now: d.now},
 				SeedReservation{ID: id, ApartmentID: *apartmentID, Status: "active"},
-				SeedApartment{ID: apt.id, OwnerUserID: c.owner, Name: apt.name, PermalinkToken: apt.permalink},
+				SeedApartment{ID: apt.id, OwnerUserID: c.owner, Name: apt.name, PermalinkToken: apt.permalink, LegalEntityID: apt.legalEntityID},
 				guestAddr,
 				int(*party),
 				"en",

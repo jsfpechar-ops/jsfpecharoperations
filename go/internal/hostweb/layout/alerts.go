@@ -56,6 +56,92 @@ const hostJobFailedKeys = `'job_failed:submit', 'job_failed:deadlines', 'job_fai
 // shellAlertLimit is alerts.SHELL_ALERT_LIMIT.
 const shellAlertLimit = 12
 
+// maxBannerLines caps inline top-of-page alert bubbles unless AlertsExpanded is set.
+const maxBannerLines = 2
+
+// tier2BannerKinds are operational / stay-level alerts that belong on the
+// Dashboard "What needs you" list or Stay/Property pages, never in the global
+// top-of-page banner.
+var tier2BannerKinds = map[string]bool{
+	"headcount_mismatch":       true,
+	"guest_incomplete_checkin": true,
+	"duplicate_guest_in_stay":  true,
+	"guest_question":           true,
+	"stay_fee_no_pay_way":      true,
+	"guest_pin_rotated":        true,
+	"guest_pin_challenged":     true,
+	"guest_pin_abuse":          true,
+	"stay_dismissed":           true,
+}
+
+func paramInt(params map[string]any, key string) (int, bool) {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return 0, false
+	}
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		return int(n), true
+	case string:
+		i, err := strconv.Atoi(strings.TrimSpace(n))
+		if err == nil {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// isTier2BannerAlert reports whether an alert row should be excluded from the
+// global top-of-page banner.
+//
+// Hard Rule 1 (UBYPORT_CORE): a deadline alert for a stay with submitted guests
+// (filled > 0) MUST stay in the global banner as Tier 1.
+func isTier2BannerAlert(a alertRow, progress map[int64]calendar.AlertProgress) bool {
+	if tier2BannerKinds[a.Kind] {
+		return true
+	}
+	if a.Kind == "deadline" {
+		params := storedParams(a.Params)
+		pFilled, hasParamFilled := paramInt(params, "filled")
+		var resID int64
+		if a.Stay != nil && a.Stay.ID > 0 {
+			resID = a.Stay.ID
+		} else if a.ReservationID != nil && *a.ReservationID > 0 {
+			resID = *a.ReservationID
+		}
+		if resID > 0 {
+			if p, ok := progress[resID]; ok && !p.Unreadable {
+				if p.Filled > 0 || p.Incomplete > 0 {
+					return false
+				}
+				if hasParamFilled && pFilled > 0 {
+					return false
+				}
+				return true
+			}
+		}
+		if hasParamFilled && pFilled == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func filterTier1AlertRows(rows []alertRow, progress map[int64]calendar.AlertProgress) []alertRow {
+	out := make([]alertRow, 0, len(rows))
+	for _, r := range rows {
+		if isTier2BannerAlert(r, progress) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
 // actions is alerts._ACTIONS: label key and href pattern.
 var actions = map[string][2]string{
 	"ubyport_auth_failed":     {"notification.action.police_login", "/apartments/{apartment}?view=settings&section=reporting#ubyport"},
@@ -109,27 +195,37 @@ type alertCard struct {
 	Level, Kind   string
 	ApartmentID   *int64
 	ReservationID *int64
+	Property      string // property display name for grouped banner title
 	Title         string // display_title or message
 	Reason        string // display_reason
 	ActionKey     string
 	ActionHref    string
+	GroupIDsCSV   string // comma-separated alert IDs when 2+ alerts are grouped
+	GroupCount    int
+	GroupLocked   bool // true if any alert in group is non-dismissible
 }
 
 // openAlertsSQL is alerts.open_alerts(owner) with the rows its cards read in
 // the same statement: the stay of a computed card (reservation JOIN apartment,
 // as _reservation_row) and the property of a feed card. The order is the
 // Python one; id breaks created_at ties so the result is repeatable.
-const openAlertsSQL = `SELECT al.id, al.level, al.kind, al.apartment_id, al.reservation_id,
+const openAlertsSQL = `WITH matched_ids AS (
+  SELECT id FROM alert WHERE resolved_at IS NULL AND owner_user_id = $1
+  UNION
+  SELECT id FROM alert WHERE resolved_at IS NULL AND kind IN (` + systemAlertKinds + `)
+  UNION
+  SELECT id FROM alert WHERE resolved_at IS NULL AND kind = 'job_failed' AND dedupe_key IN (` + hostJobFailedKeys + `)
+)
+SELECT al.id, al.level, al.kind, al.apartment_id, al.reservation_id,
        COALESCE(al.dedupe_key, ''), COALESCE(al.message, ''), COALESCE(al.detail, ''), COALESCE(al.params, ''),
        COALESCE(fa.internal_name, ''),
        ra.id IS NOT NULL, r.id, COALESCE(r.date_from, ''), COALESCE(r.date_to, ''),
        r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, COALESCE(ra.internal_name, '')
-  FROM alert al
+  FROM matched_ids m
+  JOIN alert al ON al.id = m.id
   LEFT JOIN apartment fa ON fa.id = al.apartment_id
   LEFT JOIN reservation r ON r.id = al.reservation_id
   LEFT JOIN apartment ra ON ra.id = r.apartment_id
- WHERE al.resolved_at IS NULL AND (al.owner_user_id = $1 OR al.kind IN (` + systemAlertKinds + `)
-       OR (al.kind = 'job_failed' AND al.dedupe_key IN (` + hostJobFailedKeys + `)))
  ORDER BY al.created_at DESC, al.id DESC`
 
 // loadAlerts is alerts.open_alerts(owner): unresolved rows of the workspace
@@ -225,10 +321,8 @@ func presentMany(rows []alertRow, progress map[int64]calendar.AlertProgress, x a
 	var cards []alertCard
 	seen := map[int64]int{}
 	for _, a := range rows {
-		if a.Kind == "guest_incomplete_checkin" && a.Stay != nil {
-			if p, ok := progress[a.Stay.ID]; ok && !p.Unreadable && formsComplete(p) {
-				continue
-			}
+		if isTier2BannerAlert(a, progress) {
+			continue
 		}
 		card := present(a, progress, x)
 		if card.ReservationID == nil || *card.ReservationID == 0 {
@@ -250,7 +344,11 @@ func presentMany(rows []alertRow, progress map[int64]calendar.AlertProgress, x a
 
 // present is alerts.present: the title, the reason line and the action.
 func present(a alertRow, progress map[int64]calendar.AlertProgress, x alertText) alertCard {
-	c := alertCard{ID: a.ID, Level: a.Level, Kind: a.Kind, ApartmentID: a.ApartmentID, ReservationID: a.ReservationID}
+	prop := a.FeedProperty
+	if prop == "" && a.Stay != nil {
+		prop = a.Stay.Property
+	}
+	c := alertCard{ID: a.ID, Level: a.Level, Kind: a.Kind, ApartmentID: a.ApartmentID, ReservationID: a.ReservationID, Property: prop}
 	var title, detail string
 	if computedKinds[a.Kind] {
 		title, detail = presentComputed(a, progress, x)
@@ -478,8 +576,93 @@ type alertStack struct {
 	SummaryLevel, SummaryT string
 }
 
+type alertGroupKey struct {
+	kind string
+	apt  int64
+}
+
+// groupAlertCards collapses 2+ alerts sharing the same (Kind, ApartmentID) into
+// a single grouped card preserving the highest severity and all underlying IDs.
+func groupAlertCards(cards []alertCard, t func(string, ...any) string) []alertCard {
+	grouped := map[alertGroupKey][]alertCard{}
+	var order []any // either alertGroupKey (for cards with ApartmentID > 0) or alertCard
+	for _, c := range cards {
+		if positive(c.ApartmentID) && c.Kind != "" {
+			k := alertGroupKey{kind: c.Kind, apt: *c.ApartmentID}
+			if _, seen := grouped[k]; !seen {
+				order = append(order, k)
+			}
+			grouped[k] = append(grouped[k], c)
+		} else {
+			order = append(order, c)
+		}
+	}
+	out := make([]alertCard, 0, len(order))
+	for _, item := range order {
+		switch v := item.(type) {
+		case alertCard:
+			out = append(out, v)
+		case alertGroupKey:
+			list := grouped[v]
+			if len(list) == 1 {
+				out = append(out, list[0])
+				continue
+			}
+			primary := list[0]
+			ids := make([]string, 0, len(list))
+			locked := false
+			prop := primary.Property
+			for _, c := range list {
+				ids = append(ids, strconv.FormatInt(c.ID, 10))
+				if levelRank(c.Level) < levelRank(primary.Level) {
+					primary.Level = c.Level
+				}
+				if c.Kind == "dates_changed_resign" {
+					locked = true
+				}
+				if prop == "" && c.Property != "" {
+					prop = c.Property
+				}
+			}
+			var title string
+			if prop != "" {
+				title = t("notification.group.count", "n", len(list), "property", prop)
+			} else {
+				title = t("notification.group.count_generic", "n", len(list))
+			}
+			aptID := v.apt
+			out = append(out, alertCard{
+				ID:          primary.ID,
+				Level:       primary.Level,
+				Kind:        primary.Kind,
+				ApartmentID: &aptID,
+				Property:    prop,
+				Title:       title,
+				Reason:      primary.Title,
+				ActionKey:   "notification.open_property",
+				ActionHref:  "/apartments/" + strconv.FormatInt(aptID, 10) + "?view=bookings",
+				GroupIDsCSV: strings.Join(ids, ","),
+				GroupCount:  len(list),
+				GroupLocked: locked,
+			})
+		}
+	}
+	return out
+}
+
 // buildAlertStack is the logic at the top of _host_alerts.html.
 func buildAlertStack(cards []alertCard, more int, path, apartmentQuery string, expanded, phHidePin bool, t func(string, ...any) string) alertStack {
+	if strings.HasPrefix(path, "/reservations/") {
+		filtered := make([]alertCard, 0, len(cards))
+		for _, c := range cards {
+			if c.ReservationID != nil && "/reservations/"+strconv.FormatInt(*c.ReservationID, 10) == path {
+				continue
+			}
+			filtered = append(filtered, c)
+		}
+		cards = filtered
+	}
+	cards = groupAlertCards(cards, t)
 	st := alertStack{Show: len(cards) > 0 || more != 0}
 	if !st.Show {
 		return st
@@ -524,9 +707,30 @@ func buildAlertStack(cards []alertCard, more int, path, apartmentQuery string, e
 	}
 	restInline := expanded || (restCount == 1 && len(folded) == 0 && more == 0)
 	lines := append([]alertCard{}, red...)
+	var collapsed []alertCard
 	if restInline {
 		lines = append(lines, rest...)
+	} else {
+		collapsed = append(collapsed, rest...)
 	}
+	collapsed = append(collapsed, folded...)
+
+	// Hard cap on inline top-of-page bubbles (even critical) unless expanded.
+	overflowCount := 0
+	if !expanded && len(lines) > maxBannerLines {
+		overflow := lines[maxBannerLines:]
+		lines = lines[:maxBannerLines]
+		collapsed = append(overflow, collapsed...)
+		overflowCount = len(overflow)
+	}
+	summaryCount := overflowCount + more
+	if !restInline {
+		summaryCount += nonPin + len(folded)
+		if len(restPin) > 0 {
+			summaryCount++
+		}
+	}
+
 	linesNonPin := 0
 	for _, c := range lines {
 		if c.Kind != "guest_pin_rotated" {
@@ -545,20 +749,26 @@ func buildAlertStack(cards []alertCard, more int, path, apartmentQuery string, e
 			Outside:    out,
 			Compact:    compact || out,
 			ShowAction: c.ActionKey != "" && !compact && !out && !(path == "/reservations" && c.Kind == "headcount_mismatch"),
-			Dismiss:    c.Kind != "dates_changed_resign",
+			Dismiss:    c.Kind != "dates_changed_resign" && !c.GroupLocked,
 		})
 	}
-	if restCount > 0 && !restInline {
+	if summaryCount > 0 {
 		st.Summary = true
 		st.SummaryLevel = "warning"
-		if all := append(append([]alertCard{}, folded...), rest...); len(all) > 0 {
-			st.SummaryLevel = all[0].Level
+		if len(collapsed) > 0 {
+			best := collapsed[0].Level
+			for _, c := range collapsed[1:] {
+				if levelRank(c.Level) < levelRank(best) {
+					best = c.Level
+				}
+			}
+			st.SummaryLevel = best
 		}
 		key := "notification.summary.count"
-		if len(red) > 0 {
+		if len(lines) > 0 {
 			key = "notification.summary.more"
 		}
-		st.SummaryT = t(key, "n", restCount)
+		st.SummaryT = t(key, "n", summaryCount)
 	}
 	return st
 }

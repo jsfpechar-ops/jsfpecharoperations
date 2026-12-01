@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -115,6 +117,15 @@ type GuestDetail struct {
 	DocVisible          bool
 }
 
+// ReceiptSubmissionIDVal returns the dereferenced ReceiptSubmissionID (or 0 when nil)
+// so template helpers such as kv receive an int64 value rather than a pointer address.
+func (g GuestDetail) ReceiptSubmissionIDVal() int64 {
+	if g.ReceiptSubmissionID == nil {
+		return 0
+	}
+	return *g.ReceiptSubmissionID
+}
+
 // DetailPage is the template data of submission_detail.html.
 type DetailPage struct {
 	Submission     SubmissionDetail
@@ -124,6 +135,14 @@ type DetailPage struct {
 	FixReservation *int64
 }
 
+// FixReservationVal returns the dereferenced FixReservation (or 0 when nil).
+func (p DetailPage) FixReservationVal() int64 {
+	if p.FixReservation == nil {
+		return 0
+	}
+	return *p.FixReservation
+}
+
 func strPtr(p *string) string {
 	if p == nil {
 		return ""
@@ -131,7 +150,29 @@ func strPtr(p *string) string {
 	return *p
 }
 
-func LoadDetail(ctx context.Context, pool *pgxpool.Pool, owner, submissionID int64, lang string) (*DetailPage, bool, error) {
+func parseRecordErrors(rawJSON string) (display []string, entries []string) {
+	if strings.TrimSpace(rawJSON) == "" {
+		return nil, nil
+	}
+	var raw []any
+	if err := json.Unmarshal([]byte(rawJSON), &raw); err != nil {
+		return nil, nil
+	}
+	entries = make([]string, len(raw))
+	for i, v := range raw {
+		if v == nil {
+			continue
+		}
+		s := fmt.Sprint(v)
+		entries[i] = s
+		if text := strings.TrimSpace(s); text != "" {
+			display = append(display, text)
+		}
+	}
+	return display, entries
+}
+
+func LoadDetail(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner, submissionID int64, lang string) (*DetailPage, bool, error) {
 	var s SubmissionDetail
 	var header, pseudo, finished, errText, endpoint, receipt, errPDF *string
 	err := pool.QueryRow(ctx, detailSQL, submissionID, owner).Scan(
@@ -160,15 +201,8 @@ func LoadDetail(ctx context.Context, pool *pgxpool.Pool, owner, submissionID int
 	for _, code := range ubyport.SplitCodes(header) {
 		p.HeaderMessages = append(p.HeaderMessages, fmt.Sprintf("%s: %s", code, ubyport.Describe(code, codebook, lang)))
 	}
-	var raw []any
-	if strings.TrimSpace(s.RecordErrors) != "" {
-		_ = json.Unmarshal([]byte(s.RecordErrors), &raw)
-	}
-	for _, v := range raw {
-		if text := strings.TrimSpace(fmt.Sprint(v)); text != "" {
-			p.RecordErrors = append(p.RecordErrors, text)
-		}
-	}
+	var rawRecord []string
+	p.RecordErrors, rawRecord = parseRecordErrors(s.RecordErrors)
 	guestIDs := []int64{}
 	if strings.TrimSpace(s.GuestIDs) != "" {
 		var ids []int64
@@ -177,7 +211,7 @@ func LoadDetail(ctx context.Context, pool *pgxpool.Pool, owner, submissionID int
 		}
 		guestIDs = ids
 	}
-	guests, err := loadGuests(ctx, pool, guestIDs, s.ApartmentID)
+	guests, err := loadGuests(ctx, pool, getenv, guestIDs, s.ApartmentID)
 	if err != nil {
 		return nil, false, err
 	}
@@ -185,7 +219,6 @@ func LoadDetail(ctx context.Context, pool *pgxpool.Pool, owner, submissionID int
 	for _, g := range guests {
 		byID[g.ID] = g
 	}
-	rawRecord := raw
 	for i, id := range guestIDs {
 		g, ok := byID[id]
 		if !ok {
@@ -193,7 +226,7 @@ func LoadDetail(ctx context.Context, pool *pgxpool.Pool, owner, submissionID int
 		}
 		var recErr string
 		if i < len(rawRecord) {
-			recErr = fmt.Sprint(rawRecord[i])
+			recErr = rawRecord[i]
 		}
 		var recPtr *string
 		if recErr != "" {
@@ -228,7 +261,25 @@ type guestRow struct {
 	IdentityVisible     bool
 }
 
-func loadGuests(ctx context.Context, pool *pgxpool.Pool, guestIDs []int64, apartmentID int64) ([]guestRow, error) {
+func decryptDocNumber(getenv func(string) string, keys **secure.MultiFernet, plain, enc string) (string, error) {
+	if enc == "" {
+		return plain, nil
+	}
+	if *keys == nil {
+		loaded, err := secure.LoadDataKeys(getenv)
+		if err != nil {
+			return "", err
+		}
+		*keys = loaded
+	}
+	b, err := (*keys).Decrypt(enc, 0, time.Now())
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func loadGuests(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, guestIDs []int64, apartmentID int64) ([]guestRow, error) {
 	if len(guestIDs) == 0 {
 		return nil, nil
 	}
@@ -240,8 +291,8 @@ func loadGuests(ctx context.Context, pool *pgxpool.Pool, guestIDs []int64, apart
 	}
 	args = append(args, apartmentID)
 	sql := `SELECT g.id, g.reservation_id, COALESCE(g.first_name,''), COALESCE(g.surname,''),
-		COALESCE(g.nationality,''), COALESCE(g.doc_number,''), COALESCE(g.restricted_at,''),
-		g.receipt_submission_id
+		COALESCE(g.nationality,''), COALESCE(g.doc_number,''), COALESCE(g.doc_number_enc,''),
+		COALESCE(g.restricted_at,''), g.receipt_submission_id
 	  FROM guest g JOIN reservation r ON r.id = g.reservation_id
 	  WHERE g.id IN (` + strings.Join(placeholders, ",") + `) AND r.apartment_id = $` + strconv.Itoa(len(args))
 	rows, err := pool.Query(ctx, sql, args...)
@@ -249,13 +300,20 @@ func loadGuests(ctx context.Context, pool *pgxpool.Pool, guestIDs []int64, apart
 		return nil, err
 	}
 	defer rows.Close()
+	var keys *secure.MultiFernet
 	var out []guestRow
 	for rows.Next() {
 		var g guestRow
+		var docPlain, docEnc string
 		if err := rows.Scan(&g.ID, &g.ReservationID, &g.FirstName, &g.Surname, &g.Nationality,
-			&g.DocNumber, &g.RestrictedAt, &g.ReceiptSubmissionID); err != nil {
+			&docPlain, &docEnc, &g.RestrictedAt, &g.ReceiptSubmissionID); err != nil {
 			return nil, err
 		}
+		docNum, err := decryptDocNumber(getenv, &keys, docPlain, docEnc)
+		if err != nil {
+			return nil, err
+		}
+		g.DocNumber = docNum
 		g.IdentityVisible = true
 		out = append(out, g)
 	}

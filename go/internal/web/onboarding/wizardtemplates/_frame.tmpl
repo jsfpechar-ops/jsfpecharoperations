@@ -1,6 +1,10 @@
 {{/* Port of App/app/templates/setup_wizard/_layout.html (the frame every wizard step fills). Brief 1599.
      A step file defines wizard_help, wizard_content, wizard_actions and wizard_notes, as the Jinja page fills the blocks.
      page_title is empty, so the layout prints no page header; the count line is in the body, as in Python. */}}
+{{define "wizard_page.head"}}
+<link rel="stylesheet" data-turbo-track="reload" href="/static/onboarding-wizard.css?v=20261201-b5">
+<script src="/static/welcome_step1.js?v=20261201-b5" defer data-turbo-track="reload"></script>
+{{end}}
 {{define "wizard_page.title"}}{{end}}
 {{define "wizard_page"}}
 <div class="setup-wizard wiz-page" data-setup-wizard data-setup-step="{{.Step}}">

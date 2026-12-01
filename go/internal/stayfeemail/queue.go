@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
@@ -96,7 +97,7 @@ func (r *runner) queueReport(ctx context.Context, ap *stayfee.Apartment, owner i
 	if err != nil || to == "" {
 		return 0, err
 	}
-	lang := hostMailLanguage
+	lang := mailnotify.HostMailLanguage(ctx, r.pool, owner)
 	month, err := stayfee.PeriodAnchor(row.PeriodKey)
 	if err != nil {
 		return 0, err
@@ -146,7 +147,7 @@ func (r *runner) queueBlocked(ctx context.Context, ap *stayfee.Apartment, owner 
 	if err != nil || to == "" {
 		return 0, err
 	}
-	lang := hostMailLanguage
+	lang := mailnotify.HostMailLanguage(ctx, r.pool, owner)
 	key := stayfee.PeriodKey(g.Cadence, g.First)
 	reportURL := r.reportURL(ap.ID, stayfee.MonthKey(g.First))
 	built := BuildStayFeeBlocked(r.appBase, r.publicBase, lang, propertyName(ap),

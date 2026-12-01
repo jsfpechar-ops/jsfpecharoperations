@@ -41,6 +41,7 @@ func (s LeonStore) answers(ctx context.Context, apartmentID int64) (map[string]s
 type GuideCard struct {
 	Card  LeonCard
 	Topic string
+	State string
 }
 
 // GuestCards is guide_facts.for_guest(apartment_id, level, "en"): what a
@@ -62,8 +63,15 @@ func (s LeonStore) GuestCards(ctx context.Context, apartmentID int64, level stri
 // GuestGuideCards is GuestCards with each card's guide topic (guest guide page only).
 func (s LeonStore) GuestGuideCards(ctx context.Context, apartmentID int64, level string) ([]GuideCard, error) {
 	items, err := s.Items(ctx, apartmentID)
-	if err != nil || !LeonProgressOf(items).Live {
+	if err != nil {
 		return nil, err
+	}
+	pub, err := GuidePublished(ctx, s.Pool, apartmentID)
+	if err != nil {
+		return nil, err
+	}
+	if !LeonGuestLive(pub, items) {
+		return nil, nil
 	}
 	answers, err := s.answers(ctx, apartmentID)
 	if err != nil {
@@ -91,7 +99,7 @@ func (s LeonStore) GuestGuideCards(ctx context.Context, apartmentID int64, level
 		default:
 			continue
 		}
-		out = append(out, GuideCard{Card: card, Topic: it.Topic})
+		out = append(out, GuideCard{Card: card, Topic: it.Topic, State: it.State})
 	}
 	return out, nil
 }

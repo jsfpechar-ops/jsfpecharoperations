@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 var errNotifyCancelled = errors.New("notify: cancelled-with-guests mail not queued")
@@ -80,10 +81,13 @@ func QueueCancelledWithGuestsMail(ctx context.Context, pool *pgxpool.Pool, geten
 	if appBase == "" {
 		appBase = publicBase
 	}
-	content, err := mail.BuildCancelledWithGuests(appBase, publicBase, "en", property, dateFrom, variant, reservationID)
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, owner)
+	content, err := mail.BuildCancelledWithGuests(appBase, publicBase, lang, property, dateFrom, variant, reservationID)
 	if err != nil {
 		return 0, errNotifyCancelled
 	}
+	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s}`,
+		PyString(content.Text), PyString(content.HTML), PyString(lang))
 	return EnqueueMail(ctx, pool, OutboxMail{
 		Kind:        "cancelled_with_guests",
 		Key:         fmt.Sprintf("cancelled_with_guests:%d:%s", reservationID, variant),
@@ -93,6 +97,7 @@ func QueueCancelledWithGuestsMail(ctx context.Context, pool *pgxpool.Pool, geten
 		Subject:     content.Subject,
 		Text:        content.Text,
 		HTML:        content.HTML,
+		Payload:     payload,
 	})
 }
 

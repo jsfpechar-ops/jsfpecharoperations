@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/invoices"
 )
@@ -29,13 +30,14 @@ const (
 )
 
 var siteTransitions = map[string]map[string]bool{
-	"pending":        {"paid": true, "expired": true, "clash_refunded": true},
-	"requested":      {"paid": true, "expired": true, "cancelled": true},
-	"paid":           {"cancelled": true, "refunded": true, "clash_refunded": true},
-	"cancelled":      {"refunded": true},
-	"expired":        {"paid": true, "clash_refunded": true, "cancelled": true},
-	"refunded":       {},
-	"clash_refunded": {},
+	"pending":              {"paid": true, "expired": true, "clash_refund_pending": true},
+	"requested":            {"paid": true, "expired": true, "cancelled": true},
+	"paid":                 {"cancelled": true, "refunded": true, "clash_refunded": true},
+	"cancelled":            {"refunded": true},
+	"expired":              {"paid": true, "clash_refund_pending": true, "cancelled": true},
+	"refunded":             {},
+	"clash_refund_pending": {"clash_refunded": true},
+	"clash_refunded":       {},
 }
 
 func intentKey(bookingID int64) string {
@@ -100,6 +102,11 @@ type StripeRefunder func(ctx context.Context, ownerUserID int64, paymentIntent s
 
 // GuestCancel is booking_cancel.cancel(by_host=false). Safe to call twice.
 func GuestCancel(ctx context.Context, db DB, bookingID int64, now time.Time, refund StripeRefunder) (cancelResult, error) {
+	return GuestCancelWithEnv(ctx, db, bookingID, now, refund, nil)
+}
+
+// GuestCancelWithEnv is GuestCancel with an explicit env lookup for alert mails/push.
+func GuestCancelWithEnv(ctx context.Context, db DB, bookingID int64, now time.Time, refund StripeRefunder, getenv func(string) string) (cancelResult, error) {
 	b, ok, err := loadCancelRow(ctx, db, bookingID)
 	if err != nil {
 		return cancelResult{}, err
@@ -137,7 +144,7 @@ func GuestCancel(ctx context.Context, db DB, bookingID int64, now time.Time, ref
 		if !moved {
 			return cancelResult{Error: "busy"}, nil
 		}
-		if err := freeReservationOnCancel(ctx, db, b, now); err != nil {
+		if err := freeReservationOnCancel(ctx, db, b, now, getenv); err != nil {
 			return cancelResult{}, err
 		}
 		if _, err := db.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id) VALUES ($1, '', $2, $3, $4)`,
@@ -223,21 +230,32 @@ func setBookingStatus(ctx context.Context, db DB, id int64, to string, now time.
 	return tag.RowsAffected() == 1, nil
 }
 
-func freeReservationOnCancel(ctx context.Context, db DB, b cancelRow, now time.Time) error {
+func freeReservationOnCancel(ctx context.Context, db DB, b cancelRow, now time.Time, getenv func(string) string) error {
 	if b.ReservationID == nil || *b.ReservationID == 0 {
 		return nil
 	}
-	var status string
-	err := db.QueryRow(ctx, `SELECT status FROM reservation WHERE id = $1`, *b.ReservationID).Scan(&status)
+	var status, dateFrom string
+	err := db.QueryRow(ctx, `SELECT status, date_from FROM reservation WHERE id = $1`, *b.ReservationID).Scan(&status, &dateFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil || status != "active" {
 		return err
 	}
-	_, err = db.Exec(ctx, `UPDATE reservation SET status = 'cancelled', updated_at = $1 WHERE id = $2 AND status = 'active'`,
+	tag, err := db.Exec(ctx, `UPDATE reservation SET status = 'cancelled', updated_at = $1 WHERE id = $2 AND status = 'active'`,
 		stampUTC(now), *b.ReservationID)
-	return err
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	if pool, ok := db.(*pgxpool.Pool); ok {
+		if err := ical.ExpireOnCancel(ctx, pool, *b.ReservationID); err != nil {
+			return err
+		}
+		if err := ical.WarnIfGuestsRegistered(ctx, pool, getenv, *b.ReservationID, dateFrom, b.ApartmentID, "cancelled"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func invoicePDFBytes(ctx context.Context, db DB, id int64) ([]byte, string, error) {
@@ -319,7 +337,7 @@ func manageCancelHandler(pool *pgxpool.Pool, getenv func(string) string, now fun
 			http.NotFound(w, r)
 			return
 		}
-		res, err := GuestCancel(ctx, pool, id, at, refund)
+		res, err := GuestCancelWithEnv(ctx, pool, id, at, refund, getenv)
 		if err != nil {
 			serverError(w, "cancel", err)
 			return

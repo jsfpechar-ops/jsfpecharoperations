@@ -112,6 +112,26 @@ func (p *pg) CTA(plan string) string {
 // Band is start.bands[i].
 func (p *pg) Band(i int) string { return p.Start.Bands[i] }
 
+// StdStrike is the 1-apartment Standard monthly rate shown struck through on yearly billing.
+func (p *pg) StdStrike() string { return kc(graduated(1, rateList("base", "month")), p.Lang) }
+
+// MaxStrike is the 1-apartment Max monthly rate shown struck through on yearly billing.
+func (p *pg) MaxStrike() string {
+	return kc(graduated(1, rateList("base", "month"))+graduated(1, rateList("max", "month")), p.Lang)
+}
+
+// StdSaved is the annual CZK saved on 1 apartment Standard when billed yearly.
+func (p *pg) StdSaved() string {
+	return kc(graduated(1, rateList("base", "month"))*12-graduated(1, rateList("base", "year")), p.Lang)
+}
+
+// MaxSaved is the annual CZK saved on 1 apartment Max when billed yearly.
+func (p *pg) MaxSaved() string {
+	month := graduated(1, rateList("base", "month")) + graduated(1, rateList("max", "month"))
+	year := graduated(1, rateList("base", "year")) + graduated(1, rateList("max", "year"))
+	return kc(month*12-year, p.Lang)
+}
+
 // RatesJSON is {{ rates | tojson }}.
 func (p *pg) RatesJSON() string { return pyJSON(pcat.Rates) }
 
@@ -128,7 +148,7 @@ func (p *pg) WebPageJSON() string {
 // PricingFAQJSON is the FAQPage block of pricing.html as |tojson prints it.
 func (p *pg) PricingFAQJSON() string {
 	var items []any
-	for n := 1; n <= 9; n++ {
+	for n := 1; n <= 10; n++ {
 		id := strconv.Itoa(n)
 		items = append(items, map[string]any{
 			"@type": "Question", "name": p.tr("pricing.faq." + id + ".q"),

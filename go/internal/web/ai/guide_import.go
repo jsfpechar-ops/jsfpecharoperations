@@ -8,21 +8,49 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guideimport"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 )
 
+var (
+	guideImportKickMu sync.RWMutex
+	guideImportKickFn func()
+)
+
+// SetGuideImportKick registers a background trigger invoked after a host queues
+// guide imports so fetching and drafting begin immediately instead of waiting
+// for the hourly fallback scheduler.
+func SetGuideImportKick(fn func()) {
+	guideImportKickMu.Lock()
+	guideImportKickFn = fn
+	guideImportKickMu.Unlock()
+}
+
+func triggerGuideImportKick() {
+	guideImportKickMu.RLock()
+	fn := guideImportKickFn
+	guideImportKickMu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 func init() {
 	guideAdd("POST", "/apartments/{id}/guide/import", (*guideServer).importPost)
+	guideAdd("GET", "/apartments/{id}/guide/import/status", (*guideServer).importStatus)
 }
 
 // guideMaxURLLength is guest_guide_import.MAX_URL_LENGTH.
@@ -277,7 +305,19 @@ func (s *guideServer) importPost(w http.ResponseWriter, r *http.Request) {
 		links = append(links, link)
 	}
 	if next, _ := guideFormValue(r, "next"); next == "leon" {
-		target = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/leon/setup/import"
+		target = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/leon/setup"
+	}
+	_, _, allowed, err := guideAIPlanTierForProperty(r.Context(), s.pool, s.getenv, q.host.Workspace.ID, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	if !allowed {
+		q.back(w, target, hostweb.Flash{}, hostweb.Flash{
+			Text: GuideAIUpgradeNote(q.lang),
+			Fix:  "/predplatne",
+		})
+		return
 	}
 	if err := s.requestImports(r.Context(), a.ID, links, q.at); err != nil {
 		if key := guideErrKey(err); key != "" {
@@ -287,5 +327,158 @@ func (s *guideServer) importPost(w http.ResponseWriter, r *http.Request) {
 		guideFail(w, err)
 		return
 	}
+	triggerGuideImportKick()
 	q.back(w, target, q.flash("flash.guest_guide.import_queued", nil), hostweb.Flash{})
+}
+
+type guideImportStatusItem struct {
+	Source      string `json:"source"`
+	Status      string `json:"status"`
+	CreatedDay  string `json:"created_day"`
+	MergeFailed bool   `json:"merge_failed"`
+}
+
+type guideImportStatusPayload struct {
+	Busy    bool                    `json:"busy"`
+	Active  bool                    `json:"active"`
+	Drafts  int64                   `json:"drafts"`
+	Imports []guideImportStatusItem `json:"imports"`
+}
+
+// importStatus is GET /apartments/{id}/guide/import/status: lightweight JSON
+// poll endpoint so the Guest guide page reflects live progress and reloads
+// automatically when fetching and drafting complete.
+func (s *guideServer) importStatus(w http.ResponseWriter, r *http.Request) {
+	q, ok := s.enter(w, r)
+	if !ok {
+		return
+	}
+	a, ok := s.home(w, q)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	rows, err := s.imports(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	drafts, err := s.draftedCount(ctx, a.ID)
+	if err != nil {
+		guideFail(w, err)
+		return
+	}
+	out := guideImportStatusPayload{
+		Drafts:  drafts,
+		Imports: make([]guideImportStatusItem, 0, len(rows)),
+	}
+	for _, row := range rows {
+		if row.Status == "queued" || row.Status == "running" {
+			out.Busy = true
+			out.Active = true
+		} else if row.Status == "done" {
+			out.Active = true
+		}
+		out.Imports = append(out.Imports, guideImportStatusItem{
+			Source:      row.Source,
+			Status:      row.Status,
+			CreatedDay:  row.CreatedDay,
+			MergeFailed: row.MergeFailed,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func guideBillingEnabled(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(getenv("UBYHOST_BILLING_ENABLED"))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
+}
+
+// evalGuideAIPlanTier applies the Guide AI import plan policy:
+//   - Billing disabled, no billing_account row, trialing, or Max plan: allowed = true.
+//   - Active Standard plan: 1 starter AI guide import per property (importCount < 1).
+func evalGuideAIPlanTier(billingOn, hasAccount bool, status, plan string, importCount int) (isMax bool, allowed bool) {
+	normStatus := strings.ToLower(strings.TrimSpace(status))
+	normPlan := strings.ToLower(strings.TrimSpace(plan))
+	if normPlan == "max" && (normStatus == "active" || normStatus == "trialing" || !billingOn) {
+		isMax = true
+	}
+	if !billingOn || !hasAccount || normStatus == "trialing" || normPlan == "max" {
+		return isMax, true
+	}
+	if normStatus == "active" && normPlan == "standard" {
+		return false, importCount < 1
+	}
+	return isMax, true
+}
+
+// GuideAIUpgradeNote returns the calm upgrade note pointing to /predplatne when
+// a Standard host exceeds the starter AI guide import quota.
+func GuideAIUpgradeNote(lang string) string {
+	switch strings.ToLower(strings.TrimSpace(lang)) {
+	case "cs":
+		return "Na tarifu Standard máte 1 startovní AI import průvodce na ubytování. Neomezený AI import a automatický překlad průvodce pro hosty jsou součástí tarifu Max (/predplatne)."
+	case "vi":
+		return "Gói Standard bao gồm 1 lượt nhập hướng dẫn bằng AI cho mỗi chỗ ở. Nhập hướng dẫn AI không giới hạn và dịch tự động hướng dẫn cho khách có trong gói Max (/predplatne)."
+	default:
+		return "Standard includes 1 starter AI guide import per property. Unlimited AI guide import and automatic guest guide translation are included in Max (/predplatne)."
+	}
+}
+
+// GuideAIPlanTier checks whether ownerID may run another AI guide import under
+// their current billing tier.
+func GuideAIPlanTier(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ownerID int64) (isMax bool, importCount int, allowed bool, err error) {
+	return guideAIPlanTierForProperty(ctx, pool, getenv, ownerID, 0)
+}
+
+func guideAIPlanTierForProperty(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ownerID, apartmentID int64) (isMax bool, importCount int, allowed bool, err error) {
+	billingOn := guideBillingEnabled(getenv)
+	if !billingOn || pool == nil || ownerID <= 0 {
+		return false, 0, true, nil
+	}
+	var status string
+	var plan *string
+	err = pool.QueryRow(ctx, `SELECT status, plan FROM billing_account WHERE owner_user_id = $1`, ownerID).Scan(&status, &plan)
+	hasAccount := true
+	if errors.Is(err, pgx.ErrNoRows) {
+		hasAccount = false
+		err = nil
+	}
+	if err != nil {
+		return false, 0, false, err
+	}
+	planName := ""
+	if plan != nil {
+		planName = *plan
+	}
+
+	if apartmentID > 0 {
+		err = pool.QueryRow(ctx, `
+			SELECT COUNT(*)
+			FROM guide_import gi
+			JOIN apartment a ON a.id = gi.apartment_id
+			WHERE a.owner_user_id = $1
+			  AND gi.apartment_id = $2
+			  AND gi.status <> 'failed'`, ownerID, apartmentID).Scan(&importCount)
+	} else {
+		err = pool.QueryRow(ctx, `
+			SELECT COUNT(*)
+			FROM guide_import gi
+			JOIN apartment a ON a.id = gi.apartment_id
+			WHERE a.owner_user_id = $1
+			  AND gi.status <> 'failed'`, ownerID).Scan(&importCount)
+	}
+	if err != nil {
+		return false, 0, false, err
+	}
+	isMax, allowed = evalGuideAIPlanTier(billingOn, hasAccount, status, planName, importCount)
+	return isMax, importCount, allowed, nil
 }

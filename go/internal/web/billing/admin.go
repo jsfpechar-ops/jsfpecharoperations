@@ -260,6 +260,14 @@ func ExportCSV(ctx context.Context, q DB, month string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	rows, err := buildExportCSVRows(invs)
+	if err != nil {
+		return nil, err
+	}
+	return csvBytes(CSVHeader, rows), nil
+}
+
+func buildExportCSVRows(invs []Invoice) ([][]string, error) {
 	var rows [][]string
 	for _, r := range invs {
 		kind, ok := KindCS[r.Kind]
@@ -276,5 +284,5 @@ func ExportCSV(ctx context.Context, q DB, month string) ([]byte, error) {
 			KcCSV(r.TotalHaler), r.VS, cut(deref(r.PaidOn), 10), ViaCS[deref(r.PaidVia)], voided,
 		})
 	}
-	return csvBytes(CSVHeader, rows), nil
+	return rows, nil
 }

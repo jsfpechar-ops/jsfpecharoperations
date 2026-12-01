@@ -134,3 +134,77 @@ func TestClaimOpsLocationEscape(t *testing.T) {
 		t.Fatal(u)
 	}
 }
+
+func TestClaimOpsOversizedPostWithCSRFHeaderReturns413(t *testing.T) {
+	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	mux := http.NewServeMux()
+	RegisterClaimOps(mux, nil, createGetenv, func() time.Time { return now },
+		func(_ string, h http.HandlerFunc) http.Handler { return h })
+	nonce := "nonce-oversized-claim"
+	token := makeCSRFToken(t, now, nonce)
+	req := httptest.NewRequest(http.MethodPost, "/reservations/1/filed-by-hand",
+		strings.NewReader("reference="+strings.Repeat("r", postFormMaxBytes+2048)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-CSRF-Token", token)
+	req.AddCookie(&http.Cookie{Name: "ubyhost_csrf", Value: nonce})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+}
+
+func TestMarkAndUndoFiledByHandMultipleAndNulls(t *testing.T) {
+	pool := dbPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	stamp := "2026-01-01T00:00:00+00:00"
+	_, _ = pool.Exec(ctx, `INSERT INTO user_account (id, username, password_hash, role, active, created_at)
+		VALUES (91, 'co-undo@example.test', 'x', 'host', 1, $1) ON CONFLICT DO NOTHING`, stamp)
+	_, _ = pool.Exec(ctx, `INSERT INTO apartment (id, owner_user_id, internal_name, active, created_at)
+		VALUES (91, 91, 'CO Undo', 1, $1) ON CONFLICT DO NOTHING`, stamp)
+	_, _ = pool.Exec(ctx, `INSERT INTO reservation (id, apartment_id, uid, date_from, date_to, status, created_at, updated_at)
+		VALUES (901, 91, 'co-undo', '2026-06-01', '2026-06-03', 'active', $1, $1) ON CONFLICT DO NOTHING`, stamp)
+	// Two reportable guests plus one guest with NULL nationality.
+	_, _ = pool.Exec(ctx, `INSERT INTO guest (id, reservation_id, submit_state, nationality, created_at, updated_at)
+		VALUES (9101, 901, 'pending', 'DEU', $1, $1),
+		       (9102, 901, 'error', 'FRA', $1, $1),
+		       (9103, 901, 'pending', NULL, $1, $1)`, stamp)
+
+	filedAt := "2026-06-10T09:00:00+00:00"
+	res, err := markFiledByHand(ctx, pool, 901, filedAt, "REF-MULTI", now)
+	if err != nil {
+		t.Fatalf("markFiledByHand: %v", err)
+	}
+	if res.Marked != 2 {
+		t.Fatalf("marked = %d, want 2", res.Marked)
+	}
+
+	// Add a guest with manual_filed_at set but manual_marked_at NULL to guard against NULL scan.
+	if _, err := pool.Exec(ctx, `INSERT INTO guest (id, reservation_id, submit_state, nationality, manual_filed_at, manual_marked_at, created_at, updated_at)
+		VALUES (9104, 901, 'sent', 'DEU', $1, NULL, $2, $2)`, filedAt, stamp); err != nil {
+		t.Fatal(err)
+	}
+
+	undone, err := undoFiledByHand(ctx, pool, 901, now.Add(5*time.Minute))
+	if err != nil {
+		t.Fatalf("undoFiledByHand: %v", err)
+	}
+	if len(undone) != 2 || undone[0] != 9101 || undone[1] != 9102 {
+		t.Fatalf("undone = %v, want [9101 9102]", undone)
+	}
+
+	var s1, s2, s4 string
+	if err := pool.QueryRow(ctx, `SELECT submit_state FROM guest WHERE id = 9101`).Scan(&s1); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT submit_state FROM guest WHERE id = 9102`).Scan(&s2); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT submit_state FROM guest WHERE id = 9104`).Scan(&s4); err != nil {
+		t.Fatal(err)
+	}
+	if s1 != "pending" || s2 != "error" || s4 != "sent" {
+		t.Fatalf("states after undo = (%q, %q, %q), want (pending, error, sent)", s1, s2, s4)
+	}
+}

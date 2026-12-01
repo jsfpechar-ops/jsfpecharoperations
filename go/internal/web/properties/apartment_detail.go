@@ -59,7 +59,7 @@ var (
 	detailViews    = map[string]bool{"overview": true, "bookings": true, "settings": true}
 	detailSections = map[string]bool{"property": true, "guests": true, "reporting": true, "lock": true, "automation": true}
 	// detailExplicit is explicit_map of the sec_open macro.
-	detailExplicit = map[string][]string{"property": {"sec-basics"}, "guests": {"sec-messages"},
+	detailExplicit = map[string][]string{"property": {"sec-basics"}, "guests": {"sec-messages", "sec-guide"},
 		"reporting": {"sec-police", "sec-fee"}, "automation": {"sec-police"}, "lock": {"sec-lock"}}
 )
 
@@ -135,6 +135,7 @@ type detailView struct {
 	Purposes       []detailPurpose
 	HasPassword    bool
 	HavelOn        bool
+	BackHref       string
 	FeeReturnTo    string
 	Fee            detailFee
 	Hours          []int
@@ -151,6 +152,10 @@ type detailView struct {
 	PoliceState      string
 	CalendarsState   string
 	LockState        string
+	GuideState       string
+	GuidePill        string // ok | off
+	Guide            detailGuideStrip
+	EntryCodes       *detailEntryAccess
 
 	// A refused save (_refuse_apartment_save and refuse_fee_save, brief 1702b).
 	// The POST handler fills them; GET leaves them empty.
@@ -292,7 +297,11 @@ func (s *Pages) detailRender(w http.ResponseWriter, r *http.Request, host *sessi
 		return
 	}
 	title := a.InternalName
-	page := layout.Page{Title: title, Nav: "apartments", BodyKind: "detail", V2: true, HowKey: "property", Status: view.Status}
+	turboCache := ""
+	if view.Status == 0 || view.Status == http.StatusOK {
+		turboCache = "cache"
+	}
+	page := layout.Page{Title: title, Nav: "apartments", BodyKind: "detail", V2: true, HowKey: "property", Status: view.Status, TurboCache: turboCache}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, apartmentDetailTemplates, "apartmentdetail", view); err != nil {
 		fail(w, err)
 	}
@@ -456,6 +465,7 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 		return err
 	}
 	v.HavelOn = ai.HavelAIOn(s.detailHavelEnv(), "havel", email)
+	v.BackHref = detailBackHref(queryLast(r, "return_to"), a.ID)
 	v.FeeReturnTo = detailFeeReturnPath(queryLast(r, "return_to"), a.ID)
 	if v.PoliceFindings, err = s.detailPoliceFindings(ctx, lang, a); err != nil {
 		return err
@@ -463,6 +473,14 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 	if v.Fee, err = s.detailFeeBuild(ctx, owner, a, now); err != nil {
 		return err
 	}
+	if v.EntryCodes, err = s.detailEntryCodes(ctx, lang, a, queryLast(r, "entry_add"), queryLast(r, "entry_edit"), now, s.getenv); err != nil {
+		return err
+	}
+	gp, err := ai.PropertyGuideProgress(ctx, s.pool, a.ID)
+	if err != nil {
+		return err
+	}
+	v.Guide = detailGuideStrip{Live: gp.Live, Answered: gp.Answered, Cards: gp.Cards, URL: "/apartments/" + strconv.FormatInt(a.ID, 10) + "/guide"}
 	v.Lang = lang
 	v.derive(lang)
 	return nil
@@ -577,6 +595,15 @@ func (v *detailView) derive(lang string) {
 	if v.Door != nil && v.Door.State == "on" {
 		v.LockState = detailT(lang, "property_nav.switch_enabled")
 	}
+	v.GuidePill = "off"
+	if v.Guide.Live {
+		v.GuidePill = "ok"
+		v.GuideState = detailT(lang, "property_page.guide.live")
+	} else if v.Guide.Cards > 0 {
+		v.GuideState = detailT(lang, "property_page.guide.progress", "answered", v.Guide.Answered, "cards", v.Guide.Cards)
+	} else {
+		v.GuideState = detailT(lang, "setup.sec.optional")
+	}
 	v.DoorPill = "off"
 	if v.Door != nil {
 		switch v.Door.State {
@@ -633,6 +660,14 @@ func (v *detailView) derive(lang string) {
 			v.DoorPill = "bad"
 		}
 	}
+	if v.EntryCodes != nil && v.EntryCodes.Active > 0 {
+		if v.DoorPill == "off" {
+			v.DoorPill = "ok"
+		}
+		if v.LockState == detailT(lang, "property_nav.switch_off") {
+			v.LockState = detailT(lang, "property_page.entry_codes.active_count", "count", v.EntryCodes.Active)
+		}
+	}
 	if len(v.SaveErrors) > 0 {
 		v.SaveFailed = detailTP(lang, "property_page.save_failed", len(v.SaveErrors))
 	}
@@ -641,7 +676,7 @@ func (v *detailView) derive(lang string) {
 	}
 	v.ControllerError = v.OperatorError == "flash.error.no_such_controller"
 	v.Open = map[string]bool{}
-	for _, id := range []string{"sec-basics", "sec-messages", "sec-police", "sec-fee", "sec-calendars", "sec-lock"} {
+	for _, id := range []string{"sec-basics", "sec-messages", "sec-guide", "sec-police", "sec-fee", "sec-calendars", "sec-lock"} {
 		key := id[4:]
 		open := v.InlineFlashSection == key && (v.FlashError != "" || !(v.FirstSetup || v.ReadyCard))
 		for _, e := range v.SaveErrors {
@@ -776,6 +811,15 @@ func (v *detailView) Window() detailWindow {
 
 // detailFeeReturnPath is stay_fees.fee_return_path: a validated way back to
 // the fee list or this property's fee report, or "".
+func detailBackHref(raw string, id int64) string {
+	back := safeLocalPath(raw, "/apartments")
+	path, _, _ := strings.Cut(back, "?")
+	if strings.HasPrefix(path, "/stay-fees/") && path != "/stay-fees/"+strconv.FormatInt(id, 10) {
+		return "/apartments"
+	}
+	return back
+}
+
 func detailFeeReturnPath(raw string, id int64) string {
 	back := safeLocalPath(raw, "")
 	if path, _, _ := strings.Cut(back, "?"); back != "" && (path == "/stay-fees" || path == "/stay-fees/"+strconv.FormatInt(id, 10)) {

@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guestcontract"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/headcount"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/passportphotos"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ruian"
@@ -95,23 +96,24 @@ type formResRow struct {
 }
 
 type formGuestRow struct {
-	id           int64
-	submitState  string
-	restrictedAt string
-	stayFrom     string
-	stayTo       string
-	firstName    string
-	surname      string
-	signaturePNG string
-	nationality  string
-	birthDate    string
-	docNumber    string
-	visaNumber   string
-	resStreet    string
-	resCity      string
-	resCountry   string
-	purpose      string
-	note         string
+	id              int64
+	submitState     string
+	restrictedAt    string
+	stayFrom        string
+	stayTo          string
+	firstName       string
+	surname         string
+	signaturePNG    string
+	nationality     string
+	birthDate       string
+	docNumber       string
+	visaNumber      string
+	resStreet       string
+	resCity         string
+	resCountry      string
+	purpose         string
+	note            string
+	passportPhotoAt string
 }
 
 type formCountryOption struct {
@@ -148,13 +150,11 @@ type formView struct {
 	StayFromValue            string
 	StayToValue              string
 	SaveActionLabel          string
-	LangRelangURL            string
 	DraftURL                 string
 	DraftFields              string
 	DraftOwned               string
 	DraftRestored            bool
 	StartStep                int
-	LoadSignatureJS          bool
 	Values                   map[string]string
 	GuestFields              map[string]string
 	Issues                   []validation.Issue
@@ -219,7 +219,7 @@ func handleFormPage(ctx context.Context, d formPageDeps, w http.ResponseWriter, 
 	if requirePin(w, r, d.shell(), link, lang, apt) {
 		return nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
 		return nil
@@ -272,8 +272,8 @@ func handleFormPage(ctx context.Context, d formPageDeps, w http.ResponseWriter, 
 	}
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
-	writeFormPage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeFormPage(w, r, view)
 	return nil
 }
 
@@ -318,8 +318,8 @@ func handleRemoveConfirm(ctx context.Context, d formPageDeps, w http.ResponseWri
 		PersonName:    name,
 		BackURL:       GuestLink(link, res.id, LangQuery(lang, "")),
 	}
-	writeRemovePage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeRemovePage(w, r, view)
 	return nil
 }
 
@@ -416,7 +416,7 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 	if requirePin(w, r, d.shell(), link, lang, apt) {
 		return nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
 		return nil
@@ -451,12 +451,25 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 		}
 	}
 	raw := validation.GuestFormRaw(form, formPagesDefaultPurpose(apt))
-	_ = validation.NormaliseGuest(raw, legalTodayForm(d.now))
+	norm := validation.NormaliseGuest(raw, legalTodayForm(d.now))
 	stayFrom, stayTo := lockedFormStayDates(res, guest)
 	vals := map[string]string{
-		"stay_from": stayFrom, "stay_to": stayTo,
-		"party_size": strings.TrimSpace(form["party_size"]),
-		"signature":  "", "legal_ack": "",
+		"surname":     norm.Surname,
+		"first_name":  norm.FirstName,
+		"birth_date":  norm.BirthDate,
+		"nationality": norm.Nationality,
+		"doc_number":  norm.DocNumber,
+		"visa_number": norm.VisaNumber,
+		"res_street":  norm.ResStreet,
+		"res_city":    norm.ResCity,
+		"res_country": norm.ResCountry,
+		"purpose":     norm.Purpose,
+		"note":        norm.Note,
+		"stay_from":   stayFrom,
+		"stay_to":     stayTo,
+		"party_size":  strings.TrimSpace(form["party_size"]),
+		"signature":   "",
+		"legal_ack":   "",
 	}
 	for _, f := range []string{"surname", "first_name", "doc_number", "visa_number", "res_street", "res_city"} {
 		vals[f] = raw[f]
@@ -470,11 +483,28 @@ func handleRelang(ctx context.Context, d formPageDeps, w http.ResponseWriter, r 
 		return err
 	}
 	view.Values = vals
+	if norm.Purpose != "" {
+		view.SelectedPurpose = norm.Purpose
+	}
+	if norm.BirthDate != "" {
+		arrival := parseDatePtr(stayFrom)
+		view.Under15 = validation.CertainlyUnderAge(norm.BirthDate, arrival, guestcontract.UnderSignAge)
+		view.AdultSigner = validation.CertainlyAtLeastAge(norm.BirthDate, arrival, adultSignerAge)
+	}
+	if id, ok := parsePositiveASCIIDigits(form["signed_by"]); ok {
+		view.SelectedSigner = id
+	}
+	if isSignForRole(form["child_sign_role"]) {
+		view.SelectedChildRole = form["child_sign_role"]
+	}
+	if isSignForRole(form["sign_for_role"]) {
+		view.SelectedSignForRole = form["sign_for_role"]
+	}
 	view.StartStep = formPagesStartStep(form["_step"])
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
-	writeFormPage(w, r, view)
 	WithLang(w, d.getenv, lang)
+	writeFormPage(w, r, view)
 	return nil
 }
 
@@ -498,7 +528,7 @@ func removalGuard(ctx context.Context, d formPageDeps, r *http.Request, post boo
 			requirePin(w, r, d.shell(), link, lang, apt)
 		}, nil
 	}
-	res, ok := formPagesReservation(ctx, d.pool, apt, resID, r)
+	res, ok := d.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		return nil, link, formResRow{}, nil, func(w http.ResponseWriter, r *http.Request) {
 			d.formWriteUnavailable(w, r, lang, "stay_gone", http.StatusNotFound, link, nil)
@@ -670,7 +700,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 	p := Page{Lang: lang}
 	view.SaveActionLabel = p.T(saveKey)
 	if mode == "new" {
-		dups, _ := formPagesDupWarnings(ctx, d.pool, res.id, formPagesOwnedIDs(r, d.getenv), lang)
+		dups, _ := formPagesDupWarnings(ctx, d.pool, d.getenv, d.now, res.id, formPagesOwnedIDs(r, d.getenv), lang)
 		view.DupWarnings = dups
 	}
 	view.Values = map[string]string{"stay_from": stayFrom, "stay_to": stayTo}
@@ -678,6 +708,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 		view.SameAddress = formSameAddressCandidate(ctx, d.pool, res.id, formPagesOwnedIDs(r, d.getenv), lang, d.getenv, d.now)
 	}
 	view.Inpass = "INPASS"
+	view.FeeNotice = formPagesFeeNotice(ctx, d.pool, d.getenv, apt.ID)
 	view.NoticeVersion = formNoticeVersion(d.getenv)
 	if ruian.Enabled(d.getenv) {
 		view.RuianSuggestURL = GuestLink(link, 0, "/ruian-suggest")
@@ -699,6 +730,7 @@ func buildFormView(ctx context.Context, d formPageDeps, w http.ResponseWriter, r
 	if guest != nil {
 		view.GuestFields = formGuestFieldMap(guest)
 		view.SignatureValue = guest.signaturePNG
+		view.HasExistingPassportPhoto = strings.TrimSpace(guest.passportPhotoAt) != ""
 		if p := strings.TrimSpace(guest.purpose); p != "" {
 			view.SelectedPurpose = p
 		}
@@ -765,13 +797,14 @@ func loadFormGuest(ctx context.Context, pool *pgxpool.Pool, id, resID int64, get
 		COALESCE(visa_number,''), COALESCE(visa_number_enc,''),
 		COALESCE(res_street,''), COALESCE(res_street_enc,''),
 		COALESCE(res_city,''), COALESCE(res_city_enc,''),
-		COALESCE(res_country,''), COALESCE(purpose,''), COALESCE(note,'')
+		COALESCE(res_country,''), COALESCE(purpose,''), COALESCE(note,''),
+		COALESCE(passport_photo_at::text,'')
 		FROM guest WHERE id = $1 AND reservation_id = $2 AND archived_at IS NULL`, id, resID).
 		Scan(&g.id, &g.submitState, &g.restrictedAt, &g.stayFrom, &g.stayTo, &g.firstName, &g.surname,
 			&g.signaturePNG, &sigEnc, &g.nationality,
 			&birthPlain, &birthEnc, &docPlain, &docEnc, &visaPlain, &visaEnc,
 			&streetPlain, &streetEnc, &cityPlain, &cityEnc,
-			&g.resCountry, &g.purpose, &g.note)
+			&g.resCountry, &g.purpose, &g.note, &g.passportPhotoAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -834,17 +867,35 @@ func formPagesThrottlePost(w http.ResponseWriter, r *http.Request, d formPageDep
 	return false
 }
 
-func formPagesReservation(ctx context.Context, pool *pgxpool.Pool, apt *Apartment, resID int64, r *http.Request) (formResRow, bool) {
+func formPagesFeeNotice(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, aptID int64) bool {
+	if getenv == nil || strings.ToLower(strings.TrimSpace(getenv("UBYHOST_STAY_FEE_GUEST_PAY"))) != "on" {
+		return false
+	}
+	var collect, rate int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(stay_fee_collect, 0), COALESCE(stay_fee_rate_czk, 0) FROM apartment WHERE id = $1`, aptID).Scan(&collect, &rate); err != nil {
+		return false
+	}
+	return collect != 0 && rate > 0
+}
+
+func (d formPageDeps) formPagesReservation(ctx context.Context, apt *Apartment, resID int64, r *http.Request) (formResRow, bool) {
 	var row formResRow
-	err := pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, a.owner_user_id, r.status, r.date_from::text, r.date_to::text,
-		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests
-		FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+	var source string
+	var locked *string
+	err := d.pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, a.owner_user_id, r.status, COALESCE(r.source,''), r.date_from::text, r.date_to::text,
+		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, c.guest_access_locked_at
+		FROM reservation r JOIN apartment a ON a.id = r.apartment_id LEFT JOIN reservation_claim c ON c.reservation_id = r.id
 		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL
-		  AND COALESCE(r.source,'') <> 'demo' AND a.permalink_token = $3`,
-		resID, apt.ID, apt.PermalinkToken).Scan(&row.id, &row.apartmentID, &row.ownerUserID, &row.status, &row.dateFrom, &row.dateTo,
-		&row.declaredGuests, &row.overrideGuests, &row.reducedGuests)
+		  AND a.permalink_token = $3`,
+		resID, apt.ID, apt.PermalinkToken).Scan(&row.id, &row.apartmentID, &row.ownerUserID, &row.status, &source, &row.dateFrom, &row.dateTo,
+		&row.declaredGuests, &row.overrideGuests, &row.reducedGuests, &locked)
 	if err != nil {
 		return formResRow{}, false
+	}
+	if source == "demo" {
+		if !d.access().hostOwns(ctx, r, row.ownerUserID) || !GuestAccessOpen(row.status, locked != nil && *locked != "") {
+			return formResRow{}, false
+		}
 	}
 	return row, true
 }

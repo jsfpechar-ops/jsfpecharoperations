@@ -622,6 +622,16 @@
     "name": "guide_external_url",
     "not_null": false,
     "type": "text"
+   },
+   {
+    "name": "door_code_buffer_hours",
+    "not_null": false,
+    "type": "bigint"
+   },
+   {
+    "name": "guide_published",
+    "not_null": true,
+    "type": "boolean"
    }
   ],
   "apartment_slug": [
@@ -4707,6 +4717,11 @@
     "name": "guest_details_mail",
     "not_null": true,
     "type": "bigint"
+   },
+   {
+    "name": "lang",
+    "not_null": false,
+    "type": "text"
    }
   ],
   "webauthn_challenge": [

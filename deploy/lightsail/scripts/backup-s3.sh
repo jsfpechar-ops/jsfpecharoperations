@@ -19,7 +19,6 @@ source "$(dirname "$0")/lib-docker.sh"
 REMOTE="${RCLONE_REMOTE:-s3}"
 BUCKET="${UBYHOST_S3_BUCKET:?set UBYHOST_S3_BUCKET to your bucket name}"
 PREFIX="${UBYHOST_S3_PREFIX:-UbyHost-backups}"
-CONTAINER="$(ubyhost_container_ref "${ROOT}")" || exit 1
 TMP="/tmp/ubyhost-s3-upload"
 
 if ! command -v rclone >/dev/null 2>&1; then
@@ -34,7 +33,9 @@ fi
 
 ./scripts/backup.sh
 
-LATEST="$(docker compose exec -T ubyhost sh -c 'ls -1 /data/backups 2>/dev/null | sort -r | head -1')"
+CONTAINER="$(ubyhost_container_ref "${ROOT}")" || exit 1
+
+LATEST="$(ubyhost_app_exec sh -c 'ls -1 /data/backups 2>/dev/null | sort -r | head -1')"
 if [ -z "${LATEST}" ]; then
   echo "No backup folder in container /data/backups" >&2
   exit 1
@@ -42,7 +43,7 @@ fi
 
 # Refuse to upload anything but an encrypted archive. A plaintext snapshot here
 # means OPS-1 is not configured; uploading it would recreate the exposure.
-if ! docker compose exec -T ubyhost sh -c "ls -1 /data/backups/${LATEST}/*.age >/dev/null 2>&1"; then
+if ! ubyhost_app_exec sh -c "ls -1 /data/backups/${LATEST}/*.age >/dev/null 2>&1"; then
   echo "Newest snapshot ${LATEST} has no .age archive — refusing to upload plaintext." >&2
   exit 1
 fi

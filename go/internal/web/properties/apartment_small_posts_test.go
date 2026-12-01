@@ -320,3 +320,26 @@ func TestApartmentTestConnectionNewLoginNeedsPassword(t *testing.T) {
 		t.Errorf("UbyPort mock hit %d times", hits)
 	}
 }
+
+func TestApartmentSmallPostsFeedURLValidationI18nKeys(t *testing.T) {
+	keys := []string{
+		"flash.error.feed_url_malformed",
+		"flash.error.feed_url_scheme",
+		"flash.error.feed_url_no_host",
+		"flash.error.feed_url_credentials",
+		"flash.error.feed_url_port",
+		"flash.error.feed_url_host",
+		"flash.error.feed_host_blocked",
+		"flash.error.feed_host_private",
+		"flash.error.feed_host_unresolved",
+		"flash.error.feed_redirect_insecure",
+	}
+	for _, lang := range []string{"en", "cs"} {
+		for _, key := range keys {
+			got := strings.TrimSpace(apartmentSmallPostsStrings.T(lang, key, nil))
+			if got == "" || got == key {
+				t.Errorf("apartmentsmallposts catalog lang=%q key=%q resolved to %q", lang, key, got)
+			}
+		}
+	}
+}

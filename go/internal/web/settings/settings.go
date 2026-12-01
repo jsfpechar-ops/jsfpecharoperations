@@ -79,6 +79,13 @@ func serverError(w http.ResponseWriter, err error) {
 	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }
 
+func turboCacheForGroup(group string) string {
+	if group == "security" {
+		return ""
+	}
+	return "cache"
+}
+
 // Handler serves GET /settings (group "") and GET /settings/<group>
 // (routes/admin.py _settings_page): require_login, then settings.html in the
 // host layout (nav settings, body kind settings, v2, the page draws its own
@@ -103,6 +110,8 @@ func Handler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Tim
 			http.NotFound(w, r)
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, h)
+		defer cancelShell()
 		data := &pageData{Group: group}
 		if load != nil {
 			if err := load(r.Context(), deps{pool, getenv}, h, r, at, data); err != nil {
@@ -116,6 +125,7 @@ func Handler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Tim
 			BodyKind:   "settings",
 			V2:         true,
 			BodyAlerts: true,
+			TurboCache: turboCacheForGroup(group),
 		}
 		if err := layout.Render(w, r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, h, page, pages, "settings", data); err != nil {
 			serverError(w, err)

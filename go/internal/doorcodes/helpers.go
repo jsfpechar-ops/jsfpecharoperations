@@ -137,6 +137,14 @@ func hourOf(h *int64) int {
 	return int(*h)
 }
 
+// bufferHoursOf returns the per-property buffer (0 or 1), falling back to the global setting.
+func bufferHoursOf(h *int64, fallback int) int {
+	if h != nil && (*h == 0 || *h == 1) {
+		return int(*h)
+	}
+	return fallback
+}
+
 func isNoRows(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows)
 }
@@ -211,17 +219,29 @@ func (s *Service) releaseIssueClaim(ctx context.Context, id int64, decrement boo
 		nextArg = iso(now.Add(time.Duration(minutes) * time.Minute))
 	}
 	if decrement {
-		_, err := s.exec(ctx,
+		n, err := s.exec(ctx,
 			"UPDATE door_code SET state = $1, claimed_at = NULL, attempts = attempts - 1, "+
 				"last_error = COALESCE($2::text, last_error), next_attempt_at = COALESCE($3::text, next_attempt_at), "+
-				"updated_at = $4 WHERE id = $5 AND attempts > 0",
-			StatePending, reasonArg, nextArg, iso(now), id)
-		return err
+				"updated_at = $4 WHERE id = $5 AND state = $6 AND attempts > 0",
+			StatePending, reasonArg, nextArg, iso(now), id, StateIssuing)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			s.log().Warn(fmt.Sprintf("door_code_release_claim_lost door_code=%d", id))
+		}
+		return nil
 	}
-	_, err := s.exec(ctx,
+	n, err := s.exec(ctx,
 		"UPDATE door_code SET state = $1, claimed_at = NULL, "+
 			"last_error = COALESCE($2::text, last_error), next_attempt_at = COALESCE($3::text, next_attempt_at), "+
-			"updated_at = $4 WHERE id = $5",
-		StatePending, reasonArg, nextArg, iso(now), id)
-	return err
+			"updated_at = $4 WHERE id = $5 AND state = $6",
+		StatePending, reasonArg, nextArg, iso(now), id, StateIssuing)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		s.log().Warn(fmt.Sprintf("door_code_release_claim_lost door_code=%d", id))
+	}
+	return nil
 }

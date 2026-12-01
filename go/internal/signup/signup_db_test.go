@@ -279,8 +279,7 @@ func TestResendAndLimitsDatabase(t *testing.T) {
 	}
 	var payload map[string]string
 	_ = json.Unmarshal([]byte(one(t, pool, `SELECT payload FROM email_outbox WHERE idempotency_key = $1`, "signup_verify:1:"+nonce)), &payload)
-	user := one(t, pool, `SELECT username FROM user_account WHERE id = 1`)
-	if payload["lang"] != "cs" || !strings.Contains(payload["text"], "„"+user+"“") {
+	if payload["lang"] != "cs" || !strings.Contains(payload["text"], "Spustit UbyHost (30 dní zdarma)") || !strings.Contains(payload["text"], "/signup/verify?t={{claim_secret}}") {
 		t.Errorf("resend mail lang %q text %q", payload["lang"], payload["text"])
 	}
 	if ok, err := ResendOperator(ctx, pool, 42, "operator:x", dbEnv, now); ok || err != nil {

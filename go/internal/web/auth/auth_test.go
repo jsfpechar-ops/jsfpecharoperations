@@ -70,3 +70,29 @@ func TestSupportReasonAndPathID(t *testing.T) {
 		t.Errorf("id 42 not parsed")
 	}
 }
+
+func TestStagingConsoleMail(t *testing.T) {
+	envOf := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+	cases := []struct {
+		name string
+		env  map[string]string
+		want bool
+	}{
+		{"staging console", map[string]string{"UBYHOST_DEPLOYMENT": "staging", "UBYHOST_MAIL_BACKEND": "console"}, true},
+		{"staging disabled", map[string]string{"UBYHOST_DEPLOYMENT": "staging", "UBYHOST_MAIL_BACKEND": "disabled"}, true},
+		{"staging default backend", map[string]string{"UBYHOST_DEPLOYMENT": "staging"}, true},
+		{"staging ses", map[string]string{"UBYHOST_DEPLOYMENT": "staging", "UBYHOST_MAIL_BACKEND": "ses"}, false},
+		{"staging ses padded upper", map[string]string{"UBYHOST_DEPLOYMENT": "staging", "UBYHOST_MAIL_BACKEND": "  SES "}, false},
+		{"production console", map[string]string{"UBYHOST_DEPLOYMENT": "production", "UBYHOST_MAIL_BACKEND": "console"}, false},
+		{"local console", map[string]string{"UBYHOST_DEPLOYMENT": "local", "UBYHOST_MAIL_BACKEND": "console"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := stagingConsoleMail(envOf(tc.env)); got != tc.want {
+				t.Fatalf("stagingConsoleMail(%v) = %v, want %v", tc.env, got, tc.want)
+			}
+		})
+	}
+}

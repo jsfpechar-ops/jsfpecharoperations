@@ -48,25 +48,24 @@ if [ -n "${GRAFANA_PROM_URL:-}" ] && [ -n "${GRAFANA_PROM_USER:-}" ] && [ -n "${
   }
   result="$(prom_query 'up')"
   if echo "${result}" | grep '"status":"success"' >/dev/null; then
-    if echo "${result}" | grep '"job":"node"' >/dev/null && echo "${result}" | grep '"job":"cadvisor"' >/dev/null && echo "${result}" | grep '"job":"ubyhost"' >/dev/null; then
-      ok "Grafana Cloud Prometheus has node, cadvisor and ubyhost series"
+    if echo "${result}" | grep '"job":"node"' >/dev/null && echo "${result}" | grep '"job":"cadvisor"' >/dev/null && echo "${result}" | grep '"job":"ubyhost-go"' >/dev/null; then
+      ok "Grafana Cloud Prometheus has node, cadvisor and ubyhost-go series"
     else
-      fail "Grafana Cloud Prometheus query worked but node/cadvisor/ubyhost series missing (remote-write broken?)"
+      fail "Grafana Cloud Prometheus query worked but node/cadvisor/ubyhost-go series missing (remote-write broken?)"
     fi
   else
     fail "Grafana Cloud Prometheus query failed (auth, URL, or network)"
   fi
-  # 2b. Go slots: only when the "go" profile is on must a slot be up; with the
-  # profile off there are no series at all and that is fine.
+  # 2b. Go slots: at least one ubyhost-go slot must be up.
   go_result="$(prom_query 'up{job="ubyhost-go"}')"
   if echo "${go_result}" | grep '"job":"ubyhost-go"' >/dev/null; then
     if echo "${go_result}" | grep ',"1"]' >/dev/null; then
       ok "at least one ubyhost-go slot is up"
     else
-      fail "ubyhost-go series present but all down (go profile on, both slots dead?)"
+      fail "ubyhost-go series present but all down (both slots dead?)"
     fi
   else
-    ok "no ubyhost-go series (go profile off)"
+    fail "no ubyhost-go series in Grafana Cloud Prometheus"
   fi
 else
   fail "GRAFANA_PROM_URL / GRAFANA_PROM_USER / GRAFANA_PROM_TOKEN not set in .env"

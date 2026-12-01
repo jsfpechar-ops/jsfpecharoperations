@@ -11,7 +11,7 @@
     <ol class="ui-how-steps"><li>{{t "how.invoices.1"}}</li><li>{{t "how.invoices.2"}}</li><li>{{t "how.invoices.3"}}</li></ol>
     <a class="ui-how-more" href="/guide#invoices">{{t "how.more"}}</a>
   </div>
-</details></div><div class="stays-head-actions"><a class="btn ghost" href="{{.SettingsURL}}">{{t "host.invoice_settings"}}</a><a class="btn" href="/invoices/new">{{t "invoice.new"}}</a></div><a class="round stays-add ph-only" href="/invoices/new" aria-label="{{t "invoice.new"}}">{{icon "plus" 22}}</a></div>
+</details></div><div class="stays-head-actions">{{if .Rows}}<a data-turbo="false" class="btn ghost" href="{{.ExportZipURL}}" download>ZIP (PDF + ISDOC)</a>{{end}}<a class="btn ghost" href="{{.SettingsURL}}">{{t "host.invoice_settings"}}</a><a class="btn" href="/invoices/new">{{t "invoice.new"}}</a></div><a class="round stays-add ph-only" href="/invoices/new" aria-label="{{t "invoice.new"}}">{{icon "plus" 22}}</a></div>
 {{template "invoices.filter" .Filter}}
 
 {{if .Rows}}

@@ -30,7 +30,7 @@ func TestHostPropertySettingsPage(t *testing.T) {
 		`Vyměnit ručníky &amp; &lt;povlečení&gt;</textarea>`, `Checkout: <strong>10:00</strong>`, `Next check-in: <strong>15:00</strong>`,
 		`<strong class="cleaning-pin" translate="no">4711</strong>`, `action="/cleaning/properties/11/code/manual"`,
 		`action="/cleaning/properties/11/code/ttlock"`, `action="/cleaning/properties/11/code/remove"`,
-		`href="/apartments/11?view=settings&amp;section=property#arrival-departure"`)
+		`href="/apartments/11?view=settings&amp;section=property&amp;return_to=/cleaning/properties/11#arrival-departure"`)
 	mustLack(t, "alfa", body, `success-notice`, `cleaning-warning`, `data-confirm-message="A different manual code`)
 	// 12 Beta: a TTLock code (shown with the keypad #), a pending one, no hours.
 	body = e.get(i64(1), "/cleaning/properties/12", "notice=saved").Body.String()

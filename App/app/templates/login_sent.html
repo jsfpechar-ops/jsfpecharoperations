@@ -22,9 +22,16 @@
       <input type="hidden" name="email" value="{{ email }}">
       <input type="hidden" name="next" value="{{ next }}">
       {% if remember %}<input type="hidden" name="remember" value="1">{% endif %}
+      {% if turnstile_site_key and not skip_turnstile %}
+        <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}"
+             data-action="host_login" data-language="{{ lang }}"></div>
+      {% endif %}
       <button class="auth-submit" type="submit">{{ t('login.sent.resend') }}</button>
     </form>
   </details>
   <div class="auth-foot"><a href="/login">{{ t('login.sent.other_address') }}</a></div>
 </section>
+{% if turnstile_site_key and not skip_turnstile %}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{% endif %}
 {% endblock %}

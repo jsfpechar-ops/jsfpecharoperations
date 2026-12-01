@@ -206,6 +206,17 @@ func Items(ctx context.Context, pool pgxPool, h *session.Host, lang string, gete
 		items = append(items, object{{"label", t(d.key)}, {"group", t(pages)}, {"url", d.url}, {"keywords", d.keywords}})
 	}
 
+	var aptIDs []int64
+	for _, a := range apartments {
+		if a.permalinkToken != "" {
+			aptIDs = append(aptIDs, a.id)
+		}
+	}
+	slugs, err := currentSlugs(ctx, pool, aptIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, a := range apartments {
 		items = append(items, object{
 			{"label", a.internalName},
@@ -216,9 +227,12 @@ func Items(ctx context.Context, pool pgxPool, h *session.Host, lang string, gete
 			{"keywords", a.ubyName + " " + a.cityEn},
 		})
 		if a.permalinkToken != "" {
-			key, err := linkKey(ctx, pool, a)
-			if err != nil {
-				return nil, err
+			key := slugs[a.id]
+			if key == "" {
+				key, err = linkKey(ctx, pool, a)
+				if err != nil {
+					return nil, err
+				}
 			}
 			items = append(items, object{
 				{"label", t("command.copy_property_link", "property", a.internalName)},

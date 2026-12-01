@@ -354,7 +354,8 @@ PAGES = [
             ".stay .pill.p-warn": "tone depends on data: the test fixture has no reported stay",
         },
         "phone_box_skip": {
-            ".stay .in b": (["width"], "title is the stay's date range relative to today, so its text width changes daily (0766)"),
+            ".card.stay": (["height"], "date range wraps onto 2 lines at 320 px when a stay crosses a month boundary (e.g. 29. 11.–1. 12.)"),
+            ".stay .in b": (["width", "height"], "title is the stay's date range relative to today, so width and 320 px wrapping change on month boundaries (0766)"),
         },
     },
     {

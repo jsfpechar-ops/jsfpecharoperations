@@ -1,8 +1,17 @@
 package billingweb
 
 import (
+	"context"
+	"errors"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 )
 
 // Parity: routes/admin_billing.py billing_admin_page (lines 33-69) and the template
@@ -72,6 +81,28 @@ func TestAdminPage(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
+	// Both #funnel-ads-export POST forms must submit with type="submit" and carry _csrf.
+	adsIdx := strings.Index(body, `id="funnel-ads-export"`)
+	if adsIdx < 0 {
+		t.Fatal("missing #funnel-ads-export section")
+	}
+	adsEnd := strings.Index(body[adsIdx:], `</details>`)
+	if adsEnd < 0 {
+		t.Fatal("unclosed #funnel-ads-export section")
+	}
+	adsSection := body[adsIdx : adsIdx+adsEnd]
+	if got := strings.Count(adsSection, `action="/admin/ads-conversions.csv"`); got != 2 {
+		t.Errorf("ads export forms = %d, want 2", got)
+	}
+	if got := strings.Count(adsSection, `name="_csrf"`); got != 2 {
+		t.Errorf("ads export _csrf inputs = %d, want 2", got)
+	}
+	if got := strings.Count(adsSection, `type="submit"`); got != 2 {
+		t.Errorf("ads export submit buttons = %d, want 2", got)
+	}
+	if strings.Contains(adsSection, `type="button"`) {
+		t.Errorf("ads export section still has a type=\"button\" control: %s", adsSection)
+	}
 	// With an overdue invoice the watch card sits above the reports; with none, below the accounts.
 	if w, r := strings.Index(body, `id="watch"`), strings.Index(body, `id="reports"`); w < 0 || r < 0 || w > r {
 		t.Errorf("watch card position: %d, reports %d", w, r)
@@ -106,5 +137,119 @@ func TestAdminPage(t *testing.T) {
 	}
 	if rec = do(t, mux, "GET", "/admin/fakturace", nil, "", false); rec.Code != 303 || rec.Header().Get("Location") != "/login?next=/admin/fakturace" {
 		t.Errorf("visitor: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+type concurrencyMockDB struct {
+	active    atomic.Int32
+	maxActive atomic.Int32
+	calls     atomic.Int32
+	failAt    int32
+}
+
+type emptyRows struct{ pgx.Rows }
+
+func (*emptyRows) Close()     {}
+func (*emptyRows) Err() error { return nil }
+func (*emptyRows) Next() bool { return false }
+
+type mockRow struct{ err error }
+
+func (r mockRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	return nil
+}
+
+func (m *concurrencyMockDB) track(ctx context.Context) error {
+	cur := m.active.Add(1)
+	for {
+		prev := m.maxActive.Load()
+		if cur <= prev || m.maxActive.CompareAndSwap(prev, cur) {
+			break
+		}
+	}
+	defer m.active.Add(-1)
+	n := m.calls.Add(1)
+	if m.failAt > 0 && n == m.failAt {
+		return errors.New("boom")
+	}
+	select {
+	case <-time.After(2 * time.Millisecond):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return nil
+}
+
+func (m *concurrencyMockDB) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	if err := m.track(ctx); err != nil {
+		return nil, err
+	}
+	return &emptyRows{}, nil
+}
+
+func (m *concurrencyMockDB) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
+	if err := m.track(ctx); err != nil {
+		return mockRow{err: err}
+	}
+	return mockRow{}
+}
+
+func TestAdminPageDataConcurrencyAndCancel(t *testing.T) {
+	m := &concurrencyMockDB{}
+	_, _ = AdminPageData(context.Background(), m, "", "", "", time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	if got := m.maxActive.Load(); got > 4 {
+		t.Fatalf("maxActive = %d, want <= 4", got)
+	}
+	if m.calls.Load() == 0 {
+		t.Fatal("expected DB calls")
+	}
+
+	mErr := &concurrencyMockDB{failAt: 1}
+	_, err := AdminPageData(context.Background(), mErr, "", "", "", time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC))
+	if err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("expected boom error, got %v", err)
+	}
+}
+
+func TestAdminBillingTemplateAdsExportForms(t *testing.T) {
+	lang := tr("en")
+	view := buildAdminView(lang, AdminPage{Month: "2026-11", Today: "2026-11-13"}, testEnvMap(map[string]string{
+		"UBYHOST_SIGNUP_ENABLED": "1",
+	}))
+	view.Tabs = adminTabs(lang)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/admin/fakturace", nil)
+	env := layout.Env{
+		Getenv: testEnvMap(map[string]string{"UBYHOST_SIGNUP_ENABLED": "1"}),
+		Now:    time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC),
+	}
+	p := layout.Page{Title: lang.t("billing.admin.title"), Nav: "billing_admin", BodyKind: "detail", V2: true, AdminWorkspace: true}
+	if err := layout.Render(rec, req, env, nil, p, pages, "admin_billing", view); err != nil {
+		t.Fatalf("layout.Render: %v", err)
+	}
+	body := rec.Body.String()
+	adsIdx := strings.Index(body, `id="funnel-ads-export"`)
+	if adsIdx < 0 {
+		t.Fatal("missing #funnel-ads-export section")
+	}
+	adsEnd := strings.Index(body[adsIdx:], `</details>`)
+	if adsEnd < 0 {
+		t.Fatal("unclosed #funnel-ads-export section")
+	}
+	adsSection := body[adsIdx : adsIdx+adsEnd]
+	if got := strings.Count(adsSection, `action="/admin/ads-conversions.csv"`); got != 2 {
+		t.Errorf("ads export forms = %d, want 2", got)
+	}
+	if got := strings.Count(adsSection, `<input type="hidden" name="_csrf" value="`); got != 2 {
+		t.Errorf("ads export _csrf inputs = %d, want 2\n%s", got, adsSection)
+	}
+	if got := strings.Count(adsSection, `type="submit"`); got != 2 {
+		t.Errorf("ads export submit buttons = %d, want 2\n%s", got, adsSection)
+	}
+	if strings.Contains(adsSection, `type="button"`) {
+		t.Errorf("ads export section still has a type=\"button\" control:\n%s", adsSection)
 	}
 }

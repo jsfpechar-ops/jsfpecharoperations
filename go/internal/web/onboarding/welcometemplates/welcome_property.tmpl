@@ -1,0 +1,199 @@
+{{define "welcome_property.head"}}
+<link rel="stylesheet" data-turbo-track="reload" href="/static/onboarding-wizard.css?v=20261201-b5">
+<script src="/static/ruian_suggest.js?v=20261111-1103b" defer data-turbo-track="reload"></script>
+<script src="/static/welcome_step1.js?v=20261201-b5" defer data-turbo-track="reload"></script>
+{{end}}
+{{define "welcome_property.title"}}{{end}}
+{{define "welcome_property"}}
+<div class="welcome-page" data-welcome-property>
+  <header class="setup-wizard-head">
+    <div class="wiz-title">
+      <p class="wiz-count">{{t "welcome.prop.kicker"}}</p>
+      <h1 class="big">{{t "welcome.prop.title"}}</h1>
+      <p class="welcome-reassurance">{{t "welcome.prop.subtitle"}}</p>
+    </div>
+  </header>
+
+  {{if .SummaryError}}
+  <p class="err-text" role="alert">{{.SummaryError}}</p>
+  {{end}}
+
+  <form method="post" action="/welcome/property" class="welcome-form" id="welcome-property-form" novalidate>
+    <input type="hidden" name="_csrf" value="{{csrf}}">
+
+    {{/* Section 1: Mandatory Operator (GDPR Data Controller) */}}
+    <section class="welcome-section" aria-labelledby="welcome-op-heading">
+      <div class="welcome-section-head">
+        <h2 id="welcome-op-heading">{{t "welcome.prop.operator.title"}}</h2>
+        <p>{{t "welcome.prop.operator.subtitle"}}</p>
+      </div>
+
+      {{if .Entities}}
+      <div class="field">
+        <label for="existing_entity_id">{{t "welcome.prop.operator.pick"}}</label>
+        <select id="existing_entity_id" name="existing_entity_id">
+          {{range .Entities}}
+          <option value="{{.ID}}"{{if eq $.SelectedEntityID .ID}} selected{{end}}>{{.Name}}{{if .ICO}} (IČO {{.ICO}}){{end}}</option>
+          {{end}}
+          <option value="new"{{if eq .SelectedEntityID 0}} selected{{end}}>{{t "welcome.prop.operator.new"}}</option>
+        </select>
+      </div>
+      {{end}}
+
+      <div class="welcome-ares-row">
+        <div class="field">
+          <label for="operator_ico">{{t "welcome.prop.operator.ico"}}<span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="operator_ico" name="operator_ico" inputmode="numeric" maxlength="8" autocomplete="off"
+                 placeholder="{{t "welcome.prop.operator.ico_ph"}}" value="{{.Form.OperatorICO}}">
+        </div>
+        <button class="ui-btn ui-btn-secondary" type="submit" name="fill_from_register" value="1" formnovalidate
+                data-welcome-ares-btn
+                data-loading-label="{{t "welcome.prop.operator.ares_loading"}}"
+                data-filled-label="{{t "welcome.prop.operator.ares_filled"}}"
+                data-error-label="{{t "welcome.prop.operator.ares_error"}}">{{t "welcome.prop.operator.ares_btn"}}</button>
+      </div>
+
+      <p class="welcome-status-msg{{if .ARESError}} is-error{{end}}" data-welcome-ares-status role="status"{{if and (not .ARESError) (not .ARESNotice)}} hidden{{end}}>
+        {{if .ARESError}}{{.ARESError}}{{else}}{{.ARESNotice}}{{end}}
+      </p>
+
+      <div class="welcome-confirmed-card" data-welcome-ares-confirmed{{if not .OperatorSummary}} hidden{{end}}>
+        <span aria-hidden="true">✓</span>
+        <span data-welcome-ares-confirmed-text>{{.OperatorSummary}}</span>
+      </div>
+
+      {{with index .Errors "operator_ico"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+
+      <details class="welcome-details" data-welcome-operator-details{{if .OperatorOpen}} open{{end}}>
+        <summary>{{t "welcome.prop.operator.manual_summary"}}</summary>
+        <div class="welcome-details-body">
+          <div class="field">
+            <label for="operator_name">{{t "welcome.prop.operator.name"}}<span class="req-star" aria-hidden="true">*</span></label>
+            <input type="text" id="operator_name" name="operator_name" maxlength="160"
+                   placeholder="{{t "welcome.prop.operator.name_ph"}}" value="{{.Form.OperatorName}}"
+                   {{if index .Errors "operator_name"}}aria-invalid="true"{{end}}>
+            {{with index .Errors "operator_name"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+          </div>
+          <div class="field">
+            <label for="operator_seat">{{t "welcome.prop.operator.seat"}}<span class="req-star" aria-hidden="true">*</span></label>
+            <input type="text" id="operator_seat" name="operator_seat" maxlength="200"
+                   placeholder="{{t "welcome.prop.operator.seat_ph"}}" value="{{.Form.OperatorSeat}}"
+                   {{if index .Errors "operator_seat"}}aria-invalid="true"{{end}}>
+            {{with index .Errors "operator_seat"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+          </div>
+          <div class="field">
+            <label for="operator_contact_email">{{t "welcome.prop.operator.email"}}<span class="req-star" aria-hidden="true">*</span></label>
+            <input type="email" id="operator_contact_email" name="operator_contact_email" maxlength="160"
+                   value="{{.Form.OperatorEmail}}"
+                   {{if index .Errors "operator_contact_email"}}aria-invalid="true"{{end}}>
+            <p class="hint">{{t "welcome.prop.operator.email_hint"}}</p>
+            {{with index .Errors "operator_contact_email"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+          </div>
+        </div>
+      </details>
+    </section>
+
+    {{/* Section 2: Property Details + 1-Box RÚIAN Address */}}
+    <section class="welcome-section" aria-labelledby="welcome-apt-heading">
+      <div class="welcome-section-head">
+        <h2 id="welcome-apt-heading">{{t "welcome.prop.apt.title"}}</h2>
+        <p>{{t "welcome.prop.apt.subtitle"}}</p>
+      </div>
+
+      <div class="field">
+        <label for="internal_name">{{t "welcome.prop.apt.name"}}<span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="internal_name" name="internal_name" maxlength="120" required
+               placeholder="{{t "welcome.prop.apt.name_ph"}}" value="{{.Form.InternalName}}"
+               {{if index .Errors "internal_name"}}aria-invalid="true"{{end}}>
+        {{with index .Errors "internal_name"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+      </div>
+
+      <div class="field welcome-ruian-wrap">
+        <label for="welcome_addr_search">{{t "welcome.prop.apt.addr_search"}}</label>
+        <input type="text" id="welcome_addr_search" name="addr_search" autocomplete="off"
+               placeholder="{{t "welcome.prop.apt.addr_search_ph"}}"
+               value="{{.Form.AddrSearch}}"
+               data-ruian-suggest
+               data-welcome-ruian-search
+               data-ruian-loading="{{t "welcome.prop.apt.addr_loading"}}"
+               data-ruian-none="{{t "welcome.prop.apt.addr_none"}}">
+      </div>
+
+      <div class="welcome-address-pill" data-welcome-addr-pill{{if not .AddressSummary}} hidden{{end}}>
+        <span aria-hidden="true">✓</span>
+        <span data-welcome-addr-pill-text>{{.AddressSummary}}</span>
+      </div>
+
+      <details class="welcome-details" data-welcome-addr-details{{if .AddressOpen}} open{{end}}>
+        <summary>{{t "welcome.prop.apt.addr_manual"}}</summary>
+        <div class="welcome-details-body">
+          <div class="welcome-grid-three">
+            <div class="field">
+              <label for="addr_street">{{t "welcome.prop.apt.street"}}</label>
+              <input type="text" id="addr_street" name="addr_street" maxlength="120" autocomplete="off" value="{{.Form.AddrStreet}}">
+            </div>
+            <div class="field">
+              <label for="addr_house_no">{{t "welcome.prop.apt.house_no"}}<span class="req-star" aria-hidden="true">*</span></label>
+              <input type="text" id="addr_house_no" name="addr_house_no" maxlength="20" autocomplete="off" value="{{.Form.AddrHouseNo}}"
+                     {{if index .Errors "addr_house_no"}}aria-invalid="true"{{end}}>
+              {{with index .Errors "addr_house_no"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+            </div>
+            <div class="field">
+              <label for="addr_orient_no">{{t "welcome.prop.apt.orient_no"}}</label>
+              <input type="text" id="addr_orient_no" name="addr_orient_no" maxlength="20" autocomplete="off" value="{{.Form.AddrOrientNo}}">
+            </div>
+          </div>
+          <div class="welcome-grid-two">
+            <div class="field">
+              <label for="addr_obec">{{t "welcome.prop.apt.obec"}}<span class="req-star" aria-hidden="true">*</span></label>
+              <input type="text" id="addr_obec" name="addr_obec" maxlength="120" autocomplete="off" value="{{.Form.AddrObec}}"
+                     {{if index .Errors "addr_obec"}}aria-invalid="true"{{end}}>
+              {{with index .Errors "addr_obec"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+            </div>
+            <div class="field">
+              <label for="addr_zip">{{t "welcome.prop.apt.zip"}}<span class="req-star" aria-hidden="true">*</span></label>
+              <input type="text" id="addr_zip" name="addr_zip" maxlength="10" inputmode="numeric" autocomplete="off" value="{{.Form.AddrZip}}"
+                     {{if index .Errors "addr_zip"}}aria-invalid="true"{{end}}>
+              {{with index .Errors "addr_zip"}}<p class="err-text" role="alert">{{.}}</p>{{end}}
+            </div>
+          </div>
+          <div class="welcome-grid-two">
+            <div class="field">
+              <label for="addr_obec_cast">{{t "welcome.prop.apt.obec_cast"}}</label>
+              <input type="text" id="addr_obec_cast" name="addr_obec_cast" maxlength="120" autocomplete="off" value="{{.Form.AddrObecCast}}">
+            </div>
+            <div class="field">
+              <label for="addr_okres">{{t "welcome.prop.apt.okres"}}</label>
+              <input type="text" id="addr_okres" name="addr_okres" maxlength="120" autocomplete="off" value="{{.Form.AddrOkres}}">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="welcome-grid-two">
+        <div class="field">
+          <label for="checkin_hour">{{t "welcome.prop.apt.checkin"}}</label>
+          <select id="checkin_hour" name="checkin_hour">
+            {{range $h := seq 24}}
+            <option value="{{$h}}"{{if eq $h $.Form.CheckinHour}} selected{{end}}>{{wizard_hour $h}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="checkout_hour">{{t "welcome.prop.apt.checkout"}}</label>
+          <select id="checkout_hour" name="checkout_hour">
+            {{range $h := seq 24}}
+            <option value="{{$h}}"{{if eq $h $.Form.CheckoutHour}} selected{{end}}>{{wizard_hour $h}}</option>
+            {{end}}
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <footer class="welcome-form-foot">
+      <a class="ui-btn ui-btn-quiet" href="/welcome?tour=1">{{t "welcome.prop.back"}}</a>
+      <button class="ui-btn ui-btn-primary" type="submit">{{t "welcome.prop.submit"}}</button>
+    </footer>
+  </form>
+</div>
+{{end}}

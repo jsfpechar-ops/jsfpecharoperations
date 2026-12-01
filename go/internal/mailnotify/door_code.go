@@ -69,6 +69,7 @@ type DoorCodeInput struct {
 	FirstUseBy   string
 	Host         *Host
 	Fee          *DoorCodeFee
+	Guide        *GuestGuide
 }
 
 // DoorCodeOutput is what build_door_code returns. QRSpayd is "" when there is no QR.
@@ -106,6 +107,10 @@ func BuildDoorCode(publicBaseURL string, in DoorCodeInput) DoorCodeOutput {
 		textLines = append(textLines, "")
 		textLines = append(textLines, feeText...)
 		spayd = s
+	}
+	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary, false); len(sec.Blocks) > 0 {
+		blocks = append(blocks, sec.Blocks...)
+		textLines = append(textLines, sec.Lines...)
 	}
 	lines := append(textLines, "", "--")
 	lines = append(lines, FooterText(footer)...)

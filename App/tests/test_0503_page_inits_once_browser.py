@@ -1,6 +1,7 @@
 """0503: eight more per-page start-up functions bind once, so a second window.UbyHost.initPage() adds no listeners."""
 from __future__ import annotations
 
+from datetime import timedelta
 import os
 
 import pytest
@@ -11,7 +12,7 @@ if REQUIRE_BROWSER:
 else:
     sync_api = pytest.importorskip("playwright.sync_api")
 
-from app import auth
+from app import auth, deadlines
 from tests.test_dashboard_calendar import make_stay
 from tests.test_dashboard_calendar_browser import calendar_origin, calendar_workspace, launch  # noqa: F401
 
@@ -83,8 +84,9 @@ RECORD_JS = """
 def seed(ws):
     """Two stays so the reservations list has rows; returns the first stay id."""
     properties = ws["properties"]
-    stay_id = make_stay(properties[0], "2026-10-01", "2026-10-03")
-    make_stay(properties[1], "2026-10-02", "2026-10-04")
+    today = deadlines.local_now().date()
+    stay_id = make_stay(properties[0], (today - timedelta(days=10)).isoformat(), (today - timedelta(days=8)).isoformat())
+    make_stay(properties[1], (today + timedelta(days=5)).isoformat(), (today + timedelta(days=8)).isoformat())
     return stay_id
 
 

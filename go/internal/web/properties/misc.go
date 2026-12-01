@@ -28,6 +28,7 @@ func RegisterMisc(mux *http.ServeMux, wrap Wrap, pool *pgxpool.Pool, getenv func
 	s := &server{pool: pool, getenv: getenv, now: now}
 	p := &Pages{pool: pool, getenv: getenv, now: now}
 	mux.Handle("POST /alerts/{id}/dismiss", wrap("/alerts/{id}/dismiss", s.dismissAlert))
+	mux.Handle("POST /alerts/dismiss-group", wrap("/alerts/dismiss-group", s.dismissAlertGroup))
 	mux.Handle("GET /smart-locks", wrap("/smart-locks", p.smartLocks))
 	mux.Handle("GET /menu", wrap("/menu", p.menu))
 }
@@ -148,6 +149,77 @@ func (s *server) dismissAlert(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if fetch {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	q.back(w, r, refererPath(r, "/"), hostweb.Flash{}, hostweb.Flash{})
+}
+
+const maxDismissGroupIDs = 200
+
+func parseAlertIDsCSV(raw string) []int64 {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	seen := make(map[int64]bool, len(parts))
+	out := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		id, err := strconv.ParseInt(strings.TrimSpace(p), 10, 64)
+		if err != nil || id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+		if len(out) >= maxDismissGroupIDs {
+			break
+		}
+	}
+	return out
+}
+
+// dismissAlertGroup is POST /alerts/dismiss-group: resolves a comma-separated
+// set of owned alerts belonging to a grouped top banner, skipping locked cards.
+func (s *server) dismissAlertGroup(w http.ResponseWriter, r *http.Request) {
+	q, ok := s.enterNew(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	ids := parseAlertIDsCSV(r.PostForm.Get("ids"))
+	nowStamp := stamp(q.at)
+	for _, id := range ids {
+		var kind string
+		var apartment, owner *int64
+		err := s.pool.QueryRow(ctx, alertOwnedSQL, id, q.host.Workspace.ID).Scan(&kind, &apartment, &owner)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		switch kind {
+		case "dates_changed_resign":
+			continue
+		case "submission_outcome_unknown":
+			if apartment != nil {
+				doubt, err := ubyport.ApartmentInDoubt(ctx, s.pool, *apartment)
+				if err != nil {
+					fail(w, err)
+					return
+				}
+				if doubt {
+					continue
+				}
+			}
+		}
+		if _, err := s.pool.Exec(ctx, alertResolveSQL, nowStamp, id); err != nil {
+			fail(w, err)
+			return
+		}
+	}
+	if r.Header.Get("x-requested-with") == "fetch" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -296,7 +368,7 @@ func (p *Pages) menu(w http.ResponseWriter, r *http.Request) {
 		d.Initial = strings.ToUpper(string(c))
 		break
 	}
-	page := layout.Page{Title: catalog.T(hostweb.Lang(r), "nav.menu", nil), Nav: "menu", BodyKind: "list", V2: true}
+	page := layout.Page{Title: catalog.T(hostweb.Lang(r), "nav.menu", nil), Nav: "menu", BodyKind: "list", V2: true, TurboCache: "cache"}
 	if err := layout.Render(w, r, layout.Env{Pool: p.pool, Getenv: p.getenv, Now: now}, host, page, pages, "menu", d); err != nil {
 		fail(w, err)
 	}

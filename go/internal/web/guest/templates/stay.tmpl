@@ -79,7 +79,28 @@
       </form>
     {{end}}
   </div>
-  {{with .DoorCode}}
+  {{if .AccessBlock}}
+    {{if .AccessBlock.ShowTitle}}<h2 class="g-access-heading">{{$.T "how_to_get_in"}}</h2>{{end}}
+    {{range $i, $line := .AccessBlock.Lines}}
+      <div class="g-card" id="{{if $line.Door}}door-code{{else}}entry-code-{{$i}}{{end}}"{{if not $line.Door}} data-entry-code="{{$line.Position}}"{{end}}>
+        <h2>{{$line.Label}}</h2>
+        {{if $line.Door}}
+          {{if eq $line.Door.State "issued"}}
+            <p class="g-door-code" aria-label="{{$.T "door_code_title"}}">{{$line.Door.PIN}}</p>
+            <p class="g-intro">{{$.T "door_code_times" "checkin" $line.Door.Checkin "checkout" $line.Door.Checkout}}</p>
+            {{if $line.Door.FirstUseBy}}<p class="g-intro">{{$.T "door_code_first_use" "deadline" $line.Door.FirstUseBy}}</p>{{end}}
+            {{if $.ClaimEmailMasked}}<p class="g-intro">{{$.T "door_code_sent" "email" $.ClaimEmailMasked}}</p>{{end}}
+          {{else if eq $line.Door.State "failed"}}
+            <p class="g-intro">{{$.T "door_code_failed"}}</p>
+          {{else}}
+            <p class="g-intro">{{$.T "door_code_preparing"}}</p>
+          {{end}}
+        {{else}}
+          <p class="g-door-code{{if $line.Long}} g-code-long{{end}}" style="user-select:all">{{$line.Code}}</p>
+        {{end}}
+      </div>
+    {{end}}
+  {{else}}{{with .DoorCode}}
     <div class="g-card" id="door-code">
       <h2>{{$.T "door_code_title"}}</h2>
       {{if eq .State "issued"}}
@@ -93,7 +114,7 @@
         <p class="g-intro">{{$.T "door_code_preparing"}}</p>
       {{end}}
     </div>
-  {{end}}
+  {{end}}{{end}}
 {{else}}
   {{if .JustSaved}}
     <div class="g-card g-saved">
@@ -168,7 +189,27 @@
 {{range .Others}}
   <div class="g-card g-summary g-summary-row">{{$.T "person"}} {{.Index}} &middot; {{if .Complete}}{{$.T "summary_fold_saved"}} <span aria-hidden="true"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="check"><path d="M20 6 9 17l-5-5"/></svg></span>{{else}}{{$.T "not_filled"}}{{end}}</div>
 {{end}}
-{{if .GuideLive}}
+{{with .GuideBlock}}
+  <div class="g-card g-guide-block" id="your-guide">
+    <h2>{{$.T "guide.block.title"}}</h2>
+    {{if .OpenOursURL}}
+      <a class="g-guide-cta" href="{{$.Base}}/{{.OpenOursURL}}{{$.LangQ}}" data-guide-link>
+        <span class="g-guide-cta-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span class="g-guide-cta-body"><span class="g-guide-cta-title">{{$.T "guide.block.open_ours"}}</span></span>
+        <span class="g-guide-cta-arrow" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+      </a>
+    {{else if .ExternalURL}}
+      <a class="g-guide-cta" href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer" data-guide-external>
+        <span class="g-guide-cta-icon" aria-hidden="true"><svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span class="g-guide-cta-body"><span class="g-guide-cta-title">{{$.T "guide.block.open_host"}}</span><span class="g-guide-host">{{.ExternalHost}}</span></span>
+        <span class="g-guide-cta-arrow" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span>
+      </a>
+    {{end}}
+    {{if and .ShowHostExtra .ExternalURL}}
+      <p class="g-intro g-guide-host-extra"><a href="{{.ExternalURL}}" target="_blank" rel="noopener noreferrer">{{$.T "guide.block.host_link" "domain" .ExternalHost}}</a></p>
+    {{end}}
+  </div>
+{{else}}{{if .GuideLive}}
   <a class="g-card g-guide-link" href="{{.Base}}/guide{{.LangQ}}" data-guide-link>{{.T "guide_title"}}</a>
-{{end}}
+{{end}}{{end}}
 {{end}}

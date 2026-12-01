@@ -137,5 +137,18 @@ def on_paid(event: Dict[str, Any]) -> None:
     # so walk through sent when the row has not been sent yet. Expired and
     # cancelled rows may also be paid late (0623): money received is the truth.
     if row["status"] == "draft":
-        model.set_status(int(row["id"]), "sent", today=date.today())
-    model.mark_paid(int(row["id"]), today=date.today(), via="stripe_webhook")
+        if not model.set_status(int(row["id"]), "sent", today=date.today()):
+            fresh = model.get(int(row["id"]))
+            if fresh is not None and fresh["status"] == "paid":
+                return
+    for _ in range(2):
+        if model.mark_paid(int(row["id"]), today=date.today(), via="stripe_webhook"):
+            return
+        fresh = model.get(int(row["id"]))
+        if fresh is not None and fresh["status"] == "paid":
+            return
+        # Retry once if expire_sweep moved sent -> expired between the read and
+        # the guarded UPDATE (expired -> paid is legal).
+        if fresh is None or fresh["status"] not in ("sent", "awaiting_payment", "expired", "cancelled"):
+            break
+    raise RuntimeError(f"payment_request {row['id']} changed while the webhook ran")

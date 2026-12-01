@@ -1,12 +1,107 @@
-/* 0894: admin billing and operations, on top of admin2.css. Light mode only. */
-body.v2 .ui-body ul{display:grid;gap:12px;padding-left:20px}
-body.v2 .ui-body pre.ui-sub{white-space:pre-wrap;padding:16px;border:1px solid #e5e5e5;border-radius:12px;background:#fff}
-body.v2 .ui-body input[type="file"]{min-height:44px}
-body.v2 .ui-body details>summary{min-height:44px;display:flex;align-items:center;font-size:16px}
-body.v2 .ui-body summary h2{position:relative;display:block;padding-right:40px}
-body.v2 .ui-body summary h2 .ui-badge{position:absolute;right:0;top:0}
-body.v2 .ui-body p.ui-sub{margin-top:12px}
-body.v2 .ui-body ul.admin-status{list-style:none;padding-left:0;margin:0}
-@media (min-width:1024px){body.v2 .ui-body .ui-btn{min-height:40px}}
-body.v2 .ui-body .ui-btn-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-body.v2 .ui-body .ui-btn-group form+form{margin-top:0}
+/* Admin Facelift PR B: Billing and Operations console styles on top of admin2.css.
+   Light mode only; strictly design tokens from tokens.css (no raw colors).
+   app2.css sets :root { font-size: 14px }, so --size-16 / --space-4 = 14px,
+   --size-18 = 15.75px, --space-5 = 17.5px. */
+
+/* Base lists, monospace pre blocks, file inputs & button groups */
+body.v2 .ui-body ul{display:grid;gap:var(--space-3);padding-left:var(--space-5)}
+body.v2 .ui-body ol{display:grid;gap:var(--space-3);padding-left:var(--space-5);margin:var(--space-4) 0}
+body.v2 .ui-body pre.ui-sub{white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--sand-50);color:var(--ink);font-family:var(--font-mono);font-size:var(--size-16);line-height:1.5;margin:var(--space-4) 0 0}
+body.v2 .ui-body input[type="file"]{min-height:var(--control-h);padding:var(--space-2) var(--space-3)}
+@media (max-width:1023.98px){body.v2 .ui-body input[type="file"]{min-height:var(--control-h-phone)}}
+body.v2 .ui-body p.ui-sub{margin-top:var(--space-4)}
+body.v2 .ui-body ul.admin-status{list-style:none;padding-left:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:var(--space-4)}
+body.v2 .ui-body ul.admin-status li{padding:var(--space-4) var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--sand-50);font-size:var(--size-16);font-weight:500;color:var(--ink)}
+@media (min-width:1024px){body.v2 .ui-body .ui-btn{min-height:var(--control-h)}}
+body.v2 .ui-body .ui-btn-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:var(--space-4)}
+body.v2 .ui-body .ui-btn-group form,body.v2 .ui-body .ui-btn-group form+form{margin-top:0}
+
+/* Flex disclosure headers: zero position-absolute badge hacks */
+body.v2 details.ui-section-card.admin-disclosure{overflow:visible}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary{border-radius:var(--radius-3)}
+body.v2 details.admin-disclosure[open]>summary.admin-disclosure-summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+body.v2 details.admin-disclosure:not([open])>summary.admin-disclosure-summary .admin-disclosure-chevron{transform:rotate(45deg);margin-bottom:2px}
+body.v2 details.admin-disclosure[open]>summary.admin-disclosure-summary .admin-disclosure-chevron{transform:rotate(-135deg);margin-bottom:-2px}
+body.v2 details.admin-disclosure>summary.admin-disclosure-summary .admin-disclosure-title{margin:0;font-size:var(--size-18);line-height:1.35;font-weight:700;color:var(--ink);min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+body.v2 details.admin-disclosure .admin-disclosure-meta{display:inline-flex;align-items:center;gap:var(--space-4);flex:0 0 auto}
+body.v2 details.admin-disclosure .admin-disclosure-body>h3{font-size:var(--size-18);line-height:1.35;font-weight:700;color:var(--ink);margin:var(--space-5) 0 var(--space-4);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+body.v2 details.admin-disclosure .admin-disclosure-body>h3:first-child{margin-top:0}
+body.v2 details.admin-disclosure .admin-disclosure-body>.admin-table-card{margin-top:0}
+body.v2 details.admin-disclosure .admin-disclosure-body>form.admin-controls+.admin-table-card,body.v2 details.admin-disclosure .admin-disclosure-body>form.admin-controls+p.ui-sub,body.v2 details.admin-disclosure .admin-disclosure-body>dl.ui-facts+.admin-table-card,body.v2 details.admin-disclosure .admin-disclosure-body>dl.ui-facts+p.ui-sub,body.v2 .ui-section-card>form.admin-controls+.admin-table-card,body.v2 .ui-section-card>form.admin-controls+p.ui-sub{margin-top:var(--space-5)}
+body.v2 .admin-disclosure-stack{display:flex;flex-direction:column;gap:var(--space-4)}
+body.v2 .admin-disclosure-stack>.ui-section-card,body.v2 .admin-disclosure-stack>details.ui-section-card{margin:0}
+
+/* Compact inline disclosures (storno form, incident breach draft) */
+body.v2 details.admin-inline-disclosure{display:block;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+body.v2 details.admin-inline-disclosure>summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);padding:0 var(--space-4);border:1px solid var(--line-strong);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink-2);font-size:var(--size-16);font-weight:600;cursor:pointer;list-style:none;box-sizing:border-box;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
+@media (max-width:1023.98px){body.v2 details.admin-inline-disclosure>summary{min-height:var(--control-h-phone)}}
+body.v2 details.admin-inline-disclosure>summary::-webkit-details-marker{display:none}
+body.v2 details.admin-inline-disclosure>summary::after,body.v2 details.admin-inline-disclosure[open]>summary::after{content:none;display:none}
+body.v2 details.admin-inline-disclosure>summary:hover,body.v2 details.admin-inline-disclosure[open]>summary{background:var(--surface-2);border-color:var(--ink-3);color:var(--ink)}
+body.v2 details.admin-inline-disclosure>form{margin-top:var(--space-4);padding:var(--space-4);border:1px solid var(--coral-200);border-radius:var(--radius-2);background:var(--danger-bg)}
+
+/* Billing: unpaid invoice cards replacing colspan sub-row hack */
+body.v2 .admin-unpaid-list{display:flex;flex-direction:column;gap:var(--space-4)}
+body.v2 .admin-unpaid-card{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--sand-50);box-sizing:border-box;min-width:0}
+body.v2 .admin-unpaid-card-overdue{border-color:var(--status-action-border);background:var(--surface)}
+body.v2 .admin-unpaid-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+body.v2 .admin-unpaid-id{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;flex:1 1 200px}
+body.v2 .admin-unpaid-number{font-size:var(--size-18);font-weight:700;line-height:1.3;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+body.v2 .admin-unpaid-number:hover{color:var(--accent-ink);text-decoration:underline}
+body.v2 .admin-unpaid-buyer{font-size:var(--size-16);line-height:1.4;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+body.v2 .admin-unpaid-id .ui-sub{margin:0;font-size:var(--size-16);color:var(--ink-2)}
+body.v2 .admin-unpaid-figures{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);flex:0 0 auto}
+body.v2 .admin-unpaid-amount{font-size:var(--size-22);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink)}
+body.v2 .admin-unpaid-actions{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+body.v2 .admin-unpaid-actions>form.admin-controls{margin:0}
+@media (max-width:767.98px){
+  body.v2 .admin-unpaid-actions .admin-controls>.ui-field{flex:1 1 100%;max-width:none}
+  body.v2 .admin-unpaid-actions .admin-controls>.ui-btn{width:100%}
+}
+
+/* Billing: compact section jump pills inside Reports & analytics */
+body.v2 .admin-jump-pills{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);margin:0 0 var(--space-5)}
+body.v2 .admin-jump-pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--sand-50);color:var(--ink-2);font-size:var(--size-16);font-weight:600;text-decoration:none;white-space:nowrap;box-sizing:border-box;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
+@media (max-width:1023.98px){body.v2 .admin-jump-pill{min-height:var(--control-h-phone)}}
+body.v2 .admin-jump-pill:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+
+/* Operations: system health summary tile strip */
+body.v2 .ops-health-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:var(--space-4);margin:0 0 var(--space-6)}
+@media (max-width:767.98px){body.v2 .ops-health-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body.v2 .ops-health-tile{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-2);padding:var(--space-5);border:1px solid var(--line);border-radius:var(--radius-3);background:var(--surface);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-1);min-width:0;min-height:var(--control-h-phone);box-sizing:border-box;transition:border-color var(--motion-fast) var(--ease-standard),background var(--motion-fast) var(--ease-standard)}
+body.v2 .ops-health-tile-ok{border-color:var(--status-done-border);background:var(--status-done-bg)}
+body.v2 .ops-health-tile-ok:hover{border-color:var(--green-300)}
+body.v2 .ops-health-tile-ok .ops-health-count{color:var(--status-done-ink)}
+body.v2 .ops-health-tile-warn{border-color:var(--amber-300);background:var(--warn-soft)}
+body.v2 .ops-health-tile-warn:hover{border-color:var(--warn)}
+body.v2 .ops-health-tile-warn .ops-health-count{color:var(--warn)}
+body.v2 .ops-health-tile-danger{border-color:var(--coral-200);background:var(--danger-bg)}
+body.v2 .ops-health-tile-danger:hover{border-color:var(--danger)}
+body.v2 .ops-health-tile-danger .ops-health-count{color:var(--danger)}
+body.v2 .ops-health-count{font-size:var(--size-26);line-height:1.15;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+body.v2 .ops-health-label{font-size:var(--size-16);line-height:1.35;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+
+/* Operations: incidents section spacing & checklist */
+body.v2 #incidents{margin-top:var(--space-8)}
+body.v2 #incidents>h2{font-size:var(--size-22);line-height:1.3;font-weight:700;color:var(--ink);margin:0 0 var(--space-5)}
+body.v2 #incidents .ui-field>div{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+body.v2 #incidents .checkline{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);margin:0;font-weight:500;color:var(--ink)}
+@media (max-width:1023.98px){body.v2 #incidents .checkline{min-height:var(--control-h-phone)}}
+body.v2 .ops-incident-stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:var(--space-4);margin:var(--space-4) 0}
+body.v2 .ops-incident-stamps>.ui-field{margin:0}
+body.v2 .ops-incident-stamps .ui-btn{width:100%;justify-content:flex-start;border:1px solid var(--line);background:var(--sand-50);color:var(--ink)}
+body.v2 .ops-incident-stamps .ui-btn:disabled{background:var(--status-done-bg);border-color:var(--status-done-border);color:var(--status-done-ink);opacity:1;cursor:default}
+
+/* Operations Alerts: back row, filter pills & compact two-line cells */
+body.v2 .admin-back-row{margin:0 0 var(--space-5)}
+body.v2 .admin-filter-pills{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);margin:0 0 var(--space-5)}
+body.v2 .admin-filter-pill{display:inline-flex;align-items:center;gap:var(--space-3);min-height:var(--control-h);padding:var(--space-2) var(--space-4);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink-2);font-size:var(--size-16);font-weight:600;text-decoration:none;box-sizing:border-box;max-width:100%;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard)}
+@media (max-width:1023.98px){body.v2 .admin-filter-pill{min-height:var(--control-h-phone)}}
+body.v2 .admin-filter-pill:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+body.v2 .admin-filter-pill[aria-current="page"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+body.v2 .admin-filter-pill[aria-current="page"] .ui-badge{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+body.v2 .admin-filter-pill-text{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);min-width:0;overflow-wrap:anywhere}
+body.v2 .admin-filter-pill code.ui-mono{font-size:var(--size-16);color:inherit;font-weight:500}
+body.v2 .admin-cell-stack{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);min-width:0}
+body.v2 .admin-cell-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
+body.v2 .admin-cell-stack code.ui-mono{font-size:var(--size-16);color:var(--ink-2);overflow-wrap:anywhere}

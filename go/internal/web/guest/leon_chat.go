@@ -34,7 +34,7 @@ func leonStayReady(r *http.Request, pool *pgxpool.Pool, getenv func(string) stri
 	if requirePinSilent(r, sh, link, aptRow) {
 		return lang, nil, nil, false
 	}
-	stay, code := stayReservationForGuest(r, pool, getenv, now, aptRow, link, resID, true)
+	stay, code := stayReservationForGuest(r, pool, getenv, now, aptRow, link, resID)
 	if code != 0 || stay == nil {
 		return lang, nil, nil, false
 	}
@@ -42,7 +42,7 @@ func leonStayReady(r *http.Request, pool *pgxpool.Pool, getenv func(string) stri
 	if err != nil {
 		return lang, nil, nil, false
 	}
-	if !GuestAccessOpen(stay.status, row.guestAccessLock) {
+	if !guestStayReachable(r.Context(), pool, getenv, now, r, aptRow.ID, aptRow.OwnerUserID, stay, row) {
 		return lang, nil, nil, false
 	}
 	if billingjob.MailEnabled() && !(guestAccess{pool: pool, getenv: getenv, now: now}).hostOwns(r.Context(), r, aptRow.OwnerUserID) {

@@ -513,7 +513,8 @@ jobs:
         run: |
           files="$(printf '%s\n' tests/*_browser.py tests/test_guest_browser_e2e.py tests/test_host_geometry.py \
             tests/test_wp28_geometry.py tests/test_onboarding_wizard_survival.py tests/test_fee_setup_compatibility.py \
-            | grep -v '^tests/test_go_pages_layout_lint_browser.py$' | sort -u \
+            | grep -v '^tests/test_go_pages_layout_lint_browser.py$' \
+            | grep -v '^tests/test_phase3_guide_layout_browser.py$' | sort -u \
             | python3 ../scripts/ci_shard.py pick --weights ../.github/ci-weights/browser.json --shards 4 --index ${{ matrix.shard }} | tr '\n' ' ')"
           if [ -z "${files// /}" ]; then echo "Empty shard: refusing to run the whole suite"; exit 1; fi
           echo "files=${files}" >> "$GITHUB_OUTPUT"
@@ -647,7 +648,7 @@ jobs:
           UBYHOST_ENABLE_SCHEDULER: "0"
           UBYHOST_SHOTS_DIR: ${{ runner.temp }}/go-shots
           UBYHOST_TEST_DATABASE_URL: postgresql://postgres:ubyhost@127.0.0.1:5432/ubyhost_test
-        run: python -m pytest tests/test_go_pages_layout_lint_browser.py -q -rs --junitxml=/tmp/go-layout-lint.xml
+        run: python -m pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs --junitxml=/tmp/go-layout-lint.xml
 
       - name: Test report
         id: report

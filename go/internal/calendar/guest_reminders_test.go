@@ -226,7 +226,7 @@ func TestRunGuestReminders_EndToEndCadenceAndGuardrails(t *testing.T) {
 	if payload["reply_to"] != "owner-gr@example.test" {
 		t.Fatalf("expected reply_to owner-gr@example.test, got %q", payload["reply_to"])
 	}
-	if !strings.Contains(payload["text"], "final reminder on check-in day") {
+	if !strings.Contains(payload["text"], "Reminders stop once everyone is registered.") {
 		t.Fatalf("expected updated day_before note in text, got: %s", payload["text"])
 	}
 

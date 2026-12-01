@@ -187,7 +187,7 @@ func editKeepLeadReduction(st *editStay, expected *int64) (cols []string, vals [
 }
 
 func editSubmitStayIfComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apartmentID, reservationID int64) error {
-	_, err := ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, nil)
+	_, err := ubyport.SubmitCompletedStayHost(ctx, pool, getenv, now, apartmentID, reservationID, nil)
 	return err
 }
 

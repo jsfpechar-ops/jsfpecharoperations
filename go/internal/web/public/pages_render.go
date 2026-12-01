@@ -2,7 +2,6 @@ package public
 
 import (
 	"bytes"
-	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -90,60 +89,22 @@ func (p *pg) headLinks(r *http.Request) {
 	p.Alternates = append(p.Alternates, link{"x-default", p.URL(p.Path, "")})
 }
 
-// ProductHandler is legal.product_details (GET /jak-to-funguje).
+// ProductHandler serves GET /jak-to-funguje with signup attribution preserved.
 func ProductHandler(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig(d.Getenv)
 		p := newPG("/jak-to-funguje", resolveLang(r, d.SignedIn), cfg)
 		p.Active, p.SwitchPath = "how", "/jak-to-funguje"
+		if cfg.SignupEnabled {
+			p.SignupHref = "/signup?lang=" + p.Lang
+		}
 		p.headLinks(r)
+		p.SignupHref = resolveSignupHref(cfg, d.Getenv, routeLang(r), r.URL.Query(), "product", "how_it_works")
 		renderPage(w, r, cfg, "product", p)
 	}
 }
 
-// GuideHandler is legal.public_guide (GET /pruvodce/{slug}). Python indexes
-// GUIDE_TRANSLATIONS by the route language, which raises KeyError (HTTP 500)
-// for Vietnamese; Go serves the English guide instead. An unknown slug is
-// 404 {"detail":"Not Found"} (the JSON body http_exception_handler writes;
-// Python shows its branded error page to a browser).
+// GuideHandler serves GET /pruvodce/{slug} via the embedded rich guide engine.
 func GuideHandler(d Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		cfg := loadConfig(d.Getenv)
-		slug := r.PathValue("slug")
-		guideLang := routeLang(r)
-		if guideLang != "cs" {
-			guideLang = "en"
-		}
-		set := pcat.Guides[guideLang]
-		guide, ok := set.Items[slug]
-		if !ok {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			if r.Method != http.MethodHead {
-				_, _ = io.WriteString(w, `{"detail":"Not Found"}`)
-			}
-			return
-		}
-		path := "/pruvodce/" + slug
-		p := newPG(path, resolveLang(r, d.SignedIn), cfg)
-		p.Slug, p.Guide = slug, guide
-		p.Active, p.SwitchPath = "", path
-		if slug == "hlaseni-cizincu-ubyport" {
-			p.Active = "guides"
-		}
-		for _, other := range set.Order {
-			if other != slug {
-				p.Guides = append(p.Guides, guideEntry{other, set.Items[other].Title})
-			}
-		}
-		p.canonical = cfg.PublicBase + path
-		if requested := supportedLanguage(r.URL.Query().Get("lang")); requested != "" {
-			p.canonical += "?lang=" + requested
-		}
-		for _, code := range []string{"cs", "en"} {
-			p.Alternates = append(p.Alternates, link{code, p.URL(path, code)})
-		}
-		p.Alternates = append(p.Alternates, link{"x-default", p.URL(path, "")})
-		renderPage(w, r, cfg, "guide", p)
-	}
+	return RichGuideHandler(d)
 }

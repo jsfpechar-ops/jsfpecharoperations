@@ -18,7 +18,9 @@ import (
 // stayView is guest/stay.html (the claimed stay hub).
 type stayView struct {
 	Page
-	GuideLive        bool
+	GuideLive        bool // legacy; GuideBlock supersedes the old footer link
+	AccessBlock      *stayAccessBlock
+	GuideBlock       *stayGuideBlock
 	DupWarnings      []dupWarning
 	StayFrom, StayTo string
 	CanPickOther     bool
@@ -190,7 +192,7 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 	base := guestPath(token, stay.id)
 	langQ := langQuery(lang)
 	guideLive := d.guideLive(ctx, apt)
-	dups, _ := formPagesDupWarnings(ctx, d.pool, stay.id, formPagesOwnedIDs(r, d.getenv), lang)
+	dups, _ := formPagesDupWarnings(ctx, d.pool, d.getenv, d.now, stay.id, formPagesOwnedIDs(r, d.getenv), lang)
 	view := stayView{
 		GuideLive:        guideLive,
 		DupWarnings:      dups,
@@ -242,6 +244,10 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 	view.NeedsConfirm = view.HasRemaining && view.Remaining <= 0 && !view.Confirmed
 	if view.HasRemaining && view.Remaining <= 0 && view.Confirmed {
 		view.DoorCode = doorCodeCardFrom(door)
+		view.AccessBlock = d.buildStayAccess(ctx, stay.apartmentID, stay, door, page.T)
+		if g, err := d.buildStayGuide(ctx, apt, guideLive); err == nil {
+			view.GuideBlock = g
+		}
 		view.FeePanel = d.loadFeePanel(ctx, stay.id, stay.apartmentID, page.T("fee_cash_default"))
 	}
 	if apt != nil {
@@ -253,6 +259,7 @@ func (d stayClaimDeps) renderStayPage(w http.ResponseWriter, r *http.Request, to
 // assignedView is guest/assigned.html.
 type assignedView struct {
 	Page
+	PropertyName     string
 	StayFrom, StayTo string
 	City             string
 	CanPickOther     bool
@@ -286,6 +293,7 @@ func (d stayClaimDeps) renderAssignedPage(w http.ResponseWriter, r *http.Request
 	view := assignedView{
 		ClaimLastSent:    d.claimLastSent(ctx, stay.id),
 		Page:             page,
+		PropertyName:     DisplayName(apt),
 		StayFrom:         stay.dateFrom,
 		StayTo:           stay.dateTo,
 		CanPickOther:     canPickOtherStays(ctx, d.pool, apt, d.now),
@@ -338,7 +346,11 @@ func (d stayClaimDeps) guideLive(ctx context.Context, apt *Apartment) bool {
 	if err != nil {
 		return false
 	}
-	return ai.LeonProgressOf(items).Live
+	pub, err := ai.GuidePublished(ctx, d.pool, apt.ID)
+	if err != nil {
+		return false
+	}
+	return ai.LeonGuestLive(pub, items)
 }
 
 // claimLastSent is the day the assigned page shows as the last claim mail sent

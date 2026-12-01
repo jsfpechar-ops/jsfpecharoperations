@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exports"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/welcomeback"
 )
@@ -45,11 +46,12 @@ func stepWorkspaces(ctx context.Context, r *runner) (int, error) {
 		return 0, err
 	}
 	for _, ownerID := range ids {
-		guestIDs, err := deleteWorkspace(ctx, r, ownerID)
+		guestIDs, exportKeys, err := deleteWorkspace(ctx, r, ownerID)
 		if err != nil {
 			return 0, err
 		}
 		deleteWorkspaceGuestPhotos(r.cfg.DataDir, guestIDs)
+		exports.DeleteKeys(r.cfg.DataDir, exportKeys)
 	}
 	return due, nil
 }
@@ -80,9 +82,11 @@ func workspaceDeletionReminders(ctx context.Context, r *runner) error {
 }
 
 // deleteWorkspace is retention._delete_workspace (database half). It returns
-// guest ids whose passport photos are removed after the transaction commits.
-func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, error) {
+// guest ids whose passport photos are removed after the transaction commits,
+// and export storage keys whose files are removed after commit.
+func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, []string, error) {
 	var guestIDs []int64
+	var exportKeys []string
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT g.id FROM guest g
 			JOIN reservation r ON r.id = g.reservation_id
@@ -92,6 +96,14 @@ func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, er
 			return err
 		}
 		guestIDs, err = pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+		exRows, err := tx.Query(ctx, `SELECT storage_key FROM export_artifact WHERE owner_user_id = $1 AND storage_key <> ''`, ownerID)
+		if err != nil {
+			return err
+		}
+		exportKeys, err = pgx.CollectRows(exRows, pgx.RowTo[string])
 		if err != nil {
 			return err
 		}
@@ -154,6 +166,17 @@ func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, er
 		if _, err := tx.Exec(ctx, `DELETE FROM audit WHERE owner_user_id = $1`, ownerID); err != nil {
 			return err
 		}
+		for _, htbl := range []string{"havel_action_proposal", "havel_message", "havel_thread"} {
+			var reg *string
+			if err := tx.QueryRow(ctx, `SELECT to_regclass($1)::text`, "public."+htbl).Scan(&reg); err != nil {
+				return err
+			}
+			if reg != nil {
+				if _, err := tx.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE owner_user_id = $1`, htbl), ownerID); err != nil {
+					return err
+				}
+			}
+		}
 		if err := welcomeback.Forget(ctx, tx, ownerID); err != nil {
 			return err
 		}
@@ -162,7 +185,7 @@ func deleteWorkspace(ctx context.Context, r *runner, ownerID int64) ([]int64, er
 		}
 		return nil
 	})
-	return guestIDs, err
+	return guestIDs, exportKeys, err
 }
 
 // deleteWorkspaceGuestPhotos is the file half of _delete_workspace: one failing

@@ -142,6 +142,20 @@ func planName(lang tr, plan string) string {
 	return lang.t("customers.not_ordered")
 }
 
+// stateBadgeKind maps a customer state to a semantic ui_badge kind.
+func stateBadgeKind(state string) string {
+	switch state {
+	case "active":
+		return "done"
+	case "overdue", "unverified":
+		return "action"
+	case "trialing", "canceling", "paused":
+		return "attention"
+	default:
+		return "neutral"
+	}
+}
+
 // period is t('customers.' ~ billing_interval) or customers.not_recorded.
 func period(lang tr, interval string) string {
 	if interval == "" {
@@ -230,13 +244,10 @@ func ListHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time
 			}
 			state := text(c, "customer_state")
 			row := listRow{ID: id, Name: text(c, "display_name"), Props: strconv.FormatInt(props, 10),
-				Plan: planName(lang, text(c, "plan")), Email: text(c, "email"), BadgeKind: "neutral",
+				Plan: planName(lang, text(c, "plan")), Email: text(c, "email"), BadgeKind: stateBadgeKind(state),
 				StateLabel: lang.t("customers.state." + state), Period: period(lang, text(c, "billing_interval"))}
 			if row.Name == "" {
 				row.Name = text(c, "username")
-			}
-			if state == "overdue" || state == "unverified" {
-				row.BadgeKind = "action"
 			}
 			view.Rows = append(view.Rows, row)
 		}

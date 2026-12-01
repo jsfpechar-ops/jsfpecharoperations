@@ -1,4 +1,4 @@
-{{- /* Go twin of App/app/templates/guest_guide_card.html (brief 1441). Section call blocks are written out with guide_section_open / guide_section_close. */ -}}
+{{- /* Go twin of App/app/templates/guest_guide_card.html (phase 3: one save form). */ -}}
 {{define "guide_card.title"}}{{end}}
 {{define "guide_card.back_label"}}{{t "guest_guide.title"}}{{end}}
 {{define "guide_card"}}
@@ -7,7 +7,30 @@
 {{if .Error}}{{ui_banner "attention" (t .Error)}}{{end}}
 {{if eq .Item.State "check"}}{{ui_banner "attention" (printf "%s %s" (t (printf "guest_guide.draft_from.%s" .DraftFrom)) (t "guest_guide.check_banner"))}}{{end}}
 {{if eq .Item.State "skipped"}}{{ui_banner "neutral" (t "guest_guide.skipped_banner")}}{{end}}
-{{guide_section_open "card-photos" (t "guest_guide.photos.title") ""}}
+
+<section class="guide-form-card">
+<form method="post" action="{{.Base}}/{{.Item.ID}}">
+<input type="hidden" name="_csrf" value="{{csrf}}">
+{{if .FromLeon}}<input type="hidden" name="from" value="leon">{{end}}
+{{if .Custom}}{{ui_field "guide-title" (t "guest_guide.field.title") (kv "name" "title" "value" .Values.Title "attrs" (safe `maxlength="120" required`))}}{{end}}
+{{$ph := "guest_guide.custom.ph."}}{{if not .Custom}}{{$ph = printf "guest_guide.kind.%s.ph." .Item.Kind}}{{end}}
+{{ui_field "guide-location" (t "guest_guide.field.location") (kv "name" "location" "value" .Values.Location "help" (t "guest_guide.field.location_help") "optional" true "attrs" (safe `maxlength="500"`) "placeholder" (t (printf "%slocation" $ph)))}}
+{{ui_textarea "guide-steps" (t "guest_guide.field.steps") (kv "value" .Values.Steps "name" "steps" "help" (t "guest_guide.field.steps_help") "rows" 8 "attrs" (safe `maxlength="4000"`) "placeholder" (t (printf "%ssteps" $ph)))}}
+{{ui_textarea "guide-watch-out" (t "guest_guide.field.watch_out") (kv "value" .Values.WatchOut "name" "watch_out" "help" (t "guest_guide.field.watch_out_help") "optional" true "rows" 3 "attrs" (safe `maxlength="1000"`) "placeholder" (t (printf "%swatch_out" $ph)))}}
+{{$openExtra := or (ne .Values.VideoURL "") (and (ne .Values.Visibility "") (ne .Values.Visibility "everyone")) (eq .Error "flash.error.guide_video_url") (eq .Error "flash.error.guide_visibility")}}
+<details class="guide-card-extra"{{if $openExtra}} open{{end}}>
+<summary><span class="guide-more-title">{{t "guest_guide.card_extra.title"}}</span></summary>
+{{ui_field "guide-video" (t "guest_guide.field.video") (kv "name" "video_url" "value" .Values.VideoURL "type" "url" "help" (t "guest_guide.field.video_help") "optional" true "attrs" (safe `maxlength="500" inputmode="url"`))}}
+{{ui_select "guide-visibility" (t "guest_guide.field.visibility") (guide_pairs "everyone" (t "guest_guide.visibility.everyone") "booked" (t "guest_guide.visibility.booked") "host" (t "guest_guide.visibility.host")) (kv "selected" .Values.Visibility "name" "visibility" "help" (t "guest_guide.field.visibility_help"))}}
+</details>
+<div class="ui-form-actions">
+{{if .HasNext}}{{ui_button (t "guest_guide.save_next") "primary" (kv "type" "submit" "attrs" (safe `name="then" value="next"`))}}{{else}}{{ui_button (t "guest_guide.save") "primary" (kv "type" "submit")}}{{end}}
+</div>
+</form>
+</section>
+
+<details class="guide-card-photos ui-section">
+<summary><span class="guide-more-title">{{t "guest_guide.photos.title"}}</span></summary>
 {{if .Photos}}
 <ul class="guide-photos">
 {{range $i, $photo := .Photos}}
@@ -30,24 +53,7 @@
 {{else}}
 <p class="ui-help">{{t "guest_guide.photos.full" "max" .MaxPhotos}}</p>
 {{end}}
-{{guide_section_close}}
-
-<section class="guide-form-card">
-<form method="post" action="{{.Base}}/{{.Item.ID}}">
-<input type="hidden" name="_csrf" value="{{csrf}}">
-{{if .FromLeon}}<input type="hidden" name="from" value="leon">{{end}}
-{{if .Custom}}{{ui_field "guide-title" (t "guest_guide.field.title") (kv "name" "title" "value" .Values.Title "attrs" (safe `maxlength="120" required`))}}{{end}}
-{{$ph := "guest_guide.custom.ph."}}{{if not .Custom}}{{$ph = printf "guest_guide.kind.%s.ph." .Item.Kind}}{{end}}
-{{ui_field "guide-location" (t "guest_guide.field.location") (kv "name" "location" "value" .Values.Location "help" (t "guest_guide.field.location_help") "optional" true "attrs" (safe `maxlength="500"`) "placeholder" (t (printf "%slocation" $ph)))}}
-{{ui_textarea "guide-steps" (t "guest_guide.field.steps") (kv "value" .Values.Steps "name" "steps" "help" (t "guest_guide.field.steps_help") "rows" 8 "attrs" (safe `maxlength="4000"`) "placeholder" (t (printf "%ssteps" $ph)))}}
-{{ui_textarea "guide-watch-out" (t "guest_guide.field.watch_out") (kv "value" .Values.WatchOut "name" "watch_out" "help" (t "guest_guide.field.watch_out_help") "optional" true "rows" 3 "attrs" (safe `maxlength="1000"`) "placeholder" (t (printf "%swatch_out" $ph)))}}
-{{ui_field "guide-video" (t "guest_guide.field.video") (kv "name" "video_url" "value" .Values.VideoURL "type" "url" "help" (t "guest_guide.field.video_help") "optional" true "attrs" (safe `maxlength="500" inputmode="url"`))}}
-{{ui_select "guide-visibility" (t "guest_guide.field.visibility") (guide_pairs "everyone" (t "guest_guide.visibility.everyone") "booked" (t "guest_guide.visibility.booked") "host" (t "guest_guide.visibility.host")) (kv "selected" .Values.Visibility "name" "visibility" "help" (t "guest_guide.field.visibility_help"))}}
-<div class="ui-form-actions">
-{{if .HasNext}}{{ui_button (t "guest_guide.save_next") "primary" (kv "type" "submit" "attrs" (safe `name="then" value="next"`))}}{{else}}{{ui_button (t "guest_guide.save") "primary" (kv "type" "submit")}}{{end}}
-</div>
-</form>
-</section>
+</details>
 
 {{guide_section_open "card-more" (t "guest_guide.more.title") ""}}
 <div class="ui-btn-group">

@@ -93,9 +93,10 @@ type fakeClock struct{ t time.Time }
 func (c *fakeClock) Now() time.Time { return c.t }
 
 type fakeTTLock struct {
-	create func() (string, string, error)
-	add    func() (string, string, error)
-	find   func() (string, string, bool, error)
+	create  func() (string, string, error)
+	add     func() (string, string, error)
+	find    func() (string, string, bool, error)
+	deletes []string
 }
 
 func (f *fakeTTLock) Enabled() bool { return true }
@@ -110,6 +111,11 @@ func (f *fakeTTLock) AddCustomCode(_ context.Context, _ int64, _ string, _, _ in
 
 func (f *fakeTTLock) FindCodeByName(_ context.Context, _ int64, _, _ string, _, _ int64) (string, string, bool, error) {
 	return f.find()
+}
+
+func (f *fakeTTLock) DeleteCode(_ context.Context, _ int64, _, codeID, _ string) error {
+	f.deletes = append(f.deletes, codeID)
+	return nil
 }
 
 type fakePlans struct{ allowed bool }
@@ -598,5 +604,45 @@ func TestAccountStoreRoundTrip(t *testing.T) {
 	}
 	if acc, err := f.svc.Accounts.Load(f.ctx, f.acc); err != nil || acc != nil {
 		t.Fatalf("after delete: %+v %v", acc, err)
+	}
+}
+
+func TestIssueStaleLeaseDoesNotClobberOrAlert(t *testing.T) {
+	// 1. Success after stale lease recovery (issuing -> retrying) must not write issued,
+	//    must revoke the orphaned TTLock code, and must not send code mail.
+	f := newFixture(t)
+	f.tl.create = func() (string, string, error) {
+		f.exec("UPDATE door_code SET state = 'retrying', claimed_at = NULL WHERE id = $1", f.dc)
+		return "999111", "orphan-code-1", nil
+	}
+	if f.issue(false) {
+		t.Fatal("issue returned true after losing lease")
+	}
+	d := f.row(f.dc)
+	if d.State != StateRetrying || d.ClaimedAt != nil {
+		t.Fatalf("state=%s claimed=%v, want retrying with nil claimed_at", d.State, d.ClaimedAt)
+	}
+	if len(f.tl.deletes) != 1 || f.tl.deletes[0] != "orphan-code-1" {
+		t.Fatalf("orphaned code deletes = %v, want [orphan-code-1]", f.tl.deletes)
+	}
+	if len(f.mail.enqueued) != 0 {
+		t.Fatalf("mail enqueued = %d, want 0", len(f.mail.enqueued))
+	}
+
+	// 2. Permanent failure after stale lease recovery (or re-claim by another worker)
+	//    must not overwrite state or raise host alerts.
+	f2 := newFixture(t)
+	f2.tl.create = func() (string, string, error) {
+		f2.exec("UPDATE door_code SET state = 'retrying', claimed_at = NULL WHERE id = $1", f2.dc)
+		return "", "", &ttlock.TTLockError{Kind: ttlock.KindPermission, Code: -1, Message: "no rights"}
+	}
+	if f2.issue(false) {
+		t.Fatal("issue returned true")
+	}
+	if d2 := f2.row(f2.dc); d2.State != StateRetrying {
+		t.Fatalf("state=%s, want retrying", d2.State)
+	}
+	if len(f2.alerts.raised) != 0 || len(f2.mail.notices) != 0 {
+		t.Fatalf("alerts=%d notices=%d, want 0", len(f2.alerts.raised), len(f2.mail.notices))
 	}
 }

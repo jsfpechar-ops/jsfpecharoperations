@@ -199,6 +199,7 @@ def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
             run_lint(page, "empty")
 
             page.goto(f"{base}{guide}")
+            page.locator("#external").evaluate("el => { el.open = true; }")
             page.fill('input[name="guide_external_url"]', "https://www.notion.so/page")
             page.locator("#external form button.ui-btn-secondary").click()
             page.wait_for_load_state("networkidle")
@@ -207,6 +208,7 @@ def test_go_guide_external_link_states_pass_the_lint(go_web, go_cookie):
             run_lint(page, "saved")
 
             page.goto(f"{base}{guide_hash}")
+            page.locator("#external").evaluate("el => { el.open = true; }")
             page.fill('input[name="guide_external_url"]', "https://h.cz:8443")
             page.locator("#external form button.ui-btn-secondary").click()
             page.wait_for_load_state("networkidle")
@@ -253,6 +255,44 @@ def _access_seed(cur, apt: int, rows: list[tuple]) -> None:
                VALUES (%s, %s, %s, %s, %s, %s, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')""",
             (apt, pos, code_type, label, _access_enc(plain), until),
         )
+
+
+def test_phase1_property_door_and_guide_layout_lint(go_web, go_cookie):
+    apt = go_web["apartment_id"]
+    paths: dict[str, str] = {
+        "prop-lock-no-codes": f"/apartments/{apt}?view=settings&section=lock",
+        "prop-guide": f"/apartments/{apt}/guide",
+    }
+    setups = {
+        "prop-lock-codes": ([(1, "gate", None, "1234", None)], False),
+        "prop-lock-ttlock-codes": ([(1, "gate", None, "1234", None)], True),
+    }
+    all_findings: list = []
+    with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
+        _access_clear(cur, apt)
+        cur.execute("UPDATE apartment SET lock_id = NULL WHERE id = %s", (apt,))
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(go_web, {"prop-lock-no-codes": paths["prop-lock-no-codes"]}, go_cookie)
+        )
+        for name, (rows, with_lock) in setups.items():
+            _access_clear(cur, apt)
+            if with_lock:
+                cur.execute("UPDATE apartment SET lock_provider = 'ttlock', lock_id = 'lint-lock' WHERE id = %s", (apt,))
+            else:
+                cur.execute("UPDATE apartment SET lock_id = NULL WHERE id = %s", (apt,))
+            _access_seed(cur, apt, rows)
+            conn.commit()
+            all_findings.extend(
+                lint_go_paths(
+                    go_web,
+                    {name: f"/apartments/{apt}?view=settings&section=lock"},
+                    go_cookie,
+                    shot_labels={name: name},
+                )
+            )
+        all_findings.extend(lint_go_paths(go_web, {"prop-guide": paths["prop-guide"]}, go_cookie))
+    assert_no_layout_findings(all_findings)
 
 
 def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
@@ -328,6 +368,193 @@ def test_go_access_page_states_pass_the_layout_lint(go_web, go_cookie):
         browser.close()
 
 
+
+
+LEON_TERMS_VERSION = "2026-10-25"
+
+
+def _leon_seed_live_guide(cur, apt: int) -> None:
+    """guide_published plus at least one Done card so Leon sees a live guide."""
+    cur.execute(
+        "UPDATE apartment SET guide_published = TRUE, leon_enabled = 0, leon_terms_version = NULL WHERE id = %s",
+        (apt,),
+    )
+    cur.execute("SELECT id FROM guide_item WHERE apartment_id = %s AND state = 'done' LIMIT 1", (apt,))
+    if cur.fetchone() is not None:
+        return
+    cur.execute("SELECT COUNT(*) FROM guide_item WHERE apartment_id = %s", (apt,))
+    if cur.fetchone()[0] == 0:
+        cur.execute(
+            """INSERT INTO guide_item (apartment_id, topic, kind, state, sort_order, created_at, updated_at)
+               VALUES (%s, 'arrival', 'wifi', 'done', 0, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')""",
+            (apt,),
+        )
+        return
+    cur.execute(
+        """UPDATE guide_item SET state = 'done'
+           WHERE apartment_id = %s AND id = (
+             SELECT id FROM guide_item WHERE apartment_id = %s ORDER BY sort_order, id LIMIT 1
+           )""",
+        (apt, apt),
+    )
+
+
+def _assert_leon_on(page) -> None:
+    assert "Leon is on" in page.locator("#leon-status-h").inner_text()
+    assert page.locator('[data-leon-page] a.ui-link[href*="leon/setup/try"]').count() > 0
+
+
+def _assert_leon_kv_separated(page) -> None:
+    """At 390px, visible Activity labels and values must not glue on one baseline."""
+    if page.viewport_size is None or page.viewport_size.get("width") != 390:
+        return
+    rows = page.locator("[data-leon-page] .leon-status-card .ui-kv-row")
+    for i in range(rows.count()):
+        row = rows.nth(i)
+        label = row.locator(".ui-kv-label").first
+        value = row.locator(".ui-kv-value").first
+        if label.count() == 0 or value.count() == 0:
+            continue
+        lb = label.bounding_box()
+        vb = value.bounding_box()
+        assert lb and vb, f"leon kv row {i}: missing box"
+        stacked = vb["y"] >= lb["y"] + lb["height"] - 0.5
+        separated = vb["x"] >= lb["x"] + lb["width"] + 8
+        assert stacked or separated, (
+            f"leon kv row {i}: label/value glued label={lb} value={vb}"
+        )
+
+
+def _assert_leon_on_terms_details(page) -> None:
+    from tests.browser_support import settle_motion
+
+    details = page.locator("details.leon-details")
+    if details.count() == 0:
+        return
+    details.evaluate("el => el.setAttribute('open', 'open')")
+    settle_motion(page)
+    page.wait_for_timeout(50)
+    card = details.bounding_box()
+    assert card, "leon-on: leon-details card missing bounding box"
+    kv = details.locator(".ui-kv-row")
+    assert kv.count() >= 1, "leon-on: expected accepted-terms rows in details"
+    assert kv.filter(has_text="2026-10-25").count() >= 1
+    privacy = details.locator("p.ui-sub").last
+    priv_box = privacy.bounding_box()
+    assert priv_box, "leon-on: privacy paragraph not visible in details"
+    assert priv_box["x"] + priv_box["width"] <= card["x"] + card["width"] + 1
+    assert priv_box["y"] + priv_box["height"] <= card["y"] + card["height"] + 1
+    for i in range(kv.count()):
+        row = kv.nth(i)
+        rb = row.bounding_box()
+        assert rb and rb["width"] > 0 and rb["height"] > 0, f"leon-on: kv row {i} clipped"
+        assert rb["x"] + rb["width"] <= card["x"] + card["width"] + 1
+        assert rb["y"] + rb["height"] <= card["y"] + card["height"] + 1
+        inset = rb["x"] - card["x"]
+        assert inset >= 12, f"leon-on: kv row {i} flush to card edge (inset {inset})"
+
+
+def _assert_leon_on_and_kv(page) -> None:
+    _assert_leon_on(page)
+    _assert_leon_kv_separated(page)
+    _assert_leon_on_terms_details(page)
+
+
+def _assert_setup_terms(page) -> None:
+    assert page.locator('[data-leon-setup-step="terms"]').count() == 1
+    assert page.locator("#leon-terms").count() == 1
+    assert page.locator('#leon-terms ~ label a.ui-link[href*="leon-terms"]').count() == 1
+
+
+def _assert_setup_switch_on(page) -> None:
+    assert page.locator('[data-leon-setup-step="switch_on"]').count() == 1
+
+
+
+def test_phase4_leon_management_and_setup_layout_lint(go_web, go_cookie):
+    apt = go_web["apartment_id"]
+    leon = f"/apartments/{apt}/leon"
+    setup = f"/apartments/{apt}/leon/setup"
+    all_findings: list = []
+    with psycopg.connect(go_web["database_url"]) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0, leon_terms_version = NULL, leon_terms_accepted_at = NULL, leon_terms_accepted_by = NULL WHERE id = %s",
+            (apt,),
+        )
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-off": leon},
+                go_cookie,
+                shot_labels={"leon-off": "leon-off"},
+                after={"leon-off": _assert_leon_kv_separated},
+            )
+        )
+        _leon_seed_live_guide(cur, apt)
+        cur.execute(
+            """UPDATE apartment SET leon_enabled = 1, leon_terms_version = %s,
+               leon_terms_accepted_at = '2026-01-01T00:00:00+00:00',
+               leon_terms_accepted_by = (SELECT owner_user_id FROM apartment WHERE id = %s)
+               WHERE id = %s""",
+            (LEON_TERMS_VERSION, apt, apt),
+        )
+        conn.commit()
+        cur.execute(
+            "SELECT leon_terms_version, leon_terms_accepted_at FROM apartment WHERE id = %s",
+            (apt,),
+        )
+        row = cur.fetchone()
+        assert row and row[0] == LEON_TERMS_VERSION and row[1], "leon-on fixture terms not seeded"
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-on": leon},
+                go_cookie,
+                shot_labels={"leon-on": "leon-on"},
+                after={"leon-on": _assert_leon_on_and_kv},
+            )
+        )
+        cur.execute(
+            "UPDATE apartment SET guide_published = FALSE, leon_enabled = 0 WHERE id = %s",
+            (apt,),
+        )
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-guide-off": leon},
+                go_cookie,
+                shot_labels={"leon-guide-off": "leon-guide-off"},
+            )
+        )
+        _leon_seed_live_guide(cur, apt)
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-setup-guide": setup, "leon-setup-terms": f"{setup}/terms"},
+                go_cookie,
+                shot_labels={"leon-setup-guide": "leon-setup-guide", "leon-setup-terms": "leon-setup-terms"},
+                after={"leon-setup-terms": _assert_setup_terms},
+            )
+        )
+        cur.execute(
+            "UPDATE apartment SET leon_terms_version = %s WHERE id = %s",
+            (LEON_TERMS_VERSION, apt),
+        )
+        conn.commit()
+        all_findings.extend(
+            lint_go_paths(
+                go_web,
+                {"leon-setup-switch_on": f"{setup}/switch_on"},
+                go_cookie,
+                shot_labels={"leon-setup-switch_on": "leon-setup-switch_on"},
+                after={"leon-setup-switch_on": _assert_setup_switch_on},
+            )
+        )
+    assert_no_layout_findings(all_findings)
+
 from tests.comfy_host_ux_suite import (  # noqa: E402, F401
     comfy_world,
     test_comfy_ux_all_pages_pass_layout_lint_and_capture_shots,
@@ -340,5 +567,9 @@ from tests.checkin_autofiling_ux_suite import (  # noqa: E402, F401
 )
 from tests.go_guest_elderly_ux_suite import (  # noqa: E402, F401
     test_go_guest_elderly_ux_flow_geometry_and_a11y,
+)
+from tests.go_guest_claim_passport_suite import (  # noqa: E402, F401
+    go_guest_web,
+    test_go_guest_claim_turnstile_magic_link_and_passport_upload,
 )
 

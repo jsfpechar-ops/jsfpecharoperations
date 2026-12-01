@@ -43,7 +43,8 @@
 {{- $hasCta := or .SendControls.SendEnabled (eq .Progress.Status "failed") (and (eq .Progress.Status "reported") .Submissions)}}
 {{- $title := or (leadName .GuestRows) .Reservation.InternalName}}
 {{- $id := .Reservation.ID}}
-{{- $fixHref := fix_href .GuestRows .Reservation.ID}}
+{{- $selfRet := self_return $id .ReturnTo}}
+{{- $fixHref := fix_href .GuestRows $id .ReturnTo}}
 {{- $guestTotal := len .Progress.Guests}}{{if .Progress.Expected}}{{$guestTotal = deref_int .Progress.Expected}}{{end}}
 <div class="airbnb-header">
   <a class="airbnb-back" href="{{.ReturnTo}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
@@ -54,14 +55,14 @@
 <div class="sub sub-phone">{{.Reservation.InternalName}} · {{source_label lang .Reservation.Source}}</div>
 <div class="sub-phone stay-pill-line ph-hide">{{template "staydetail.state_pill" .}}</div>
 <div class="card facts stay-dates">
-  <div><small>{{t "stays.table.arrival"}}</small><b><span class="wd">{{weekday .Reservation.DateFrom}}</span> {{date_short .Reservation.DateFrom $.Now}}</b></div>
-  <div><small>{{t "stays.table.departure"}}</small><b><span class="wd">{{weekday .Reservation.DateTo}}</span> {{date_short .Reservation.DateTo $.Now}}</b></div>
+  <div><small>{{t "stays.table.arrival"}}</small><b><span class="wd">{{weekday lang .Reservation.DateFrom}}</span> {{date_short .Reservation.DateFrom $.Now}}</b></div>
+  <div><small>{{t "stays.table.departure"}}</small><b><span class="wd">{{weekday lang .Reservation.DateTo}}</span> {{date_short .Reservation.DateTo $.Now}}</b></div>
   <div class="tot">{{tp "stay.detail.facts.guests" $guestTotal}} · {{tp "stays.table.nights" (nights .Reservation.DateFrom .Reservation.DateTo)}}</div>
 </div>
 <div class="head" id="now"><div>
-  <div class="crumb"><a href="{{.ReturnTo}}">{{t "stays.title"}}</a> {{icon "chevron-right" 14}} {{displayName $title}}</div>
+  <div class="crumb"><a href="{{.ReturnTo}}">{{if is_stays_return .ReturnTo}}{{t "stays.title"}}{{else}}{{t "common.back"}}{{end}}</a> {{icon "chevron-right" 14}} {{displayName $title}}</div>
   
-  <p class="sub">{{template "staydetail.state_pill" .}}<span class="stay-sep"><a href="/apartments/{{.Reservation.ApartmentID}}">{{.Reservation.InternalName}}</a> · {{date_cz .Reservation.DateFrom}} – {{date_cz .Reservation.DateTo}}</span></p>
+  <p class="sub">{{template "staydetail.state_pill" .}}<span class="stay-sep"><a href="/apartments/{{.Reservation.ApartmentID}}?return_to={{$selfRet}}">{{.Reservation.InternalName}}</a> · {{date_cz .Reservation.DateFrom}} – {{date_cz .Reservation.DateTo}}</span></p>
 </div>
 <div class="stay-head-actions">
   <div class="stay-head-cta">
@@ -71,7 +72,7 @@
     {{else}}
       <form method="post" action="/reservations/{{$id}}/submit" class="inline">
         <input type="hidden" name="_csrf" value="{{csrf}}">
-        <input type="hidden" name="return_to" value="/reservations/{{$id}}">
+        <input type="hidden" name="return_to" value="{{$selfRet}}">
         <button class="btn" type="submit" title="{{t .SendControls.SendHintKey}}">{{t "stay.detail.cta.send"}}</button>
       </form>
     {{end}}
@@ -86,7 +87,7 @@
     {{end}}
   {{end}}
   {{if and .Reservation.PermalinkToken (not $inactive)}}<button class="btn ph-hide{{if $hasCta}} ghost{{end}}" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>{{end}}</div>
-  {{if .StayInvoice}}<a class="btn ghost ph-hide" href="/invoices/{{.StayInvoice.ID}}">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="btn ghost ph-hide" href="/invoices/new?reservation_id={{$id}}">{{t "invoice.new"}}</a>{{end}}
+  {{if .StayInvoice}}<a class="btn ghost ph-hide" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="btn ghost ph-hide" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}">{{t "invoice.new"}}</a>{{end}}
   {{if .Reservation.ArchivedAt}}<form method="post" action="/reservations/{{$id}}/unarchive" class="inline ph-hide stay-restore"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="btn" type="submit">{{t "stay.detail.menu.restore"}}</button></form>{{end}}
   {{if .ClaimResend}}<form method="post" action="/reservations/{{$id}}/resend-claim" class="inline ph-hide"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="btn ghost" type="submit" data-resend-claim title="{{t "stay.claim.resend_help"}}">{{t "stay.claim.resend"}}</button></form>{{end}}
       {{row_menu_begin}}
@@ -94,7 +95,7 @@
         {{if .ClaimResend}}<form method="post" action="/reservations/{{$id}}/resend-claim" class="row-menu-form ph-only"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="row-menu-item" type="submit" role="menuitem">{{t "stay.claim.resend"}}</button></form>{{end}}
         {{if and (not $inactive) (not $.PaymentsHidden)}}<a class="row-menu-item ph-only" href="/payments?reservation_id={{$id}}#new-request" role="menuitem">{{t "stays.row.request_payment"}}</a>{{end}}
         <a class="row-menu-item" href="/reservations/{{$id}}/guests/new" role="menuitem">{{t "stay.detail.cta.add_guest"}}</a>
-        {{if .StayInvoice}}<a class="row-menu-item ph-only" href="/invoices/{{.StayInvoice.ID}}" role="menuitem">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="row-menu-item ph-only" href="/invoices/new?reservation_id={{$id}}" role="menuitem">{{t "invoice.new"}}</a>{{end}}
+        {{if .StayInvoice}}<a class="row-menu-item ph-only" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}" role="menuitem">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="row-menu-item ph-only" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}" role="menuitem">{{t "invoice.new"}}</a>{{end}}
         {{if .Reservation.PermalinkToken}}
         <a class="row-menu-item" href="{{.GuestLink}}" target="_blank" rel="noopener" role="menuitem">{{t "stay.detail.menu.open_guest_form"}}</a>
         {{end}}
@@ -116,7 +117,7 @@
         {{if and .SendControls.SendEnabled (eq .Progress.Status "failed")}}
           <form method="post" action="/reservations/{{$id}}/submit" class="row-menu-form">
             <input type="hidden" name="_csrf" value="{{csrf}}">
-            <input type="hidden" name="return_to" value="/reservations/{{$id}}">
+            <input type="hidden" name="return_to" value="{{$selfRet}}">
             <button class="row-menu-item" type="submit" role="menuitem">{{t "stay.detail.cta.send_again"}}</button>
           </form>
         {{end}}
@@ -191,7 +192,7 @@
   {{range .GuestRows}}
     <tr>
       <td>
-        <b><a class="guest-name-link" href="/guests/{{.Guest.ID}}?return_to=/reservations/{{$id}}">{{.Guest.Row.FirstName}} {{or .Guest.Row.Surname "—"}}</a></b>{{if .Guest.IsLead}} <span class="pill">{{t "stay.detail.guests.lead"}}</span>{{end}}
+        <b><a class="guest-name-link" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}">{{.Guest.Row.FirstName}} {{or .Guest.Row.Surname "—"}}</a></b>{{if .Guest.IsLead}} <span class="pill">{{t "stay.detail.guests.lead"}}</span>{{end}}
         {{template "staydetail.id_line" (guest_line . $.Access)}}
         {{if .Guest.Row.Note}}<small>{{t "stay.detail.guests.note" "text" .Guest.Row.Note}}</small>{{end}}
         {{if .Guest.EnteredBy}}<small>{{t "stay.detail.guests.entered_by"}}: <span>{{entered_by_label lang .Guest.EnteredBy}}</span></small>{{end}}
@@ -206,11 +207,11 @@
       <td>{{template "staydetail.guest_state" .}}</td>
       <td>
         {{row_menu_begin}}
-          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to=/reservations/{{$id}}" role="menuitem">{{t "stay.detail.guests.edit"}}</a>
+          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}" role="menuitem">{{t "stay.detail.guests.edit"}}</a>
           <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{t "stay.detail.guests.pdf"}}</a>
           <form method="post" action="/guests/{{.Guest.ID}}/archive" class="row-menu-form"
                 data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
-            <input type="hidden" name="return_to" value="/reservations/{{$id}}">
+            <input type="hidden" name="return_to" value="{{$selfRet}}">
             <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
           </form>
         {{row_menu_end}}
@@ -231,7 +232,7 @@
 <div class="list guests guest-list">
   {{range .GuestRows}}
     {{- $ok := or (eq .Guest.SubmitState "sent") (eq .Guest.SubmitState "not_required") (and .Complete (ne .Guest.SubmitState "error") (ne .Guest.SubmitState "blocked"))}}
-    <a class="row" href="/guests/{{.Guest.ID}}?return_to=/reservations/{{$id}}">
+    <a class="row" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}">
       <div class="ic {{if $ok}}ok{{else}}warn{{end}}">{{if $ok}}{{icon "check" 22}}{{else}}?{{end}}</div>
       <div class="t"><b>{{.Guest.Row.FirstName}} {{or .Guest.Row.Surname "—"}}</b>{{template "staydetail.id_line" (guest_line . $.Access)}}<small>{{if .Guest.DocType}}{{t (printf "guest.doc_type.%s" .Guest.DocType)}} · {{end}}{{template "staydetail.guest_state_text" .}}</small></div>
     </a>

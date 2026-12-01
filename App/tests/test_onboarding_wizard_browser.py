@@ -1130,11 +1130,12 @@ def test_wizard_polish_and_overview_cards(host, base_url, monkeypatch, lang, wid
         page.fill("#url", "https://example.test/calendar.ics")
         page.locator('button[form="calendar-add"]').click()
         page.locator("#label-other-error").wait_for(state="visible")
+        page.wait_for_load_state("domcontentloaded")
         assert page.locator("#label").input_value() == "other"
         assert other.is_visible()
         other.fill("Custom platform")
         page.select_option("#label", "booking")
-        assert other.is_hidden()
+        other.wait_for(state="hidden")
         _shot(page, f"22-calendar-platform-{tag}.png")
         page.locator('button[form="calendar-add"]').click()
         page.wait_for_url("**/setup/police**")

@@ -342,6 +342,9 @@ func runAccountGolden(t *testing.T, file string) {
 			}
 			if db := acctDump(t, ctx, pool); !reflect.DeepEqual(db, w.DB) {
 				for name := range w.DB {
+					if name == "email_outbox" && outboxRowsEqual(t, db[name], w.DB[name], 6) {
+						continue
+					}
 					if !reflect.DeepEqual(db[name], w.DB[name]) {
 						gj, _ := json.Marshal(db[name])
 						wj, _ := json.Marshal(w.DB[name])

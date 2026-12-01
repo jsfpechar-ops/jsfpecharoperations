@@ -51,3 +51,24 @@ func TestDay10(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSignupSelection(t *testing.T) {
+	for _, tc := range []struct {
+		raw      string
+		wantPlan string
+		wantInt  string
+	}{
+		{"", "", ""},
+		{"not-json", "", ""},
+		{`{"plan":"max","interval":"year","apartments":5}`, "max", "year"},
+		{`{"plan":"standard","interval":"month"}`, "standard", "month"},
+		{`{"plan":"enterprise","interval":"week"}`, "", ""},
+		{`{"plan":123,"interval":true}`, "", ""},
+		{`{"plan":" MAX ","interval":" YEAR "}`, "max", "year"},
+	} {
+		p, iv := parseSignupSelection(tc.raw)
+		if p != tc.wantPlan || iv != tc.wantInt {
+			t.Errorf("parseSignupSelection(%q) = (%q, %q), want (%q, %q)", tc.raw, p, iv, tc.wantPlan, tc.wantInt)
+		}
+	}
+}

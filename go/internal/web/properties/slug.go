@@ -115,12 +115,13 @@ func newPermalinkPIN() (string, error) {
 }
 
 const (
-	slugLockSQL    = `SELECT pg_advisory_xact_lock(hashtext($1), $2)`
-	slugCurrentSQL = `SELECT slug FROM apartment_slug WHERE apartment_id = $1 AND is_current = 1`
-	slugNameSQL    = `SELECT internal_name FROM apartment WHERE id = $1`
-	slugDeleteSQL  = `DELETE FROM apartment_slug WHERE apartment_id = $1`
-	slugTakenSQL   = `SELECT 1 FROM apartment_slug WHERE slug = $1`
-	slugInsertSQL  = `INSERT INTO apartment_slug (slug, apartment_id, is_current, created_at) VALUES ($1, $2, 1, $3)`
+	slugLockSQL     = `SELECT pg_advisory_xact_lock(hashtext($1), $2)`
+	slugCurrentSQL  = `SELECT slug FROM apartment_slug WHERE apartment_id = $1 AND is_current = 1`
+	slugsCurrentSQL = `SELECT apartment_id, slug FROM apartment_slug WHERE apartment_id = ANY($1) AND is_current = 1`
+	slugNameSQL     = `SELECT internal_name FROM apartment WHERE id = $1`
+	slugDeleteSQL   = `DELETE FROM apartment_slug WHERE apartment_id = $1`
+	slugTakenSQL    = `SELECT 1 FROM apartment_slug WHERE slug = $1`
+	slugInsertSQL   = `INSERT INTO apartment_slug (slug, apartment_id, is_current, created_at) VALUES ($1, $2, 1, $3)`
 )
 
 // rotateSlug is guest_slug.rotate(apartment_id): inside one transaction that
@@ -195,4 +196,27 @@ func guestSlugCurrent(ctx context.Context, pool *pgxpool.Pool, apartmentID int64
 		return "", nil
 	}
 	return slug, err
+}
+
+// guestSlugsCurrent batch-loads the current guest slug for each apartment ID
+// in one query without creating missing slugs on read.
+func guestSlugsCurrent(ctx context.Context, pool *pgxpool.Pool, apartmentIDs []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(apartmentIDs))
+	if len(apartmentIDs) == 0 {
+		return out, nil
+	}
+	rows, err := pool.Query(ctx, slugsCurrentSQL, apartmentIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var slug string
+		if err := rows.Scan(&id, &slug); err != nil {
+			return nil, err
+		}
+		out[id] = slug
+	}
+	return out, rows.Err()
 }

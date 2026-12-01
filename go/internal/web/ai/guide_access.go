@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,11 +25,6 @@ func init() {
 	guideAdd("POST", "/apartments/{id}/access", (*guideServer).accessPost)
 }
 
-var (
-	accessCodeTypes = []string{"gate", "building_entrance", "garage", "bike_room", "other"}
-	accessCodeRe    = regexp.MustCompile(`^[A-Za-z0-9*#-]{1,32}$`)
-)
-
 // accessCode is one row on the host page (masked, never plaintext).
 type accessCode struct {
 	Position      int
@@ -46,17 +39,12 @@ type accessPreviewLine struct {
 	Door          bool
 }
 
-type accessForm struct {
-	Open                              bool
-	Position                          int
-	CodeType, CustomLabel, ValidUntil string
-	Errors                            map[string]string
-	IsNew                             bool
-}
+type accessForm = apartmententrycode.SaveForm
 
 type accessData struct {
 	Apartment           *guideApartment
 	Base, GuideBase     string
+	BackHref, BackLabel string
 	Codes               []accessCode
 	Preview             []accessPreviewLine
 	PreviewExternalHost string
@@ -71,129 +59,60 @@ func (s *guideServer) accessKeys() (*secure.MultiFernet, error) {
 	return secure.LoadDataKeys(s.getenv)
 }
 
-func accessMask(plain string) string {
-	plain = strings.TrimSpace(plain)
-	if plain == "" {
-		return "••••"
-	}
-	runes := []rune(plain)
-	return "••••" + string(runes[len(runes)-1])
-}
-
-func accessDisplayDate(iso string, loc *time.Location) string {
-	if iso == "" {
-		return ""
-	}
-	d, err := time.ParseInLocation("2006-01-02", iso[:10], loc)
-	if err != nil {
-		return ""
-	}
-	return d.Format("02.01.2006")
-}
-
-func accessToday(at time.Time, loc *time.Location) string {
-	return at.In(loc).Format("2006-01-02")
-}
-
-func accessTypeLabel(t func(string) string, codeType, custom string) string {
-	if codeType == "other" && custom != "" {
-		return custom
-	}
-	return t("access_page.type." + codeType)
+func accessHasActiveLock(lockProvider, lockID string) bool {
+	return strings.TrimSpace(lockProvider) == "ttlock" && strings.TrimSpace(lockID) != ""
 }
 
 func (s *guideServer) accessLoad(ctx context.Context, apt int64, lang string, at time.Time) (*accessData, error) {
 	t := func(key string) string { return guideCatalog.T(lang, key, nil) }
-	loc := at.Location()
-	var lockID, extURL string
-	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(lock_id, ''), COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, apt).
-		Scan(&lockID, &extURL); err != nil {
+	var lockProvider, lockID, extURL string
+	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(lock_provider, ''), COALESCE(lock_id, ''), COALESCE(guide_external_url, '') FROM apartment WHERE id = $1`, apt).
+		Scan(&lockProvider, &lockID, &extURL); err != nil {
 		return nil, err
 	}
-	hasLock := strings.TrimSpace(lockID) != ""
+	hasLock := accessHasActiveLock(lockProvider, lockID)
 	keys, err := s.accessKeys()
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT position, code_type, COALESCE(custom_label, ''), code_enc, COALESCE(valid_until, '')
-FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
+	label := func(key, custom string) string {
+		if custom != "" {
+			return custom
+		}
+		return t(key)
+	}
+	view, err := apartmententrycode.LoadHost(ctx, s.pool, keys, apt, at, hasLock, label)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var codes []accessCode
-	var orderRows []apartmententrycode.Row
-	today := accessToday(at, loc)
-	for rows.Next() {
-		var c accessCode
-		var enc, until string
-		if err := rows.Scan(&c.Position, &c.Type, &c.Label, &enc, &until); err != nil {
-			return nil, err
-		}
-		plain, err := keys.DecryptField(enc, at)
-		if err != nil {
-			return nil, err
-		}
-		c.Masked = accessMask(plain)
-		c.ValidUntilISO = until
-		c.Until = accessDisplayDate(until, loc)
-		if until != "" && until < today {
-			c.Expired = true
-		}
-		codes = append(codes, c)
-		orderRows = append(orderRows, apartmententrycode.Row{Position: c.Position, CodeType: c.Type})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	byPos := make(map[int]accessCode, len(codes))
-	for _, c := range codes {
-		byPos[c.Position] = c
-	}
-	var preview []accessPreviewLine
-	for _, slot := range apartmententrycode.EntryCodeGuestOrder(orderRows, hasLock) {
-		if slot.Door {
-			preview = append(preview, accessPreviewLine{Label: t("access_page.preview.door"), Door: true})
-			continue
-		}
-		c := byPos[slot.Row.Position]
-		preview = append(preview, accessPreviewLine{Label: accessTypeLabel(t, c.Type, c.Label), Masked: c.Masked})
-	}
-	extHost := ""
-	if extURL != "" {
-		if u, err := url.Parse(extURL); err == nil {
-			extHost = strings.ToLower(u.Hostname())
+	codes := make([]accessCode, len(view.Codes))
+	for i, c := range view.Codes {
+		codes[i] = accessCode{
+			Position: c.Position, Type: c.Type, Label: c.Label, Masked: c.Masked,
+			Until: c.Until, ValidUntilISO: c.ValidUntilISO, Expired: c.Expired,
 		}
 	}
-	previewEmpty := len(preview) == 0
-	typeOpts := make([][]string, 0, len(accessCodeTypes))
-	for _, typ := range accessCodeTypes {
-		typeOpts = append(typeOpts, []string{typ, t("access_page.type." + typ)})
+	preview := make([]accessPreviewLine, len(view.Preview))
+	for i, p := range view.Preview {
+		preview[i] = accessPreviewLine{Label: p.Label, Masked: p.Masked, Door: p.Door}
 	}
+	_, extHost := apartmententrycode.ExternalGuideHost(extURL)
 	return &accessData{
-		Codes: codes, Preview: preview, PreviewExternalHost: extHost, PreviewEmpty: previewEmpty,
-		HasLock: hasLock, CanAdd: len(codes) < 3, TypeOptions: typeOpts,
+		Codes: codes, Preview: preview, PreviewExternalHost: extHost, PreviewEmpty: view.PreviewEmpty,
+		HasLock: hasLock, CanAdd: view.CanAdd, TypeOptions: view.TypeOptions,
 	}, nil
 }
 
 func accessOpenForm(r *http.Request, codes []accessCode) *accessForm {
-	if guideQueryValue(r, "add") == "1" && len(codes) < 3 {
-		return &accessForm{Open: true, IsNew: true, Errors: map[string]string{}}
+	return apartmententrycode.OpenForm(guideQueryValue(r, "add"), guideQueryValue(r, "edit"), toRowViews(codes))
+}
+
+func toRowViews(codes []accessCode) []apartmententrycode.RowView {
+	out := make([]apartmententrycode.RowView, len(codes))
+	for i, c := range codes {
+		out[i] = apartmententrycode.RowView{Position: c.Position, Type: c.Type, Label: c.Label, Masked: c.Masked, Until: c.Until, ValidUntilISO: c.ValidUntilISO, Expired: c.Expired}
 	}
-	raw := guideQueryValue(r, "edit")
-	if raw == "" {
-		return nil
-	}
-	pos, err := strconv.Atoi(raw)
-	if err != nil || pos < 1 || pos > 3 {
-		return nil
-	}
-	for _, c := range codes {
-		if c.Position == pos {
-			return &accessForm{Open: true, Position: pos, CodeType: c.Type, CustomLabel: c.Label, ValidUntil: c.ValidUntilISO, Errors: map[string]string{}}
-		}
-	}
-	return &accessForm{Open: true, Position: pos, IsNew: true, Errors: map[string]string{}}
+	return out
 }
 
 func (s *guideServer) accessPage(w http.ResponseWriter, r *http.Request) {
@@ -214,84 +133,28 @@ func (s *guideServer) accessPage(w http.ResponseWriter, r *http.Request) {
 	data.Apartment = a
 	data.Base = base
 	data.GuideBase = "/apartments/" + strconv.FormatInt(a.ID, 10) + "/guide"
-	data.Form = accessOpenForm(r, data.Codes)
+	backHref := "/apartments/" + strconv.FormatInt(a.ID, 10)
+	if raw := guideQueryValue(r, "return_to"); raw != "" && !strings.ContainsAny(raw, "\r\n\\") && !strings.Contains(raw, "://") {
+		if raw == backHref || strings.HasPrefix(raw, backHref+"/") || strings.HasPrefix(raw, backHref+"?") || strings.HasPrefix(raw, backHref+"#") {
+			backHref = raw
+		}
+	}
+	data.BackHref = backHref
+	data.BackLabel = a.InternalName
 	t := func(key string) string { return guideCatalog.T(q.lang, key, nil) }
+	if backHref == data.GuideBase || strings.HasPrefix(backHref, data.GuideBase+"?") || strings.HasPrefix(backHref, data.GuideBase+"#") {
+		data.BackLabel = t("guest_guide.title")
+	}
+	data.Form = accessOpenForm(r, data.Codes)
 	page := layout.Page{
 		Title:    t("access_page.title") + " · " + a.InternalName + " · UbyHost",
-		BodyKind: "form", V2: true, BackURL: "/apartments/" + strconv.FormatInt(a.ID, 10),
+		BodyKind: "form", V2: true, BackURL: backHref,
 	}
 	s.render(w, q, "access", page, http.StatusOK, data)
 }
 
-func accessErrKey(field string) string {
-	return "flash.error.access_page." + field
-}
-
 func accessValidate(form *accessForm, code string, at time.Time, loc *time.Location) {
-	today := accessToday(at, loc)
-	form.Errors = map[string]string{}
-	typ := form.CodeType
-	okType := false
-	for _, t := range accessCodeTypes {
-		if t == typ {
-			okType = true
-			break
-		}
-	}
-	if !okType {
-		form.Errors["code_type"] = accessErrKey("type")
-	}
-	label := strings.TrimSpace(form.CustomLabel)
-	if typ == "other" {
-		if label == "" {
-			form.Errors["custom_label"] = accessErrKey("other_label")
-		} else if len([]rune(label)) > 60 {
-			form.Errors["custom_label"] = accessErrKey("other_label")
-		}
-	}
-	if code == "" || !accessCodeRe.MatchString(code) {
-		form.Errors["code"] = accessErrKey("code")
-	}
-	until := strings.TrimSpace(form.ValidUntil)
-	if until != "" {
-		if _, err := time.ParseInLocation("2006-01-02", until, loc); err != nil {
-			form.Errors["valid_until"] = accessErrKey("valid_until")
-		} else if until < today {
-			form.Errors["valid_until"] = accessErrKey("valid_until")
-		}
-	} else {
-		until = ""
-	}
-	form.ValidUntil = until
-}
-
-func (s *guideServer) accessLowestFree(ctx context.Context, apt int64) (int, error) {
-	var used [4]bool
-	rows, err := s.pool.Query(ctx, `SELECT position FROM apartment_entry_code WHERE apartment_id = $1`, apt)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
-	n := 0
-	for rows.Next() {
-		var p int
-		if err := rows.Scan(&p); err != nil {
-			return 0, err
-		}
-		if p >= 1 && p <= 3 {
-			used[p] = true
-		}
-		n++
-	}
-	if n >= 3 {
-		return 0, nil
-	}
-	for i := 1; i <= 3; i++ {
-		if !used[i] {
-			return i, rows.Err()
-		}
-	}
-	return 0, rows.Err()
+	apartmententrycode.ValidateSave(form, code, at, loc)
 }
 
 func (s *guideServer) accessSave(ctx context.Context, q *guideReq, a *guideApartment, form *accessForm, code string) (bool, error) {
@@ -299,47 +162,11 @@ func (s *guideServer) accessSave(ctx context.Context, q *guideReq, a *guideApart
 	if err != nil {
 		return false, err
 	}
-	enc, err := keys.EncryptField(code)
+	existed, err := apartmententrycode.Save(ctx, s.pool, keys, a.ID, form, code, q.at)
 	if err != nil {
 		return false, err
 	}
-	pos := form.Position
-	existed := false
-	if pos < 1 || pos > 3 {
-		pos, err = s.accessLowestFree(ctx, a.ID)
-		if err != nil || pos == 0 {
-			return false, fmt.Errorf("limit")
-		}
-		form.IsNew = true
-	} else {
-		var n int
-		err = s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2`, a.ID, pos).Scan(&n)
-		if err != nil {
-			return false, err
-		}
-		existed = n > 0
-	}
-	var label *string
-	if form.CodeType == "other" {
-		l := strings.TrimSpace(form.CustomLabel)
-		label = &l
-	}
-	until := form.ValidUntil
-	var untilVal any
-	if until == "" {
-		untilVal = nil
-	} else {
-		untilVal = until
-	}
-	stamp := guideStamp(q.at)
-	_, err = s.pool.Exec(ctx, `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, updated_at = $7`,
-		a.ID, pos, form.CodeType, label, enc, untilVal, stamp)
-	if err != nil {
-		return false, err
-	}
-	detail := fmt.Sprintf("apartment=%d position=%d type=%s", a.ID, pos, form.CodeType)
+	detail := fmt.Sprintf("apartment=%d position=%d type=%s", a.ID, form.Position, form.CodeType)
 	if err := s.audit(ctx, q, "entry_code_set", detail); err != nil {
 		return false, err
 	}
@@ -347,28 +174,8 @@ ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label 
 }
 
 func (s *guideServer) accessClear(ctx context.Context, q *guideReq, apt int64, pos int) error {
-	tx, err := s.pool.Begin(ctx)
+	typ, err := apartmententrycode.Clear(ctx, s.pool, apt, pos)
 	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	var typ string
-	err = tx.QueryRow(ctx, `DELETE FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2 RETURNING code_type`, apt, pos).Scan(&typ)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	// UNIQUE (apartment_id, position) is immediate. A single
-	// SET position = position - 1 on two remaining rows can collide
-	// (3->2 while 2 still exists). Shift lowest-first into the hole.
-	for next := pos + 1; next <= 3; next++ {
-		if _, err := tx.Exec(ctx, `UPDATE apartment_entry_code SET position = $3 WHERE apartment_id = $1 AND position = $2`, apt, next, next-1); err != nil {
-			return err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	detail := fmt.Sprintf("apartment=%d position=%d type=%s", apt, pos, typ)
@@ -385,24 +192,25 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := "/apartments/" + strconv.FormatInt(a.ID, 10) + "/access"
+	back := func(path string) string { return accessBackPath(r, a.ID, path) }
 	action, _ := guideFormValue(r, "action")
 	switch action {
 	case "clear":
 		raw, ok := guideFormValue(r, "position")
 		if !ok {
-			q.back(w, page, hostweb.Flash{}, hostweb.Flash{})
+			q.back(w, back(page), hostweb.Flash{}, hostweb.Flash{})
 			return
 		}
 		pos, _ := strconv.Atoi(raw)
 		if err := s.accessClear(r.Context(), q, a.ID, pos); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				q.back(w, page, hostweb.Flash{}, hostweb.Flash{})
+				q.back(w, back(page), hostweb.Flash{}, hostweb.Flash{})
 				return
 			}
 			guideFail(w, err)
 			return
 		}
-		q.back(w, page, q.flash("flash.access_page.cleared", nil), hostweb.Flash{})
+		q.back(w, back(page), q.flash("flash.access_page.cleared", nil), hostweb.Flash{})
 		return
 	case "save":
 		form := &accessForm{Errors: map[string]string{}}
@@ -416,9 +224,9 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 		loc := q.at.Location()
 		accessValidate(form, code, q.at, loc)
 		if len(form.Errors) > 0 {
-			back := page + "?add=1#entry-codes"
+			errPath := page + "?add=1#entry-codes"
 			if form.Position >= 1 {
-				back = fmt.Sprintf("%s?edit=%d#entry-codes", page, form.Position)
+				errPath = fmt.Sprintf("%s?edit=%d#entry-codes", page, form.Position)
 			}
 			var errKey string
 			for _, k := range []string{"code_type", "custom_label", "code", "valid_until"} {
@@ -427,7 +235,11 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
-			q.back(w, back, hostweb.Flash{}, q.flash(errKey, nil))
+			redirect := back(errPath)
+			if _, hasReturn := guideFormValue(r, "return_to"); hasReturn {
+				redirect = accessInlineErrRedirect(r, a.ID, form, errPath)
+			}
+			q.back(w, redirect, hostweb.Flash{}, q.flash(errKey, nil))
 			return
 		}
 		var n int64
@@ -436,13 +248,13 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if form.Position < 1 && n >= 3 {
-			q.back(w, page+"?add=1#entry-codes", hostweb.Flash{}, q.flash("flash.error.access_page.limit", nil))
+			q.back(w, back(page+"?add=1#entry-codes"), hostweb.Flash{}, q.flash("flash.error.access_page.limit", nil))
 			return
 		}
 		replaced, err := s.accessSave(r.Context(), q, a, form, code)
 		if err != nil {
 			if err.Error() == "limit" {
-				q.back(w, page, hostweb.Flash{}, q.flash("flash.error.access_page.limit", nil))
+				q.back(w, back(page), hostweb.Flash{}, q.flash("flash.error.access_page.limit", nil))
 				return
 			}
 			guideFail(w, err)
@@ -452,9 +264,9 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 		if replaced {
 			key = "flash.access_page.replaced"
 		}
-		q.back(w, page+"#entry-codes", q.flash(key, nil), hostweb.Flash{})
+		q.back(w, back(page+"#entry-codes"), q.flash(key, nil), hostweb.Flash{})
 		return
 	default:
-		q.back(w, page, hostweb.Flash{}, hostweb.Flash{})
+		q.back(w, back(page), hostweb.Flash{}, hostweb.Flash{})
 	}
 }

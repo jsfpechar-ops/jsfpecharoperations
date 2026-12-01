@@ -105,6 +105,7 @@ func TestClaimConfirmRedirectsToPinWithoutSession(t *testing.T) {
 	secret := strings.Repeat("p", 32)
 	t.Setenv("UBYHOST_SECRET_KEY", secret)
 	t.Setenv("UBYHOST_GUEST_PIN", "1")
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
 	getenv := func(k string) string {
 		if v := os.Getenv(k); v != "" {
 			return v
@@ -140,8 +141,11 @@ func TestClaimConfirmRedirectsToPinWithoutSession(t *testing.T) {
 	if !strings.Contains(loc, "/l/") || !strings.Contains(loc, "return_to") {
 		t.Fatalf("location %q", loc)
 	}
-	if !strings.Contains(loc, "claim%2Fconfirm") && !strings.Contains(loc, "claim/confirm") {
-		t.Fatalf("return_to must preserve claim/confirm, got %q", loc)
+	if !strings.Contains(loc, "return_to=%2Fl%2F"+tok+"%2F"+fmt.Sprintf("%d", resID)+"%2Fclaim") {
+		t.Fatalf("return_to must redirect to GET /claim (not POST-only /claim/confirm), got %q", loc)
+	}
+	if strings.Contains(loc, "claim%2Fconfirm") || strings.Contains(loc, "claim/confirm") {
+		t.Fatalf("return_to must not point to POST-only claim/confirm, got %q", loc)
 	}
 }
 

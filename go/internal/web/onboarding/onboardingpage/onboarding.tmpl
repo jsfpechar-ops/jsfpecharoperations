@@ -1,8 +1,18 @@
 {{/* Port of App/app/templates/onboarding.html: onboarding_welcome(onboarding, v2=true) and onboarding_finish(onboarding, show_toggle=False) of _components.html. Brief 1595. */}}
+{{define "onboarding.head"}}<link rel="stylesheet" data-turbo-track="reload" href="/static/onboarding-wizard.css?v=20261201-b5">{{end}}
 {{define "onboarding.title"}}{{end}}
 {{define "onboarding"}}
 {{- $p := .P -}}
 <section class="onboarding-welcome" data-layout="v2">
+    {{if not $p.HasProperties}}
+    <div class="onboarding-welcome-callout" data-welcome-callout>
+      <div class="onboarding-welcome-callout-copy">
+        <strong>{{t "onboarding.quick_start.title"}}</strong>
+        <p>{{t "onboarding.quick_start.body"}}</p>
+      </div>
+      <a class="ui-btn ui-btn-primary" href="/welcome/property">{{t "onboarding.quick_start.cta"}}</a>
+    </div>
+    {{end}}
     <header class="onboarding-intro">
       <div>
         <h1>{{t "onboarding.welcome_title"}}</h1>

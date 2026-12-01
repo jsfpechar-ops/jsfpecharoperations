@@ -1,6 +1,7 @@
 # Host strings the stay-fee host pages (go/internal/web/stayfees page_*.go and pagetemplates/*.tmpl) read, one key per line.
 # page_i18n.json holds them, written from App/app/host_i18n.py by the rules of App/scripts/go_host_i18n.py (a line prefix.* lists every key with that prefix).
 apartment.form.stay_fee.authority_name_label
+apartment.form.stay_fee.cadence.monthly
 apartment.form.stay_fee.cadence.quarterly
 apartment.form.stay_fee.rate_label
 apartments.add

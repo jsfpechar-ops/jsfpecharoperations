@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>{{.M "tool.page_title"}}</title>
+  <meta name="description" content="{{.M "tool.meta_description"}}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{.Canonical}}">
+  {{range .Alternates}}
+  <link rel="alternate" hreflang="{{.Code}}" href="{{.Href}}">
+  {{end}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UbyHost">
+  <meta property="og:title" content="{{.M "tool.page_title"}}">
+  <meta property="og:description" content="{{.M "tool.meta_description"}}">
+  <meta property="og:url" content="{{.Canonical}}">
+  <meta property="og:locale" content="{{.OGLocale}}">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
+  <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
+  <link rel="stylesheet" href="/static/landing.css?v=20261201-growth">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo2">
+  {{range .JSONBlocks}}
+  <script type="application/ld+json">
+  {{.ExtraJSON}}
+  </script>
+  {{end}}
+  {{template "pposthog" .}}
+</head>
+<body>
+{{template "pheader" .}}
+
+  <main id="content" class="mkt-page">
+    <nav class="guide-breadcrumbs" aria-label="{{.T "guide.breadcrumb_nav"}}">
+      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><span aria-current="page">{{.M "header.tools"}}</span>
+    </nav>
+
+    <header class="mkt-hero">
+      <p class="landing-eyebrow">{{.M "tool.eyebrow"}}</p>
+      <h1>{{.M "tool.h1"}}</h1>
+      <p class="landing-lede">{{.M "tool.lede"}}</p>
+    </header>
+
+    <section class="mkt-calc-shell" aria-labelledby="calc-result-heading">
+      <form method="get" action="/nastroje/kalkulacka-lhuty-ubyport" class="mkt-calc-form">
+        <input type="hidden" name="lang" value="{{.Lang}}">
+        <div class="mkt-calc-field">
+          <label for="checkin">{{.M "tool.form.label"}}</label>
+          <input id="checkin" type="date" name="checkin" value="{{.E .CheckInISO}}" required>
+          <small>{{.M "tool.form.hint"}}</small>
+        </div>
+        <button type="submit" class="landing-button primary">{{.M "tool.form.submit"}}</button>
+      </form>
+
+      <div class="mkt-calc-result{{if .IsWeekend}} is-weekend{{end}}" role="status" aria-live="polite">
+        <p class="landing-eyebrow" id="calc-result-heading">{{.M "tool.result.eyebrow"}}</p>
+        <dl class="mkt-calc-dl">
+          <div>
+            <dt>{{.M "tool.result.checkin"}}</dt>
+            <dd>{{.E .CheckInLabel}}</dd>
+          </div>
+          <div>
+            <dt>{{.M "tool.result.deadline"}}</dt>
+            <dd><strong>{{.E .DeadlineLabel}}</strong> <span class="mkt-calc-time">{{.M "tool.result.time"}}</span></dd>
+          </div>
+        </dl>
+        <p class="mkt-calc-note">{{.E .ResultNote}}</p>
+      </div>
+    </section>
+
+    <section class="mkt-section mkt-law-box" aria-labelledby="tool-law-title">
+      <h2 id="tool-law-title">{{.M "tool.law.title"}}</h2>
+      <p>{{.M "tool.law.body"}}</p>
+      <p class="mkt-law-note">{{.M "tool.law.holiday_note"}}</p>
+    </section>
+
+    <section class="mkt-section" aria-labelledby="tool-schedule-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.M "tool.schedule.eyebrow"}}</p>
+        <h2 id="tool-schedule-title">{{.M "tool.schedule.title"}}</h2>
+      </div>
+      <div class="mkt-table-wrap">
+        <table class="mkt-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.M "tool.schedule.col.checkin"}}</th>
+              <th scope="col">{{.M "tool.schedule.col.deadline"}}</th>
+              <th scope="col">{{.M "tool.schedule.col.note"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .ScheduleRows}}
+            <tr{{if .Selected}} class="is-highlight"{{end}}>
+              <th scope="row">{{$.E .CheckInLabel}}</th>
+              <td><strong>{{$.E .DeadlineLabel}}</strong></td>
+              <td>{{$.E .Note}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mkt-cta-box" aria-labelledby="tool-cta-title">
+      <p class="landing-eyebrow">{{.M "tool.cta.eyebrow"}}</p>
+      <h2 id="tool-cta-title">{{.M "tool.cta.title"}}</h2>
+      <p>{{.M "tool.cta.body"}}</p>
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button secondary" href="/cenik?lang={{.Lang}}">{{.T "landing.nav.pricing"}}</a>
+      </div>
+      <p class="landing-trust">{{.M "home.chips"}}</p>
+    </section>
+
+    <section class="product-faq mkt-section" aria-labelledby="tool-faq-title">
+      <header>
+        <p class="landing-eyebrow">{{.M "tool.faq.eyebrow"}}</p>
+        <h2 id="tool-faq-title">{{.M "tool.faq.title"}}</h2>
+      </header>
+      <div class="landing-faq-list">
+        {{range .FAQs}}
+        <details>
+          <summary>{{$.E .Q}}</summary>
+          <p>{{$.E .A}}</p>
+        </details>
+        {{end}}
+      </div>
+    </section>
+
+    {{if .RelatedGuides}}
+    <section class="mkt-section" aria-labelledby="tool-guides-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.M "home.guides.eyebrow"}}</p>
+        <h2 id="tool-guides-title">{{.M "home.guides.title"}}</h2>
+      </div>
+      <div class="mkt-card-grid">
+        {{range .RelatedGuides}}
+        <a class="mkt-guide-card" href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">
+          <span class="mkt-badge">{{$.E .CategoryLbl}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Description}}</p>
+          <span class="mkt-card-meta">{{$.E .ReadMins}} {{$.M "guides.min_read"}}</span>
+        </a>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    {{template "privacy_first" .}}
+  </main>
+
+{{template "pfooter" .}}
+</body>
+</html>

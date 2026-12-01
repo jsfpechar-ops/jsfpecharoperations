@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -154,75 +155,78 @@ func containsID(ids []int64, id int64) bool {
 	return false
 }
 
-// reconcile is cleaning.reconcile(owner): one short transaction per stay, no
-// outbound call. The stays are read in id order so that new cleaning ids are
-// handed out in a fixed order.
+// reconcile is cleaning.reconcile(owner): set-based reconciliation in a single
+// transaction, no outbound call. Missing events are inserted in reservation id
+// order so that new cleaning ids are handed out in a fixed order.
 func reconcile(ctx context.Context, pool *pgxpool.Pool, owner *int64, at time.Time) error {
-	stays, err := pool.Query(ctx,
-		`SELECT r.id, r.apartment_id, r.date_to FROM reservation r
-		   JOIN apartment a ON a.id = r.apartment_id WHERE r.status = 'active'
-		    AND r.archived_at IS NULL AND a.active = 1 AND a.archived_at IS NULL
-		    AND COALESCE(r.source, '') <> 'demo' AND r.date_to >= $1
-		    AND a.owner_user_id IS NOT DISTINCT FROM $2 ORDER BY r.id`,
-		iso(today(at).AddDate(0, 0, -30)), owner)
+	cutoff := iso(today(at).AddDate(0, 0, -30))
+	now := stamp(at)
+	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	type stay struct {
-		id, apartment int64
-		dateTo        string
-	}
-	var list []stay
-	for stays.Next() {
-		var s stay
-		if err := stays.Scan(&s.id, &s.apartment, &s.dateTo); err != nil {
-			stays.Close()
-			return err
-		}
-		list = append(list, s)
-	}
-	stays.Close()
-	if err := stays.Err(); err != nil {
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err = tx.Exec(ctx,
+		`INSERT INTO cleaning_event
+		 (apartment_id, source_reservation_id, source_date, scheduled_date, created_at, updated_at)
+		 SELECT r.apartment_id, r.id, r.date_to, r.date_to, $3, $3
+		   FROM reservation r
+		   JOIN apartment a ON a.id = r.apartment_id
+		  WHERE r.status = 'active'
+		    AND r.archived_at IS NULL
+		    AND a.active = 1
+		    AND a.archived_at IS NULL
+		    AND COALESCE(r.source, '') <> 'demo'
+		    AND r.date_to >= $1
+		    AND a.owner_user_id IS NOT DISTINCT FROM $2
+		    AND NOT EXISTS (SELECT 1 FROM cleaning_event ce WHERE ce.source_reservation_id = r.id)
+		  ORDER BY r.id
+		 ON CONFLICT (source_reservation_id) DO NOTHING`,
+		cutoff, owner, now); err != nil {
 		return err
 	}
-	for _, s := range list {
-		now := stamp(at)
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx,
-			`INSERT INTO cleaning_event
-			 (apartment_id, source_reservation_id, source_date, scheduled_date, created_at, updated_at)
-			 VALUES ($1, $2, $3, $3, $4, $4) ON CONFLICT (source_reservation_id) DO NOTHING`,
-			s.apartment, s.id, s.dateTo, now)
-		if err == nil {
-			_, err = tx.Exec(ctx,
-				`UPDATE cleaning_event SET apartment_id = $1, source_date = $2,
-				 scheduled_date = CASE WHEN overridden = 0 THEN $2 ELSE scheduled_date END,
-				 state = CASE WHEN state = 'source_cancelled' THEN 'scheduled' ELSE state END,
-				 revision = revision + 1, updated_at = $3 WHERE source_reservation_id = $4
-				 AND (apartment_id <> $1 OR source_date <> $2 OR state = 'source_cancelled')`,
-				s.apartment, s.dateTo, now, s.id)
-		}
-		if err != nil {
-			_ = tx.Rollback(ctx)
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
+
+	if _, err = tx.Exec(ctx,
+		`UPDATE cleaning_event ce
+		    SET apartment_id = s.apartment_id,
+		        source_date = s.date_to,
+		        scheduled_date = CASE WHEN ce.overridden = 0 THEN s.date_to ELSE ce.scheduled_date END,
+		        state = CASE WHEN ce.state = 'source_cancelled' THEN 'scheduled' ELSE ce.state END,
+		        revision = ce.revision + 1,
+		        updated_at = $3
+		   FROM (
+		        SELECT r.id, r.apartment_id, r.date_to
+		          FROM reservation r
+		          JOIN apartment a ON a.id = r.apartment_id
+		         WHERE r.status = 'active'
+		           AND r.archived_at IS NULL
+		           AND a.active = 1
+		           AND a.archived_at IS NULL
+		           AND COALESCE(r.source, '') <> 'demo'
+		           AND r.date_to >= $1
+		           AND a.owner_user_id IS NOT DISTINCT FROM $2
+		   ) s
+		  WHERE ce.source_reservation_id = s.id
+		    AND (ce.apartment_id <> s.apartment_id OR ce.source_date <> s.date_to OR ce.state = 'source_cancelled')`,
+		cutoff, owner, now); err != nil {
+		return err
 	}
+
 	// A dismissal remains a dismissal when its booking is cancelled and restored.
-	_, err = pool.Exec(ctx,
-		`UPDATE cleaning_event SET state = 'source_cancelled', revision = revision + 1,
-		 updated_at = $1 WHERE state = 'scheduled' AND source_reservation_id IS NOT NULL
-		 AND apartment_id IN (SELECT a.id FROM apartment a WHERE a.owner_user_id IS NOT DISTINCT FROM $2)
-		 AND NOT EXISTS (SELECT 1 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
-		 WHERE r.id = cleaning_event.source_reservation_id AND r.status = 'active'
-		 AND r.archived_at IS NULL AND a.active = 1 AND a.archived_at IS NULL)`,
-		stamp(at), owner)
-	return err
+	if _, err = tx.Exec(ctx,
+		`UPDATE cleaning_event
+		    SET state = 'source_cancelled', revision = revision + 1, updated_at = $1
+		  WHERE state = 'scheduled' AND source_reservation_id IS NOT NULL
+		    AND apartment_id IN (SELECT a.id FROM apartment a WHERE a.owner_user_id IS NOT DISTINCT FROM $2)
+		    AND NOT EXISTS (SELECT 1 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+		    WHERE r.id = cleaning_event.source_reservation_id AND r.status = 'active'
+		    AND r.archived_at IS NULL AND a.active = 1 AND a.archived_at IS NULL)`,
+		now, owner); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 // fieldReader decrypts stored fields; the data keys load on first use.
@@ -248,62 +252,102 @@ func (f *fieldReader) decrypt(token string) (string, error) {
 // codeInfo is the dict cleaning._code returns.
 type codeInfo struct{ Value, Source, Pending string }
 
-// code is cleaning._code. It only reads; nothing is queued with the lock provider.
-func code(ctx context.Context, pool *pgxpool.Pool, f *fieldReader, h home) (codeInfo, error) {
-	var out codeInfo
-	var state, source, pin, lockID *string
-	var lockAccount *int64
-	found := false
-	if h.CodeID != nil {
-		err := pool.QueryRow(ctx,
-			`SELECT state, source, pin_enc, lock_account_id, lock_id FROM cleaning_code WHERE id = $1`,
-			*h.CodeID).Scan(&state, &source, &pin, &lockAccount, &lockID)
-		if err == nil {
-			found = true
-		} else if err != pgx.ErrNoRows {
-			return out, err
-		}
-	}
-	if h.PendingCodeID != nil {
-		var pending *string
-		err := pool.QueryRow(ctx, `SELECT state FROM cleaning_code WHERE id = $1`, *h.PendingCodeID).Scan(&pending)
-		if err == nil {
-			out.Pending = str(pending)
-		} else if err != pgx.ErrNoRows {
-			return out, err
-		}
-	}
-	if !found {
-		return out, nil
-	}
-	out.Source = str(source)
-	usable := !stagingNoLogin(f.getenv) && str(state) == "active" && str(pin) != ""
-	if usable && str(source) == "ttlock" {
-		var accountOwner *int64
-		var accountFound bool
-		if lockAccount != nil {
-			err := pool.QueryRow(ctx, `SELECT owner_user_id FROM lock_account WHERE id = $1`, *lockAccount).Scan(&accountOwner)
-			if err == nil {
-				accountFound = true
-			} else if err != pgx.ErrNoRows {
-				return out, err
+// loadCodesBatch is cleaning._code for a slice of homes in a single query.
+// It only reads; nothing is queued with the lock provider.
+func loadCodesBatch(ctx context.Context, pool *pgxpool.Pool, f *fieldReader, homes []home) (map[int64]codeInfo, error) {
+	out := make(map[int64]codeInfo, len(homes))
+	seen := make(map[int64]struct{}, len(homes)*2)
+	var codeIDs []int64
+	for _, h := range homes {
+		if h.CodeID != nil {
+			if _, ok := seen[*h.CodeID]; !ok {
+				seen[*h.CodeID] = struct{}{}
+				codeIDs = append(codeIDs, *h.CodeID)
 			}
 		}
-		homeLock := "None"
-		if h.LockID != nil {
-			homeLock = *h.LockID
+		if h.PendingCodeID != nil {
+			if _, ok := seen[*h.PendingCodeID]; !ok {
+				seen[*h.PendingCodeID] = struct{}{}
+				codeIDs = append(codeIDs, *h.PendingCodeID)
+			}
 		}
-		sameOwner := (accountOwner == nil && h.Owner == nil) || (accountOwner != nil && h.Owner != nil && *accountOwner == *h.Owner)
-		usable = accountFound && sameOwner && str(h.LockProvider) == "ttlock" && lockID != nil && homeLock == *lockID
 	}
-	if usable {
-		v, err := f.decrypt(*pin)
-		if err != nil {
-			return out, err
+	if len(codeIDs) == 0 {
+		return out, nil
+	}
+	type codeRow struct {
+		state, source, pin, lockID *string
+		accountFound               bool
+		accountOwner               *int64
+	}
+	rows, err := pool.Query(ctx,
+		`SELECT cc.id, cc.state, cc.source, cc.pin_enc, cc.lock_id,
+		        (la.id IS NOT NULL), la.owner_user_id
+		   FROM cleaning_code cc
+		   LEFT JOIN lock_account la ON la.id = cc.lock_account_id
+		  WHERE cc.id = ANY($1)`, codeIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byID := make(map[int64]codeRow, len(codeIDs))
+	for rows.Next() {
+		var id int64
+		var r codeRow
+		if err := rows.Scan(&id, &r.state, &r.source, &r.pin, &r.lockID, &r.accountFound, &r.accountOwner); err != nil {
+			return nil, err
 		}
-		out.Value = v
+		byID[id] = r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	noLogin := stagingNoLogin(f.getenv)
+	for _, h := range homes {
+		var info codeInfo
+		if h.PendingCodeID != nil {
+			if r, ok := byID[*h.PendingCodeID]; ok {
+				info.Pending = str(r.state)
+			}
+		}
+		if h.CodeID == nil {
+			out[h.ID] = info
+			continue
+		}
+		r, found := byID[*h.CodeID]
+		if !found {
+			out[h.ID] = info
+			continue
+		}
+		info.Source = str(r.source)
+		usable := !noLogin && str(r.state) == "active" && str(r.pin) != ""
+		if usable && str(r.source) == "ttlock" {
+			homeLock := "None"
+			if h.LockID != nil {
+				homeLock = *h.LockID
+			}
+			sameOwner := (r.accountOwner == nil && h.Owner == nil) || (r.accountOwner != nil && h.Owner != nil && *r.accountOwner == *h.Owner)
+			usable = r.accountFound && sameOwner && str(h.LockProvider) == "ttlock" && r.lockID != nil && homeLock == *r.lockID
+		}
+		if usable {
+			v, err := f.decrypt(*r.pin)
+			if err != nil {
+				return nil, err
+			}
+			info.Value = v
+		}
+		out[h.ID] = info
 	}
 	return out, nil
+}
+
+// code is cleaning._code. It only reads; nothing is queued with the lock provider.
+func code(ctx context.Context, pool *pgxpool.Pool, f *fieldReader, h home) (codeInfo, error) {
+	m, err := loadCodesBatch(ctx, pool, f, []home{h})
+	if err != nil {
+		return codeInfo{}, err
+	}
+	return m[h.ID], nil
 }
 
 // booking is one booking bar of the schedule. Key order is Python's dict order.
@@ -371,25 +415,65 @@ type stayRow struct {
 
 // buildSchedule is cleaning.schedule(owner, first, last, ids) with include_private=True.
 func buildSchedule(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner *int64, first, last time.Time, ids []int64, at time.Time) (*schedule, error) {
-	if err := reconcile(ctx, pool, owner, at); err != nil {
-		return nil, err
-	}
 	homes, err := properties(ctx, pool, owner, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := &schedule{Events: []any{}, Cleanings: []*cleaningItem{}, From: iso(first), To: iso(last)}
-	fields := &fieldReader{getenv: getenv, at: at}
+	return buildScheduleForHomes(ctx, pool, getenv, owner, first, last, homes, at)
+}
+
+func buildScheduleForHomes(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner *int64, first, last time.Time, homes []home, at time.Time) (*schedule, error) {
+	if err := reconcile(ctx, pool, owner, at); err != nil {
+		return nil, err
+	}
 	firstS, lastS := iso(first), iso(last)
+	out := &schedule{Events: []any{}, Cleanings: []*cleaningItem{}, From: firstS, To: lastS}
+	if len(homes) == 0 {
+		return out, nil
+	}
+	aptIDs := make([]int64, len(homes))
+	for i, h := range homes {
+		aptIDs[i] = h.ID
+	}
+	fields := &fieldReader{getenv: getenv, at: at}
+
+	var (
+		eventsByApt map[int64][]eventRow
+		codesByApt  map[int64]codeInfo
+		eventsErr   error
+		codesErr    error
+		wg          sync.WaitGroup
+	)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		eventsByApt, eventsErr = loadEventsBatch(ctx, pool, aptIDs, firstS, lastS)
+	}()
+	codesByApt, codesErr = loadCodesBatch(ctx, pool, fields, homes)
+	wg.Wait()
+	if eventsErr != nil {
+		return nil, eventsErr
+	}
+	if codesErr != nil {
+		return nil, codesErr
+	}
+
+	var sourceIDs []int64
 	for _, h := range homes {
-		stays, err := loadStays(ctx, pool, h.ID)
-		if err != nil {
-			return nil, err
+		for _, e := range eventsByApt[h.ID] {
+			if e.source != nil {
+				sourceIDs = append(sourceIDs, *e.source)
+			}
 		}
-		cd, err := code(ctx, pool, fields, h)
-		if err != nil {
-			return nil, err
-		}
+	}
+	staysByApt, err := loadStaysBatch(ctx, pool, aptIDs, firstS, sourceIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, h := range homes {
+		stays := staysByApt[h.ID]
+		cd := codesByApt[h.ID]
 		checkoutTime, checkinTime := hourText(h.CheckoutHour), hourText(h.CheckinHour)
 		for _, s := range stays {
 			if s.from < lastS && s.to >= firstS {
@@ -408,11 +492,7 @@ func buildSchedule(ctx context.Context, pool *pgxpool.Pool, getenv func(string) 
 				})
 			}
 		}
-		events, err := loadEvents(ctx, pool, h.ID, firstS, lastS)
-		if err != nil {
-			return nil, err
-		}
-		for _, e := range events {
+		for _, e := range eventsByApt[h.ID] {
 			item, err := cleaningFor(h, stays, e, cd, checkoutTime, checkinTime, fields)
 			if err != nil {
 				return nil, err
@@ -425,22 +505,47 @@ func buildSchedule(ctx context.Context, pool *pgxpool.Pool, getenv func(string) 
 	return out, nil
 }
 
-func loadStays(ctx context.Context, pool *pgxpool.Pool, apartment int64) ([]stayRow, error) {
-	rows, err := pool.Query(ctx,
-		`SELECT id, date_from, date_to FROM reservation WHERE apartment_id = $1
-		  AND status = 'active' AND archived_at IS NULL AND COALESCE(source, '') <> 'demo'
-		  ORDER BY date_from, date_to, id`, apartment)
+func loadStaysBatch(ctx context.Context, pool *pgxpool.Pool, aptIDs []int64, first string, sourceIDs []int64) (map[int64][]stayRow, error) {
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if len(sourceIDs) == 0 {
+		rows, err = pool.Query(ctx,
+			`SELECT apartment_id, id, date_from, date_to
+			   FROM reservation
+			  WHERE apartment_id = ANY($1)
+			    AND status = 'active' AND archived_at IS NULL AND COALESCE(source, '') <> 'demo'
+			    AND date_to >= $2
+			  ORDER BY apartment_id, date_from, date_to, id`,
+			aptIDs, first)
+	} else {
+		// Include every stay ending on or after the earliest relevant date
+		// (min of the window start and any loaded event's source checkout) so
+		// overridden cleanings still find their source, next arrival, and any
+		// stay overlapping that checkout date.
+		rows, err = pool.Query(ctx,
+			`SELECT apartment_id, id, date_from, date_to
+			   FROM reservation
+			  WHERE apartment_id = ANY($1)
+			    AND status = 'active' AND archived_at IS NULL AND COALESCE(source, '') <> 'demo'
+			    AND (date_to >= LEAST($2, COALESCE((SELECT MIN(date_to) FROM reservation WHERE id = ANY($3)), $2))
+			         OR id = ANY($3))
+			  ORDER BY apartment_id, date_from, date_to, id`,
+			aptIDs, first, sourceIDs)
+	}
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []stayRow
+	out := make(map[int64][]stayRow, len(aptIDs))
 	for rows.Next() {
+		var aptID int64
 		var s stayRow
-		if err := rows.Scan(&s.id, &s.from, &s.to); err != nil {
+		if err := rows.Scan(&aptID, &s.id, &s.from, &s.to); err != nil {
 			return nil, err
 		}
-		out = append(out, s)
+		out[aptID] = append(out[aptID], s)
 	}
 	return out, rows.Err()
 }
@@ -455,23 +560,26 @@ type eventRow struct {
 	revision   int64
 }
 
-func loadEvents(ctx context.Context, pool *pgxpool.Pool, apartment int64, first, last string) ([]eventRow, error) {
+func loadEventsBatch(ctx context.Context, pool *pgxpool.Pool, aptIDs []int64, first, last string) (map[int64][]eventRow, error) {
 	rows, err := pool.Query(ctx,
-		`SELECT id, source_reservation_id, scheduled_date, start_time, end_time, notes_enc, overridden, revision
-		   FROM cleaning_event WHERE apartment_id = $1 AND state = 'scheduled'
-		    AND scheduled_date >= $2 AND scheduled_date < $3 ORDER BY scheduled_date, start_time, id`,
-		apartment, first, last)
+		`SELECT apartment_id, id, source_reservation_id, scheduled_date, start_time, end_time, notes_enc, overridden, revision
+		   FROM cleaning_event
+		  WHERE apartment_id = ANY($1) AND state = 'scheduled'
+		    AND scheduled_date >= $2 AND scheduled_date < $3
+		  ORDER BY apartment_id, scheduled_date, start_time, id`,
+		aptIDs, first, last)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []eventRow
+	out := make(map[int64][]eventRow, len(aptIDs))
 	for rows.Next() {
+		var aptID int64
 		var e eventRow
-		if err := rows.Scan(&e.id, &e.source, &e.date, &e.start, &e.end, &e.notes, &e.overridden, &e.revision); err != nil {
+		if err := rows.Scan(&aptID, &e.id, &e.source, &e.date, &e.start, &e.end, &e.notes, &e.overridden, &e.revision); err != nil {
 			return nil, err
 		}
-		out = append(out, e)
+		out[aptID] = append(out[aptID], e)
 	}
 	return out, rows.Err()
 }

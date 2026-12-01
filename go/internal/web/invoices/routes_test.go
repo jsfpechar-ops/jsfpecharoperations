@@ -10,7 +10,7 @@ import (
 
 func TestRoutesAreListedWithoutAPool(t *testing.T) {
 	routes := Routes(nil, testEnv(), time.Now)
-	if len(routes) != 9 {
+	if len(routes) != 10 {
 		t.Fatalf("%d routes", len(routes))
 	}
 	seen := map[string]bool{}
@@ -30,7 +30,7 @@ func TestRoutesAreListedWithoutAPool(t *testing.T) {
 		patterns = append(patterns, p)
 	}
 	sort.Strings(patterns)
-	want := []string{"GET /invoice/d/{token}", "GET /invoices", "GET /invoices/new", "GET /invoices/{id}", "POST /invoices", "POST /invoices/preview",
+	want := []string{"GET /invoice/d/{token}", "GET /invoices", "GET /invoices/export.zip", "GET /invoices/new", "GET /invoices/{id}", "POST /invoices", "POST /invoices/preview",
 		"POST /invoices/{id}/cancel", "POST /invoices/{id}/paid", "POST /invoices/{id}/send"}
 	for _, w := range want {
 		if !seen[w] {

@@ -11,9 +11,10 @@ Master version: 2.0.0. Adds only; never overrides MASTER.md. Plan: docs/plans/ha
 ## Quick help (0313)
 - Empty state: `_havel_topics.html`, five topics from `havel_topics.py` (page-aware order); `/havel?topic=<id>&q=<id>` are real pages; `X-Havel: 1` returns `_havel_fragment.html` (items + form) for the panel (0324).
 
-## Panel (0324)
-- `#havel-sheet` in `base.html` for signed-in hosts, not on `/havel` itself. Launchers: `_shell_sidebar.html` (above Help & guide), `_shell_tabbar.html` More row.
-- `havel.js`: fetch submit with `X-Havel: 1`, writing state, Enter sends, counter from 500, focus to the answer, `window.UbyHavel.open(text)` for 0322.
+## Panel (0324) & Copilot Drawer (00030)
+- `#havel-sheet` in `base.html` and `shell.html` for signed-in hosts, not on `/havel` itself. Launchers: sidebar `Ask Havel` (`Ctrl+J` / `⌘J`) right under Search, bottom sidebar link, `_shell_tabbar.html` More row, and global `⌘J` / `Ctrl+J`.
+- `havel-copilot.css` + `havel-copilot.js`: docked `400px` full-height right split-drawer on desktop (`>=1024px`, shifts `.main` via `:has(#havel-sheet[open])`), right slide-over on tablet (`768–1023px`), pinned-composer bottom sheet on phone (`<768px`).
+- Composer unlocked on first open (3000 chars), active page/entity context pill above composer, saved 30-day thread switcher + delete, SSE streaming (`POST /havel/stream`) with live tool traces, and multi-step Action Plan Cards (`POST /havel/actions/{id}/confirm` / `cancel`) backed by Go `aigateway`. Fallback to legacy `POST /havel` when streaming route is absent.
 
 ## Confirm cards (0314)
 - `_havel_card.html` under the bubble: title is a question, facts, "Change" `<details>` with the real inputs, Cancel (`quiet`) and the verb button (`primary`; `danger` only for the new PIN). Posts to `/reservations`, `/cleaning/events`, `/apartments/{id}/regenerate-pin`, `/sync`. The guest-link card is read-only (mono link, Copy, PIN 18/600, quiet link to Guest links).

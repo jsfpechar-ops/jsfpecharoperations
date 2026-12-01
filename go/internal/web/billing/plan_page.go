@@ -133,7 +133,9 @@ type planView struct {
 	Errors         map[string]string // translated
 	ApartmentCount int
 	StatusLine     string
+	TrialRecap     string
 	OrderedLine    string
+	TTLockMaxHint  string
 	PlanCards      []choiceCard
 	IntervalCards  []choiceCard
 	TotalFact      [][]any
@@ -159,19 +161,25 @@ type planView struct {
 // planPage is the context of _page: the host's account, the form values and
 // what the page may show. Errors holds copy keys; note is already translated.
 type planPage struct {
-	Values  billing.OrderValues
-	Errors  map[string]string
-	Note    string
-	Preview *Preview
-	Status  int
+	Values     billing.OrderValues
+	Account    *billing.BillingAccount
+	HasAccount bool
+	Errors     map[string]string
+	Note       string
+	Preview    *Preview
+	Status     int
 }
 
 func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	ctx := c.r.Context()
 	lang := tr(c.lang)
-	acc, err := billing.Account(ctx, c.pool, owner)
-	if err != nil {
-		return planView{}, err
+	acc := pg.Account
+	if !pg.HasAccount {
+		var err error
+		acc, err = billing.Account(ctx, c.pool, owner)
+		if err != nil {
+			return planView{}, err
+		}
 	}
 	count, err := billing.Apartments(ctx, c.pool, owner)
 	if err != nil {
@@ -203,18 +211,53 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	v.PeriodEnd = fmtDate(acc.PeriodEnd)
 	if v.Orderable {
 		v.StatusLine = lang.t("billing.plan.status."+acc.Status, "date", trialEnds)
+		if acc.Status == "trialing" && c.pool != nil {
+			var guestsCount, filedCount int
+			if qerr := c.pool.QueryRow(ctx, `
+				SELECT COUNT(*)::int,
+				       COUNT(*) FILTER (WHERE g.submit_state = 'sent')::int
+				  FROM guest g
+				  JOIN reservation r ON r.id = g.reservation_id
+				  JOIN apartment a ON a.id = r.apartment_id
+				 WHERE a.owner_user_id = $1 AND g.archived_at IS NULL`, owner).Scan(&guestsCount, &filedCount); qerr == nil && (guestsCount > 0 || filedCount > 0) {
+				v.TrialRecap = lang.t("billing.plan.trial_recap", "guests", guestsCount, "filed", filedCount)
+			}
+		}
 		if acc.Plan != "" {
 			v.OrderedLine = lang.t("billing.plan.ordered", "plan", lang.t("billing.plan.name."+acc.Plan),
 				"interval", lang.t("billing.interval."+acc.BillingInterval))
 		}
 		for _, p := range []string{"standard", "max"} {
+			extra := `<p class="ui-sub">` + html.EscapeString(lang.t("billing.order.plan_"+p)) + `</p>`
+			if p == "max" {
+				extra = `<span class="ui-badge ui-badge-action">` + html.EscapeString(lang.t("billing.order.popular")) + `</span>` + extra
+			}
 			v.PlanCards = append(v.PlanCards, choiceCard{Value: p, Label: lang.t("billing.plan.name." + p),
 				Checked: pg.Values.Plan == p,
-				Extra:   template.HTML(`<p class="ui-sub">` + html.EscapeString(lang.t("billing.order.plan_"+p)) + `</p>`)})
+				Extra:   template.HTML(extra)})
 		}
 		for _, i := range []string{"year", "month"} {
 			v.IntervalCards = append(v.IntervalCards, choiceCard{Value: i, Label: lang.t("billing.interval." + i),
 				Checked: pg.Values.BillingInterval == i})
+		}
+		if pg.Values.Plan != "max" {
+			n := count
+			if n < 1 {
+				n = 1
+			}
+			iv := pg.Values.BillingInterval
+			if !inList(billing.Intervals, iv) {
+				iv = "year"
+			}
+			if stdLock, e1 := billing.Quote(n, "standard", iv, true, false, 0); e1 == nil {
+				if maxQ, e2 := billing.Quote(n, "max", iv, false, false, 0); e2 == nil {
+					if maxQ.Total <= stdLock.Total {
+						v.TTLockMaxHint = lang.t("billing.order.ttlock_max_cheaper_"+iv, "saved", kcWhole(stdLock.Total-maxQ.Total))
+					} else {
+						v.TTLockMaxHint = lang.t("billing.order.ttlock_max_hint_"+iv, "diff", kcWhole(maxQ.Total-stdLock.Total))
+					}
+				}
+			}
 		}
 		return v, nil
 	}
@@ -331,12 +374,12 @@ func (d deps) hostPlanPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := map[string]string{"plan": lastQuery(r, "plan"), "interval": lastQuery(r, "interval")}
-	values, err := FormValues(r.Context(), d.pool, owner, query)
+	values, acc, err := formValuesWithAccount(r.Context(), d.pool, owner, query)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	c.renderPlan(owner, planPage{Values: values})
+	c.renderPlan(owner, planPage{Values: values, Account: acc, HasAccount: true})
 }
 
 // lastQuery is request.query_params.get: the last value, "" when missing.

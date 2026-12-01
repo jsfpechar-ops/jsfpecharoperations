@@ -244,13 +244,13 @@
     <div class="g-row">
       <div class="g-field">
         <label for="first_name">{{.T "first_name"}}</label>
-        <input class="{{$.FieldClass "first_name"}}" {{if $.FieldIsInvalid "first_name"}}aria-invalid="true" aria-describedby="first_name"-error{{end}} type="text" id="first_name" name="first_name" maxlength="24"
+        <input class="{{$.FieldClass "first_name"}}" {{if $.FieldIsInvalid "first_name"}}aria-invalid="true" aria-describedby="first_name-error"{{end}} type="text" id="first_name" name="first_name" maxlength="24"
                autocomplete="given-name" autocapitalize="words" required value="{{$.Val "first_name"}}">
         {{$.ErrHTML "first_name"}}
       </div>
       <div class="g-field">
         <label for="surname">{{.T "surname"}}</label>
-        <input class="{{$.FieldClass "surname"}}" {{if $.FieldIsInvalid "surname"}}aria-invalid="true" aria-describedby="surname"-error{{end}} type="text" id="surname" name="surname" maxlength="50" required
+        <input class="{{$.FieldClass "surname"}}" {{if $.FieldIsInvalid "surname"}}aria-invalid="true" aria-describedby="surname-error"{{end}} type="text" id="surname" name="surname" maxlength="50" required
                autocomplete="family-name" autocapitalize="words" value="{{$.Val "surname"}}">
         {{$.ErrHTML "surname"}}
       </div>
@@ -259,7 +259,7 @@
     <div class="g-row">
       <div class="g-field">
         <label for="birth_date">{{.T "birth_date"}}</label>
-        <input class="{{$.FieldClass "birth_date"}}" {{if $.FieldIsInvalid "birth_date"}}aria-invalid="true" aria-describedby="birth_date"-error{{end}} type="text" id="birth_date" name="birth_date"
+        <input class="{{$.FieldClass "birth_date"}}" {{if $.FieldIsInvalid "birth_date"}}aria-invalid="true" aria-describedby="birth_date-error"{{end}} type="text" id="birth_date" name="birth_date"
                inputmode="numeric" placeholder="{{.T "date_placeholder"}}" maxlength="10" required
                autocomplete="bday" value="{{$.DisplayBirth ($.Val "birth_date")}}">
         
@@ -269,7 +269,7 @@
       </div>
       <div class="g-field">
         <label for="nationality">{{.T "nationality"}}</label>
-        <select class="{{$.FieldClass "nationality"}}" {{if $.FieldIsInvalid "nationality"}}aria-invalid="true" aria-describedby="nationality"-error{{end}} id="nationality" name="nationality"
+        <select class="{{$.FieldClass "nationality"}}" {{if $.FieldIsInvalid "nationality"}}aria-invalid="true" aria-describedby="nationality-error"{{end}} id="nationality" name="nationality"
                 data-guest-placeholder="{{.T "tw_country_search"}}" data-guest-none="{{.T "tw_country_none"}}"
                 data-guest-required="{{.T "tw_country_required"}}" autocomplete="off" required>
           <option value="">—</option>
@@ -288,16 +288,16 @@
 
     <div class="g-field" id="doc-wrap">
       <label for="doc_number">{{.T "doc_number"}}</label>
-      <input class="{{$.FieldClass "doc_number"}}" {{if $.FieldIsInvalid "doc_number"}}aria-invalid="true" aria-describedby="doc_number"-error{{end}} type="text" id="doc_number" name="doc_number" maxlength="30"
+      <input class="{{$.FieldClass "doc_number"}}" {{if $.FieldIsInvalid "doc_number"}}aria-invalid="true" aria-describedby="doc_number-error"{{end}} type="text" id="doc_number" name="doc_number" maxlength="30"
              autocapitalize="characters" autocomplete="off" spellcheck="false" autocorrect="off"
-             value="{{$.Val "doc_number"}}">
+             value="{{$d := $.Val "doc_number"}}{{if ne $d $.Inpass}}{{$d}}{{end}}">
       <div class="hint">{{.T "doc_number_help"}}</div>
       {{$.ErrHTML "doc_number"}}
     </div>
 
     <div class="g-field">
       <label for="visa_number">{{.T "visa_number"}} <span class="opt">({{.T "optional"}})</span></label>
-      <input class="{{$.FieldClass "visa_number"}}" {{if $.FieldIsInvalid "visa_number"}}aria-invalid="true" aria-describedby="visa_number"-error{{end}} type="text" id="visa_number" name="visa_number" maxlength="15"
+      <input class="{{$.FieldClass "visa_number"}}" {{if $.FieldIsInvalid "visa_number"}}aria-invalid="true" aria-describedby="visa_number-error"{{end}} type="text" id="visa_number" name="visa_number" maxlength="15"
              autocapitalize="characters" autocomplete="off" spellcheck="false" autocorrect="off" value="{{$.Val "visa_number"}}">
       <div class="hint">{{.T "visa_help"}}</div>
       {{$.ErrHTML "visa_number"}}
@@ -342,7 +342,7 @@
     <div class="g-field">
       <label for="res_country">{{.T "res_country"}}</label>
       
-      <select class="{{$.FieldClass "res_country"}}" {{if $.FieldIsInvalid "res_country"}}aria-invalid="true" aria-describedby="res_country"-error{{end}} id="res_country" name="res_country"
+      <select class="{{$.FieldClass "res_country"}}" {{if $.FieldIsInvalid "res_country"}}aria-invalid="true" aria-describedby="res_country-error"{{end}} id="res_country" name="res_country"
               data-guest-placeholder="{{.T "tw_country_search"}}" data-guest-none="{{.T "tw_country_none"}}"
               data-guest-required="{{.T "tw_country_required"}}" autocomplete="country" required>
         <option value="">—</option>
@@ -359,13 +359,13 @@
     </div>
     <div class="g-field">
       <label for="res_city">{{.T "res_city"}}</label>
-      <input class="{{$.FieldClass "res_city"}}" {{if $.FieldIsInvalid "res_city"}}aria-invalid="true" aria-describedby="res_city"-error{{end}} type="text" id="res_city" name="res_city" maxlength="42"
+      <input class="{{$.FieldClass "res_city"}}" {{if $.FieldIsInvalid "res_city"}}aria-invalid="true" aria-describedby="res_city-error"{{end}} type="text" id="res_city" name="res_city" maxlength="42"
              autocomplete="address-level2" autocapitalize="words" required value="{{$.Val "res_city"}}">
       {{$.ErrHTML "res_city"}}
     </div>
     <div class="g-field">
       <label for="res_street">{{.T "res_street"}}</label>
-      <input class="{{$.FieldClass "res_street"}}" {{if $.FieldIsInvalid "res_street"}}aria-invalid="true" aria-describedby="res_street"-error{{end}} type="text" id="res_street" name="res_street" maxlength="42"
+      <input class="{{$.FieldClass "res_street"}}" {{if $.FieldIsInvalid "res_street"}}aria-invalid="true" aria-describedby="res_street-error"{{end}} type="text" id="res_street" name="res_street" maxlength="42"
              autocomplete="address-line1" autocapitalize="words" required value="{{$.Val "res_street"}}">
       {{$.ErrHTML "res_street"}}
     </div>
@@ -402,7 +402,7 @@
           {{.T "passport_photo_choose"}}
         </button>
       </div>
-      <input class="{{$.FieldClass "passport_photo"}}" {{if $.FieldIsInvalid "passport_photo"}}aria-invalid="true" aria-describedby="passport_photo"-error{{end}} type="file" id="passport_photo" name="passport_photo" hidden>
+      <input class="{{$.FieldClass "passport_photo"}}" {{if $.FieldIsInvalid "passport_photo"}}aria-invalid="true" aria-describedby="passport_photo-error"{{end}} type="file" id="passport_photo" name="passport_photo" hidden>
       <p class="passport-file-name" id="passport-file-name" hidden></p>
       <p class="passport-file-err err" id="passport-file-err" role="alert" hidden
          data-missing="{{.T "passport_photo_missing"}}"></p>
@@ -453,7 +453,7 @@
       <p class="g-intro" id="u15-note">{{$.T "u15_note"}}</p>
       {{if $.ChildSigners}}
       <div class="g-field" id="sign-for-child">
-        <p class="g-intro" id="sign-for-child-text" data-template="{{$.T "sign_for_child"}}">{{$.T "sign_for_child" "names" (print ($.Val "first_name") " " ($.Val "surname"))}}</p>
+        <p class="g-intro" id="sign-for-child-text" data-template="{{$.T "sign_for_child" "names" "{names}"}}">{{$.T "sign_for_child" "names" (print ($.Val "first_name") " " ($.Val "surname"))}}</p>
         {{if gt (len $.ChildSigners) 1}}
         <div id="sign-for-who" role="radiogroup" aria-labelledby="sign-for-who-text" {{if $.FieldIsInvalid "signed_by"}}aria-invalid="true" aria-describedby="signed_by-error" {{end}}>
           <p class="g-intro" id="sign-for-who-text">{{$.T "sign_for_who"}}</p>
@@ -540,4 +540,194 @@
   </div>
 </details>
 </div>
+{{if $.RequirePassport}}
+<script>
+(function () {
+  var MAX_IMAGE = 5 * 1024 * 1024;
+  var MAX_PDF = 15 * 1024 * 1024;
+  var card = document.getElementById('passport-photo-card');
+  var nationality = document.getElementById('nationality');
+  var input = document.getElementById('passport_photo');
+  var takeBtn = document.getElementById('passport-take-btn');
+  var chooseBtn = document.getElementById('passport-choose-btn');
+  var fileName = document.getElementById('passport-file-name');
+  var fileErr = document.getElementById('passport-file-err');
+  var passportLegal = document.querySelector('.legal-passport-text');
+  var form = input && input.form;
+  var msgs = {
+    tooLargeImage: {{$.T "passport_photo_too_large_image"}},
+    tooLargePdf: {{$.T "passport_photo_too_large_pdf"}},
+    badType: {{$.T "passport_photo_bad_type"}},
+    selected: {{$.T "passport_photo_selected"}}
+  };
+  if (!nationality || !input) return;
+
+  function showErr(text) {
+    if (!fileErr) return;
+    fileErr.textContent = text || '';
+    fileErr.hidden = !text;
+  }
+
+  function validateFile(file) {
+    if (!file) return true;
+    var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (isPdf) {
+      if (file.size > MAX_PDF) {
+        showErr(msgs.tooLargePdf);
+        return false;
+      }
+    } else if (file.size > MAX_IMAGE) {
+      showErr(msgs.tooLargeImage);
+      return false;
+    }
+    var okType = /^image\/(jpeg|png|webp)$/i.test(file.type) || isPdf;
+    if (!okType) {
+      showErr(msgs.badType);
+      return false;
+    }
+    showErr('');
+    if (fileName) {
+      fileName.textContent = msgs.selected.replace('%(name)s', file.name);
+      fileName.hidden = false;
+    }
+    if (chooseBtn) chooseBtn.textContent = chooseBtn.getAttribute('data-retake-label') || chooseBtn.textContent;
+    return true;
+  }
+
+  function openPicker(mode) {
+    input.value = '';
+    if (mode === 'camera') {
+      input.setAttribute('capture', 'environment');
+      input.setAttribute('accept', 'image/*');
+    } else {
+      input.removeAttribute('capture');
+      input.setAttribute('accept', 'image/jpeg,image/png,image/webp,application/pdf');
+    }
+    input.click();
+  }
+
+  if (takeBtn) takeBtn.addEventListener('click', function () { openPicker('camera'); });
+  if (chooseBtn) chooseBtn.addEventListener('click', function () { openPicker('file'); });
+
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!validateFile(file)) {
+      input.value = '';
+      if (fileName) fileName.hidden = true;
+    }
+  });
+
+  if (form) {
+    form.addEventListener('submit', function (ev) {
+      var foreign = nationality.value && nationality.value !== 'CZE';
+      var hasExisting = card && card.getAttribute('data-has-existing') === '1';
+      if (!foreign) return;
+      var file = input.files && input.files[0];
+      if (!file && hasExisting) return;
+      if (!file) return;
+      if (!validateFile(file)) {
+        ev.preventDefault();
+      }
+    });
+  }
+
+  var pendingNat = document.getElementById('passport-photo-pending');
+  var czechNote = document.getElementById('passport-photo-czech');
+  var uploadWrap = document.getElementById('passport-photo-upload');
+
+  function sync() {
+    var code = nationality.value;
+    var foreign = code && code !== 'CZE';
+    var hasExisting = card && card.getAttribute('data-has-existing') === '1';
+    if (uploadWrap) uploadWrap.hidden = !foreign;
+    if (pendingNat) pendingNat.hidden = !!code;
+    if (czechNote) czechNote.hidden = foreign || !code;
+    input.required = foreign && !hasExisting;
+    var passportSection = document.getElementById('legal-passport-section');
+    if (passportSection) passportSection.style.display = foreign ? '' : 'none';
+    if (passportLegal) passportLegal.style.display = foreign ? '' : 'none';
+    if (!foreign) {
+      input.value = '';
+      showErr('');
+      if (fileName) fileName.hidden = true;
+    }
+  }
+  nationality.addEventListener('change', sync);
+  sync();
+
+})();
+</script>
+{{end}}
+<script>
+(function () {
+  var nationality = document.getElementById('nationality');
+  var residence = document.getElementById('res_country');
+  if (!nationality || !residence) return;
+  var touched = false;
+  residence.addEventListener('change', function () { touched = true; });
+  nationality.addEventListener('change', function () {
+    if (!touched) residence.value = nationality.value || '';
+  });
+  if (!touched && !residence.value && nationality.value) {
+    residence.value = nationality.value;
+  }
+})();
+</script>
+{{if $.RuianSuggestURL}}
+<script>
+(function () {
+  var country = document.getElementById('res_country');
+  var street = document.getElementById('res_street');
+  var city = document.getElementById('res_city');
+  var box = document.getElementById('ruian-suggest');
+  var list = document.getElementById('ruian-suggest-list');
+  var none = document.getElementById('ruian-suggest-none');
+  var url = {{$.RuianSuggestURL}};
+  if (!country || !street || !city || !box || !list || !none) return;
+  var timer = null, seq = 0;
+  function isCz() { return country.value === 'CZE'; }
+  function hide() { box.hidden = true; list.innerHTML = ''; none.hidden = true; }
+  function pick(s) {
+    var f = s.fields || {};
+    // The obec (addr_obec), never the cast of a city (addr_obec_cast): the backend compares obec names.
+    if (f.addr_obec) city.value = f.addr_obec;
+    var line = f.addr_street || '';
+    if (f.addr_house_no) line += ' ' + f.addr_house_no;
+    if (f.addr_orient_no) line += '/' + f.addr_orient_no;
+    if (line.trim()) street.value = line.trim();
+    hide();
+  }
+  function render(items) {
+    list.innerHTML = '';
+    list.style.listStyle = 'none'; list.style.margin = '0 0 0.75em'; list.style.padding = '0';
+    none.hidden = items.length > 0;
+    items.forEach(function (s) {
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s.label;
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:0.6em 0.75em;margin:0 0 0.5em;border:1px solid currentColor;border-radius:6px;background:transparent;font:inherit;color:inherit;cursor:pointer;';
+      b.addEventListener('click', function () { pick(s); });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    box.hidden = false;
+  }
+  function search() {
+    if (!isCz()) { hide(); return; }
+    var q = (street.value + ' ' + city.value).trim();
+    if (q.length < 3) { hide(); return; }
+    var mine = ++seq;
+    fetch(url + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (items) { if (mine === seq && Array.isArray(items)) render(items); })
+      .catch(function () { /* the plain inputs keep working */ });
+  }
+  function later() { clearTimeout(timer); timer = setTimeout(search, 300); }
+  street.addEventListener('input', later);
+  city.addEventListener('input', later);
+  country.addEventListener('change', search);
+})();
+</script>
+{{end}}
 {{end}}

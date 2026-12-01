@@ -15,10 +15,15 @@ def _load_generator():
     return module
 
 
+# Go-first B1 Option A Max pricing (go/internal/billing/quote.go) ahead of retired Python billing.py.
+GO_FIRST_MAX_EXTRA = {"month": (80, 59, 39), "year": (718, 570, 370)}
+
+
 def test_billing_admin_golden_matches_python_read_side(monkeypatch, tmp_path):
-    from app import billing_admin, billing_analytics, config
+    from app import billing, billing_admin, billing_analytics, config
 
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "billing-admin-golden.sqlite3")
+    monkeypatch.setattr(billing, "MAX_EXTRA", GO_FIRST_MAX_EXTRA)
     # render() freezes `date` in these two modules; monkeypatch puts the real one back.
     monkeypatch.setattr(billing_admin, "date", billing_admin.date)
     monkeypatch.setattr(billing_analytics, "date", billing_analytics.date)

@@ -21,6 +21,15 @@ import (
 // jobFactories holds the job kinds added with registerJob.
 var jobFactories = map[string]func(*pgxpool.Pool) jobs.Handler{}
 
+// alwaysJobFactories and alwaysJobIntervals hold on-demand Go-native job kinds
+// (such as workspace_export) that always run in the unified jobs.Run poller
+// without requiring periodic scheduler triggers or UBYHOST_GO_JOB_KINDS entries.
+var (
+	alwaysJobKinds     []string
+	alwaysJobFactories = map[string]func(*pgxpool.Pool) jobs.Handler{}
+	alwaysJobIntervals = map[string]int{}
+)
+
 // routeFuncs holds the route groups added with registerRoutes, in init order.
 var routeFuncs []func(*http.ServeMux, *metrics, *pgxpool.Pool)
 
@@ -34,8 +43,68 @@ func registerJob(kind string, minutes int, h func(*pgxpool.Pool) jobs.Handler) {
 	if _, dup := goIntervals[kind]; dup {
 		panic("job kind registered twice: " + kind)
 	}
+	if _, dup := alwaysJobIntervals[kind]; dup {
+		panic("job kind registered twice: " + kind)
+	}
 	goIntervals[kind] = minutes
 	jobFactories[kind] = h
+}
+
+// registerAlwaysJob registers an on-demand Go job kind that is always included
+// in the unified jobs.Run poller.
+func registerAlwaysJob(kind string, minutes int, h func(*pgxpool.Pool) jobs.Handler) {
+	if kind == "" || minutes <= 0 || h == nil {
+		panic("registerAlwaysJob needs a kind, minutes > 0 and a handler: " + kind)
+	}
+	if _, dup := goIntervals[kind]; dup {
+		panic("job kind registered twice: " + kind)
+	}
+	if _, dup := alwaysJobIntervals[kind]; dup {
+		panic("job kind registered twice: " + kind)
+	}
+	alwaysJobKinds = append(alwaysJobKinds, kind)
+	alwaysJobIntervals[kind] = minutes
+	alwaysJobFactories[kind] = h
+}
+
+// effectiveJobKinds merges configured UBYHOST_GO_JOB_KINDS with alwaysJobKinds,
+// preserving order without duplicates.
+func effectiveJobKinds(configured []string) []string {
+	if len(configured) == 0 && len(alwaysJobKinds) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(configured)+len(alwaysJobKinds))
+	out := make([]string, 0, len(configured)+len(alwaysJobKinds))
+	for _, k := range configured {
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, k)
+	}
+	for _, k := range alwaysJobKinds {
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, k)
+	}
+	return out
+}
+
+func unifiedJobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {
+	out := goHandlers(pool)
+	for k, f := range alwaysJobFactories {
+		if _, dup := out[k]; dup {
+			panic("duplicate job kind: " + k)
+		}
+		out[k] = f(pool)
+	}
+	return out
+}
+
+func unifiedJobIntervals() map[string]int {
+	return mergeIntervals(goIntervals, alwaysJobIntervals)
 }
 
 // registerRoutes adds a group of web routes. Call it from init(). A route

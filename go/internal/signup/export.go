@@ -3,6 +3,7 @@ package signup
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"time"
 
@@ -98,31 +99,47 @@ func csvRow(fields []string) string {
 }
 
 // ConversionsCSV is conversions_csv: the Google Ads offline click-conversion file.
-func ConversionsCSV(getenv func(string) string, rows []ExportRow) (string, error) {
-	var b strings.Builder
-	b.WriteString("Parameters:TimeZone=Europe/Prague\r\n")
-	b.WriteString(csvRow(CSVHeader))
+// WriteConversionsCSV streams the Google Ads conversions CSV to out.
+func WriteConversionsCSV(getenv func(string) string, rows []ExportRow, out io.Writer) error {
+	if _, err := io.WriteString(out, "Parameters:TimeZone=Europe/Prague\r\n"); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(out, csvRow(CSVHeader)); err != nil {
+		return err
+	}
 	name := conversionName(getenv)
 	for _, r := range rows {
 		when, err := ConversionTime(r.EmailVerifiedAt)
 		if err != nil {
-			return "", err
+			return err
 		}
-		b.WriteString(csvRow([]string{r.Gclid, name, when, ConsentGranted, ConsentDenied}))
+		if _, err := io.WriteString(out, csvRow([]string{r.Gclid, name, when, ConsentGranted, ConsentDenied})); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ConversionsCSV returns the Google Ads conversions CSV as a string.
+func ConversionsCSV(getenv func(string) string, rows []ExportRow) (string, error) {
+	var b strings.Builder
+	if err := WriteConversionsCSV(getenv, rows, &b); err != nil {
+		return "", err
 	}
 	return b.String(), nil
 }
 
-// ExportConversions is export_conversions: the CSV body and its row count;
-// rows not exported before are marked uploaded_at.
-func ExportConversions(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now time.Time, again bool) (string, int, error) {
+// PrepareConversionsExport loads the exportable rows, validates their
+// timestamps, and marks unexported rows as uploaded.
+func PrepareConversionsExport(ctx context.Context, pool *pgxpool.Pool, now time.Time, again bool) ([]ExportRow, error) {
 	rows, err := ExportRows(ctx, pool, now, again)
 	if err != nil {
-		return "", 0, err
+		return nil, err
 	}
-	body, err := ConversionsCSV(getenv, rows)
-	if err != nil {
-		return "", 0, err
+	for _, r := range rows {
+		if _, err := ConversionTime(r.EmailVerifiedAt); err != nil {
+			return nil, err
+		}
 	}
 	if len(rows) > 0 && !again {
 		ids := make([]int64, len(rows))
@@ -131,8 +148,22 @@ func ExportConversions(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 		}
 		if _, err := pool.Exec(ctx, `UPDATE ad_click SET uploaded_at = $1 WHERE uploaded_at IS NULL AND id = ANY($2)`,
 			session.UTCNow(now), ids); err != nil {
-			return "", 0, err
+			return nil, err
 		}
+	}
+	return rows, nil
+}
+
+// ExportConversions is export_conversions: the CSV body and its row count;
+// rows not exported before are marked uploaded_at.
+func ExportConversions(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now time.Time, again bool) (string, int, error) {
+	rows, err := PrepareConversionsExport(ctx, pool, now, again)
+	if err != nil {
+		return "", 0, err
+	}
+	body, err := ConversionsCSV(getenv, rows)
+	if err != nil {
+		return "", 0, err
 	}
 	return body, len(rows), nil
 }

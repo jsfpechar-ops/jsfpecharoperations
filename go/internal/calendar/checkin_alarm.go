@@ -105,6 +105,23 @@ func RunCheckInIncompleteAlarm(ctx context.Context, pool *pgxpool.Pool, getenv f
 	if err != nil {
 		return 0, err
 	}
+	aptMeta, err := LoadAptActivityMeta(ctx, pool, nil)
+	if err != nil {
+		return 0, err
+	}
+	dismissed, err := LoadDismissedAlertKeys(ctx, pool, nil)
+	if err != nil {
+		return 0, err
+	}
+
+	type eligibleCheckIn struct {
+		row         checkInAlarmRow
+		propName    string
+		progress    AlertProgress
+		checkInHour int
+		hostEmail   string
+	}
+	var eligible []eligibleCheckIn
 
 	raised := 0
 	for _, r := range list {
@@ -112,8 +129,17 @@ func RunCheckInIncompleteAlarm(ctx context.Context, pool *pgxpool.Pool, getenv f
 		complete := p.Status == "reported" || p.Status == "not_required" ||
 			(p.Expected != nil && p.Filled >= *p.Expected && p.Incomplete == 0)
 		dedupeKey := fmt.Sprintf("%s:%d", checkInIncompleteAlertKind, r.ID)
+		suppressed, _ := ShouldSuppressEmptyStay(EmptyStayPolicyInput{
+			Filled:    p.Filled,
+			Source:    r.Source,
+			DateFrom:  r.DateFrom,
+			DateTo:    r.DateTo,
+			Today:     today,
+			Meta:      aptMeta[r.ApartmentID],
+			Dismissed: dismissed[dedupeKey] || dismissed[StayDismissedKey(r.ID)],
+		})
 
-		if r.DateFrom != todayStr || complete {
+		if r.DateFrom != todayStr || complete || suppressed {
 			if err := ubyport.ResolveAlert(ctx, pool, dedupeKey); err != nil {
 				return raised, err
 			}
@@ -143,11 +169,89 @@ func RunCheckInIncompleteAlarm(ctx context.Context, pool *pgxpool.Pool, getenv f
 		}
 		raised++
 
-		if err := enqueueCheckInHostMail(ctx, pool, getenv, r, propName, p, checkInHour, today, at); err != nil {
+		if mailBackendEnabled(getenv) {
+			hostEmail, err := lookupLegalEntityEmail(ctx, pool, r.LegalEntityID)
+			if err != nil {
+				return raised, err
+			}
+			if hostEmail != "" {
+				eligible = append(eligible, eligibleCheckIn{
+					row:         r,
+					propName:    propName,
+					progress:    p,
+					checkInHour: checkInHour,
+					hostEmail:   hostEmail,
+				})
+			}
+		}
+	}
+
+	if len(eligible) == 0 {
+		return raised, nil
+	}
+
+	// Group eligible stays by owner (or recipient email if owner is nil) so a
+	// host with 2+ stays arriving today receives one coalesced digest email.
+	var groupOrder []string
+	groups := make(map[string][]eligibleCheckIn)
+	for _, item := range eligible {
+		gk := "email:" + strings.ToLower(item.hostEmail)
+		if item.row.OwnerUserID != nil {
+			gk = fmt.Sprintf("owner:%d", *item.row.OwnerUserID)
+		}
+		if _, seen := groups[gk]; !seen {
+			groupOrder = append(groupOrder, gk)
+		}
+		groups[gk] = append(groups[gk], item)
+	}
+
+	for _, gk := range groupOrder {
+		items := groups[gk]
+		if len(items) == 1 {
+			it := items[0]
+			if err := enqueueCheckInHostMail(ctx, pool, getenv, it.row, it.hostEmail, it.propName, it.progress, it.checkInHour, today); err != nil {
+				return raised, err
+			}
+			continue
+		}
+		digestItems := make([]checkInDigestEntry, 0, len(items))
+		for _, it := range items {
+			digestItems = append(digestItems, checkInDigestEntry{
+				row:      it.row,
+				propName: it.propName,
+				progress: it.progress,
+			})
+		}
+		if err := enqueueCheckInHostDigestMail(ctx, pool, getenv, items[0].row.OwnerUserID, items[0].hostEmail, digestItems, today); err != nil {
 			return raised, err
 		}
 	}
 	return raised, nil
+}
+
+type checkInDigestEntry struct {
+	row      checkInAlarmRow
+	propName string
+	progress AlertProgress
+}
+
+func lookupLegalEntityEmail(ctx context.Context, pool *pgxpool.Pool, legalEntityID *int64) (string, error) {
+	if legalEntityID == nil || *legalEntityID == 0 {
+		return "", nil
+	}
+	var rawEmail string
+	err := pool.QueryRow(ctx, `SELECT COALESCE(contact_email, '') FROM legal_entity WHERE id = $1`, *legalEntityID).Scan(&rawEmail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	hostEmail := strings.TrimSpace(rawEmail)
+	if hostEmail == "" || !strings.Contains(hostEmail, "@") {
+		return "", nil
+	}
+	return hostEmail, nil
 }
 
 func enqueueCheckInHostMail(
@@ -155,35 +259,18 @@ func enqueueCheckInHostMail(
 	pool *pgxpool.Pool,
 	getenv func(string) string,
 	r checkInAlarmRow,
+	hostEmail string,
 	propName string,
 	p AlertProgress,
 	checkInHour int,
 	today time.Time,
-	at time.Time,
 ) error {
-	if !mailBackendEnabled(getenv) {
-		return nil
-	}
-	if r.LegalEntityID == nil || *r.LegalEntityID == 0 {
-		return nil
-	}
-	var rawEmail string
-	err := pool.QueryRow(ctx, `SELECT COALESCE(contact_email, '') FROM legal_entity WHERE id = $1`, *r.LegalEntityID).Scan(&rawEmail)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	hostEmail := strings.TrimSpace(rawEmail)
-	if hostEmail == "" || !strings.Contains(hostEmail, "@") {
-		return nil
-	}
 	publicBase := strings.TrimRight(hostweb.PublicBase(getenv), "/")
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, r.OwnerUserID)
 	content := mailnotify.BuildReminderHost(publicBase, mailnotify.ReminderHostInput{
-		Lang:           "en",
+		Lang:           lang,
 		PropertyName:   propName,
-		Date:           today.Format("02.01.2006"),
+		Date:           mailnotify.FormatDateLocale(lang, today.Format("2006-01-02")),
 		Assigned:       r.EmailMasked,
 		StayURL:        strings.TrimRight(hostweb.AppBase(getenv), "/") + fmt.Sprintf("/reservations/%d#now", r.ID),
 		Claimed:        r.ClaimState == "claimed",
@@ -194,7 +281,7 @@ func enqueueCheckInHostMail(
 	})
 	payloadBytes, err := json.Marshal(map[string]string{
 		"text": content.Text,
-		"lang": "en",
+		"lang": lang,
 		"html": content.HTML,
 	})
 	if err != nil {
@@ -211,6 +298,60 @@ func enqueueCheckInHostMail(
 		OwnerUserID:   r.OwnerUserID,
 		ApartmentID:   &aptID,
 		ReservationID: &resID,
+	})
+	return err
+}
+
+func enqueueCheckInHostDigestMail(
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	getenv func(string) string,
+	ownerUserID *int64,
+	hostEmail string,
+	items []checkInDigestEntry,
+	today time.Time,
+) error {
+	publicBase := strings.TrimRight(hostweb.PublicBase(getenv), "/")
+	appBase := strings.TrimRight(hostweb.AppBase(getenv), "/")
+	lang := mailnotify.HostMailLanguagePtr(ctx, pool, ownerUserID)
+	todayISO := today.Format("2006-01-02")
+	dateLabel := mailnotify.FormatDateLocale(lang, todayISO)
+
+	digestStays := make([]mailnotify.ReminderHostDigestItem, 0, len(items))
+	for _, it := range items {
+		digestStays = append(digestStays, mailnotify.ReminderHostDigestItem{
+			PropertyName: it.propName,
+			Date:         dateLabel,
+			Filled:       it.progress.Filled,
+			Expected:     it.progress.Expected,
+			Claimed:      it.row.ClaimState == "claimed",
+		})
+	}
+	content := mailnotify.BuildReminderHostDigest(publicBase, mailnotify.ReminderHostDigestInput{
+		Lang:      lang,
+		Date:      dateLabel,
+		ActionURL: appBase + "/#needs-action",
+		Stays:     digestStays,
+	})
+	payloadBytes, err := json.Marshal(map[string]string{
+		"text": content.Text,
+		"lang": lang,
+		"html": content.HTML,
+	})
+	if err != nil {
+		return err
+	}
+	ownerKey := "0"
+	if ownerUserID != nil {
+		ownerKey = fmt.Sprintf("%d", *ownerUserID)
+	}
+	_, err = ubyport.EnqueueMail(ctx, pool, ubyport.OutboxMail{
+		Kind:        checkInReminderMailKind,
+		Key:         fmt.Sprintf("reminder_host:checkin_digest:%s:%s", ownerKey, todayISO),
+		To:          hostEmail,
+		Subject:     content.Subject,
+		Payload:     string(payloadBytes),
+		OwnerUserID: ownerUserID,
 	})
 	return err
 }

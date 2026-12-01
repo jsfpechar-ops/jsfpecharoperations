@@ -387,10 +387,11 @@ func RunFilingWatchdog(ctx context.Context, pool *pgxpool.Pool, lookupEnv func(s
 			failed = append(failed, s)
 		}
 	}
-	both := make([]WatchdogStay, 0, len(stays)+len(unknown))
-	both = append(both, stays...)
-	both = append(both, unknown...)
-	hostMails := NotifyHosts(ctx, pool, getenv, both, at)
+	// Calm policy (Rule 1 preserved): only real submitted reportable stays
+	// (AtRiskStays) trigger urgent per-stay deadline_at_risk emails and push
+	// notifications; 0-guest UnknownRiskStays are kept in result.UnknownRisk
+	// for observability/logging only.
+	hostMails := NotifyHosts(ctx, pool, getenv, stays, at)
 	digest, err := SendOperatorDigest(ctx, pool, getenv, failed, nil, at)
 	if err != nil {
 		slog.Error("deadline digest failed", "err", err)

@@ -19,6 +19,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -273,10 +274,11 @@ func (p payer) paidMail(ctx context.Context, invoiceID, owner int64, number stri
 		return err
 	}
 	account := strings.TrimSpace(deref(email))
-	content := mail.BuildBillingPaid(billingjob.AppBaseURL(), billingjob.PublicBaseURL(), billingjob.OperatorEmail(),
-		number, floorDiv(totalHaler, 100), fmtDate(paidOn))
-	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": "cs", "reply_to": %s}`,
-		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(billingjob.OperatorEmail()))
+	lang := mailnotify.HostMailLanguage(ctx, p.pool, owner)
+	content := mail.BuildBillingPaidLang(billingjob.AppBaseURL(), billingjob.PublicBaseURL(), billingjob.OperatorEmail(),
+		lang, number, floorDiv(totalHaler, 100), mailnotify.FormatDateLocale(lang, paidOn))
+	payload := fmt.Sprintf(`{"text": %s, "html": %s, "lang": %s, "reply_to": %s}`,
+		ubyport.PyString(content.Text), ubyport.PyString(content.HTML), ubyport.PyString(lang), ubyport.PyString(billingjob.OperatorEmail()))
 	for _, r := range []struct{ tag, to string }{{"buyer", buyer}, {"account", account}} {
 		if r.to == "" || (r.tag == "account" && r.to == buyer) {
 			continue

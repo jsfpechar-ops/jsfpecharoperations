@@ -41,13 +41,13 @@ def test_panel_shows_the_composer_for_a_host_with_havel(host, monkeypatch):
     panel = _panel(page)
     assert 'id="havel-message"' in panel and "havel-support-open" not in panel
     assert "data-havel-other" not in panel and "Other topic" not in panel
-    assert page.count('data-sheet-open="havel-sheet"') == 2 and "data-havel-more" in page
+    assert page.count('data-sheet-open="havel-sheet"') == 3 and "data-havel-more" in page
 
 
 def test_fab_and_greeting_on_the_dashboard_but_not_on_havel(host, monkeypatch):
     _on(monkeypatch)
     page = html.unescape(host.get("/?lang=en").text)
-    assert 'id="havel-sheet"' in page and page.count('data-sheet-open="havel-sheet"') == 2  # the FAB and the Help entry in the account menu
+    assert 'id="havel-sheet"' in page and page.count('data-sheet-open="havel-sheet"') == 3  # the FAB, the sidebar Havel card, and the Help entry in the account menu
     assert page.count("data-havel-fab") == 1 and "data-havel-modeless" in page
     assert 'class="host-help havel-launcher"' not in page and "ui-btn-icon havel-launcher" not in page
     assert "data-havel-more" in page and "/static/havel.js?v=" in page

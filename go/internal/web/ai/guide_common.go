@@ -15,6 +15,7 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"regexp"
 	"sort"
@@ -205,10 +206,39 @@ func (s *guideServer) enter(w http.ResponseWriter, r *http.Request) (*guideReq, 
 		return nil, false
 	}
 	q.host = h
-	if r.Method == http.MethodPost {
-		_ = r.ParseMultipartForm(32 << 20) // an unreadable body is an empty form
+	if r.Method == http.MethodPost && !guideParsePostForm(w, r) {
+		return nil, false
 	}
 	return q, true
+}
+
+const (
+	guideMaxMultipartBytes = 16 << 20
+	guideMaxFormBytes      = 1 << 20
+	guideMultipartMemory   = 1 << 20
+)
+
+func guideParsePostForm(w http.ResponseWriter, r *http.Request) bool {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	var tooBig *http.MaxBytesError
+	if mediaType == "multipart/form-data" {
+		if r.MultipartForm == nil {
+			r.Body = http.MaxBytesReader(w, r.Body, guideMaxMultipartBytes)
+			if err := r.ParseMultipartForm(guideMultipartMemory); errors.As(err, &tooBig) {
+				http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+				return false
+			}
+		}
+		return true
+	}
+	if r.PostForm == nil {
+		r.Body = http.MaxBytesReader(w, r.Body, guideMaxFormBytes)
+		if err := r.ParseForm(); errors.As(err, &tooBig) {
+			http.Error(w, "Request body too large.", http.StatusRequestEntityTooLarge)
+			return false
+		}
+	}
+	return true
 }
 
 func guideFail(w http.ResponseWriter, err error) {

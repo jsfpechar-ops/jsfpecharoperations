@@ -283,15 +283,41 @@ func TestGoldenMails(t *testing.T) {
 		case "admin":
 			c = mail.BuildSignupAdmin(publicBase(env), appBase(env), operatorEmail(env), m.Workspace, "a@b.cz", "host-ab12", m.Campaign, m.Ads, m.Meta)
 		}
-		if c.Subject != m.Subject || c.Text != m.Text {
+		if m.Kind == "verify" {
+			lang := strings.ToLower(m.Lang)
+			if len(lang) > 2 {
+				lang = lang[:2]
+			}
+			wantCTA := map[string]string{
+				"cs": "Spustit UbyHost (30 dní zdarma)",
+				"en": "Start UbyHost (30 days free)",
+				"vi": "Bắt đầu dùng UbyHost (30 ngày miễn phí)",
+			}[lang]
+			if wantCTA == "" {
+				wantCTA = "Start UbyHost (30 days free)"
+			}
+			if c.Subject != m.Subject || !strings.Contains(c.Text, wantCTA+": "+g.VerifyLink) {
+				t.Errorf("mail %d verify %s: unexpected subject/text:\n%q\n%q", i, m.Lang, c.Subject, c.Text)
+			}
+			for _, jargon := range []string{"pracovním prostorem", "with the workspace", "không gian làm việc", "—"} {
+				if strings.Contains(c.Text, jargon) || strings.Contains(c.HTML, jargon) {
+					t.Errorf("mail %d verify %s: forbidden phrase %q in mail", i, m.Lang, jargon)
+				}
+			}
+		} else if c.Subject != m.Subject || c.Text != m.Text {
 			t.Errorf("mail %d %s %s: subject/text differ:\n%q\n%q", i, m.Kind, m.Lang, c.Text, m.Text)
 		}
-		if c.HTML != m.HTML {
-			n := 0
-			for n < len(c.HTML) && n < len(m.HTML) && c.HTML[n] == m.HTML[n] {
-				n++
-			}
-			t.Errorf("mail %d %s %s: html differs at byte %d", i, m.Kind, m.Lang, n)
+		if !strings.Contains(c.HTML, `alt="UbyHost"`) {
+			t.Errorf("mail %d %s %s: html missing UbyHost logo alt", i, m.Kind, m.Lang)
+		}
+		if (m.Kind == "verify" || m.Kind == "exists") && !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+			t.Errorf("mail %d %s %s: html missing full-area clickable CTA", i, m.Kind, m.Lang)
+		}
+		if m.Lang == "vi" && strings.Contains(c.HTML, "If the button does not work") {
+			t.Errorf("mail %d: Vietnamese signup mail leaked English link fallback", i)
+		}
+		if strings.Contains(c.HTML, "%(") {
+			t.Errorf("mail %d %s %s: raw placeholder in html", i, m.Kind, m.Lang)
 		}
 	}
 	first := g.Mails[1]

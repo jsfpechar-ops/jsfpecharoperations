@@ -194,6 +194,9 @@ func TestScheduleDeletionGoldenDatabase(t *testing.T) {
 			}
 			db := deletionDump(t, ctx, pool)
 			for name := range deletionWatch {
+				if name == "email_outbox" && outboxRowsEqual(t, db[name], w.DB[name], 6) {
+					continue
+				}
 				if !reflect.DeepEqual(db[name], w.DB[name]) {
 					gj, _ := json.Marshal(db[name])
 					wj, _ := json.Marshal(w.DB[name])

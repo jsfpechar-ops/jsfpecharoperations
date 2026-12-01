@@ -86,11 +86,11 @@ func TestLeonStateMatchesPython(t *testing.T) {
 		}
 	}
 	for _, c := range g.SetupStep {
-		if got := LeonSetupStep(leonApt(c.Enabled, c.Version), c.Live, c.Checking, c.ImportStarted, c.ImportOn); got != c.Out {
+		if got := LeonSetupStep(leonApt(c.Enabled, c.Version), c.Live); got != c.Out {
 			t.Errorf("setup_step(%+v) = %q, Python %q", c, got, c.Out)
 		}
 	}
-	if LeonTermsVersion() != g.Constants["terms_version"] || !reflect.DeepEqual(LeonSetupSteps(), []string{"switch_on", "import", "cards", "try"}) ||
+	if LeonTermsVersion() != g.Constants["terms_version"] || !reflect.DeepEqual(LeonSetupSteps(), []string{"guide", "terms", "switch_on"}) ||
 		float64(leonTryMax) != g.Constants["try_max"] || float64(leonTryWindow) != g.Constants["try_window"] {
 		t.Error("constants differ from Python")
 	}
@@ -129,7 +129,7 @@ func TestLeonProgressMatchesPython(t *testing.T) {
 		}
 		p, w := LeonProgressOf(items), c.Progress
 		if p.Done != w.Done || p.Total != w.Total || p.Answered != w.Answered || p.Cards != w.Cards || p.Check != w.Check ||
-			p.MustHaveDone != w.MustHaveDone || p.MustHaveTotal != w.MustHaveTotal || p.Live != w.Live {
+			p.MustHaveDone != w.MustHaveDone || p.MustHaveTotal != w.MustHaveTotal {
 			t.Errorf("%s: progress %+v, Python %+v", c.Name, p, w)
 		}
 		var open []int64

@@ -1,43 +1,56 @@
-{{- /* Go twin of App/app/templates/admin_billing.html (brief 1560). admin_page.go builds the
-     rows, lists and translated lines that Jinja builds inline; ui_section call blocks are
-     written out with sec_head and sec_head_raw. */ -}}
-{{define "admin_billing.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q"><link rel="stylesheet" href="/static/admin2-system.css?v=20261102-0894e"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261105-0974a">{{end}}
+{{- /* Go twin of App/app/templates/admin_billing.html (brief 1560 + Admin Facelift PR B). */ -}}
+{{define "admin_billing.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a"><link rel="stylesheet" href="/static/admin2-system.css?v=20261129-admin-facelift-b"><link rel="stylesheet" href="/static/admin2-operator-0974.css?v=20261129-admin-facelift-a">{{end}}
 {{define "admin_billing.title"}}{{tip_label (t "billing.admin.title") "admin-billing-help" (t "billing.admin.lede") (kv "tag" "span")}}{{end}}
 {{define "admin_billing.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "admin_billing_watch"}}
-{{sec_head (t "billing.admin.watch.title") "watch" ""}}
+<section class="ui-section-card" id="watch">
+  <div class="ui-section-h">
+    <h2>{{t "billing.admin.watch.title"}}</h2>
+    <span class="ui-badge {{if .WatchRows}}ui-badge-action{{else}}ui-badge-done{{end}}">{{len .WatchRows}}</span>
+  </div>
 {{if .WatchRows}}
+<div class="admin-table-card">
 {{ui_table_begin .WatchCols (t "billing.admin.watch.title")}}
 {{range .WatchRows}}
 <tr class="ui-row" data-billing-admin-watch="{{.Index}}">
-  <td class="ui-cell-first" data-card="primary">{{.Kind}}</td>
-  <td>{{.Who}}</td>
-  <td class="ui-cell-r">{{.When}}</td>
+  <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.watch.kind"}}">{{.Kind}}</td>
+  <td data-label="{{t "billing.admin.watch.customer"}}">{{.Who}}</td>
+  <td class="ui-cell-r" data-label="{{t "billing.admin.watch.date"}}">{{.When}}</td>
 </tr>
 {{end}}
 {{ui_table_end}}
+</div>
 {{else}}<p class="ui-sub" data-billing-admin-watch="none">{{t "billing.admin.watch.none"}}</p>{{end}}
 </section>
 {{end}}
 {{define "admin_billing"}}
-{{sec_head (t "billing.admin.unpaid.title") "unpaid" ""}}
+<section class="ui-section-card" id="unpaid">
+  <div class="ui-section-h">
+    <h2>{{t "billing.admin.unpaid.title"}}</h2>
+    <span class="ui-badge {{if .Unpaid}}ui-badge-action{{else}}ui-badge-done{{end}}">{{len .Unpaid}}</span>
+  </div>
 {{if .Unpaid}}
-{{ui_table_begin .UnpaidCols (t "billing.admin.unpaid.title")}}
+<div class="admin-unpaid-list">
 {{range .Unpaid}}
-<tr class="ui-row" data-billing-admin-unpaid="{{.Number}}">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a><span class="ui-sub"> VS {{.VS}}</span></td>
-  <td>{{.Buyer}}</td>
-  <td class="ui-cell-r ui-num">{{.Amt}} Kč</td>
-  <td class="ui-cell-r" data-card="badge">{{if .Overdue}}{{ui_badge "action" .Due (kv "overdue" true)}}{{else}}{{.Due}}{{end}}</td>
-</tr>
-<tr class="ui-row ui-row-actions">
-  <td colspan="4">
+<article class="admin-unpaid-card{{if .Overdue}} admin-unpaid-card-overdue{{end}}" data-billing-admin-unpaid="{{.Number}}">
+  <div class="admin-unpaid-head">
+    <div class="admin-unpaid-id">
+      <a class="admin-unpaid-number" data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a>
+      <span class="admin-unpaid-buyer">{{.Buyer}}</span>
+      <span class="ui-sub"> VS {{.VS}}</span>
+    </div>
+    <div class="admin-unpaid-figures">
+      <span class="admin-unpaid-amount">{{.Amt}} Kč</span>
+      {{if .Overdue}}{{ui_badge "action" .Due (kv "overdue" true)}}{{else}}<span class="ui-badge ui-badge-neutral">{{.Due}}</span>{{end}}
+    </div>
+  </div>
+  <div class="admin-unpaid-actions">
     <form method="post" action="/admin/fakturace/{{.ID}}/zaplaceno" class="admin-controls">
       <input type="hidden" name="_csrf" value="{{csrf}}">
       {{ui_field (printf "paid-%d" .ID) (t "billing.admin.paid.date") (kv "name" "paid_on" "value" $.Today "type" "date" "attrs" (safe "required"))}}
       {{ui_button (t "billing.admin.paid.submit") "secondary" (kv "type" "submit")}}
     </form>
-    <details>
+    <details class="admin-inline-disclosure">
       <summary>{{t "billing.admin.storno.open"}}</summary>
       <form method="post" action="/admin/fakturace/{{.ID}}/storno" class="admin-controls">
         <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -45,149 +58,283 @@
         {{ui_button (t "billing.admin.storno.submit") "danger" (kv "type" "submit")}}
       </form>
     </details>
-  </td>
-</tr>
+  </div>
+</article>
 {{end}}
-{{ui_table_end}}
+</div>
 {{else}}<p class="ui-sub">{{t "billing.admin.unpaid.none"}}</p>{{end}}
 </section>
 
-{{sec_head_raw (tip_label (t "billing.admin.month.title") "month-help" (t "billing.admin.month.export_help") (kv "tag" "span")) "month"}}
+<section class="ui-section-card" id="month">
+  <div class="ui-section-h">
+    <h2>{{tip_label (t "billing.admin.month.title") "month-help" (t "billing.admin.month.export_help") (kv "tag" "span")}}</h2>
+    <span class="ui-badge ui-badge-neutral">{{len .Invoices}}</span>
+  </div>
 <form method="get" action="/admin/fakturace" class="admin-controls">
   {{ui_field "month-pick" (t "billing.admin.month.pick") (kv "name" "mesic" "value" .Month "type" "month")}}
   {{ui_button (t "billing.admin.month.show") "primary" (kv "type" "submit")}}
   {{ui_button (t "billing.admin.month.export") "secondary" (kv "href" (printf "/admin/fakturace/export?mesic=%s" .Month) "icon_name" "download" "attrs" (safe "download"))}}
 </form>
 {{if .Invoices}}
+<div class="admin-table-card">
 {{ui_table_begin .MonthCols (t "billing.admin.month.title")}}
 {{range .Invoices}}
 <tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a><span class="ui-sub"> {{.Issued}}</span></td>
-  <td>{{.Buyer}}</td>
-  <td class="ui-cell-r ui-num">{{.Amt}} Kč</td>
-  <td class="ui-cell-r" data-card="badge">{{ui_badge .StateKind .StateText}}</td>
+  <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.col.number"}}"><a data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a><span class="ui-sub"> {{.Issued}}</span></td>
+  <td data-label="{{t "billing.admin.col.buyer"}}">{{.Buyer}}</td>
+  <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.col.amount"}}">{{.Amt}} Kč</td>
+  <td class="ui-cell-r" data-card="badge" data-label="{{t "billing.admin.col.state"}}">{{ui_badge .StateKind .StateText}}</td>
 </tr>
 {{end}}
 {{ui_table_end}}
+</div>
 {{else}}<p class="ui-sub">{{t "billing.admin.month.none"}}</p>{{end}}
 </section>
 
 {{if .WatchFirst}}{{template "admin_billing_watch" .}}{{end}}
 
-<details class="ui-section" id="reports"><summary>{{t "billing.admin.reports"}}</summary>
+<details class="ui-section-card admin-disclosure" id="reports">
+  <summary class="admin-disclosure-summary">
+    <h2 class="admin-disclosure-title">{{t "billing.admin.reports"}}</h2>
+    <span class="admin-disclosure-meta">
+      {{if .Payments}}<span class="ui-badge ui-badge-attention">{{len .Payments}}</span>{{end}}
+      <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+    </span>
+  </summary>
+  <div class="admin-disclosure-body">
+    <nav class="admin-jump-pills" aria-label="{{t "billing.admin.reports"}}">
+      <a class="admin-jump-pill" href="#portfolio">{{t "billing.admin.portfolio.title"}}</a>
+      <a class="admin-jump-pill" href="#payments">{{t "billing.admin.payments.title"}}</a>
+      <a class="admin-jump-pill" href="#statement">{{t "billing.admin.statement.title"}}</a>
+      <a class="admin-jump-pill" href="#revenue">{{t "billing.admin.revenue.title"}}</a>
+      <a class="admin-jump-pill" href="#trend">{{t "billing.admin.trend.title"}}</a>
+      <a class="admin-jump-pill" href="#movement">{{t "billing.admin.movement.title"}}</a>
+      <a class="admin-jump-pill" href="#funnel">{{t "billing.admin.funnel.title"}}</a>
+      <a class="admin-jump-pill" href="#discounts">{{t "billing.admin.discounts.title"}}</a>
+      <a class="admin-jump-pill" href="#accounts">{{t "billing.admin.accounts.title"}}</a>
+    </nav>
 
-{{sec_head (t "billing.admin.portfolio.title") "portfolio" ""}}
-<form method="get" action="/admin/fakturace" class="admin-controls" data-billing-admin-portfolio-filter>
-  {{ui_field "portfolio-q" (t "billing.admin.portfolio.search") (kv "name" "q" "value" .Q "type" "search" "placeholder" (t "billing.admin.portfolio.search_placeholder"))}}
-  {{ui_select "portfolio-state" (t "billing.admin.portfolio.state") .StateOptions (kv "selected" .State "name" "state")}}
-  {{ui_button (t "billing.admin.portfolio.show") "primary" (kv "type" "submit")}}
-  {{ui_button (t "billing.admin.portfolio.export_all") "secondary" (kv "href" "/admin/fakturace/export-vse" "icon_name" "download" "attrs" (safe "download"))}}
-</form>
-{{if .Portfolio}}
-{{ui_table_begin .PortfolioCols (t "billing.admin.portfolio.title")}}
-{{range .Portfolio}}
-<tr class="ui-row" data-billing-admin-portfolio="{{.Owner}}">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{.Owner}}">{{.Name}}</a><span class="ui-sub"> {{.Email}}</span></td>
-  <td>{{.Plan}}</td>
-  <td>{{ui_badge .BadgeKind .BadgeText}}</td>
-  <td class="ui-cell-r ui-num">{{.Net}} Kč</td>
-  <td class="ui-cell-r ui-num">{{.Monthly}} Kč</td>
-  <td class="ui-cell-r">{{.PeriodEnd}}</td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "billing.admin.portfolio.none"}}</p>{{end}}
-</section>
+    <div class="admin-disclosure-stack">
+      <details class="ui-section-card admin-disclosure" id="portfolio" open>
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.portfolio.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{len .Portfolio}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <form method="get" action="/admin/fakturace" class="admin-controls" data-billing-admin-portfolio-filter>
+            {{ui_field "portfolio-q" (t "billing.admin.portfolio.search") (kv "name" "q" "value" .Q "type" "search" "placeholder" (t "billing.admin.portfolio.search_placeholder"))}}
+            {{ui_select "portfolio-state" (t "billing.admin.portfolio.state") .StateOptions (kv "selected" .State "name" "state")}}
+            {{ui_button (t "billing.admin.portfolio.show") "primary" (kv "type" "submit")}}
+            {{ui_button (t "billing.admin.portfolio.export_all") "secondary" (kv "href" "/admin/fakturace/export-vse" "icon_name" "download" "attrs" (safe "download"))}}
+          </form>
+          {{if .Portfolio}}
+          <div class="admin-table-card">
+          {{ui_table_begin .PortfolioCols (t "billing.admin.portfolio.title")}}
+          {{range .Portfolio}}
+          <tr class="ui-row" data-billing-admin-portfolio="{{.Owner}}">
+            <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.col.buyer"}}"><a data-turbo="false" href="/admin/customers/{{.Owner}}">{{.Name}}</a><span class="ui-sub"> {{.Email}}</span></td>
+            <td data-label="{{t "billing.admin.portfolio.plan"}}">{{.Plan}}</td>
+            <td data-label="{{t "billing.admin.portfolio.state_col"}}">{{ui_badge .BadgeKind .BadgeText}}</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.portfolio.price"}}">{{.Net}} Kč</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.portfolio.monthly"}}">{{.Monthly}} Kč</td>
+            <td class="ui-cell-r" data-label="{{t "billing.admin.portfolio.period_end"}}">{{.PeriodEnd}}</td>
+          </tr>
+          {{end}}
+          {{ui_table_end}}
+          </div>
+          {{else}}<p class="ui-sub">{{t "billing.admin.portfolio.none"}}</p>{{end}}
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.payments.title") "payments" ""}}
-{{if .Payments}}
-{{ui_table_begin .PaymentCols (t "billing.admin.payments.title")}}
-{{range .Payments}}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary">{{.Received}}<span class="ui-sub"> {{.Message}}</span></td>
-  <td class="ui-mono">{{.VS}}</td>
-  <td class="ui-cell-r ui-num">{{.Amt}} Kč</td>
-  <td class="ui-cell-r" data-card="badge">{{ui_badge .BadgeKind .BadgeText}}</td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "billing.admin.payments.none"}}</p>{{end}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="payments"{{if .Payments}} open{{end}}>
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.payments.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge {{if .Payments}}ui-badge-attention{{else}}ui-badge-done{{end}}">{{len .Payments}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{if .Payments}}
+          <div class="admin-table-card">
+          {{ui_table_begin .PaymentCols (t "billing.admin.payments.title")}}
+          {{range .Payments}}
+          <tr class="ui-row">
+            <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.col.received"}}">{{.Received}}<span class="ui-sub"> {{.Message}}</span></td>
+            <td class="ui-mono" data-label="{{t "billing.admin.col.vs"}}">{{.VS}}</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.col.amount"}}">{{.Amt}} Kč</td>
+            <td class="ui-cell-r" data-card="badge" data-label="{{t "billing.admin.col.state"}}">{{ui_badge .BadgeKind .BadgeText}}</td>
+          </tr>
+          {{end}}
+          {{ui_table_end}}
+          </div>
+          {{else}}<p class="ui-sub">{{t "billing.admin.payments.none"}}</p>{{end}}
+        </div>
+      </details>
 
-{{sec_head_raw (tip_label (t "billing.admin.statement.title") "statement-help" (t "billing.admin.statement.help") (kv "tag" "span")) "statement"}}
-<form method="post" action="/admin/fakturace/vypis" enctype="multipart/form-data" class="admin-controls" data-billing-admin-statement>
-  <input type="hidden" name="_csrf" value="{{csrf}}">
-  {{ui_field "statement-file" (t "billing.admin.statement.file") (kv "name" "statement" "type" "file" "attrs" (safe `accept=".gpc,.csv,.txt" required`))}}
-  {{ui_button (t "billing.admin.statement.submit") "primary" (kv "type" "submit")}}
-</form>
-</section>
+      <details class="ui-section-card admin-disclosure" id="statement" open>
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{tip_label (t "billing.admin.statement.title") "statement-help" (t "billing.admin.statement.help") (kv "tag" "span")}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <form method="post" action="/admin/fakturace/vypis" enctype="multipart/form-data" class="admin-controls" data-billing-admin-statement>
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            {{ui_field "statement-file" (t "billing.admin.statement.file") (kv "name" "statement" "type" "file" "attrs" (safe `accept=".gpc,.csv,.txt" required`))}}
+            {{ui_button (t "billing.admin.statement.submit") "primary" (kv "type" "submit")}}
+          </form>
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.revenue.title") "revenue" ""}}
-{{ui_facts .RevenueFacts}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="revenue">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.revenue.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{.RevenueMRR}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{ui_facts .RevenueFacts}}
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.trend.title") "trend" ""}}
-{{if .Trend}}
-{{ui_table_begin .TrendCols (t "billing.admin.trend.title")}}
-{{range .Trend}}
-<tr class="ui-row" data-billing-admin-trend="{{.Month}}">
-  <td class="ui-cell-first" data-card="primary">{{.Month}}</td>
-  <td class="ui-cell-r ui-num">{{.Billed}} Kč</td>
-  <td class="ui-cell-r ui-num">{{.Collected}} Kč</td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "billing.admin.trend.none"}}</p>{{end}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="trend">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.trend.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{len .Trend}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{if .Trend}}
+          <div class="admin-table-card">
+          {{ui_table_begin .TrendCols (t "billing.admin.trend.title")}}
+          {{range .Trend}}
+          <tr class="ui-row" data-billing-admin-trend="{{.Month}}">
+            <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.trend.month"}}">{{.Month}}</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.revenue.billed"}}">{{.Billed}} Kč</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.revenue.collected"}}">{{.Collected}} Kč</td>
+          </tr>
+          {{end}}
+          {{ui_table_end}}
+          </div>
+          {{else}}<p class="ui-sub">{{t "billing.admin.trend.none"}}</p>{{end}}
+        </div>
+      </details>
 
-{{sec_head_raw (tip_label (t "billing.admin.movement.title") "movement-help" (t "billing.admin.movement.help") (kv "tag" "span")) "movement"}}
-{{ui_facts .MovementFacts}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="movement">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{tip_label (t "billing.admin.movement.title") "movement-help" (t "billing.admin.movement.help") (kv "tag" "span")}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{.MovementChange}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{ui_facts .MovementFacts}}
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.funnel.title") "funnel" ""}}
-{{ui_facts .FunnelFacts}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="funnel">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.funnel.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{.FunnelRate}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{ui_facts .FunnelFacts}}
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.discounts.title") "discounts" ""}}
-{{ui_facts .DiscountFacts}}
-{{if .Discounts}}
-{{ui_table_begin .DiscountCols (t "billing.admin.discounts.title")}}
-{{range .Discounts}}
-<tr class="ui-row" data-billing-admin-discount="{{.Owner}}">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/customers/{{.Owner}}">{{.Name}}</a></td>
-  <td class="ui-cell-r ui-num">{{.Percent}} %</td>
-  <td>{{.Reason}}</td>
-  <td class="ui-cell-r ui-num">{{.Monthly}} Kč</td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "billing.admin.discounts.none"}}</p>{{end}}
-</section>
+      <details class="ui-section-card admin-disclosure" id="discounts">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.discounts.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{len .Discounts}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          {{ui_facts .DiscountFacts}}
+          {{if .Discounts}}
+          <div class="admin-table-card">
+          {{ui_table_begin .DiscountCols (t "billing.admin.discounts.title")}}
+          {{range .Discounts}}
+          <tr class="ui-row" data-billing-admin-discount="{{.Owner}}">
+            <td class="ui-cell-first" data-card="primary" data-label="{{t "billing.admin.col.buyer"}}"><a data-turbo="false" href="/admin/customers/{{.Owner}}">{{.Name}}</a></td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.discounts.percent"}}">{{.Percent}} %</td>
+            <td data-label="{{t "billing.admin.discounts.reason"}}">{{.Reason}}</td>
+            <td class="ui-cell-r ui-num" data-label="{{t "billing.admin.portfolio.monthly"}}">{{.Monthly}} Kč</td>
+          </tr>
+          {{end}}
+          {{ui_table_end}}
+          </div>
+          {{else}}<p class="ui-sub">{{t "billing.admin.discounts.none"}}</p>{{end}}
+        </div>
+      </details>
 
-{{sec_head (t "billing.admin.accounts.title") "accounts" ""}}
-<ul class="admin-status" data-billing-admin-accounts>{{range .AccountLines}}<li>{{.}}</li>{{end}}</ul>
-</section>
+      <details class="ui-section-card admin-disclosure" id="accounts">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "billing.admin.accounts.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="ui-badge ui-badge-neutral">{{.AccountsTotal}}</span>
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <ul class="admin-status" data-billing-admin-accounts>{{range .AccountLines}}<li>{{.}}</li>{{end}}</ul>
+        </div>
+      </details>
 
-{{if not .WatchFirst}}{{template "admin_billing_watch" .}}{{end}}
+      {{if not .WatchFirst}}{{template "admin_billing_watch" .}}{{end}}
 
-{{sec_head (t "funnel.posthog.title") "funnel-posthog" ""}}
-  <p class="ui-sub">{{t "funnel.posthog_body"}}</p>
-  {{if .PostHogURL}}{{ui_button (t "funnel.posthog_link") "secondary" (kv "href" .PostHogURL)}}{{end}}
-</section>
-{{if .SignupEnabled}}
-{{sec_head (t "funnel.ads.title") "funnel-ads-export" ""}}
-  <p class="ui-sub">{{t "users.ads_export_hint" "days" .AdsDays}}</p>
-  <div class="ui-btn-group">
-    <form method="post" action="/admin/ads-conversions.csv">
-      {{ui_button (t "users.ads_export") "primary"}}
-    </form>
-    <form method="post" action="/admin/ads-conversions.csv">
-      <input type="hidden" name="again" value="1">
-      {{ui_button (t "users.ads_export_again") "secondary"}}
-    </form>
+      <details class="ui-section-card admin-disclosure" id="funnel-posthog">
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "funnel.posthog.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="ui-sub">{{t "funnel.posthog_body"}}</p>
+          {{if .PostHogURL}}<div class="ui-btn-group">{{ui_button (t "funnel.posthog_link") "secondary" (kv "href" .PostHogURL)}}</div>{{end}}
+        </div>
+      </details>
+
+      {{if .SignupEnabled}}
+      <details class="ui-section-card admin-disclosure" id="funnel-ads-export" open>
+        <summary class="admin-disclosure-summary">
+          <h3 class="admin-disclosure-title">{{t "funnel.ads.title"}}</h3>
+          <span class="admin-disclosure-meta">
+            <span class="admin-disclosure-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="admin-disclosure-body">
+          <p class="ui-sub">{{t "users.ads_export_hint" "days" .AdsDays}}</p>
+          <div class="ui-btn-group">
+            <form method="post" action="/admin/ads-conversions.csv">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              {{ui_button (t "users.ads_export") "primary" (kv "type" "submit")}}
+            </form>
+            <form method="post" action="/admin/ads-conversions.csv">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              <input type="hidden" name="again" value="1">
+              {{ui_button (t "users.ads_export_again") "secondary" (kv "type" "submit")}}
+            </form>
+          </div>
+        </div>
+      </details>
+      {{end}}
+    </div>
   </div>
-</section>
-{{end}}
-
 </details>
 {{end}}

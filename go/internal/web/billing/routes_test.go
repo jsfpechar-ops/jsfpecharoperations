@@ -27,6 +27,9 @@ func TestHostInvoicePDF(t *testing.T) {
 	if got := rec.Header().Get("Content-Disposition"); got != `inline; filename="UBY-2026-0011.pdf"` {
 		t.Errorf("content disposition %q", got)
 	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("cache control %q", got)
+	}
 	for _, p := range []string{"/predplatne/faktury/12.pdf", "/predplatne/faktury/13.pdf", "/predplatne/faktury/99.pdf"} {
 		rec = do(t, mux, "GET", p, nil, "host1", false)
 		if rec.Code != 303 || rec.Header().Get("Location") != "/predplatne" {

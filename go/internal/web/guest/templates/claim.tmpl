@@ -20,7 +20,7 @@
   <div class="g-err">{{.ClaimErrorText}}</div>
 {{end}}
 
-{{if .ClaimSent}}<details class="g-card g-fold"><summary>{{.T "claim_sent_retry"}}</summary>{{else}}<div class="g-card g-question-card">{{end}}
+{{if .ClaimSent}}<details class="g-card g-fold"{{if and .RequireTurnstile .TurnstileSiteKey}} data-lazy-turnstile{{end}}><summary>{{.T "claim_sent_retry"}}</summary>{{else}}<div class="g-card g-question-card">{{end}}
   {{if not .ClaimSent}}
     <h2>{{.T "claim_title"}}</h2>
     <p class="g-intro">{{.T "claim_help"}}</p>
@@ -54,4 +54,25 @@
     <button class="g-btn" type="submit">{{.T "claim_submit"}}</button>
   </form>
 {{if .ClaimSent}}</details>{{else}}</div>{{end}}
+{{if and .RequireTurnstile .TurnstileSiteKey}}
+{{if .ClaimSent}}
+<script>
+(function(){
+  var fold=document.querySelector('details[data-lazy-turnstile]');
+  if(!fold)return;
+  function load(){
+    if(!fold.open||window.__ubyTsLoaded)return;
+    window.__ubyTsLoaded=true;
+    var s=document.createElement('script');
+    s.src='https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async=true;s.defer=true;
+    document.head.appendChild(s);
+  }
+  fold.addEventListener('toggle',load);
+})();
+</script>
+{{else}}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{{end}}
+{{end}}
 {{end}}

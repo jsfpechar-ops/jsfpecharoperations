@@ -19,6 +19,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from .. import auth, config, payments_consent, rate_limit, security, stripe_connect
 from .admin_helpers import back as _back
@@ -73,7 +74,7 @@ async def connect_start(request: Request):
         # public URL). request.base_url behind the TLS-terminating proxy is
         # http:// — and an http refresh/return URL drops the host's Secure
         # session cookie on the bounce, landing them on the login page (0440).
-        url = stripe_connect.onboarding_link(owner_id, base_url=config.app_base_url())
+        url = await run_in_threadpool(stripe_connect.onboarding_link, owner_id, base_url=config.app_base_url())
     except (stripe_connect.StripeOff, ValueError) as exc:
         log.warning("connect start failed: %s", exc)
         return _back("/payments", err=_flash(request, "payments.err.stripe_start"))
@@ -99,7 +100,7 @@ async def connect_return(request: Request):
         return RedirectResponse("/", status_code=303)
     state = ""
     try:
-        state = stripe_connect.handle_return(owner_id)
+        state = await run_in_threadpool(stripe_connect.handle_return, owner_id)
     except (stripe_connect.StripeOff, ValueError, KeyError) as exc:
         log.warning("connect return failed: %s", exc)
     # Return is not verified: the message follows the mirrored state (0729).
@@ -129,12 +130,12 @@ async def stripe_webhook(request: Request):
         log.info("stripe webhook ignored (mode off): sig=%s bytes=%d", bool(sig), len(raw))
         return PlainTextResponse("ignored", status_code=200)
     try:
-        event = stripe_connect.verify_event(raw, sig)
+        event = await run_in_threadpool(stripe_connect.verify_event, raw, sig)
     except stripe_connect.StripeOff:
         log.error("webhook arrived with no API budget or key; UBYHOST_STRIPE_MODE=%s", config.STRIPE_MODE)
         return PlainTextResponse("not configured", status_code=500)
     except ValueError as exc:
         log.warning("stripe webhook signature rejected: %s", exc)
         return PlainTextResponse("bad signature", status_code=400)
-    stripe_connect.process_event(event)
+    await run_in_threadpool(stripe_connect.process_event, event)
     return PlainTextResponse("ok", status_code=200)

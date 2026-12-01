@@ -34,6 +34,7 @@ func TestLeonPromptNeverHoldsEntryCodes(t *testing.T) {
 		pool := havelTestPool(t)
 		leonSeedOwner(t, pool)
 		seedLeon(t, pool, leonEntryCodeLiveRows(), nil)
+		havelExec(t, pool, `UPDATE apartment SET guide_published = TRUE WHERE id = 11`)
 		// plaintext in DB only; Leon must not see any of the three markers
 		havelExec(t, pool,
 			`UPDATE apartment SET entry_code_enc = '`+leonTestCode1+`', entry_code_label = 'gate' WHERE id = 11`,
@@ -69,6 +70,7 @@ func TestLeonPromptNeverHoldsEntryCodes(t *testing.T) {
 		rows := leonEntryCodeLiveRows()
 		rows[0].Steps = "Use code " + leonTestCode1 + " on the keypad"
 		seedLeon(t, pool, rows, nil)
+		havelExec(t, pool, `UPDATE apartment SET guide_published = TRUE WHERE id = 11`)
 		havelExec(t, pool,
 			`UPDATE apartment SET entry_code_enc = '`+leonTestCode2+`' WHERE id = 11`,
 		)

@@ -5,8 +5,11 @@ package invoices
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 func init() { addRoutes(newRoutes) }
@@ -19,6 +22,15 @@ type pickerData struct {
 	Stays      []stayOption
 	QuickStays []stayOption
 	DetailsURL string
+	BackHref   string
+}
+
+func invoiceReturnTo(r *http.Request, def string) string {
+	raw := strings.TrimSpace(queryLast(r.URL.Query(), "return_to"))
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.ContainsAny(raw, "\r\n\\") || strings.Contains(raw, "://") {
+		return def
+	}
+	return raw
 }
 
 func (d deps) newHandler(w http.ResponseWriter, r *http.Request) {
@@ -35,6 +47,7 @@ func (c *call) newPage() error {
 	ctx := c.r.Context()
 	today := pragueDay(c.at)
 	q := c.r.URL.Query()
+	backHref := invoiceReturnTo(c.r, "/invoices")
 	raw := queryLast(q, "reservation_id")
 	if raw == "" {
 		stays, err := stayOptions(ctx, c.pool, c.owner, today)
@@ -49,9 +62,9 @@ func (c *call) newPage() error {
 		if err != nil {
 			return err
 		}
-		page := layout.Page{Title: c.t("invoice.new", nil), Nav: "invoices", BodyKind: "form", V2: true, BackURL: "/invoices"}
+		page := layout.Page{Title: c.t("invoice.new", nil), Nav: "invoices", BodyKind: "form", V2: true, BackURL: backHref}
 		return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoice_picker",
-			pickerData{Stays: stays, QuickStays: quick, DetailsURL: invoiceDetailsURL(list)})
+			pickerData{Stays: stays, QuickStays: quick, DetailsURL: invoiceDetailsURL(list), BackHref: backHref})
 	}
 	st, err := stayFor(ctx, c.pool, c.owner, raw)
 	if err != nil {
@@ -80,13 +93,24 @@ func (c *call) newPage() error {
 	e := entityForStay(list, st, "", queryLast(q, "entity"))
 	if e != nil && queryLast(q, "entity") != itoa(e.ID) {
 		// Pin the operator in the URL once, so the details page returns here.
-		redirectSeeOther(c.w, "/invoices/new?reservation_id="+itoa(st.ReservationID)+"&entity="+itoa(e.ID))
+		loc := "/invoices/new?reservation_id=" + itoa(st.ReservationID) + "&entity=" + itoa(e.ID)
+		if backHref != "/invoices" {
+			loc += "&return_to=" + url.QueryEscape(backHref)
+		}
+		if hd := queryLast(q, "havel_draft"); hd != "" {
+			loc += "&havel_draft=" + url.QueryEscape(hd)
+		}
+		redirectSeeOther(c.w, loc)
 		return nil
 	}
 	if e != nil && st.EntityID != nil && *st.EntityID == e.ID {
 		list = []entity{*e} // the property names its operator: no other choice
 	}
-	data, err := c.formContext(list, e, nil, nil, nil, st)
+	var prefill map[string]string
+	if hd := strings.TrimSpace(queryLast(q, "havel_draft")); hd != "" {
+		prefill = ai.ExtractDraftPrefill(ctx, c.pool, c.owner, hd)
+	}
+	data, err := c.formContext(list, e, nil, prefill, nil, st)
 	if err != nil {
 		return err
 	}
@@ -105,6 +129,6 @@ func redirectSeeOther(w http.ResponseWriter, location string) {
 
 // renderForm renders invoice_form.html with status (0 is 200).
 func (c *call) renderForm(data formData, status int) error {
-	page := layout.Page{Title: c.t("invoice.new", nil), Nav: "invoices", BodyKind: "form", V2: true, BackURL: "/invoices", Status: status}
+	page := layout.Page{Title: c.t("invoice.new", nil), Nav: "invoices", BodyKind: "form", V2: true, BackURL: invoiceReturnTo(c.r, "/invoices"), Status: status}
 	return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoice_form", data)
 }

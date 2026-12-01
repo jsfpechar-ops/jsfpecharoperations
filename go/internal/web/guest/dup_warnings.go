@@ -3,6 +3,7 @@ package guest
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -120,9 +121,10 @@ func dupWarningsFor(guests []dupGuest, owned map[int64]bool, translate func(stri
 
 // formPagesDupWarnings loads the live guests of a stay and returns the
 // duplicate warnings for the ones this device saved.
-func formPagesDupWarnings(ctx context.Context, pool *pgxpool.Pool, resID int64, owned map[int64]bool, lang string) ([]dupWarning, error) {
+func formPagesDupWarnings(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, resID int64, owned map[int64]bool, lang string) ([]dupWarning, error) {
 	rows, err := pool.Query(ctx, `SELECT id, COALESCE(first_name,''), COALESCE(surname,''),
-		COALESCE(birth_date::text,''), COALESCE(doc_number,'')
+		COALESCE(birth_date::text,''), COALESCE(birth_date_enc,''),
+		COALESCE(doc_number,''), COALESCE(doc_number_enc,'')
 		FROM guest WHERE reservation_id = $1 AND archived_at IS NULL ORDER BY id`, resID)
 	if err != nil {
 		return nil, err
@@ -131,8 +133,19 @@ func formPagesDupWarnings(ctx context.Context, pool *pgxpool.Pool, resID int64, 
 	var guests []dupGuest
 	for rows.Next() {
 		var g dupGuest
-		if err := rows.Scan(&g.ID, &g.First, &g.Surname, &g.Birth, &g.Doc); err != nil {
+		var birthPlain, birthEnc, docPlain, docEnc string
+		if err := rows.Scan(&g.ID, &g.First, &g.Surname, &birthPlain, &birthEnc, &docPlain, &docEnc); err != nil {
 			return nil, err
+		}
+		if plain, derr := decryptGuestField(getenv, now, birthEnc, birthPlain); derr == nil {
+			g.Birth = plain
+		} else {
+			g.Birth = birthPlain
+		}
+		if plain, derr := decryptGuestField(getenv, now, docEnc, docPlain); derr == nil {
+			g.Doc = plain
+		} else {
+			g.Doc = docPlain
 		}
 		guests = append(guests, g)
 	}

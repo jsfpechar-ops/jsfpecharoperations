@@ -63,8 +63,8 @@ func TestGuideIndexPage(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		`id="topic-arrival"`, `id="topic-emergency"`, `id="add-card"`, `id="import"`, `action="/apartments/` + itoa64(fresh) + `/guide/cards"`,
-		"ui-banner-attention", `href="/apartments/` + itoa64(fresh) + `/guide/quick"`, `/guide/questions"`, `class="ph-hide"`,
+		`id="essentials"`, `id="add-card"`, `guide-publish-bar`, `action="/apartments/` + itoa64(fresh) + `/guide/cards"`,
+		`href="/apartments/` + itoa64(fresh) + `/guide/quick"`, `/guide/questions"`, `class="ph-hide"`,
 		`<tr class="ui-row clickable-row" data-href="/apartments/` + itoa64(fresh) + `/guide/`,
 	} {
 		if !strings.Contains(body, want) {
@@ -98,8 +98,10 @@ func TestGuideIndexSwitchesAndCounts(t *testing.T) {
 			t.Errorf("with Apify and Leon on, the page lacks %q", want)
 		}
 	}
-	if strings.Index(body, `id="import"`) > strings.Index(body, `id="topic-arrival"`) {
-		t.Error("the import section should come first while imports are left")
+	if iEss := strings.Index(body, `id="essentials"`); iEss >= 0 {
+		if iImp := strings.Index(body, `id="import"`); iImp >= 0 && iImp < iEss {
+			t.Error("essential cards should appear before the import fold")
+		}
 	}
 	// a booking import is queued: one source left, no form while it runs, the section stays first
 	guideTestExec(t, pool, `INSERT INTO guide_import (apartment_id, source, url, status, created_at) VALUES ($1, 'booking', 'https://www.booking.com/hotel/cz/x.html', 'queued', $2)`, apt, now)

@@ -315,12 +315,19 @@ func handleGuestFormSave(ctx context.Context, d saveDeps, w http.ResponseWriter,
 		if dk := draftKey(r); dk != "" {
 			_ = (draftScanDeps{pool: d.pool, getenv: d.getenv, now: d.now}).deleteDraft(ctx, resID, keyHash(dk))
 		}
+	} else {
+		var compAt *string
+		if err := d.pool.QueryRow(ctx, `SELECT registration_completed_at FROM reservation WHERE id = $1`, resID).Scan(&compAt); err == nil && compAt != nil && *compAt != "" {
+			if err := guestFormSubmitStayIfComplete(ctx, d.pool, d.getenv, d.now, apt.ID, resID); err != nil {
+				log.Printf("guest form edit submit stay %d: %v", resID, err)
+			}
+		}
 	}
 	// 2096: continue to the next guest while some are missing, else land on the
 	// stay Review & Confirm summary screen (confirm endpoint fires completion
 	// hooks and jumps to #fee-pay once confirmed).
 	var missing *int
-	if fresh, okFresh := formPagesReservation(ctx, d.pool, apt, resID, r); okFresh {
+	if fresh, okFresh := (formPageDeps{pool: d.pool, getenv: d.getenv, now: d.now}).formPagesReservation(ctx, apt, resID, r); okFresh {
 		missing = formPagesProgress(ctx, d.pool, fresh).remaining
 	}
 	tail := ""
@@ -833,16 +840,16 @@ func guestFormLocked(row *guestSaveRow) bool {
 // already represents the same individual (2095 Layer 1 duplicate prevention).
 func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID int64, values validation.GuestRow) (bool, error) {
 	rows, err := d.pool.Query(ctx, `
-		SELECT id, COALESCE(surname, ''), COALESCE(first_name, ''), COALESCE(birth_date, ''),
-		       COALESCE(doc_number_enc, ''), COALESCE(nationality, '')
+		SELECT id, COALESCE(surname, ''), COALESCE(first_name, ''),
+		       COALESCE(birth_date, ''), COALESCE(birth_date_enc, ''),
+		       COALESCE(doc_number, ''), COALESCE(doc_number_enc, ''),
+		       COALESCE(nationality, '')
 		FROM guest
 		WHERE reservation_id = $1 AND archived_at IS NULL AND id != $2`, resID, excludeID)
 	if err != nil {
 		return false, err
 	}
 	defer rows.Close()
-	keys, _ := secure.LoadDataKeys(d.getenv)
-	at := d.now()
 	incoming := ubyport.GuestIdentity{
 		ID:          excludeID,
 		Surname:     values.Surname,
@@ -853,14 +860,19 @@ func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID 
 	}
 	for rows.Next() {
 		var other ubyport.GuestIdentity
-		var docEnc string
-		if err := rows.Scan(&other.ID, &other.Surname, &other.FirstName, &other.BirthDate, &docEnc, &other.Nationality); err != nil {
+		var birthPlain, birthEnc, docPlain, docEnc string
+		if err := rows.Scan(&other.ID, &other.Surname, &other.FirstName, &birthPlain, &birthEnc, &docPlain, &docEnc, &other.Nationality); err != nil {
 			return false, err
 		}
-		if docEnc != "" && keys != nil {
-			if plain, derr := keys.DecryptField(docEnc, at); derr == nil {
-				other.DocNumber = plain
-			}
+		if plain, derr := decryptGuestField(d.getenv, d.now, birthEnc, birthPlain); derr == nil {
+			other.BirthDate = plain
+		} else {
+			other.BirthDate = birthPlain
+		}
+		if plain, derr := decryptGuestField(d.getenv, d.now, docEnc, docPlain); derr == nil {
+			other.DocNumber = plain
+		} else {
+			other.DocNumber = docPlain
 		}
 		if ubyport.IsSamePerson(other, incoming) {
 			return true, nil
@@ -875,7 +887,7 @@ func hasSamePersonGuestOnStay(ctx context.Context, d saveDeps, resID, excludeID 
 func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt *Apartment, token, lang string, resID int64, existing *guestSaveRow, form, raw map[string]string, values validation.GuestRow, stayFrom, stayTo, sig string, issues []validation.Issue) {
 	fd := formPageDeps{pool: d.pool, getenv: d.getenv, now: d.now}
 	ctx := r.Context()
-	res, ok := formPagesReservation(ctx, fd.pool, apt, resID, r)
+	res, ok := fd.formPagesReservation(ctx, apt, resID, r)
 	if !ok {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		_, _ = w.Write([]byte("validation"))
@@ -896,6 +908,12 @@ func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt 
 		return
 	}
 	view.Values = guestTypedValues(values, raw, stayFrom, stayTo)
+	if ps := strings.TrimSpace(form["party_size"]); ps != "" {
+		view.Values["party_size"] = ps
+	}
+	if values.Purpose != "" {
+		view.SelectedPurpose = values.Purpose
+	}
 	if form["legal_ack"] != "" {
 		view.Values["legal_ack"] = form["legal_ack"]
 	}
@@ -921,6 +939,7 @@ func renderGuestForm422(w http.ResponseWriter, r *http.Request, d saveDeps, apt 
 	view.Issues = issues
 	view.LoadSignatureJS = true
 	view.WrapClass = "g-checkin-page"
+	WithLang(w, d.getenv, lang)
 	writeFormPageStatus(w, r, view, http.StatusUnprocessableEntity)
 }
 
@@ -968,7 +987,9 @@ func parseDatePtr(s string) *time.Time {
 	return &t
 }
 
+var guestFormSubmitCompletedStayOpts *ubyport.SubmitCompletedStayOptions
+
 func guestFormSubmitStayIfComplete(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, now func() time.Time, apartmentID, reservationID int64) error {
-	_, err := ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, nil)
+	_, err := ubyport.SubmitCompletedStay(ctx, pool, getenv, now, apartmentID, reservationID, guestFormSubmitCompletedStayOpts)
 	return err
 }

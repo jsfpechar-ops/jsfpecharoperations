@@ -22,7 +22,7 @@ func TestGuideCardPageRenders(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"<title>Check-in and arrival · Guest guide · UbyHost", `name="then" value="next"`, `action="/apartments/` + itoa64(w.apt) + `/guide/` + itoa64(w.checkin) + `"`,
-		`id="card-photos"`, `name="visibility"`, `<option value="everyone" selected>`, `action="/apartments/` + itoa64(w.apt) + `/guide/` + itoa64(w.checkin) + `/skip"`,
+		`guide-card-photos`, `name="visibility"`, `<option value="everyone" selected>`, `action="/apartments/` + itoa64(w.apt) + `/guide/` + itoa64(w.checkin) + `/skip"`,
 		`enctype="multipart/form-data"`, `name="_csrf"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -112,7 +112,7 @@ func TestGuideCardSaveFlow(t *testing.T) {
 		t.Errorf("leon save Location = %q", loc)
 	}
 	rec = guideTestDo(t, w.mux, "POST", w.path("/", intString(w.wifi)), w.host, url.Values{"steps": {"x"}, "from": {"leon"}})
-	if loc := location(rec); loc != "/apartments/"+itoa64(w.apt)+"/leon/setup/cards" {
+	if loc := location(rec); loc != "/apartments/"+itoa64(w.apt)+"/leon/setup" {
 		t.Errorf("leon save without next Location = %q", loc)
 	}
 	// a signed-in POST without a CSRF token is stopped by the gate before anything is read or written
@@ -130,6 +130,34 @@ func TestGuideCardSaveFlow(t *testing.T) {
 		if it, _ := w.s.getItem(context.Background(), w.apt, w.wifi); it.Steps == "hacked" {
 			t.Errorf("token %q: a POST without CSRF changed data", tok)
 		}
+	}
+}
+
+func TestGuideCardSavePreservesUnpostedFields(t *testing.T) {
+	w := newGuideCardWorld(t)
+	ctx := context.Background()
+	seed := url.Values{
+		"location": {"Lobby"}, "steps": {"Dial 99"}, "watch_out": {"Mind the step"},
+		"video_url": {"https://example.com/v"}, "visibility": {"booked"},
+	}
+	if rec := guideTestDo(t, w.mux, "POST", w.path("/", intString(w.wifi)), w.host, seed); rec.Code != 303 {
+		t.Fatalf("seed save: %d %s", rec.Code, rec.Body.String())
+	}
+	// Saving only steps must not clear video_url or other fields.
+	if rec := guideTestDo(t, w.mux, "POST", w.path("/", intString(w.wifi)), w.host, url.Values{"steps": {"New steps only"}}); rec.Code != 303 {
+		t.Fatalf("steps-only save: %d", rec.Code)
+	}
+	it, _ := w.s.getItem(ctx, w.apt, w.wifi)
+	if it.Steps != "New steps only" || it.VideoURL != "https://example.com/v" || it.Location != "Lobby" || it.WatchOut != "Mind the step" || it.Visibility != "booked" {
+		t.Errorf("after steps-only save: %+v", it)
+	}
+	// Saving only video_url must not clear steps.
+	if rec := guideTestDo(t, w.mux, "POST", w.path("/", intString(w.wifi)), w.host, url.Values{"video_url": {"https://example.com/other"}}); rec.Code != 303 {
+		t.Fatalf("video-only save: %d", rec.Code)
+	}
+	it, _ = w.s.getItem(ctx, w.apt, w.wifi)
+	if it.VideoURL != "https://example.com/other" || it.Steps != "New steps only" {
+		t.Errorf("after video-only save: %+v", it)
 	}
 }
 

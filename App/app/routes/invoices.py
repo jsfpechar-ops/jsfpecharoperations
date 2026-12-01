@@ -7,9 +7,11 @@ from __future__ import annotations
 from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from .. import (
     access,
@@ -27,6 +29,7 @@ from .. import (
     mail_notify,
     payments,
     rate_limit,
+    security,
     reporting,
     security,
     stay_fee,
@@ -446,6 +449,7 @@ def invoice_new(request: Request):
     guard = auth.require_login(request)
     if guard:
         return guard
+    back_href = security.safe_local_path(request.query_params.get("return_to"), "/invoices")
     raw_stay = request.query_params.get("reservation_id")
     if not raw_stay:
         return render(
@@ -453,6 +457,7 @@ def invoice_new(request: Request):
             "invoice_stay_picker.html",
             {
                 "nav": "invoices",
+                "back_href": back_href,
                 "stays": (stays := _stay_options(request)),
                 "quick_stays": _quick_stays(stays),
                 "invoice_details_url": access.invoice_details_url(request),
@@ -472,12 +477,14 @@ def invoice_new(request: Request):
     entity = _entity_for_stay(request, entities, stay)
     if entity and request.query_params.get("entity") != str(entity["id"]):
         # Pin the operator in the URL once, so the details page returns here.
-        return RedirectResponse(
-            f"/invoices/new?reservation_id={reservation_id}&entity={entity['id']}", status_code=303
-        )
+        loc = f"/invoices/new?reservation_id={reservation_id}&entity={entity['id']}"
+        if back_href != "/invoices":
+            loc += f"&return_to={quote(back_href, safe='')}"
+        return RedirectResponse(loc, status_code=303)
     if entity and stay["entity_id"] == entity["id"]:
         entities = [entity]  # the property names its operator: no other choice
     context = _form_context(request, entities, entity, stay=stay)
+    context["back_href"] = back_href
     if not entity:
         context["errors"] = [host_i18n.translate(_lang(request), "invoice.err.no_entity")]
     return render(request, "invoice_form.html", context)
@@ -831,7 +838,7 @@ async def invoice_issue(request: Request):
         values = _form_state(request, form, entity)
         if values.get("buyer_kind") == "company":
             _drop_guest_suggestion(values, _lead_guest(stay["reservation"]))
-        meta = _buyer_ares_fill(request, form, values)
+        meta = await run_in_threadpool(_buyer_ares_fill, request, form, values)
         context = _form_context(request, entities, entity, values=values, stay=stay)
         context.update(meta)
         return render(request, "invoice_form.html", context)
@@ -915,6 +922,7 @@ def invoice_detail(invoice_id: int, request: Request):
         "invoice_detail.html",
         {
             "nav": "invoices",
+            "back_href": security.safe_local_path(request.query_params.get("return_to"), "/invoices"),
             "invoice": invoice,
             "items": items,
             "vat_totals": db.query_one(

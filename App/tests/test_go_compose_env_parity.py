@@ -36,6 +36,13 @@ NOT_PASSED = {
     # per-key vars are listed; these are string prefixes in code, not env keys
     "UBYHOST_AI_KEY_DAILY_USD_",
     "UBYHOST_AI_MONTHLY_USD_",
+    "UBYHOST_AI_API_KEY_",
+    "UBYHOST_AI_BASE_URL_",
+    "UBYHOST_AI_MODEL_",
+    "UBYHOST_AI_PROTOCOL_",
+    "UBYHOST_AI_FALLBACK",
+    # local stdio CLI only (go/cmd/ubyhost-mcp), not passed to ubyhost-go web container
+    "UBYHOST_MCP_OWNER_ID",
 }
 
 
@@ -63,9 +70,7 @@ def test_new_bare_keys_have_no_value_in_compose():
         "UBYHOST_ALERT_RETENTION_DAYS",
         "UBYHOST_AUDIT_RETENTION_DAYS",
         "UBYHOST_DEMO_ENABLED",
-        "UBYHOST_GO_ACCESS_PAGE",
         "UBYHOST_GO_RETENTION_APPLY",
-        "UBYHOST_GO_ACCESS_PAGE",
         "UBYHOST_GUEST_LANGS",
         "UBYHOST_GUEST_NOTICE_VERSION",
         "UBYHOST_GUEST_PIN",

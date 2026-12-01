@@ -1,6 +1,5 @@
-{{- /* Go twin of App/app/templates/admin_home.html (brief 1593). home.go builds the lists
-     that Jinja builds inline; ui_section call blocks are written out as their markup. */ -}}
-{{define "admin_home.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261106-0893q">{{end}}
+{{- /* Go twin of App/app/templates/admin_home.html (brief 1593 + Admin Facelift PR A). */ -}}
+{{define "admin_home.head"}}<link rel="stylesheet" href="/static/admin2.css?v=20261129-admin-facelift-a">{{end}}
 {{define "admin_home.title"}}{{tip_label (t "home.admin.title") "admin-home-help" (t "home.admin.meta" "date" .Today) (kv "tag" "span")}}{{end}}
 {{define "admin_home.tabs"}}{{ui_tabs .Tabs}}{{end}}
 {{define "admin_home"}}
@@ -8,74 +7,131 @@
 
 {{if .Stats}}{{ui_stats .Stats}}{{end}}
 
+{{if .Funnel.Show}}
+<section class="ui-section-card" id="admin-activation-funnel" aria-labelledby="admin-funnel-title">
+  <div class="ui-section-h">
+    <h2 id="admin-funnel-title">{{t "admin.funnel.title"}}</h2>
+    <span class="ui-badge ui-badge-neutral">{{t "admin.funnel.window"}}</span>
+  </div>
+  <div class="ui-stats">
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.Signups}}</b><span>{{t "admin.funnel.signups"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.Verified}}</b><span>{{t "admin.funnel.verified"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.FirstProperty}}</b><span>{{t "admin.funnel.first_property"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.CalendarOrStay}}</b><span>{{t "admin.funnel.calendar_or_stay"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.UbyPortConnected}}</b><span>{{t "admin.funnel.ubyport_connected"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.FirstRealGuest}}</b><span>{{t "admin.funnel.first_real_guest"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.PaidStandard}}</b><span>{{t "admin.funnel.paid_standard"}}</span></div>
+    <div class="ui-stat"><b class="ui-num">{{.Funnel.PaidMax}}</b><span>{{t "admin.funnel.paid_max"}}</span></div>
+  </div>
+</section>
+{{end}}
+
 {{if and (not .Problems) .QueuesEmpty}}
-{{ui_empty (t "admin.today.clear") ""}}
+<section class="admin-all-clear" role="status" id="today-clear">
+  <p>{{t "admin.today.clear"}}</p>
+</section>
 {{else}}
 {{if .Problems}}
-<section class="ui-section" id="today-system">
-  <h2>{{t "admin.today.system"}}</h2>
-  <ul>
+<section class="ui-section-card" id="today-system">
+  <div class="ui-section-h">
+    <h2>{{t "admin.today.system"}}</h2>
+    <span class="ui-badge ui-badge-action">{{len .Problems}}</span>
+  </div>
+  <div class="admin-alert-grid">
   {{range .Problems}}
-    <li><a data-turbo="false" href="/admin/operations#{{.Anchor}}">{{.Title}}</a> <span class="ui-badge ui-badge-action">{{.Count}}</span></li>
+    <a class="admin-alert-card" data-turbo="false" href="/admin/operations#{{.Anchor}}">
+      <span class="admin-alert-title">{{.Title}}</span>
+      <span class="ui-badge ui-badge-action">{{.Count}}</span>
+    </a>
   {{end}}
-  </ul>
+  </div>
 </section>
 {{end}}
 
-<section class="ui-section" id="queue-overdue"><div class="ui-section-h"><h2>{{t "home.admin.queue.overdue"}}</h2></div>
-{{if .Overdue}}
-{{ui_table_begin .OverdueColumns (t "home.admin.queue.overdue")}}
-{{range .Overdue}}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a></td>
-  <td class="ui-cell-r" data-card="meta">{{.Amount}}</td>
-  <td data-card="secondary">{{.Late}}</td>
-  <td data-card="badge"><a data-turbo="false" href="/admin/customers/{{.OwnerID}}">{{.CustomerStr}}</a></td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
+{{if .QueuesEmpty}}
+<section class="admin-all-clear" role="status" id="queues-clear">
+  <p>{{t "home.admin.queue.none"}}</p>
+</section>
+{{else}}
+<section class="ui-section-card" id="queue-overdue">
+  <div class="ui-section-h">
+    <h2>{{t "home.admin.queue.overdue"}}</h2>
+    {{if .Overdue}}<span class="ui-badge ui-badge-action">{{len .Overdue}}</span>{{end}}
+  </div>
+  {{if .Overdue}}
+  <div class="admin-table-card">
+  {{ui_table_begin .OverdueColumns (t "home.admin.queue.overdue")}}
+  {{range .Overdue}}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{t "customers.invoice"}}"><a data-turbo="false" href="/admin/fakturace/{{.ID}}.pdf">{{.Number}}</a></td>
+    <td class="ui-cell-r" data-card="meta" data-label="{{t "customers.amount"}}">{{.Amount}}</td>
+    <td data-card="secondary" data-label="{{t "home.admin.late"}}">{{.Late}}</td>
+    <td data-card="badge" data-label="{{t "home.admin.customer"}}"><a data-turbo="false" href="/admin/customers/{{.OwnerID}}">{{.CustomerStr}}</a></td>
+  </tr>
+  {{end}}
+  {{ui_table_end}}
+  </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
 
-<section class="ui-section" id="queue-trials"><div class="ui-section-h"><h2>{{t "home.admin.queue.trials"}}</h2></div>
-{{if .Trials}}
-{{ui_table_begin .TrialsColumns (t "home.admin.queue.trials")}}
-{{range .Trials}}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
-  <td data-card="secondary">{{.Date}}</td>
-  <td data-card="meta"><a data-turbo="false" href="{{.Link}}">{{t "home.admin.open"}}</a></td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
+<section class="ui-section-card" id="queue-trials">
+  <div class="ui-section-h">
+    <h2>{{t "home.admin.queue.trials"}}</h2>
+    {{if .Trials}}<span class="ui-badge ui-badge-attention">{{len .Trials}}</span>{{end}}
+  </div>
+  {{if .Trials}}
+  <div class="admin-table-card">
+  {{ui_table_begin .TrialsColumns (t "home.admin.queue.trials")}}
+  {{range .Trials}}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{t "home.admin.customer"}}"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
+    <td data-card="secondary" data-label="{{t "customers.trial_end"}}">{{.Date}}</td>
+    <td data-card="actions" data-label=""><a class="ui-btn ui-btn-secondary ui-btn-compact" data-turbo="false" href="{{.Link}}">{{t "home.admin.open"}}</a></td>
+  </tr>
+  {{end}}
+  {{ui_table_end}}
+  </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
 
-<section class="ui-section" id="queue-unverified"><div class="ui-section-h"><h2>{{t "home.admin.queue.unverified"}}</h2></div>
-{{if .Unverified}}
-{{ui_table_begin .UnverifiedColumns (t "home.admin.queue.unverified")}}
-{{range .Unverified}}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
-  <td data-card="secondary">{{.Date}}</td>
-  <td data-card="meta"><a data-turbo="false" href="{{.Link}}">{{t "home.admin.open"}}</a></td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
+<section class="ui-section-card" id="queue-unverified">
+  <div class="ui-section-h">
+    <h2>{{t "home.admin.queue.unverified"}}</h2>
+    {{if .Unverified}}<span class="ui-badge ui-badge-action">{{len .Unverified}}</span>{{end}}
+  </div>
+  {{if .Unverified}}
+  <div class="admin-table-card">
+  {{ui_table_begin .UnverifiedColumns (t "home.admin.queue.unverified")}}
+  {{range .Unverified}}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{t "home.admin.customer"}}"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
+    <td data-card="secondary" data-label="{{t "customers.created"}}">{{.Date}}</td>
+    <td data-card="actions" data-label=""><a class="ui-btn ui-btn-secondary ui-btn-compact" data-turbo="false" href="{{.Link}}">{{t "home.admin.open"}}</a></td>
+  </tr>
+  {{end}}
+  {{ui_table_end}}
+  </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
 
-<section class="ui-section" id="queue-ending"><div class="ui-section-h"><h2>{{t "home.admin.queue.ending"}}</h2></div>
-{{if .Ending}}
-{{ui_table_begin .EndingColumns (t "home.admin.queue.ending")}}
-{{range .Ending}}
-<tr class="ui-row">
-  <td class="ui-cell-first" data-card="primary"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
-  <td data-card="secondary">{{.Date}}</td>
-</tr>
-{{end}}
-{{ui_table_end}}
-{{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
+<section class="ui-section-card" id="queue-ending">
+  <div class="ui-section-h">
+    <h2>{{t "home.admin.queue.ending"}}</h2>
+    {{if .Ending}}<span class="ui-badge ui-badge-attention">{{len .Ending}}</span>{{end}}
+  </div>
+  {{if .Ending}}
+  <div class="admin-table-card">
+  {{ui_table_begin .EndingColumns (t "home.admin.queue.ending")}}
+  {{range .Ending}}
+  <tr class="ui-row">
+    <td class="ui-cell-first" data-card="primary" data-label="{{t "home.admin.customer"}}"><a data-turbo="false" href="{{.Link}}">{{.Name}}</a></td>
+    <td data-card="secondary" data-label="{{t "customers.period_end"}}">{{.Date}}</td>
+  </tr>
+  {{end}}
+  {{ui_table_end}}
+  </div>
+  {{else}}<p class="ui-sub">{{t "home.admin.queue.none"}}</p>{{end}}
 </section>
+{{end}}
 {{end}}
 {{end}}

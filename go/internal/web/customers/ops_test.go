@@ -186,3 +186,39 @@ func TestOpsTimeHelpers(t *testing.T) {
 		}
 	}
 }
+
+func TestJobIntervalsExcludesStripeSweepWhenPaymentsHiddenOrRetired(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+	if _, ok := jobIntervals(env(nil))["stripe_sweep"]; !ok {
+		t.Fatal("default jobIntervals should include stripe_sweep")
+	}
+	for _, flag := range []string{"UBYHOST_PAYMENTS_HIDDEN", "UBYHOST_PAYMENTS_RETIRED"} {
+		if _, ok := jobIntervals(env(map[string]string{flag: "1"}))["stripe_sweep"]; ok {
+			t.Errorf("%s=1: jobIntervals should exclude stripe_sweep", flag)
+		}
+	}
+}
+
+func TestOpsCountsExcludesStripeSweepWhenPaymentsHiddenOrRetired(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	// When every other job is fresh and stripe_sweep has no last_ok,
+	// Jobs count is 1 by default and 0 when payments are hidden or retired.
+	pool := dbPool(t)
+	for job := range jobIntervals(env(nil)) {
+		if job == "stripe_sweep" {
+			continue
+		}
+		mustExec(t, pool, "INSERT INTO settings (key, value) VALUES ($1, $2)", "job_last_ok:"+job, stampFresh)
+	}
+	got, err := Ops(context.Background(), pool, env(nil), testNow)
+	if err != nil || got.Jobs != 1 {
+		t.Fatalf("default Ops().Jobs = %d (err %v), want 1", got.Jobs, err)
+	}
+	for _, flag := range []string{"UBYHOST_PAYMENTS_HIDDEN", "UBYHOST_PAYMENTS_RETIRED"} {
+		got, err := Ops(context.Background(), pool, env(map[string]string{flag: "1"}), testNow)
+		if err != nil || got.Jobs != 0 {
+			t.Errorf("%s=1: Ops().Jobs = %d (err %v), want 0", flag, got.Jobs, err)
+		}
+	}
+}

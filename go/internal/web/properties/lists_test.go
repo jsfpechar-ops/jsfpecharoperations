@@ -98,6 +98,14 @@ func TestListsMatchPython(t *testing.T) {
 		if want.Items == nil {
 			want.Items = []string{}
 		}
+		if tc.Name == "entities_alert_list" {
+			// Go-first Tier-1 banner revamp intentionally excludes Tier-2
+			// guest_question alerts from the global top banner on /entities.
+			if strings.Contains(body, "data-host-alerts") {
+				t.Errorf("case %s: Go must not render global top banner for Tier-2 guest_question alert", tc.Name)
+			}
+			want.Items = stripHostAlertsItems(want.Items)
+		}
 		if got.Name != want.Name || got.Status != want.Status || got.Location != want.Location || got.Title != want.Title {
 			g, _ := json.Marshal(pageGolden{got.Name, got.Status, got.Location, got.Title, nil})
 			w, _ := json.Marshal(pageGolden{want.Name, want.Status, want.Location, want.Title, nil})
@@ -131,6 +139,28 @@ func TestListsRegisterDoesNotTouchThePool(t *testing.T) {
 	}
 }
 
+// stripHostAlertsItems removes the <aside ... data-host-alerts>...</aside>
+// block from extracted HTML items so Go-first Tier-2 alert suppression can be
+// verified against legacy Python goldens without mutating Python fixtures.
+func stripHostAlertsItems(items []string) []string {
+	out := make([]string, 0, len(items))
+	skipping := false
+	for _, it := range items {
+		if !skipping && strings.HasPrefix(it, "<aside ") && strings.Contains(it, "data-host-alerts") {
+			skipping = true
+			continue
+		}
+		if skipping {
+			if it == "</aside>" {
+				skipping = false
+			}
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 func TestListHelpers(t *testing.T) {
 	for v, want := range map[string]bool{"": false, "12": true, "abc": false, "1a": false, "١": true, "²": true} {
 		if editAsked(v) != want {
@@ -149,5 +179,8 @@ func TestListHelpers(t *testing.T) {
 		if got := addressComplete(tc.house, tc.zip, tc.obec); got != tc.want {
 			t.Errorf("addressComplete(%q, %q, %q) = %v", tc.house, tc.zip, tc.obec, got)
 		}
+	}
+	if strings.Contains(entityColumns, " OR ") || !strings.Contains(entityColumns, "UNION") {
+		t.Errorf("entityColumns must use UNION instead of OR: %s", entityColumns)
 	}
 }

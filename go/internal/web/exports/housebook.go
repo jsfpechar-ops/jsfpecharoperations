@@ -1,16 +1,16 @@
 package exports
 
 import (
-	"bytes"
+	"bufio"
 	"context"
-	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/countries"
@@ -271,8 +271,50 @@ func signatureKind(ctx context.Context, d deps, g row) (string, error) {
 	return "exempt", nil
 }
 
+// collectSubmissionIDs returns the unique non-zero submission IDs needed for
+// pseudo_stamp lookup (rows filed by hand use manual_reference instead).
+func collectSubmissionIDs(guests []row) []int64 {
+	seen := make(map[int64]struct{})
+	var ids []int64
+	for _, g := range guests {
+		if g.str("submit_state") == "sent" && g.str("manual_filed_at") != "" {
+			continue
+		}
+		if sub := g.int("submission_id"); sub != 0 {
+			if _, ok := seen[sub]; !ok {
+				seen[sub] = struct{}{}
+				ids = append(ids, sub)
+			}
+		}
+	}
+	return ids
+}
+
+// loadPseudoStamps batch-loads pseudo_stamp for all needed submission IDs in one query.
+func loadPseudoStamps(ctx context.Context, pool *pgxpool.Pool, guests []row) (map[int64]string, error) {
+	ids := collectSubmissionIDs(guests)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := pool.Query(ctx, "SELECT id, pseudo_stamp FROM submission WHERE id = ANY($1)", ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	stamps := make(map[int64]string, len(ids))
+	for rows.Next() {
+		var id int64
+		var ps *string
+		if err := rows.Scan(&id, &ps); err != nil {
+			return nil, err
+		}
+		stamps[id] = str(ps)
+	}
+	return stamps, rows.Err()
+}
+
 // housebookRow is housebook._housebook_export_row, the CSV columns only.
-func housebookRow(ctx context.Context, d deps, g row) ([]string, error) {
+func housebookRow(ctx context.Context, d deps, g row, stamps map[int64]string) ([]string, error) {
 	state := g.str("submit_state")
 	reported, known := reportedText[state]
 	if !known {
@@ -286,12 +328,7 @@ func housebookRow(ctx context.Context, d deps, g row) ([]string, error) {
 	if byHand {
 		stamp = g.str("manual_reference")
 	} else if sub := g.int("submission_id"); sub != 0 {
-		var ps *string
-		err := d.pool.QueryRow(ctx, "SELECT pseudo_stamp FROM submission WHERE id = $1", sub).Scan(&ps)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		stamp = str(ps)
+		stamp = stamps[sub]
 	}
 	kind, err := signatureKind(ctx, d, g)
 	if err != nil {
@@ -370,23 +407,32 @@ func housebookGuests(ctx context.Context, d deps, owner any, apartment int64, fr
 	return guests, nil
 }
 
-// housebookCSV is iter_housebook_csv_rows over housebook_rows: the BOM, the
-// label row and one row per guest.
-func housebookCSV(ctx context.Context, d deps, guests []row) ([]byte, error) {
-	var out bytes.Buffer
-	out.WriteString(bom)
-	writeCSVRow(&out, housebookHeader)
+// writeHousebookCSV streams iter_housebook_csv_rows over housebook_rows: the BOM,
+// the label row and one row per guest.
+func writeHousebookCSV(ctx context.Context, d deps, out io.Writer, guests []row) error {
+	if _, err := io.WriteString(out, bom); err != nil {
+		return err
+	}
+	stamps, err := loadPseudoStamps(ctx, d.pool, guests)
+	if err != nil {
+		return err
+	}
+	if err := writeCSVRow(out, housebookHeader); err != nil {
+		return err
+	}
 	for _, g := range guests {
-		fields, err := housebookRow(ctx, d, g)
+		fields, err := housebookRow(ctx, d, g, stamps)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for i := range fields {
 			fields[i] = csvSafe(fields[i])
 		}
-		writeCSVRow(&out, fields)
+		if err := writeCSVRow(out, fields); err != nil {
+			return err
+		}
 	}
-	return out.Bytes(), nil
+	return nil
 }
 
 // HousebookCSVHandler is exports.housebook_download with housebook.housebook_rows
@@ -412,15 +458,20 @@ func HousebookCSVHandler(pool *pgxpool.Pool, getenv func(string) string, now fun
 			serverError(w, err)
 			return
 		}
-		body, err := housebookCSV(ctx, d, guests)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
 		if err := audit(ctx, pool, h, at, "export_housebook_csv", fmt.Sprintf("rows=%d", len(guests))); err != nil {
 			serverError(w, err)
 			return
 		}
-		attachment(w, "text/csv; charset=utf-8", "domovni-kniha-"+dayStamp(at)+".csv", body)
+		startAttachment(w, "text/csv; charset=utf-8", "domovni-kniha-"+dayStamp(at)+".csv")
+		bw := bufio.NewWriter(w)
+		if err := writeHousebookCSV(ctx, d, bw, guests); err != nil {
+			log.Printf("exports housebook csv write failed: %v", err)
+			return
+		}
+		if err := bw.Flush(); err != nil {
+			log.Printf("exports housebook csv flush failed: %v", err)
+			return
+		}
+		flushResponse(w)
 	}
 }

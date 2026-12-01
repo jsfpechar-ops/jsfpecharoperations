@@ -56,6 +56,11 @@ _OWNER_SCOPE = "(? IS NULL OR a.owner_user_id = ?)"
 # 0421: stripe_account holds no personal data beyond the owner reference; it
 # mirrors onboarding status (no keys, no documents) and is deleted with the workspace.
 
+# export_artifact (workspace_export): temporary async workspace export ZIP on
+# disk ($UBYHOST_DATA_DIR/exports/) and its metadata row. 24h TTL (expires_at =
+# completed_at + 24h, purged by export_artifact_cleanup); purged immediately
+# on workspace deletion (ON DELETE CASCADE + file removal).
+
 
 def _scalar(sql: str, params: tuple = ()) -> int:
     row = db.query_one(sql, params)
@@ -198,6 +203,7 @@ def _days_ago_iso(days: int) -> str:
 # 1082: guest_form_draft (an unfinished guest form, encrypted) goes when the form is sent, else 7 days after its last change or the day after check-out, whichever comes first (guest_draft.purge in the 12-hour photo sweep, never a dry run; workspace deletion below).
 # 1089: guest.signed_for_guest_id / signed_for_role / signed_for_at / signed_for_wording (the adult who signed for a guest under 15, their role and the wording version) are kept with the guest row and go with it (guest step, workspace deletion); removing the adult on the guest link clears them.
 # 0396: apartment.leon_terms_* (the host's Leon terms acceptance) are kept while the property exists.
+# 00030: havel_thread / havel_message / havel_action_proposal (Go-only Havel Copilot threads, DLP-scrubbed) expire after 30 days (proposals expire in 2 hours), support immediate host deletion, and cascade-delete on workspace deletion.
 def _audit_retention_step(today: date, dry_run: bool, owner_user_id: Optional[int]) -> int:
     """Delete audit rows past the window, but never the acceptance evidence.
 

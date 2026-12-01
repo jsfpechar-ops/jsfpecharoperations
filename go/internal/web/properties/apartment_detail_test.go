@@ -189,20 +189,20 @@ func TestApartmentDetailPage(t *testing.T) {
 		`<div class="sub prop-phone-sub">Vinohradská 12, Praha</div>`,
 		// the strip: calendars, guest link, police, business, fee, lock
 		`data-strip="calendars" data-state="bad"><i class="sd" aria-hidden="true"></i><b>Calendars</b><small class="is-problem">`,
-		`<div class="sc sc-link" data-strip="guest" data-state="off">`,
+		`<div class="sc sc-link" data-prop-tier="core" data-strip="guest" data-state="off">`,
 		`<small class="sc-pin" data-guest-pin>PIN 123456</small>`,
 		`https://ubyhost.example/l/loft-a-`,
 		`data-strip="police" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Foreigner police</b><small>`,
 		`data-strip="business" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Business details</b><small>Alpha Co</small>`,
 		`data-strip="fee" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Stay fee</b><small>50 Kč</small>`,
-		`data-strip="door" data-state="off"><i class="sd" aria-hidden="true"></i><b>Smart lock</b><small>Off</small>`,
+		`data-strip="door" data-state="off"><i class="sd" aria-hidden="true"></i><b>Door &amp; codes</b><small>Off</small>`,
 		// the settings form
 		`<form method="post" action="/apartments/130201" enctype="multipart/form-data" class="property-settings-form" id="property-settings-form" data-property-settings-form data-unsaved-guard>`,
 		`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=property" data-property-return>`,
-		`<details class="prop-sec" id="sec-basics"><summary>`,
+		`<details class="prop-sec" id="sec-basics" data-prop-tier="core"><summary>`,
 		`<input type="text" id="internal_name" name="internal_name" value="Loft &lt;A&gt;" required`,
 		`<option value="130101" selected>Alpha Co</option>`, `<option value="130102">Beta &amp; Sons &lt;s.r.o.&gt;</option>`,
-		`<a href="/entities?edit=130101">Business &amp; legal details </a>`,
+		`<a href="/entities?edit=130101&amp;next=%2fapartments%2f130201">Business &amp; legal details </a>`,
 		`<option value="">Same as operator</option>`,
 		`<option value="14" selected>14:00</option>`, `<option value="10" selected>10:00</option>`,
 		`id="addr_street" name="addr_street" autocomplete="off" value="Vinohradská" maxlength="48"`, `data-ruian-suggest`,
@@ -304,12 +304,12 @@ func TestApartmentDetailQuery(t *testing.T) {
 		name, query string
 		has, lacks  []string
 	}{
-		{"bookings view opens calendars", "?view=bookings", []string{`<details class="prop-sec" id="sec-calendars" open>`}, nil},
+		{"bookings view opens calendars", "?view=bookings", []string{`<details class="prop-sec" id="sec-calendars" open data-prop-tier="core">`}, nil},
 		{"section reporting", "?section=reporting", []string{`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=reporting" data-property-return>`,
 			`<div class="prop-layout" data-start-section="sec-fee">`}, nil},
-		{"section opens its sections", "?section=guests", []string{`<details class="prop-sec" id="sec-messages" open>`}, []string{`id="sec-basics" open`}},
+		{"section opens its sections", "?section=guests", []string{`<details class="prop-sec" id="sec-messages" open data-prop-tier="core">`}, []string{`id="sec-basics" open`}},
 		{"unknown section is ignored", "?section=nope&view=nope", []string{`section=property" data-property-return`}, nil},
-		{"error beside its section", "?sec=basics&err=Boom%20%3Cx%3E", []string{`<details class="prop-sec" id="sec-basics" open>`,
+		{"error beside its section", "?sec=basics&err=Boom%20%3Cx%3E", []string{`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`,
 			`<div class="banner err section-notice" role="alert" tabindex="-1" data-section-notice><span class="grow">Boom &lt;x&gt;</span></div>`}, nil},
 		{"message beside its section", "?sec=messages&msg=Done", []string{`<div class="banner ok section-notice" role="status" tabindex="-1" data-section-notice><span class="grow">Done</span></div>`}, nil},
 		{"sec must be letters", "?sec=a1&msg=Done", nil, []string{`data-section-notice`}},
@@ -364,7 +364,7 @@ func TestApartmentDetailSetup(t *testing.T) {
 	adCheck(t, "first setup", body, []string{
 		`<section class="pv setup-continue-card" aria-label="Property setup">`, `<a class="ui-btn ui-btn-primary" href="/apartments/130202/setup/property">Continue</a>`,
 		`<form method="post" action="/apartments/130202/setup" class="inline">`, `name="action" value="hide"`,
-		`<details class="prop-sec" id="sec-basics" open>`, `<div class="prop-layout" data-start-section="sec-basics">`,
+		`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`, `<div class="prop-layout" data-start-section="sec-basics">`,
 		`<a class="ui-btn ui-btn-secondary ui-btn-compact copy-settings-open" href="/apartments/130202?view=settings&amp;section=property&amp;copy=choose" data-sheet-open="copy-settings">`,
 		`<form method="get" action="/apartments/130202" class="copy-property-form">`,
 		`<option value="130201">Loft &lt;A&gt;</option>`,
@@ -569,7 +569,7 @@ func TestApartmentDetailLeon(t *testing.T) {
 	body := adGet(adMux(pool, nil), "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "off by the switch", body, nil, []string{`data-leon-card`})
 	body = adGet(adMux(pool, on), "/apartments/130201", 130001, 0, "en").Body.String()
-	adCheck(t, "off", body, []string{`<a class="r" href="/apartments/130201/leon/setup" data-leon-card="off">`}, nil)
+	adCheck(t, "off", body, []string{`<a class="r" href="/apartments/130201/leon/setup?return_to=%2fapartments%2f130201" data-leon-card="off">`}, nil)
 	mustExec(t, pool, `UPDATE apartment SET leon_enabled = 1, leon_terms_version = 'old' WHERE id = $1`, adLoft)
 	body = adGet(adMux(pool, on), "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "terms", body, []string{`data-leon-card="terms"`}, nil)

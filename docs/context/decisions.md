@@ -1,9 +1,6 @@
 # Decisions
 Append-only.
-- 2026-10-30 [workflow/db/deps] PostgreSQL kit, psycopg3 + pgBackRest approved; manual cutover | 0455–0456
-- 2026-10-31 Postgres (#592), then Go G1-G6, per-feature rollback, no load test; Haiku implements | owner | [plan v4](../plans/postgresql/migration-plan-v4.md)
 - 2026-10-31 Every change lean: no dead code or extras; dead code in its own commit | owner | plan v4
-- 2026-10-31 Postgres/Go migration gates waived; bar unchanged (backup, rehearsal, hashes, both DBs green, rollback); D1-D4 = 0463-0465. [workflow] Pre-merge diff vs brief Files | owner | 0463, #606
 - 2026-10-31 [workflow] `test-postgres-full` (app suite on PG 17) gates every merge; SQLite-file tests carry `sqlite_only` | orch | 0462
 - 2026-11-01 Host redesign: vendored Hotwire Turbo (MIT) for page-body swaps; owner OKs mockups first | owner | #614
 - 2026-11-01 Go: module go/, stdlib, pgx v5, go-ntlmssp v0.1.1, go-qrcode (11-02) | owner (waiver) | 0474, 0481, 0684
@@ -60,17 +57,18 @@ Append-only.
 - 2026-11-15 [legal] Register lists Mistral AI and Anthropic (conditional); no "EU only"/"not stored" without ZDR or EU endpoint | 1792
 - 2026-11-15 [ai] Shared Havel/Leon budget, abuse caps; Havel no-go; nameless lookups; host mail in host language | owner
 - 2026-11-17 [dep] ČÚZK: local unlogged table, pg_trgm (1700c). Python golden filing only ([go-first](go-first.md)) | owner. 1702d-e Go | orch
-- 2026-11-17/18 [product] Autopilot A2 hide Payments; preflight Q4 zero open; `UBYHOST_PAYMENTS_HIDDEN=1` OK | owner
-- 2026-11-20 [product] Payments and Booking site off host nav; `UBYHOST_PAYMENTS_HIDDEN` gates routes, row actions, jobs | owner
-- 2026-11-17 [workflow] Stays Go-only, show-more append, Stays Turbo cache only|owner
-- 2026-11-19 [ui] Wide geometry skips pageHeader left/right edge on stay-detail at ≥1024 (crumb+H1, same as 0789). Brief 1862.
-- 2026-11-20 [workflow] Deploys staging-first: green main → staging; production manual (force_confirm=DEPLOY). Brief 1865 | owner
-- 2026-11-20 [workflow] CI hardening: deploy timeouts, gitleaks, PR checklist, runbook; protection/reviewers = owner. Brief 1866 | owner
-- 2026-11-21 [ui] Dashboard "What needs you": no police lines without UbyPort login; Go collapses overdue lines (2000).
-- 2026-11-21 [ux] Invoice builder Wolt-simple; Generate invoice on stay header, phone too (2001) | owner
-- 2026-11-22 [product] Entry codes + Notion import: entry-code plan D1-D4 | owner
-- 2026-11-22 [product] 2029 `UBYHOST_PAYMENTS_RETIRED`; D1-D4 in brief; no delete (A6 later) | owner
+- 2026-11-30 [ai] In-process Go AI Gateway (`go/internal/aigateway`, DLP/SSRF/failover); Havel Copilot (4-tier perms, draft-only, 30d PG threads `00030`, split-drawer) | owner
+- 2026-11-17/20 [product] Payments & Booking site off host nav; `UBYHOST_PAYMENTS_HIDDEN` gates routes/actions/jobs | owner
+- 2026-11-17 [workflow] Stays Go-only, show-more append, Stays Turbo cache only | owner
+- 2026-11-19 [ui] Wide geometry skips pageHeader left/right edge on stay-detail ≥1024 (1862).
+- 2026-11-20 [workflow] Staging-first deploys (green main→staging, prod manual `force_confirm=DEPLOY`, 1865); CI hardening (1866) | owner
+- 2026-11-21 [ui] Dashboard "What needs you": no police lines without UbyPort login; Go collapses overdue (2000).
+- 2026-11-21 [ux] Invoice builder Wolt-simple; Generate invoice on stay header + phone (2001) | owner
+- 2026-11-22 [product] Entry codes + Notion import (D1-D4); 2029 `UBYHOST_PAYMENTS_RETIRED` (no delete) | owner
 - 2026-11-24 [product] Go = Python (Option 1); deploy after `parity_gate.sh` PASS; autopurge off week 1. 2040–2085 | owner
 - 2026-11-25 [workflow] Gemini 4 Neon briefs + medium executor for 2072–2076, 2085; closed superseded #1310, #1260 | owner
 - 2026-11-26 [ux] Comfy Go refresh: 4-step strip, phone prop cal index + per-prop rails, calm alerts (2087–2090) | owner
-- 2026-11-27 [ux] Stay journey upgraded to Option B 5-step funnel (Email SES, Link opened, Form+domovní kniha, TTLock-only Code, Police with calm-blue scheduled + manual-action overrides; zero DB migration) | owner | 2097
+- 2026-11-27 [ux] Stay journey 5-step funnel (SES, Link, Form+book, TTLock Code, Police; 2097) | owner
+- 2026-11-28 [door-codes] TTLock 30d + DST sweep; `door_code_buffer_hours` (`1` default / `0` exact; 00025) | owner
+- 2026-11-29 [mail] `user_account.lang` (00029, default `cs`); unified `RenderShell`, property-first guest headers, no `HostURL` in completion (host CC kept), `cs`/`en`/`vi` host+billing mails | owner
+- 2026-12-01 [growth] Option A Max (`229/1908`, Band 3 `39/370`), featured Max `/cenik` + TTLock decoy, value-first wizard (ARES+RÚIAN), 3-tip lifecycle, Max `actions`/Havel/MCP | owner | [plan](../plans/self-signup-pricing-onboarding-20261201.md)

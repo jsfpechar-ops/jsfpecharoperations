@@ -8,7 +8,7 @@
   </div>
 {{end}}
 {{define "guest_form_admin.meta"}}{{.MetaText}}{{end}}
-{{define "guest_form_admin.back_label"}}{{t "guest.admin.back_to_stay"}}{{end}}
+{{define "guest_form_admin.back_label"}}{{if .ReturnToStay}}{{t "guest.admin.back_to_stay"}}{{else}}{{t "common.back"}}{{end}}{{end}}
 {{define "guest_form_admin"}}{{$G := .Guest}}
 {{if and .Editing $G (or (eq $G.SubmitState "error") (eq $G.SubmitState "blocked"))}}
   <div class="ui-banner ui-banner-attention">
@@ -22,7 +22,7 @@
 {{if and .Editing $G (eq $G.SubmitState "sent")}}
   <div class="ui-banner ui-banner-neutral">
     <div class="grow">
-      <strong>{{if $G.ManualFiledAt}}{{t "guest.admin.banner.filed_by_hand" "at" $G.ManualFiledAt}}{{else if $G.SubmittedAt}}{{t "guest.admin.banner.sent_title_at" "at" $G.SubmittedAt}}{{else}}{{t "guest.admin.banner.sent_title"}}{{end}}</strong>
+      <strong>{{if $G.ManualFiled}}{{t "guest.admin.banner.filed_by_hand" "at" $G.ManualFiled}}{{else if $G.SubmittedAt}}{{t "guest.admin.banner.sent_title_at" "at" $G.SubmittedAt}}{{else}}{{t "guest.admin.banner.sent_title"}}{{end}}</strong>
       <small id="filed-lock-note">{{t "guest.admin.banner.sent_help"}}</small>
     </div>
   </div>
@@ -43,6 +43,7 @@
 {{end}}
 <form method="post" class="guest-admin-form" action="{{if .Editing}}/guests/{{$G.ID}}{{else}}/reservations/{{.Reservation.ID}}/guests{{end}}">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  {{if .HasCustomReturn}}<input type="hidden" name="return_to" value="{{.ReturnTo}}">{{end}}
   <div class="ui-section">
     <h2>{{t "guest.admin.identity.title"}}</h2>
     <p class="required-legend">{{t "common.required_legend"}}</p>
@@ -225,7 +226,7 @@
   </div>
 
   <div class="ui-form-actions">
-    <a class="ui-btn ui-btn-quiet" href="/reservations/{{.Reservation.ID}}">{{t "confirm.cancel"}}</a>
+    <a class="ui-btn ui-btn-quiet" href="{{.ReturnTo}}">{{t "confirm.cancel"}}</a>
     <button class="ui-btn ui-btn-primary" type="submit">{{if .Editing}}{{t "common.save_changes"}}{{else}}{{t "guest.admin.submit_add"}}{{end}}</button>
   </div>
   {{if .Editing}}{{with $G}}{{if .ID}}
@@ -245,7 +246,7 @@
 {{if .IdentityHidden}}
 <form id="reveal-identity" method="post" action="/guests/{{$G.ID}}/reveal-identity">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
-  <input type="hidden" name="return_to" value="/guests/{{$G.ID}}?return_to=/reservations/{{.Reservation.ID}}">
+  <input type="hidden" name="return_to" value="/guests/{{$G.ID}}?return_to={{.ReturnTo}}">
 </form>
 {{end}}
 
@@ -278,5 +279,5 @@
 {{end}}
 </details>
 {{end}}{{end}}{{end}}
-<script src="/static/signature.js?v=20261113-inpass"></script>
+<script src="/static/signature.js?v=20261129-phonefixes1"></script>
 {{end}}
