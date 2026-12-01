@@ -42,53 +42,69 @@ type Reservation struct {
 // List runs the reservations_list query and builds the view model.
 func List(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, accountID int64, p Params, at time.Time) (View, error) {
 	todayISO := formatISODate(civilDate(deadlines.LocalNow(at)))
-	var overdueIDs []int64
-	if p.DateRange == "upcoming" && p.DateFrom != "" {
-		var err error
-		overdueIDs, err = overdueUnfinishedIDs(ctx, pool, getenv, accountID, at)
-		if err != nil {
-			return View{}, err
-		}
-	}
-	page := max(1, p.Page)
-	offset := (page - 1) * PageSize
-	sqlWithCount, args := listSelectSQL(accountID, p, todayISO, overdueIDs, true)
-	orderSQL, orderArgs := listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
-	scannedRows, total, err := scanListPage(ctx, pool, orderSQL, orderArgs)
-	if err != nil {
-		return View{}, err
-	}
-	pageCount := max(1, (total+PageSize-1)/PageSize)
-	if len(scannedRows) == 0 && offset > 0 {
-		baseSQL, baseArgs := listSelectSQL(accountID, p, todayISO, overdueIDs, false)
-		if err := pool.QueryRow(ctx, "SELECT COUNT(*) AS n FROM ("+baseSQL+") AS sub", baseArgs...).Scan(&total); err != nil {
-			return View{}, err
-		}
-		pageCount = max(1, (total+PageSize-1)/PageSize)
-		if page > pageCount {
-			page = pageCount
-			offset = (page - 1) * PageSize
-			if total > 0 {
-				orderSQL, orderArgs = listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
-				scannedRows, _, err = scanListPage(ctx, pool, orderSQL, orderArgs)
+	var (
+		out        []Row
+		total      int
+		page       int
+		pageCount  int
+		readySend  int
+		manualSend bool
+	)
+	err := runBounded(ctx, 2,
+		func(ctx context.Context) error {
+			var err error
+			manualSend, err = hasManualSend(ctx, pool, accountID)
+			return err
+		},
+		func(ctx context.Context) error {
+			var overdueIDs []int64
+			if p.DateRange == "upcoming" && p.DateFrom != "" {
+				var err error
+				overdueIDs, err = overdueUnfinishedIDs(ctx, pool, getenv, accountID, at)
 				if err != nil {
-					return View{}, err
+					return err
 				}
 			}
-		}
-	}
-	out := make([]Row, 0, len(scannedRows))
-	for _, s := range scannedRows {
-		out = append(out, Row{
-			Reservation:     s.res,
-			ApartmentActive: s.active != 0,
-		})
-	}
-	out, readySend, err := enrichRows(ctx, pool, getenv, out, at)
-	if err != nil {
-		return View{}, err
-	}
-	manualSend, err := hasManualSend(ctx, pool, accountID)
+			page = max(1, p.Page)
+			offset := (page - 1) * PageSize
+			sqlWithCount, args := listSelectSQL(accountID, p, todayISO, overdueIDs, true)
+			orderSQL, orderArgs := listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
+			var scannedRows []scannedListRow
+			var err error
+			scannedRows, total, err = scanListPage(ctx, pool, orderSQL, orderArgs)
+			if err != nil {
+				return err
+			}
+			pageCount = max(1, (total+PageSize-1)/PageSize)
+			if len(scannedRows) == 0 && offset > 0 {
+				baseSQL, baseArgs := listSelectSQL(accountID, p, todayISO, overdueIDs, false)
+				if err := pool.QueryRow(ctx, "SELECT COUNT(*) AS n FROM ("+baseSQL+") AS sub", baseArgs...).Scan(&total); err != nil {
+					return err
+				}
+				pageCount = max(1, (total+PageSize-1)/PageSize)
+				if page > pageCount {
+					page = pageCount
+					offset = (page - 1) * PageSize
+					if total > 0 {
+						orderSQL, orderArgs = listOrder(sqlWithCount, args, todayISO, overdueIDs, offset)
+						scannedRows, _, err = scanListPage(ctx, pool, orderSQL, orderArgs)
+						if err != nil {
+							return err
+						}
+					}
+				}
+			}
+			rows := make([]Row, 0, len(scannedRows))
+			for _, s := range scannedRows {
+				rows = append(rows, Row{
+					Reservation:     s.res,
+					ApartmentActive: s.active != 0,
+				})
+			}
+			out, readySend, err = enrichRows(ctx, pool, getenv, rows, at)
+			return err
+		},
+	)
 	if err != nil {
 		return View{}, err
 	}
