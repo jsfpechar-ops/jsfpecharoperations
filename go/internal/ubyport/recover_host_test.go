@@ -79,3 +79,50 @@ func TestSubmitCompletedStayHostStampsAndFilesImmediately(t *testing.T) {
 		t.Fatal("registration_completed_at was not stamped by SubmitCompletedStayHost")
 	}
 }
+
+func TestSubmitCompletedStayGuestWaitsHostStampsImmediately(t *testing.T) {
+	now := func() time.Time { return time.Date(2026, 11, 1, 16, 0, 0, 0, time.UTC) }
+	pool := claimTestPool(t)
+	ctx := context.Background()
+	env := completionEnv()
+	ref := completionFixtureApartment(t, pool, env, "immediate")
+	res, _ := completionAddStay(t, pool, ref.ID,
+		map[string]any{
+			"declared_guests":           1,
+			"registration_completed_at": nil,
+		},
+		map[string]any{
+			"surname":    "GuestThenHost",
+			"created_at": "2026-11-01T15:00:00+00:00",
+			"updated_at": "2026-11-01T15:00:00+00:00",
+		})
+
+	var guestCalls, hostCalls int
+	opts := func(counter *int) *SubmitCompletedStayOptions {
+		return &SubmitCompletedStayOptions{
+			Submit: func(_ context.Context, _ SweepDeps, aptID int64, o CollectOptions, mode string) ([]BatchResult, error) {
+				*counter++
+				return nil, nil
+			},
+		}
+	}
+
+	guestCalled, err := SubmitCompletedStay(ctx, pool, env, now, ref.ID, res, opts(&guestCalls))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if guestCalled || guestCalls != 0 {
+		t.Fatalf("guest SubmitCompletedStay = (%v, calls=%d), want (false, 0) before confirm/quiet", guestCalled, guestCalls)
+	}
+	if col := storeRead(t, pool, "reservation", res, "registration_completed_at")["registration_completed_at"]; col != "<nil>" {
+		t.Fatalf("guest path stamped registration_completed_at = %q, want nil", col)
+	}
+
+	hostCalled, err := SubmitCompletedStayHost(ctx, pool, env, now, ref.ID, res, opts(&hostCalls))
+	if err != nil || !hostCalled || hostCalls != 1 {
+		t.Fatalf("host SubmitCompletedStayHost = (%v, calls=%d, err=%v), want (true, 1, nil)", hostCalled, hostCalls, err)
+	}
+	if col := storeRead(t, pool, "reservation", res, "registration_completed_at")["registration_completed_at"]; col == "<nil>" || col == "" {
+		t.Fatal("host path did not stamp registration_completed_at")
+	}
+}

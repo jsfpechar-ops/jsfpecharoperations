@@ -130,6 +130,42 @@ def test_login_with_the_device_cookie_for_that_email_skips_turnstile():
     assert response.status_code == 200
 
 
+def test_login_sent_hides_turnstile_when_device_is_trusted(monkeypatch):
+    """login_sent resend form must not load Turnstile when the device is trusted (#1374)."""
+    monkeypatch.setattr(config, "TURNSTILE_SITE_KEY", "test-site-key")
+    monkeypatch.setitem(templating.templates.env.globals, "turnstile_site_key", "test-site-key")
+    account, email, username = _host()
+    signed_in = TestClient(app, base_url=BASE)
+    login_as(signed_in, username, url="/login?lang=en")
+    device = signed_in.cookies.get(auth.DEVICE_COOKIE)
+    assert device
+
+    client = TestClient(app, base_url=BASE)
+    client.cookies.set(auth.DEVICE_COOKIE, device)
+    response = client.post("/login", data={"email": email, "remember": "1"})
+    assert response.status_code == 200
+    assert "cf-turnstile" not in response.text
+    assert "challenges.cloudflare.com" not in response.text
+
+
+def test_login_sent_shows_turnstile_on_untrusted_resend(monkeypatch):
+    """Untrusted devices still see Turnstile on the login_sent resend form."""
+    monkeypatch.setattr(config, "TURNSTILE_SITE_KEY", "test-site-key")
+    monkeypatch.setitem(templating.templates.env.globals, "turnstile_site_key", "test-site-key")
+    monkeypatch.setattr(turnstile, "verify", lambda _request, token, _action: token == "human")
+
+    _host()
+    client = TestClient(app, base_url=BASE)
+    response = client.post(
+        "/login",
+        data={"email": f"fresh-{uuid.uuid4().hex[:8]}@example.test", "cf-turnstile-response": "human"},
+    )
+    assert response.status_code == 200
+    assert "cf-turnstile" in response.text
+    assert 'data-action="host_login"' in response.text
+    assert "challenges.cloudflare.com" in response.text
+
+
 def test_device_cookie_for_another_email_does_not_skip_turnstile():
     account, email, username = _host()
     other, other_email, _ = _host("Other Host")

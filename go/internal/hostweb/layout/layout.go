@@ -194,6 +194,23 @@ const shellNoBillingSQL = `SELECT COALESCE(u.display_name, ''), COALESCE(u.delet
 // loadShell reads the shell data concurrently: shellSQL (or shellNoBillingSQL),
 // the open alerts with their stays (openAlertsSQL) followed by their guests'
 // progress, and (while Havel is on) the rate-limit counts. All reads only.
+
+// shellParallelErrors prefers a real query failure over context.Canceled from
+// sibling goroutines when parallel shell queries run under a shared cancel.
+func shellParallelErrors(errShell, errHavel, errAlerts error) error {
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, context.Canceled) {
+			return e
+		}
+	}
+	for _, e := range []error{errShell, errHavel, errAlerts} {
+		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+			return e
+		}
+	}
+	return nil
+}
+
 func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host) (shell, error) {
 	if host == nil {
 		return shell{}, nil
@@ -283,15 +300,8 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 
 	wg.Wait()
 
-	for _, e := range []error{errShell, errHavel, errAlerts} {
-		if e != nil && !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, context.Canceled) {
-			return shell{}, e
-		}
-	}
-	for _, e := range []error{errShell, errHavel, errAlerts} {
-		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
-			return shell{}, e
-		}
+	if err := shellParallelErrors(errShell, errHavel, errAlerts); err != nil {
+		return shell{}, err
 	}
 
 	s.Alerts = alerts
