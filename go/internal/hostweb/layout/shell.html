@@ -304,6 +304,12 @@
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
   {{if .SignedIn}}
+  {{with .Billing}}{{if .ShowTrialPill}}
+  <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+    <span class="trial-pill-dot" aria-hidden="true"></span>
+    <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+  </a>
+  {{end}}{{end}}
   <details class="me-menu host-account" data-host-account>
     <summary class="me" aria-label="{{t "nav.account"}}: {{.WorkspaceName}}">
       <i>{{.Initial}}</i>
@@ -353,6 +359,12 @@
       {{if .HavelOn}}<a class="host-help" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 20}}<span>{{t "nav.ask_havel"}}</span></a>{{end}}
       <a class="host-help host-help-guide" href="/guide" title="{{t "nav.guide"}}"{{if eq .Nav "guide"}} aria-current="page"{{end}}>{{icon "book-open" 20}}<span>{{t "nav.guide"}}</span></a>
     </nav>
+    {{with .Billing}}{{if .ShowTrialPill}}
+    <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+      <span class="trial-pill-dot" aria-hidden="true"></span>
+      <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+    </a>
+    {{end}}{{end}}
     <details class="host-account" data-host-account>
       <summary aria-label="{{t "nav.account"}}: {{.WorkspaceName}}">
         <span class="sidebar-user-avatar" aria-hidden="true">{{.Initial}}</span>
@@ -404,6 +416,7 @@
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
+      {{with .Billing}}{{if .ShowTrialPill}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       {{if .HavelOn}}<a class="ui-menu-item" href="/havel" data-havel-more>{{icon "message-circle-question" 16}}{{t "nav.ask_havel"}}</a>{{end}}
       <a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>

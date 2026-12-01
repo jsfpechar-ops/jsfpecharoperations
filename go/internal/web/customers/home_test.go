@@ -245,3 +245,47 @@ func TestHomeTemplateUnverifiedFallbackAndQueues(t *testing.T) {
 		t.Errorf("all-clear page should render today-clear")
 	}
 }
+
+func TestAdminActivationFunnelRender(t *testing.T) {
+	for _, tc := range []struct {
+		lang string
+		want []string
+	}{
+		{"cs", []string{`id="admin-activation-funnel"`, "Aktivační trychtýř", "Posledních 30 dní", "Registrace", "Ověřený e-mail", "První ubytování", "Kalendář nebo pobyt", "Propojený UbyPort", "První reálný host", "Placený Standard", "Placený Max"}},
+		{"en", []string{`id="admin-activation-funnel"`, "Activation funnel", "Last 30 days", "Signups", "Verified email", "First property", "Calendar or stay", "UbyPort connected", "First real guest", "Paid Standard", "Paid Max"}},
+		{"vi", []string{`id="admin-activation-funnel"`, "Phễu kích hoạt", "30 ngày qua", "Đăng ký mới", "Đã xác minh email", "Chỗ ở đầu tiên", "Lịch hoặc lượt lưu trú", "Đã kết nối UbyPort", "Khách thực đầu tiên", "Gói Standard trả phí", "Gói Max trả phí"}},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/admin?lang="+tc.lang, nil)
+		rec := httptest.NewRecorder()
+		env := layout.Env{Getenv: func(string) string { return "" }, Now: testNow}
+		p := layout.Page{Title: "Operator console", Nav: "admin", BodyKind: "list", V2: true, AdminWorkspace: true}
+		v := homeView{
+			Today:       "2026-11-13",
+			BillingOn:   true,
+			QueuesEmpty: true,
+			Funnel: activationFunnel{
+				Show:             true,
+				Signups:          12,
+				Verified:         10,
+				FirstProperty:    8,
+				CalendarOrStay:   6,
+				UbyPortConnected: 5,
+				FirstRealGuest:   4,
+				PaidStandard:     3,
+				PaidMax:          1,
+			},
+		}
+		if err := layout.RenderPinnedCSRF(rec, req, env, nil, p, pages, "admin_home", v); err != nil {
+			t.Fatalf("%s render: %v", tc.lang, err)
+		}
+		body := rec.Body.String()
+		for _, w := range tc.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s funnel missing %q", tc.lang, w)
+			}
+		}
+		if strings.Contains(body, "—") {
+			t.Errorf("%s funnel contains forbidden em dash", tc.lang)
+		}
+	}
+}
