@@ -13,7 +13,7 @@
 {$UBYHOST_DOMAIN} {$UBYHOST_APP_DOMAIN} {
 	# 0427 prep: the app's Prometheus metrics stay compose-internal (alloy
 	# scrapes ubyhost:8080 directly). Never served to the internet.
-	@metrics path /metrics
+	@metrics path /metrics /watchdog/metrics
 	respond @metrics 404
 	# The guest form posts its signature and its passport upload as one
 	# multipart body, so this must stay above passport_photos.MAX_PDF_BYTES
