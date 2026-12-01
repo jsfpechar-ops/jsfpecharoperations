@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>{{.E .PageTitle}}</title>
+  <meta name="description" content="{{.E .MetaDesc}}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{.Canonical}}">
+  {{range .Alternates}}
+  <link rel="alternate" hreflang="{{.Code}}" href="{{.Href}}">
+  {{end}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UbyHost">
+  <meta property="og:title" content="{{.E .PageTitle}}">
+  <meta property="og:description" content="{{.E .MetaDesc}}">
+  <meta property="og:url" content="{{.Canonical}}">
+  <meta property="og:locale" content="{{.OGLocale}}">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
+  <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
+  <link rel="stylesheet" href="/static/landing.css?v=20261109-1063a">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo1">
+  {{range .JSONBlocks}}
+  <script type="application/ld+json">
+  {{.ExtraJSON}}
+  </script>
+  {{end}}
+  {{template "pposthog" .}}
+</head>
+<body>
+{{template "pheader" .}}
+
+  <main id="content" class="mkt-page">
+    <nav class="guide-breadcrumbs" aria-label="{{.T "guide.breadcrumb_nav"}}">
+      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><span aria-current="page">{{.E .H1}}</span>
+    </nav>
+
+    <header class="mkt-hero">
+      <p class="landing-eyebrow">{{.E .Eyebrow}}</p>
+      <h1>{{.E .H1}}</h1>
+      <p class="landing-lede">{{.E .Lede}}</p>
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button" href="/cenik?lang={{.Lang}}">{{.E .CTASecondary}}</a>
+      </div>
+      <p class="landing-trust">{{.M "home.chips"}}</p>
+    </header>
+
+    <section class="mkt-section" aria-labelledby="comm-steps-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.E .StepsEyebrow}}</p>
+        <h2 id="comm-steps-title">{{.E .StepsTitle}}</h2>
+      </div>
+      <div class="mkt-steps-grid">
+        {{range .Steps}}
+        <article class="mkt-step-card">
+          <span class="mkt-step-num">{{$.E .Num}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Body}}</p>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="mkt-section" aria-labelledby="comm-table-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.E .TableEyebrow}}</p>
+        <h2 id="comm-table-title">{{.E .TableTitle}}</h2>
+        <p>{{.E .TableLede}}</p>
+      </div>
+      <div class="mkt-table-wrap">
+        <table class="mkt-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.E .ColFeature}}</th>
+              <th scope="col">{{.E .ColA}}</th>
+              <th scope="col">{{.E .ColB}}</th>
+              {{if .HasColC}}<th scope="col" class="is-highlight">{{.E .ColC}}</th>{{end}}
+            </tr>
+          </thead>
+          <tbody>
+            {{range .TableRows}}
+            <tr>
+              <th scope="row">{{$.E .Label}}</th>
+              <td>{{$.E .ColA}}</td>
+              <td{{if eq $.HasColC false}} class="is-highlight"{{end}}>{{$.E .ColB}}</td>
+              {{if $.HasColC}}<td class="is-highlight">{{$.E .ColC}}</td>{{end}}
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="product-faq mkt-section" aria-labelledby="comm-faq-title">
+      <header>
+        <p class="landing-eyebrow">{{.E .FAQEyebrow}}</p>
+        <h2 id="comm-faq-title">{{.E .FAQTitle}}</h2>
+      </header>
+      <div class="landing-faq-list">
+        {{range .FAQs}}
+        <details>
+          <summary>{{$.E .Q}}</summary>
+          <p>{{$.E .A}}</p>
+        </details>
+        {{end}}
+      </div>
+    </section>
+
+    {{if .RelatedGuides}}
+    <section class="mkt-section" aria-labelledby="comm-guides-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.M "home.guides.eyebrow"}}</p>
+        <h2 id="comm-guides-title">{{.M "home.guides.title"}}</h2>
+      </div>
+      <div class="mkt-card-grid">
+        {{range .RelatedGuides}}
+        <a class="mkt-guide-card" href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">
+          <span class="mkt-badge">{{$.E .CategoryLbl}}</span>
+          <h3>{{$.E .Title}}</h3>
+          <p>{{$.E .Description}}</p>
+          <span class="mkt-card-meta">{{$.E .ReadMins}} {{$.M "guides.min_read"}}</span>
+        </a>
+        {{end}}
+      </div>
+      <p class="mkt-more-links">
+        <a href="/pruvodce?lang={{.Lang}}">{{.M "home.guides.all"}}</a> ·
+        <a href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}">{{.M "home.guides.calc_link"}}</a>
+      </p>
+    </section>
+    {{end}}
+
+    {{template "privacy_first" .}}
+
+    <section class="mkt-cta-box" aria-labelledby="comm-cta-title">
+      <h2 id="comm-cta-title">{{.E .CTATitle}}</h2>
+      <p>{{.E .CTABody}}</p>
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button" href="/cenik?lang={{.Lang}}">{{.E .CTASecondary}}</a>
+      </div>
+      <p class="landing-trust">{{.M "home.chips"}}</p>
+    </section>
+  </main>
+
+{{template "pfooter" .}}
+</body>
+</html>

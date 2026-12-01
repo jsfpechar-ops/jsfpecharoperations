@@ -573,3 +573,37 @@ func TestFlashFixPaymentsHidden(t *testing.T) {
 		t.Fatal("flash fix must not link under /payments when UBYHOST_PAYMENTS_HIDDEN=1")
 	}
 }
+
+func TestShellV2CalendarHavelAndSingleIdentity(t *testing.T) {
+	tpl := goldenTemplates(t)
+	sh := goldenShell(goldenCase{
+		SignedIn:      true,
+		DisplayName:   "Jana",
+		Username:      "jana",
+		PropertyCount: 3,
+		HavelOn:       true,
+	})
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/?cal_view=calendar&lang=en", nil)
+	env := Env{Getenv: getenv, Now: time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)}
+	pg := Page{Title: "Calendar", Nav: "calendar", V2: true}
+	if err := render(w, r, env, sh, "GOLDEN-CSRF", pg, tpl, "golden", map[string]any{"Value": "v"}); err != nil {
+		t.Fatal(err)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		`href="/static/app2.css?v=20261201-nav-speed3"`,
+		`<a class="nav on" href="/?cal_view=calendar" aria-current="page">`,
+		`<a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>`,
+		`<span class="side-havel-copy"><strong>Havel (AI)</strong><small>Ask Havel</small></span>`,
+		`<div>Jana<small>3 properties</small></div>`,
+		`<span class="havel-fab-label">Ask Havel</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected V2 shell to contain %q", want)
+		}
+	}
+	if strings.Contains(body, `<div class="org">`) {
+		t.Fatal("V2 shell must not render duplicate top workspace .org block")
+	}
+}
