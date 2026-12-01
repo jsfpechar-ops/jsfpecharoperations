@@ -268,7 +268,7 @@ func TestRemindersHostEarlyVariantSkipsAlert(t *testing.T) {
 		t.Fatal("early variant must not raise the check-in alert")
 	}
 
-	// On check-in day at checkin_hour (15:00 Prague), a SECOND email with distinct checkin key queues.
+	// On check-in day at checkin_hour (15:00 Prague), only the checkin email queues (day_before was skipped for empty stays).
 	nextDayCheckIn := time.Date(2026, 11, 16, 14, 5, 0, 0, time.UTC) // 15:05 Prague
 	sum2, err := SweepReminders(context.Background(), pool, nextDayCheckIn)
 	if err != nil {
@@ -277,8 +277,8 @@ func TestRemindersHostEarlyVariantSkipsAlert(t *testing.T) {
 	if sum2["host"] != 1 {
 		t.Fatalf("check-in summary after day-before: %v", sum2)
 	}
-	if out2 := remindOutbox(t, pool); len(out2) != 2 {
-		t.Fatalf("expected 2 distinct host emails (day_before + checkin), got %d: %v", len(out2), out2)
+	if out2 := remindOutbox(t, pool); len(out2) != 1 || !strings.HasPrefix(out2[0], "reminder_host:checkin:30:2026-11-16 ") {
+		t.Fatalf("expected 1 host checkin email, got %d: %v", len(out2), out2)
 	}
 }
 

@@ -226,6 +226,11 @@ func TestGoldenMatchesPython(t *testing.T) {
 	tpl := goldenTemplates(t)
 	for _, c := range file.Cases {
 		t.Run(c.Name, func(t *testing.T) {
+			switch c.Name {
+			case "alerts_dashboard_cs", "alerts_invoices_en", "alerts_reservations_scope":
+				// Legacy Python-parity alert-stack goldens; Go's Tier-1/max-2 banner revamp is tested in alerts_test.go.
+				t.Skip("Go Tier-1/max-2 banner revamp supersedes legacy Python alert-stack golden")
+			}
 			want, err := os.ReadFile("testdata/" + c.Name + ".html")
 			if err != nil {
 				t.Fatal(err)

@@ -177,10 +177,12 @@ func TestTier2AlertsExcludedFromGlobalBanner(t *testing.T) {
 	ridEmpty := int64(101)
 	ridFilled := int64(102)
 	ridParamZero := int64(103)
+	ridIncomplete := int64(104)
 	exp := 2
 	progress := map[int64]calendar.AlertProgress{
-		ridEmpty:  {Filled: 0, Expected: &exp, Status: "awaiting_guest"},
-		ridFilled: {Filled: 1, Expected: &exp, Status: "ready"},
+		ridEmpty:      {Filled: 0, Expected: &exp, Status: "awaiting_guest"},
+		ridFilled:     {Filled: 1, Expected: &exp, Status: "ready"},
+		ridIncomplete: {Filled: 0, Incomplete: 1, Expected: &exp, Status: "awaiting_guest"},
 	}
 	rows := []alertRow{
 		{ID: 1, Level: "warning", Kind: "headcount_mismatch", ReservationID: &ridEmpty},
@@ -190,17 +192,18 @@ func TestTier2AlertsExcludedFromGlobalBanner(t *testing.T) {
 		{ID: 5, Level: "warning", Kind: "guest_question"},
 		{ID: 6, Level: "critical", Kind: "deadline", ReservationID: &ridEmpty, Stay: &alertStay{AlertStay: calendar.AlertStay{ID: ridEmpty, DateFrom: "2026-11-10", DateTo: "2026-11-12"}, Property: "Flat A"}},
 		{ID: 7, Level: "critical", Kind: "deadline", ReservationID: &ridParamZero, Params: `{"filled": 0}`},
-		// Rule 1: deadline with filled > 0 MUST stay in global banner.
+		// Rule 1: deadline with filled > 0 or incomplete > 0 MUST stay in global banner.
 		{ID: 8, Level: "critical", Kind: "deadline", ReservationID: &ridFilled, Stay: &alertStay{AlertStay: calendar.AlertStay{ID: ridFilled, DateFrom: "2026-11-10", DateTo: "2026-11-12"}, Property: "Flat A"}},
+		{ID: 10, Level: "critical", Kind: "deadline", ReservationID: &ridIncomplete, Stay: &alertStay{AlertStay: calendar.AlertStay{ID: ridIncomplete, DateFrom: "2026-11-10", DateTo: "2026-11-12"}, Property: "Flat A"}},
 		// Tier 1 system/filing alert MUST stay.
 		{ID: 9, Level: "critical", Kind: "ubyport_auth_failed", Message: "auth failed"},
 	}
 	x := alertText{lang: "en", now: time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)}
 	cards := presentMany(rows, progress, x)
-	if len(cards) != 2 {
-		t.Fatalf("got %d cards, want 2 (deadline filled>0 + ubyport_auth_failed): %+v", len(cards), cards)
+	if len(cards) != 3 {
+		t.Fatalf("got %d cards, want 3 (deadline filled>0 + deadline incomplete>0 + ubyport_auth_failed): %+v", len(cards), cards)
 	}
-	if cards[0].ID != 8 || cards[1].ID != 9 {
+	if cards[0].ID != 8 || cards[1].ID != 10 || cards[2].ID != 9 {
 		t.Fatalf("unexpected cards: %+v", cards)
 	}
 }

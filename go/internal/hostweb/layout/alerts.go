@@ -115,7 +115,7 @@ func isTier2BannerAlert(a alertRow, progress map[int64]calendar.AlertProgress) b
 		}
 		if resID > 0 {
 			if p, ok := progress[resID]; ok && !p.Unreadable {
-				if p.Filled > 0 {
+				if p.Filled > 0 || p.Incomplete > 0 {
 					return false
 				}
 				if hasParamFilled && pFilled > 0 {
