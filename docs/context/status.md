@@ -9,7 +9,7 @@ Updated: 2026-11-30.
 - Magic-link 1–2 done; `/healthz` 1.1.0; Postgres + Billing ON (`COMPOSE_PROFILES=walg,monitoring,go`); SQLite rollback: pg-cutover.
 - Payments retired (`UBYHOST_PAYMENTS_RETIRED`); Stripe off; code/data kept.
 - Go jobs: billing_snapshot, ical, push, submit, posthog, meta_capi, deadlines. Python: mail, door_codes.
-- AI: `havel,leon,guide_import` (`guide_translate` off). Backups: daily pg_dump + WAL-G 7-day PITR.
+- AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`) done. Backups: daily pg_dump + WAL-G 7-day PITR.
 
 ## Next
 - Email design & i18n (Go): `user_account.lang` (00029, default `cs`), `RenderShell`, property-first guest headers, `cs`/`en`/`vi` host/billing mails done.

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 func init() { addRoutes(newRoutes) }
@@ -96,13 +97,20 @@ func (c *call) newPage() error {
 		if backHref != "/invoices" {
 			loc += "&return_to=" + url.QueryEscape(backHref)
 		}
+		if hd := queryLast(q, "havel_draft"); hd != "" {
+			loc += "&havel_draft=" + url.QueryEscape(hd)
+		}
 		redirectSeeOther(c.w, loc)
 		return nil
 	}
 	if e != nil && st.EntityID != nil && *st.EntityID == e.ID {
 		list = []entity{*e} // the property names its operator: no other choice
 	}
-	data, err := c.formContext(list, e, nil, nil, nil, st)
+	var prefill map[string]string
+	if hd := strings.TrimSpace(queryLast(q, "havel_draft")); hd != "" {
+		prefill = ai.ExtractDraftPrefill(ctx, c.pool, c.owner, hd)
+	}
+	data, err := c.formContext(list, e, nil, prefill, nil, st)
 	if err != nil {
 		return err
 	}

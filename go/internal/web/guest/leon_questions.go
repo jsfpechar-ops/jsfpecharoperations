@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/anthropic"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guesthandoff"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/guideimport"
@@ -210,7 +210,7 @@ var lqPages = layout.MustParseFuncs(hostCatalog, template.FuncMap{
 
 // RegisterLeonQuestions wires all nine routes (dormant until UBYHOST_GO_PATHS).
 func RegisterLeonQuestions(mux *http.ServeMux, pool *pgxpool.Pool, getenv func(string) string, lookupEnv func(string) (string, bool), now func() time.Time, wrap func(string, http.HandlerFunc) http.Handler) {
-	s := &lqServer{pool: pool, getenv: getenv, lookupEnv: lookupEnv, now: now, model: anthropic.NewService(pool, anthropic.ConfigFromEnv(lookupEnv))}
+	s := &lqServer{pool: pool, getenv: getenv, lookupEnv: lookupEnv, now: now, model: aigateway.New(pool, aigateway.ConfigFromEnv(lookupEnv)).Structured()}
 	routes := []struct {
 		method, path, label string
 		h                   http.HandlerFunc

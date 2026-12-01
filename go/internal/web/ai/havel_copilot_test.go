@@ -1,0 +1,173 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+)
+
+type fakeCopilotGW struct {
+	turns []aigateway.TurnResponse
+	calls []aigateway.TurnRequest
+}
+
+func (f *fakeCopilotGW) Enabled(feature string) bool { return feature == HavelFeature }
+
+func (f *fakeCopilotGW) RunTurn(_ context.Context, req aigateway.TurnRequest) (aigateway.TurnResponse, error) {
+	f.calls = append(f.calls, req)
+	if len(f.turns) == 0 {
+		return aigateway.TurnResponse{Text: "Done."}, nil
+	}
+	t := f.turns[0]
+	f.turns = f.turns[1:]
+	return t, nil
+}
+
+func (f *fakeCopilotGW) StreamTurn(ctx context.Context, req aigateway.TurnRequest, onEvent aigateway.StreamCallback) (aigateway.TurnResponse, error) {
+	resp, err := f.RunTurn(ctx, req)
+	if err != nil {
+		return resp, err
+	}
+	if onEvent != nil && resp.Text != "" {
+		_ = onEvent(aigateway.StreamEvent{Type: "delta", Delta: resp.Text})
+	}
+	return resp, nil
+}
+
+func TestCopilotToolsAndTier3HardBlocks(t *testing.T) {
+	tools := HavelCopilotTools()
+	if len(tools) < 10 {
+		t.Fatalf("expected full copilot toolset, got %d", len(tools))
+	}
+	for _, td := range tools {
+		var obj map[string]any
+		if err := json.Unmarshal(td.Parameters, &obj); err != nil {
+			t.Fatalf("tool %s invalid JSON schema: %v", td.Name, err)
+		}
+	}
+
+	tc := &CopilotToolContext{OwnerID: 1, Lang: "en", Today: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+	for _, blocked := range []string{"file_ubyport", "submit_ubyport", "issue_invoice", "finalize_stay_fee", "delete_account", "change_password", "read_guest_passport"} {
+		res := ExecuteCopilotTool(context.Background(), tc, aigateway.ToolCall{
+			ID:        "c1",
+			Name:      "propose_action_plan",
+			Arguments: json.RawMessage(`{"summary":"test","steps":[{"type":"` + blocked + `","params":{}}]}`),
+		})
+		if !res.IsError {
+			t.Errorf("tier-3 action %q must be hard-blocked", blocked)
+		}
+	}
+}
+
+func TestCopilotParsePathEntityAndMarkdownXSS(t *testing.T) {
+	k, id := ParsePathEntity("/reservations/482?tab=guests")
+	if k != "stay" || id == nil || *id != 482 {
+		t.Fatalf("got %q %v", k, id)
+	}
+	k, id = ParsePathEntity("/apartments/12/guest-links")
+	if k != "property" || id == nil || *id != 12 {
+		t.Fatalf("got %q %v", k, id)
+	}
+	k, id = ParsePathEntity("/invoices/99")
+	if k != "invoice" || id == nil || *id != 99 {
+		t.Fatalf("got %q %v", k, id)
+	}
+	k, id = ParsePathEntity("/")
+	if k != "" || id != nil {
+		t.Fatalf("root path must have no entity, got %q %v", k, id)
+	}
+
+	html := RenderHavelMarkdown("Check **Stay #42** and `<script>alert(1)</script>`:\n- Item 1\n- <img src=x onerror=alert(1)>\n\n1. Open draft")
+	if strings.Contains(html, "<script>") || strings.Contains(html, "<img") {
+		t.Fatalf("XSS not escaped: %s", html)
+	}
+	for _, want := range []string{"<strong>Stay #42</strong>", "<code>&lt;script&gt;alert(1)&lt;/script&gt;</code>", "<ul><li>Item 1</li>", "<ol><li>Open draft</li></ol>"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in %s", want, html)
+		}
+	}
+}
+
+func TestCopilotMultiStepTurnLoopAndGuideTool(t *testing.T) {
+	gw := &fakeCopilotGW{
+		turns: []aigateway.TurnResponse{
+			{
+				Provider: "gemini",
+				Model:    "gemini-2.5-flash",
+				ToolCalls: []aigateway.ToolCall{
+					{ID: "tc_1", Name: "search_guide", Arguments: json.RawMessage(`{"query":"invoice"}`)},
+				},
+			},
+			{
+				Provider: "gemini",
+				Model:    "gemini-2.5-flash",
+				Text:     "I checked the guide. Tell me the stay and price and I will prepare a **draft invoice**.",
+			},
+		},
+	}
+	tc := &CopilotToolContext{OwnerID: 1, Lang: "en", Today: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+	hc := CopilotContext{Lang: "en", Device: "computer", Page: "invoices", Path: "/invoices", Today: tc.Today}
+
+	var events []string
+	reply, _, prov, model, err := RunCopilotTurn(context.Background(), gw, tc, hc, nil, "how do invoices work", func(ev CopilotEvent) error {
+		events = append(events, ev.Type)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("RunCopilotTurn err: %v", err)
+	}
+	if prov != "gemini" || model != "gemini-2.5-flash" {
+		t.Fatalf("provider=%q model=%q", prov, model)
+	}
+	if !strings.Contains(reply, "draft invoice") {
+		t.Fatalf("unexpected reply: %q", reply)
+	}
+	joined := strings.Join(events, ",")
+	if !strings.Contains(joined, "tool_start,tool_done,delta") {
+		t.Fatalf("expected tool_start,tool_done,delta in %q", joined)
+	}
+	if len(gw.calls) != 2 {
+		t.Fatalf("expected 2 model rounds, got %d", len(gw.calls))
+	}
+}
+
+func TestHavelAIOnSupportsAnyProviderKey(t *testing.T) {
+	if !HavelAIOn(havelMapEnv(map[string]string{
+		"UBYHOST_AI_FEATURES":    "havel",
+		"UBYHOST_GEMINI_API_KEY": "AIzaSyTest1234567890123456789012345",
+		"UBYHOST_AI_PROVIDER":    "gemini",
+	}), "havel", "host@example.test") {
+		t.Fatal("gemini key must enable havel")
+	}
+	if !HavelAIOn(havelMapEnv(map[string]string{
+		"UBYHOST_AI_FEATURES": "havel",
+		"UBYHOST_AI_API_KEY":  "any-custom-key",
+		"UBYHOST_AI_BASE_URL": "https://my-llm.example/v1",
+	}), "havel", "host@example.test") {
+		t.Fatal("universal UBYHOST_AI_API_KEY + base URL must enable havel")
+	}
+	if HavelAIOn(havelMapEnv(map[string]string{
+		"UBYHOST_AI_FEATURES":       "havel",
+		"UBYHOST_AI_PROVIDER":       "mistral",
+		"UBYHOST_ANTHROPIC_API_KEY": "ant-key",
+	}), "havel", "host@example.test") {
+		t.Fatal("mistral provider with only anthropic key must remain off")
+	}
+}
+
+func TestMergeStepOverrides(t *testing.T) {
+	base := map[string]any{"stay_price": "4000", "buyer_name": "Jan Novak"}
+	over := map[string]string{"step_0_stay_price": "4500", "step_1_date_from": "2026-12-05"}
+	m0 := mergeStepOverrides(base, over, 0)
+	if m0["stay_price"] != "4500" || m0["buyer_name"] != "Jan Novak" {
+		t.Fatalf("step 0 overrides failed: %+v", m0)
+	}
+	m1 := mergeStepOverrides(map[string]any{"date_from": "2026-12-01"}, over, 1)
+	if m1["date_from"] != "2026-12-05" {
+		t.Fatalf("step 1 overrides failed: %+v", m1)
+	}
+}

@@ -1,0 +1,399 @@
+package ai
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+)
+
+const (
+	// HavelThreadRetentionDays is the automatic expiry window for saved Copilot threads.
+	HavelThreadRetentionDays = 30
+	// HavelProposalTTL is how long an unconfirmed Action Plan remains valid.
+	HavelProposalTTL = 2 * time.Hour
+	// HavelMaxThreadList is how many recent threads appear in the drawer switcher.
+	HavelMaxThreadList = 25
+)
+
+// HavelThread is one persistent host Copilot conversation.
+type HavelThread struct {
+	ID          int64  `json:"id"`
+	OwnerUserID int64  `json:"-"`
+	Title       string `json:"title"`
+	PageContext string `json:"page_context"`
+	EntityKind  string `json:"entity_kind,omitempty"`
+	EntityID    *int64 `json:"entity_id,omitempty"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+	ExpiresAt   string `json:"expires_at"`
+}
+
+// HavelThreadMessage is one persisted turn inside a HavelThread.
+type HavelThreadMessage struct {
+	ID        int64          `json:"id"`
+	ThreadID  int64          `json:"thread_id"`
+	Role      string         `json:"role"` // "host" | "havel" | "tool"
+	Content   string         `json:"content"`
+	Meta      map[string]any `json:"meta,omitempty"`
+	CreatedAt string         `json:"created_at"`
+}
+
+// HavelProposalStep is one executable step inside a HavelActionProposal.
+type HavelProposalStep struct {
+	Type     string         `json:"type"`
+	Tier     int            `json:"tier"` // 1 or 2
+	Title    string         `json:"title"`
+	Detail   string         `json:"detail,omitempty"`
+	Warning  string         `json:"warning,omitempty"`
+	Danger   bool           `json:"danger,omitempty"`
+	Overlap  bool           `json:"overlap,omitempty"`
+	Params   map[string]any `json:"params"`
+	Editable []HavelField   `json:"editable,omitempty"`
+}
+
+// HavelStepResult records the verified outcome of one executed proposal step.
+type HavelStepResult struct {
+	Type       string         `json:"type"`
+	OK         bool           `json:"ok"`
+	Label      string         `json:"label"`
+	Detail     string         `json:"detail,omitempty"`
+	URL        string         `json:"url,omitempty"`
+	NavigateTo string         `json:"navigate_to,omitempty"`
+	Data       map[string]any `json:"data,omitempty"`
+	Error      string         `json:"error,omitempty"`
+}
+
+// HavelActionProposal is a server-stored, owner-scoped, single-use action plan.
+type HavelActionProposal struct {
+	ID          string              `json:"id"`
+	ThreadID    *int64              `json:"thread_id,omitempty"`
+	OwnerUserID int64               `json:"-"`
+	Tier        int                 `json:"tier"`
+	Status      string              `json:"status"` // pending | confirmed | cancelled | expired | failed
+	Summary     string              `json:"summary"`
+	Steps       []HavelProposalStep `json:"steps"`
+	Results     []HavelStepResult   `json:"results,omitempty"`
+	NavigateTo  string              `json:"navigate_to,omitempty"`
+	CreatedAt   string              `json:"created_at"`
+	ExpiresAt   string              `json:"expires_at"`
+	ExecutedAt  string              `json:"executed_at,omitempty"`
+}
+
+// CopilotStore wraps Postgres persistence for Havel Copilot threads and proposals.
+type CopilotStore struct {
+	Pool *pgxpool.Pool
+}
+
+func copilotTS(t time.Time) string {
+	return t.UTC().Truncate(time.Second).Format(time.RFC3339)
+}
+
+func randomProposalID() string {
+	var b [18]byte
+	_, _ = rand.Read(b[:])
+	return "hp_" + base64.RawURLEncoding.EncodeToString(b[:])
+}
+
+// Available reports whether migration 00030 tables exist in Postgres.
+func (s CopilotStore) Available(ctx context.Context) bool {
+	if s.Pool == nil {
+		return false
+	}
+	var reg *string
+	if err := s.Pool.QueryRow(ctx, `SELECT to_regclass('public.havel_thread')::text`).Scan(&reg); err != nil {
+		return false
+	}
+	return reg != nil
+}
+
+// PurgeExpired removes threads past their 30-day retention window and marks
+// stale unconfirmed proposals expired.
+func (s CopilotStore) PurgeExpired(ctx context.Context, now time.Time) error {
+	if !s.Available(ctx) {
+		return nil
+	}
+	ts := copilotTS(now)
+	if _, err := s.Pool.Exec(ctx, `DELETE FROM havel_thread WHERE expires_at < $1`, ts); err != nil {
+		return err
+	}
+	if _, err := s.Pool.Exec(ctx, `UPDATE havel_action_proposal SET status = 'expired' WHERE status = 'pending' AND expires_at < $1`, ts); err != nil {
+		return err
+	}
+	oldProposalCutoff := copilotTS(now.AddDate(0, 0, -7))
+	_, err := s.Pool.Exec(ctx, `DELETE FROM havel_action_proposal WHERE thread_id IS NULL AND expires_at < $1`, oldProposalCutoff)
+	return err
+}
+
+// CreateThread starts a new thread scoped to ownerID with 30-day expiry.
+func (s CopilotStore) CreateThread(ctx context.Context, ownerID int64, title, pageCtx, entityKind string, entityID *int64, now time.Time) (HavelThread, error) {
+	cleanTitle := clipRunes(strings.TrimSpace(aigateway.ScrubOutbound(title)), 90)
+	if cleanTitle == "" {
+		cleanTitle = "New conversation"
+	}
+	ts := copilotTS(now)
+	exp := copilotTS(now.AddDate(0, 0, HavelThreadRetentionDays))
+	var id int64
+	err := s.Pool.QueryRow(ctx,
+		`INSERT INTO havel_thread (owner_user_id, title, page_context, entity_kind, entity_id, created_at, updated_at, expires_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6, $7) RETURNING id`,
+		ownerID, cleanTitle, pageCtx, entityKind, entityID, ts, exp,
+	).Scan(&id)
+	if err != nil {
+		return HavelThread{}, err
+	}
+	return HavelThread{
+		ID: id, OwnerUserID: ownerID, Title: cleanTitle, PageContext: pageCtx,
+		EntityKind: entityKind, EntityID: entityID, CreatedAt: ts, UpdatedAt: ts, ExpiresAt: exp,
+	}, nil
+}
+
+// ListThreads returns recent non-expired threads for ownerID.
+func (s CopilotStore) ListThreads(ctx context.Context, ownerID int64, now time.Time) ([]HavelThread, error) {
+	if !s.Available(ctx) {
+		return []HavelThread{}, nil
+	}
+	_ = s.PurgeExpired(ctx, now)
+	rows, err := s.Pool.Query(ctx,
+		`SELECT id, title, page_context, entity_kind, entity_id, created_at, updated_at, expires_at
+		 FROM havel_thread WHERE owner_user_id = $1 AND expires_at >= $2
+		 ORDER BY updated_at DESC, id DESC LIMIT $3`,
+		ownerID, copilotTS(now), HavelMaxThreadList,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HavelThread{}
+	for rows.Next() {
+		var th HavelThread
+		th.OwnerUserID = ownerID
+		if err := rows.Scan(&th.ID, &th.Title, &th.PageContext, &th.EntityKind, &th.EntityID, &th.CreatedAt, &th.UpdatedAt, &th.ExpiresAt); err != nil {
+			return nil, err
+		}
+		out = append(out, th)
+	}
+	return out, rows.Err()
+}
+
+// GetThread loads one thread verifying owner_user_id.
+func (s CopilotStore) GetThread(ctx context.Context, ownerID, threadID int64, now time.Time) (*HavelThread, error) {
+	if !s.Available(ctx) {
+		return nil, nil
+	}
+	var th HavelThread
+	th.OwnerUserID = ownerID
+	err := s.Pool.QueryRow(ctx,
+		`SELECT id, title, page_context, entity_kind, entity_id, created_at, updated_at, expires_at
+		 FROM havel_thread WHERE id = $1 AND owner_user_id = $2 AND expires_at >= $3`,
+		threadID, ownerID, copilotTS(now),
+	).Scan(&th.ID, &th.Title, &th.PageContext, &th.EntityKind, &th.EntityID, &th.CreatedAt, &th.UpdatedAt, &th.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &th, nil
+}
+
+// DeleteThread immediately deletes a host's thread (cascade deletes messages & proposals).
+func (s CopilotStore) DeleteThread(ctx context.Context, ownerID, threadID int64) (bool, error) {
+	if !s.Available(ctx) {
+		return false, nil
+	}
+	tag, err := s.Pool.Exec(ctx, `DELETE FROM havel_thread WHERE id = $1 AND owner_user_id = $2`, threadID, ownerID)
+	return tag.RowsAffected() > 0, err
+}
+
+// AppendMessage persists one DLP-scrubbed turn and refreshes the thread expiry.
+func (s CopilotStore) AppendMessage(ctx context.Context, ownerID, threadID int64, role, content string, meta map[string]any, now time.Time) (int64, error) {
+	clean := aigateway.ScrubOutbound(strings.TrimSpace(content))
+	metaBytes := []byte("{}")
+	if len(meta) > 0 {
+		if b, err := json.Marshal(meta); err == nil {
+			metaBytes = b
+		}
+	}
+	ts := copilotTS(now)
+	exp := copilotTS(now.AddDate(0, 0, HavelThreadRetentionDays))
+	var id int64
+	if err := s.Pool.QueryRow(ctx,
+		`INSERT INTO havel_message (thread_id, owner_user_id, role, content, meta_json, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		threadID, ownerID, role, clean, string(metaBytes), ts,
+	).Scan(&id); err != nil {
+		return 0, err
+	}
+	_, _ = s.Pool.Exec(ctx, `UPDATE havel_thread SET updated_at = $1, expires_at = $2 WHERE id = $3 AND owner_user_id = $4`, ts, exp, threadID, ownerID)
+	return id, nil
+}
+
+// ListMessages loads chronological messages for one owned thread.
+func (s CopilotStore) ListMessages(ctx context.Context, ownerID, threadID int64, limit int) ([]HavelThreadMessage, error) {
+	if !s.Available(ctx) {
+		return []HavelThreadMessage{}, nil
+	}
+	if limit <= 0 || limit > 80 {
+		limit = 40
+	}
+	rows, err := s.Pool.Query(ctx,
+		`SELECT id, role, content, meta_json, created_at FROM (
+		   SELECT id, role, content, meta_json, created_at
+		   FROM havel_message WHERE thread_id = $1 AND owner_user_id = $2
+		   ORDER BY id DESC LIMIT $3
+		 ) sub ORDER BY id ASC`,
+		threadID, ownerID, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HavelThreadMessage{}
+	for rows.Next() {
+		var m HavelThreadMessage
+		var rawMeta string
+		m.ThreadID = threadID
+		if err := rows.Scan(&m.ID, &m.Role, &m.Content, &rawMeta, &m.CreatedAt); err != nil {
+			return nil, err
+		}
+		if rawMeta != "" && rawMeta != "{}" {
+			_ = json.Unmarshal([]byte(rawMeta), &m.Meta)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// SaveProposal stores a new server-side Action Plan Proposal with 2-hour TTL.
+func (s CopilotStore) SaveProposal(ctx context.Context, p HavelActionProposal, now time.Time) (HavelActionProposal, error) {
+	if p.ID == "" {
+		p.ID = randomProposalID()
+	}
+	p.Status = "pending"
+	p.CreatedAt = copilotTS(now)
+	p.ExpiresAt = copilotTS(now.Add(HavelProposalTTL))
+	stepsRaw, err := json.Marshal(p.Steps)
+	if err != nil {
+		return HavelActionProposal{}, err
+	}
+	if s.Available(ctx) {
+		_, err = s.Pool.Exec(ctx,
+			`INSERT INTO havel_action_proposal (id, thread_id, owner_user_id, tier, status, summary, steps_json, result_json, created_at, expires_at)
+			 VALUES ($1, $2, $3, $4, 'pending', $5, $6, '{}', $7, $8)`,
+			p.ID, p.ThreadID, p.OwnerUserID, p.Tier, p.Summary, string(stepsRaw), p.CreatedAt, p.ExpiresAt,
+		)
+		if err != nil {
+			return HavelActionProposal{}, err
+		}
+	}
+	return p, nil
+}
+
+// GetProposal loads one proposal verifying owner_user_id.
+func (s CopilotStore) GetProposal(ctx context.Context, ownerID int64, proposalID string) (*HavelActionProposal, error) {
+	if !s.Available(ctx) || proposalID == "" {
+		return nil, nil
+	}
+	var p HavelActionProposal
+	var stepsRaw, resRaw string
+	var execAt *string
+	p.OwnerUserID = ownerID
+	err := s.Pool.QueryRow(ctx,
+		`SELECT id, thread_id, tier, status, summary, steps_json, result_json, created_at, expires_at, executed_at
+		 FROM havel_action_proposal WHERE id = $1 AND owner_user_id = $2`,
+		proposalID, ownerID,
+	).Scan(&p.ID, &p.ThreadID, &p.Tier, &p.Status, &p.Summary, &stepsRaw, &resRaw, &p.CreatedAt, &p.ExpiresAt, &execAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if execAt != nil {
+		p.ExecutedAt = *execAt
+	}
+	_ = json.Unmarshal([]byte(stepsRaw), &p.Steps)
+	if resRaw != "" && resRaw != "{}" {
+		var wrapper struct {
+			Results    []HavelStepResult `json:"results"`
+			NavigateTo string            `json:"navigate_to"`
+		}
+		if json.Unmarshal([]byte(resRaw), &wrapper) == nil {
+			p.Results = wrapper.Results
+			p.NavigateTo = wrapper.NavigateTo
+		}
+	}
+	return &p, nil
+}
+
+// ClaimProposal atomically transitions a pending, non-expired proposal to
+// confirmed so double-clicks cannot execute the same plan twice.
+func (s CopilotStore) ClaimProposal(ctx context.Context, ownerID int64, proposalID string, now time.Time) (*HavelActionProposal, error) {
+	if !s.Available(ctx) {
+		return nil, errors.New("proposals unavailable")
+	}
+	ts := copilotTS(now)
+	var stepsRaw string
+	var p HavelActionProposal
+	p.ID = proposalID
+	p.OwnerUserID = ownerID
+	p.Status = "confirmed"
+	p.ExecutedAt = ts
+	err := s.Pool.QueryRow(ctx,
+		`UPDATE havel_action_proposal
+		 SET status = 'confirmed', executed_at = $3
+		 WHERE id = $1 AND owner_user_id = $2 AND status = 'pending' AND expires_at >= $3
+		 RETURNING thread_id, tier, summary, steps_json, created_at, expires_at`,
+		proposalID, ownerID, ts,
+	).Scan(&p.ThreadID, &p.Tier, &p.Summary, &stepsRaw, &p.CreatedAt, &p.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	_ = json.Unmarshal([]byte(stepsRaw), &p.Steps)
+	return &p, nil
+}
+
+// FinishProposal records execution outcomes (and status "failed" if any step failed).
+func (s CopilotStore) FinishProposal(ctx context.Context, ownerID int64, proposalID, status string, results []HavelStepResult, navigateTo string) error {
+	if !s.Available(ctx) {
+		return nil
+	}
+	payload, _ := json.Marshal(map[string]any{"results": results, "navigate_to": navigateTo})
+	_, err := s.Pool.Exec(ctx,
+		`UPDATE havel_action_proposal SET status = $3, result_json = $4 WHERE id = $1 AND owner_user_id = $2`,
+		proposalID, ownerID, status, string(payload),
+	)
+	return err
+}
+
+// CancelProposal marks a pending proposal cancelled.
+func (s CopilotStore) CancelProposal(ctx context.Context, ownerID int64, proposalID string) (bool, error) {
+	if !s.Available(ctx) {
+		return false, nil
+	}
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE havel_action_proposal SET status = 'cancelled' WHERE id = $1 AND owner_user_id = $2 AND status = 'pending'`,
+		proposalID, ownerID,
+	)
+	return tag.RowsAffected() > 0, err
+}
+
+func clipRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max])
+}
