@@ -194,8 +194,8 @@ a.mkt-pill:focus-visible { outline: 2px solid var(--brand-action); outline-offse
 .mkt-calc-form { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-width: 0; padding: 26px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .mkt-calc-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mkt-calc-field label { color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
-.mkt-calc-field input[type="date"] { width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
-.mkt-calc-field input[type="date"]:focus-visible { outline: 2px solid var(--brand-action); outline-offset: 1px; box-shadow: 0 0 0 4px var(--focus-ring); }
+.mkt-calc-field input[type="date"], .mkt-calc-field input[type="number"], .mkt-calc-field select { width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.mkt-calc-field input[type="date"]:focus-visible, .mkt-calc-field input[type="number"]:focus-visible, .mkt-calc-field select:focus-visible { outline: 2px solid var(--brand-action); outline-offset: 1px; box-shadow: 0 0 0 4px var(--focus-ring); }
 .mkt-calc-field small { color: var(--ink-muted); font-size: var(--text-xs); line-height: 1.45; }
 .mkt-calc-form button[type="submit"] { width: 100%; min-height: 44px; }
 .mkt-calc-result { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 26px; border: 1px solid var(--border); border-left: 4px solid var(--green); border-radius: var(--radius-lg); background: var(--surface); }

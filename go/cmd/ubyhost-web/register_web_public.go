@@ -39,5 +39,6 @@ func init() {
 		mux.Handle("GET /booking-ubyport", m.wrap("/booking-ubyport", public.CommercialHandler("booking-ubyport", deps)))
 		mux.Handle("GET /srovnani", m.wrap("/srovnani", public.CommercialHandler("srovnani", deps)))
 		mux.Handle("GET /nastroje/kalkulacka-lhuty-ubyport", m.wrap("/nastroje/kalkulacka-lhuty-ubyport", public.DeadlineToolHandler(deps)))
+		mux.Handle("GET /nastroje/kalkulacka-poplatku-z-pobytu", m.wrap("/nastroje/kalkulacka-poplatku-z-pobytu", public.StayFeeToolHandler(deps)))
 	})
 }

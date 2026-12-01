@@ -38,6 +38,8 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 		"/srovnani?lang=en",
 		"/nastroje/kalkulacka-lhuty-ubyport",
 		"/nastroje/kalkulacka-lhuty-ubyport?lang=en&checkin=2026-12-04",
+		"/nastroje/kalkulacka-poplatku-z-pobytu",
+		"/nastroje/kalkulacka-poplatku-z-pobytu?lang=en&city=brno&nights=4&adults=2&exempt=1",
 	}
 	for _, p := range paths {
 		t.Run(p, func(t *testing.T) {
@@ -147,6 +149,28 @@ func TestDeadlineCalculatorArithmeticAndWeekendShift(t *testing.T) {
 	}
 }
 
+func TestStayFeeCalculatorArithmeticAndCap(t *testing.T) {
+	mux := pagesMux(testMarketingDeps(true))
+	// Prague 50 CZK * 2 adults * 3 nights = 300 Kč
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nastroje/kalkulacka-poplatku-z-pobytu?lang=cs&city=praha&nights=3&adults=2&exempt=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "300") {
+		t.Errorf("expected 300 Kč total for Prague 2 adults x 3 nights")
+	}
+	// Brno 40 CZK * 1 adult * min(70, 60) nights = 2,400 CZK (statutory 60-night cap)
+	rec2 := httptest.NewRecorder()
+	mux.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/nastroje/kalkulacka-poplatku-z-pobytu?lang=en&city=brno&nights=70&adults=1&exempt=0", nil))
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("status %d", rec2.Code)
+	}
+	if !strings.Contains(rec2.Body.String(), "2,400") {
+		t.Errorf("expected 2,400 CZK capped at 60 nights for Brno 70 nights")
+	}
+}
+
 func TestSitemapIncludesGuidesWithLastmodAndExcludesLogin(t *testing.T) {
 	xml := SitemapXML(func(k string) string {
 		if k == "UBYHOST_PUBLIC_BASE_URL" {
@@ -163,6 +187,7 @@ func TestSitemapIncludesGuidesWithLastmodAndExcludesLogin(t *testing.T) {
 		"https://ubyhost.com/booking-ubyport?lang=cs",
 		"https://ubyhost.com/srovnani?lang=cs",
 		"https://ubyhost.com/nastroje/kalkulacka-lhuty-ubyport?lang=cs",
+		"https://ubyhost.com/nastroje/kalkulacka-poplatku-z-pobytu?lang=cs",
 		"https://ubyhost.com/pruvodce/eturista-pro-airbnb-a-ubytovatele?lang=cs",
 		"https://ubyhost.com/pruvodce/dac7-dane-airbnb-booking-cr?lang=en",
 		"<lastmod>2026-11-27</lastmod>",
