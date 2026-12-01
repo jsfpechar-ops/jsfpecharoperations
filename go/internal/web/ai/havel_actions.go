@@ -36,8 +36,8 @@ type HavelActionIntent struct {
 	StayInput   actions.CreateStayInput
 }
 
-// HavelActionProposal is the result of ProposeHavelAction.
-type HavelActionProposal struct {
+// HavelQuickActionProposal is the result of ProposeHavelAction.
+type HavelQuickActionProposal struct {
 	Intent          string
 	Text            string
 	Card            *HavelCard
@@ -261,13 +261,13 @@ func ProposeHavelAction(
 	actor actions.Actor,
 	props []HavelProperty,
 	message, lang, returnTo string,
-) (*HavelActionProposal, bool, error) {
+) (*HavelQuickActionProposal, bool, error) {
 	intent, matched := ParseHavelActionIntent(message, props)
 	if !matched {
 		return nil, false, nil
 	}
 	if !CanUseHavelActions(ctx, pool, getenv, actor.OwnerUserID) {
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   havelCatalog.T(lang, "havel.action.max_required", nil),
 			Links: []HavelLink{
@@ -280,7 +280,7 @@ func ProposeHavelAction(
 	switch intent.Kind {
 	case "create_stay":
 		if intent.StayInput.ApartmentID <= 0 {
-			return &HavelActionProposal{
+			return &HavelQuickActionProposal{
 				Intent: intent.Kind,
 				Text:   havelCatalog.T(lang, "havel.reason.property", nil),
 			}, true, nil
@@ -288,7 +288,7 @@ func ProposeHavelAction(
 		res, err := actions.CreateStay(ctx, pool, actor, intent.StayInput, true)
 		if err != nil {
 			if ae, ok := actions.AsActionError(err); ok {
-				return &HavelActionProposal{Intent: intent.Kind, Text: ae.Message(lang)}, true, nil
+				return &HavelQuickActionProposal{Intent: intent.Kind, Text: ae.Message(lang)}, true, nil
 			}
 			return nil, true, err
 		}
@@ -299,7 +299,7 @@ func ProposeHavelAction(
 				break
 			}
 		}
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   havelCatalog.T(lang, "havel.action.preview_stay", nil),
 			Card:   BuildHavelStayConfirmCard(res.Data, propIdx, lang, returnTo),
@@ -310,7 +310,7 @@ func ProposeHavelAction(
 		if err != nil {
 			return nil, true, err
 		}
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   formatArrivalsAnswer(res.Data, lang),
 			Links:  []HavelLink{{Label: havelCatalog.T(lang, "havel.page.stays", nil), URL: "/reservations"}},
@@ -321,7 +321,7 @@ func ProposeHavelAction(
 		if err != nil {
 			return nil, true, err
 		}
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   formatFilingStatusAnswer(res.Data, lang),
 			Links:  []HavelLink{{Label: havelCatalog.T(lang, "havel.page.stays", nil), URL: "/reservations"}},
@@ -332,7 +332,7 @@ func ProposeHavelAction(
 		if err != nil {
 			return nil, true, err
 		}
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   formatStayFeeAnswer(res.Data, lang),
 			Links:  []HavelLink{{Label: havelCatalog.T(lang, "havel.page.stay_fees", nil), URL: "/stay-fees"}},
@@ -340,7 +340,7 @@ func ProposeHavelAction(
 
 	case "guest_link":
 		if intent.ApartmentID <= 0 {
-			return &HavelActionProposal{
+			return &HavelQuickActionProposal{
 				Intent: intent.Kind,
 				Text:   havelCatalog.T(lang, "havel.reason.property", nil),
 			}, true, nil
@@ -348,7 +348,7 @@ func ProposeHavelAction(
 		res, err := actions.GetGuestLink(ctx, pool, getenv, actor, intent.ApartmentID)
 		if err != nil {
 			if ae, ok := actions.AsActionError(err); ok {
-				return &HavelActionProposal{Intent: intent.Kind, Text: ae.Message(lang)}, true, nil
+				return &HavelQuickActionProposal{Intent: intent.Kind, Text: ae.Message(lang)}, true, nil
 			}
 			return nil, true, err
 		}
@@ -372,7 +372,7 @@ func ProposeHavelAction(
 			GuestsURL: fmt.Sprintf("/apartments/%d", res.Data.ApartmentID),
 			Lang:      lang,
 		}
-		return &HavelActionProposal{
+		return &HavelQuickActionProposal{
 			Intent: intent.Kind,
 			Text:   res.Summary,
 			Card:   card,

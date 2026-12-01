@@ -19,10 +19,10 @@ import (
 )
 
 const (
-	tokenPrefix        = "uby_mcp_"
-	tokenDisplayLen    = 16
-	settingsKeyPrefix  = "mcp_token_owner_"
-	tokenRandomBytes   = 32
+	tokenPrefix       = "uby_mcp_"
+	tokenDisplayLen   = 16
+	settingsKeyPrefix = "mcp_token_owner_"
+	tokenRandomBytes  = 32
 )
 
 // TokenRecord is the JSON metadata stored in settings for one owner's MCP token.

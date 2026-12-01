@@ -57,16 +57,14 @@ Append-only.
 - 2026-11-15 [legal] Register lists Mistral AI and Anthropic (conditional); no "EU only"/"not stored" without ZDR or EU endpoint | 1792
 - 2026-11-15 [ai] Shared Havel/Leon budget, abuse caps; Havel no-go; nameless lookups; host mail in host language | owner
 - 2026-11-17 [dep] ČÚZK: local unlogged table, pg_trgm (1700c). Python golden filing only ([go-first](go-first.md)) | owner. 1702d-e Go | orch
-- 2026-11-17/18 [product] Autopilot A2 hide Payments; preflight Q4 zero open; `UBYHOST_PAYMENTS_HIDDEN=1` OK | owner
-- 2026-11-20 [product] Payments and Booking site off host nav; `UBYHOST_PAYMENTS_HIDDEN` gates routes, row actions, jobs | owner
-- 2026-11-17 [workflow] Stays Go-only, show-more append, Stays Turbo cache only|owner
-- 2026-11-19 [ui] Wide geometry skips pageHeader left/right edge on stay-detail at ≥1024 (crumb+H1, same as 0789). Brief 1862.
-- 2026-11-20 [workflow] Deploys staging-first: green main → staging; production manual (force_confirm=DEPLOY). Brief 1865 | owner
-- 2026-11-20 [workflow] CI hardening: deploy timeouts, gitleaks, PR checklist, runbook; protection/reviewers = owner. Brief 1866 | owner
-- 2026-11-21 [ui] Dashboard "What needs you": no police lines without UbyPort login; Go collapses overdue lines (2000).
-- 2026-11-21 [ux] Invoice builder Wolt-simple; Generate invoice on stay header, phone too (2001) | owner
-- 2026-11-22 [product] Entry codes + Notion import: entry-code plan D1-D4 | owner
-- 2026-11-22 [product] 2029 `UBYHOST_PAYMENTS_RETIRED`; D1-D4 in brief; no delete (A6 later) | owner
+- 2026-11-30 [ai] In-process Go AI Gateway (`go/internal/aigateway`, DLP/SSRF/failover); Havel Copilot (4-tier perms, draft-only, 30d PG threads `00030`, split-drawer) | owner
+- 2026-11-17/20 [product] Payments & Booking site off host nav; `UBYHOST_PAYMENTS_HIDDEN` gates routes/actions/jobs | owner
+- 2026-11-17 [workflow] Stays Go-only, show-more append, Stays Turbo cache only | owner
+- 2026-11-19 [ui] Wide geometry skips pageHeader left/right edge on stay-detail ≥1024 (1862).
+- 2026-11-20 [workflow] Staging-first deploys (green main→staging, prod manual `force_confirm=DEPLOY`, 1865); CI hardening (1866) | owner
+- 2026-11-21 [ui] Dashboard "What needs you": no police lines without UbyPort login; Go collapses overdue (2000).
+- 2026-11-21 [ux] Invoice builder Wolt-simple; Generate invoice on stay header + phone (2001) | owner
+- 2026-11-22 [product] Entry codes + Notion import (D1-D4); 2029 `UBYHOST_PAYMENTS_RETIRED` (no delete) | owner
 - 2026-11-24 [product] Go = Python (Option 1); deploy after `parity_gate.sh` PASS; autopurge off week 1. 2040–2085 | owner
 - 2026-11-25 [workflow] Gemini 4 Neon briefs + medium executor for 2072–2076, 2085; closed superseded #1310, #1260 | owner
 - 2026-11-26 [ux] Comfy Go refresh: 4-step strip, phone prop cal index + per-prop rails, calm alerts (2087–2090) | owner

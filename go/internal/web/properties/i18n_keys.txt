@@ -190,7 +190,10 @@ guide.guests.step_form
 guide.guests.step_mail
 guide.guests.step_pick
 guide.guests.step_pin
+guide.havel.actions
 guide.havel.body
+guide.havel.mcp
+guide.havel.privacy
 guide.housebook.body
 guide.how_title
 guide.invoices.body

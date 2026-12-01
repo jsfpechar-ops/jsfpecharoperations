@@ -1,6 +1,7 @@
 /* UbyHost reservation calendar. Date arithmetic uses UTC date-only values. */
 (function () {
   "use strict";
+  if (document.documentElement.hasAttribute("data-turbo-preview")) return;
   const DAY = 86400000, MONTHS = 6; // 0891: the Month scale shows MONTHS month sections in one scroll.
   function dateValue(value) { return new Date(value + "T00:00:00Z"); }
   function iso(value) { return value.toISOString().slice(0, 10); }
@@ -1096,5 +1097,36 @@
     if (!readOnly) $("[data-cal-day-add]").textContent = labels.add_cleaning;
     root.querySelectorAll("[data-cal-display='guests']").forEach(input => { input.closest("label").hidden = true; });
   }
-  load();
+  function hydrateInitial() {
+    const node = $("[data-cal-initial]");
+    if (!node) return false;
+    let initial = null;
+    try { initial = JSON.parse(node.textContent); } catch (_) { initial = null; }
+    node.remove();
+    if (!initial || typeof initial !== "object") return false;
+    const initProps = Array.isArray(initial.properties) ? initial.properties : null;
+    const initEvents = Array.isArray(initial.events) ? initial.events : (initial.events === null ? [] : null);
+    if (!initProps || !initEvents) return false;
+    if (phoneDots() && state.scale === "year") state.scale = "month";
+    const [from, to] = range();
+    const rawProp = initial.property;
+    const initialProp = rawProp === null || rawProp === undefined || rawProp === "" || rawProp === 0 || rawProp === "0" ? "" : String(rawProp);
+    if (initial.from !== from || initial.to !== to || initialProp !== String(state.property || "")) return false;
+    state.properties = initProps;
+    state.events = initEvents;
+    state.loading = false;
+    const actualRange = range();
+    if (actualRange[0] !== from || actualRange[1] !== to) return false;
+    lastLoadedRange = [from, to];
+    render();
+    body.setAttribute("aria-busy", "false");
+    setMessage("");
+    if (cleaningMode) {
+      root.cleaningSnapshot = initial;
+      root.dispatchEvent(new CustomEvent("calendar:loaded", { detail: initial }));
+    }
+    rememberURL();
+    return true;
+  }
+  if (!hydrateInitial()) load();
 })();

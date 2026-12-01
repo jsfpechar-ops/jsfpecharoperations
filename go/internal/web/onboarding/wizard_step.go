@@ -84,7 +84,7 @@ type wizardView struct {
 	OperatorICO   string
 	OperatorSeat  string
 	SweepMinutes  int // config.SUBMIT_SWEEP_MINUTES
-	PollMinutes   int    // config.ICAL_POLL_MINUTES
+	PollMinutes   int // config.ICAL_POLL_MINUTES
 	LockAvailable bool
 	DoorBuffer    int // door_code.buffer (config.DOOR_CODE_BUFFER_HOURS); LockAvailable says door_code exists
 	Facts         Facts

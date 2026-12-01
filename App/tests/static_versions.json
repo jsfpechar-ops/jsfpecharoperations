@@ -28,8 +28,8 @@
     "v": "20261130-back1"
   },
   "app2.css": {
-    "sha256": "217c4e07bf26d57e7159a805afd9b37dc204ba6b0fccabe80ee2b6f70c6acbfe",
-    "v": "20261130-ux-fixes3"
+    "sha256": "625b7d5268a330c7f4317cdbe080b886c89c7e3e2a6386f9b17e4620efea0115",
+    "v": "20261201-nav-speed3"
   },
   "apple-touch-icon.png": {
     "sha256": "b599a3549c67593996839fbd820907289e39797249c1060f932b176ada48fb17",
@@ -48,8 +48,8 @@
     "v": "20261104-0916"
   },
   "cleaning.js": {
-    "sha256": "f3096a64e2d182b67c9f419f629cbbc38143e221d39f86a35d10e7d8a47a1f41",
-    "v": "20261130-back1"
+    "sha256": "6c9a077a345f17b4901f73a1c4d6fc1079b2e9e1ce57084a964b85fcd50f3667",
+    "v": "20261201-nav-speed2"
   },
   "command.css": {
     "sha256": "87586ec608380d557607985a7bc968c245b0ca38709bd8835952c28894c809f8",
@@ -68,8 +68,8 @@
     "v": "20261126-ux-polish"
   },
   "dashboard-calendar.js": {
-    "sha256": "70d7149fe5eda36e0f4704afb49b421207e2484191df445ff6c91760acfbc986",
-    "v": "20261130-back1"
+    "sha256": "a9a8e0c4369968ddffd442c7f04b6c793f34142b7698447038eae099daa39101",
+    "v": "20261201-nav-speed2"
   },
   "docs/ubyport-ws-credential-sample.pdf": {
     "sha256": "0c147cf9c5dd5326612bc4668c5bce853cf300171ca62e3a0bab688c09b75fe6",
@@ -99,6 +99,14 @@
     "sha256": "7bc163abd236d8032c1f7a094aadf4993774920b24b4a0817768dd27fa0cefab",
     "v": "20261104-0916"
   },
+  "havel-copilot.css": {
+    "sha256": "6a56679b804bb1a3a7425b6a41079df8f416721ad70a75ef6befa1328f35d3b0",
+    "v": "20261130-copilot7"
+  },
+  "havel-copilot.js": {
+    "sha256": "b9dd3870571a32fcf9499551ea269a758535c89055113a104455b73f99d8e106",
+    "v": "20261130-copilot7"
+  },
   "havel.js": {
     "sha256": "09f4456d656c18fbb01f01e6e2ece47fccdef1a787217142d2bfa5fe6fb07b0b",
     "v": "20261111-1200a"
@@ -116,12 +124,12 @@
     "v": "20261130-ux-fixes1"
   },
   "host.js": {
-    "sha256": "53973dc61effc29489d2d04ca25d3db629092521e7b1534d819c660812bffb32",
-    "v": "20261130-ux-fixes1"
+    "sha256": "c9b6c1d11ad20a3dffb614758f65686e15b7c2d0cd82dec201666e320c1faf98",
+    "v": "20261201-nav-speed1"
   },
   "host2.css": {
-    "sha256": "0a1cecf1a2214cb2cccef1bc67956b2124de6123a9650c64c2d2ec8c69c5aa7c",
-    "v": "20261120-host-palette-1865b"
+    "sha256": "e3ed2bc02b2035b8cdbf201f2e781fac31362bcffb8bf0119d9cf7e10cb35df4",
+    "v": "20261201-nav-speed1"
   },
   "landing.css": {
     "sha256": "685f758bdce94c6412c12ac893e27728df7dbde2aebb9b7f9aec38deffa9716b",
@@ -168,8 +176,8 @@
     "v": "20261014-0102c"
   },
   "skeleton.js": {
-    "sha256": "37160a722bb10d28ebf4aa12a6783a478699364651f12f415042f236f2f6d79b",
-    "v": "20261102-0509"
+    "sha256": "3fd9de9e5b03e064119392e437b5ffa4c4bab28b3e9edbe6cfab91bd01b9151f",
+    "v": "20261201-nav-speed1"
   },
   "stay-fee-guest-pay.js": {
     "sha256": "f5faaee7c257693be66fd215811188d5814aee36e54d85e87a771337545ab2a8",

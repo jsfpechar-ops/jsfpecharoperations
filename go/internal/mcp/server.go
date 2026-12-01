@@ -3,474 +3,307 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"net/http"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
-const (
-	ProtocolVersion = "2025-03-26"
-	ServerName      = "ubyhost-mcp"
-	ServerVersion   = "1.0.0"
-
-	maxBodyBytes = 256 << 10 // 256 KiB
-)
-
-// Standard JSON-RPC 2.0 error codes.
-const (
-	rpcParseError     = -32700
-	rpcInvalidRequest = -32600
-	rpcMethodNotFound = -32601
-	rpcInvalidParams  = -32602
-	rpcInternalError  = -32603
-)
-
-// ServerDeps configures the MCP HTTP handler.
-type ServerDeps struct {
-	Pool         *pgxpool.Pool
-	Getenv       func(string) string
-	Tokens       TokenStore
-	OwnerAllowed func(ctx context.Context, ownerID int64) (bool, error)
+// Server executes MCP JSON-RPC calls strictly scoped to one authenticated ownerID.
+type Server struct {
+	Pool       *pgxpool.Pool
+	PublicBase string
+	Now        func() time.Time
 }
 
-type rpcRequest struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id,omitempty"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params,omitempty"`
-}
-
-type rpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	Data    any    `json:"data,omitempty"`
-}
-
-type rpcResponse struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  any             `json:"result,omitempty"`
-	Error   *rpcError       `json:"error,omitempty"`
-}
-
-// ToolDefinition is one MCP tool descriptor returned by tools/list.
-type ToolDefinition struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	InputSchema map[string]any `json:"inputSchema"`
-}
-
-// ToolDefinitions returns the JSON Schema definitions for all 6 UbyHost MCP tools.
-func ToolDefinitions() []ToolDefinition {
-	return []ToolDefinition{
-		{
-			Name:        "list_arrivals",
-			Description: "List upcoming active non-demo reservations over the next 1 to 30 days (default 7), including guest completion counts and UbyPort filing state.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"days_ahead": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"maximum":     30,
-						"default":     7,
-						"description": "Number of days ahead to include (1 to 30, default 7).",
-					},
-				},
-				"additionalProperties": false,
-			},
-		},
-		{
-			Name:        "get_filing_status",
-			Description: "Summarize pending, ready, accepted, failed, and overdue UbyPort police filings across your active properties. Never returns raw document numbers.",
-			InputSchema: map[string]any{
-				"type":                 "object",
-				"properties":           map[string]any{},
-				"additionalProperties": false,
-			},
-		},
-		{
-			Name:        "get_stay_fee_summary",
-			Description: "Calculate monthly nights, guests, and municipal stay fee totals across your active properties.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"year": map[string]any{
-						"type":        "integer",
-						"minimum":     2000,
-						"maximum":     2100,
-						"description": "4-digit year (defaults to current UTC year).",
-					},
-					"month": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"maximum":     12,
-						"description": "Month number 1 to 12 (defaults to current UTC month).",
-					},
-				},
-				"additionalProperties": false,
-			},
-		},
-		{
-			Name:        "get_guest_link",
-			Description: "Return the permanent guest check-in URL and PIN for one of your active properties.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"apartment_id": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"description": "ID of the property you own.",
-					},
-				},
-				"required":             []string{"apartment_id"},
-				"additionalProperties": false,
-			},
-		},
-		{
-			Name:        "draft_guest_message",
-			Description: "Draft a ready-to-send guest check-in message with the check-in URL and PIN in Czech (cs) or English (en).",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"apartment_id": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"description": "ID of the property you own.",
-					},
-					"lang": map[string]any{
-						"type":        "string",
-						"enum":        []string{"cs", "en"},
-						"default":     "en",
-						"description": "Message language: cs or en.",
-					},
-				},
-				"required":             []string{"apartment_id"},
-				"additionalProperties": false,
-			},
-		},
-		{
-			Name:        "create_stay",
-			Description: "Preview or create a manual reservation for one of your properties. Defaults to dry_run=true for safety; set dry_run=false only after host confirmation. Writes an audit row on creation.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"apartment_id": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"description": "ID of the property you own.",
-					},
-					"date_from": map[string]any{
-						"type":        "string",
-						"pattern":     "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
-						"description": "Arrival date in YYYY-MM-DD format.",
-					},
-					"date_to": map[string]any{
-						"type":        "string",
-						"pattern":     "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$",
-						"description": "Departure date in YYYY-MM-DD format (must be after date_from).",
-					},
-					"guest_count": map[string]any{
-						"type":        "integer",
-						"minimum":     1,
-						"maximum":     20,
-						"default":     1,
-						"description": "Expected guest count (1 to 20).",
-					},
-					"guest_email": map[string]any{
-						"type":        "string",
-						"description": "Optional guest email address.",
-					},
-					"note": map[string]any{
-						"type":        "string",
-						"description": "Optional host note.",
-					},
-					"idempotency_key": map[string]any{
-						"type":        "string",
-						"description": "Optional idempotency key to prevent duplicate stays.",
-					},
-					"dry_run": map[string]any{
-						"type":        "boolean",
-						"default":     true,
-						"description": "When true (default), previews the stay without writing to the database.",
-					},
-				},
-				"required":             []string{"apartment_id", "date_from", "date_to"},
-				"additionalProperties": false,
-			},
-		},
+func (s *Server) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
 	}
+	return time.Now()
 }
 
-func extractBearer(r *http.Request) string {
-	auth := strings.TrimSpace(r.Header.Get("Authorization"))
-	if len(auth) < 7 || !strings.EqualFold(auth[:7], "Bearer ") {
-		return ""
-	}
-	return strings.TrimSpace(auth[7:])
-}
-
-func writeJSON(w http.ResponseWriter, status int, payload any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
-}
-
-func writeRPCError(w http.ResponseWriter, id json.RawMessage, code int, msg string, data any) {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
-	}
-	writeJSON(w, http.StatusOK, rpcResponse{
-		JSONRPC: "2.0",
-		ID:      id,
-		Error:   &rpcError{Code: code, Message: msg, Data: data},
-	})
-}
-
-func writeRPCResult(w http.ResponseWriter, id json.RawMessage, result any) {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
-	}
-	writeJSON(w, http.StatusOK, rpcResponse{
-		JSONRPC: "2.0",
-		ID:      id,
-		Result:  result,
-	})
-}
-
-// Handler returns the Streamable HTTP JSON-RPC 2.0 handler for POST /mcp.
-func Handler(deps ServerDeps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !Enabled(deps.Getenv) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
-			return
-		}
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
-			return
-		}
-
-		rawBearer := extractBearer(r)
-		if rawBearer == "" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="ubyhost-mcp"`)
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-			return
-		}
-
-		store := deps.Tokens
-		if store == nil {
-			store = PGTokenStore{Pool: deps.Pool}
-		}
-		ownerID, prefix, ok, err := AuthenticateBearerWithStore(r.Context(), store, rawBearer)
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-			return
-		}
-		if !ok {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="ubyhost-mcp"`)
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-			return
-		}
-
-		checkAllowed := deps.OwnerAllowed
-		if checkAllowed == nil {
-			checkAllowed = func(ctx context.Context, id int64) (bool, error) {
-				return OwnerAllowed(ctx, deps.Pool, deps.Getenv, id)
-			}
-		}
-		allowed, err := checkAllowed(r.Context(), ownerID)
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-			return
-		}
-		if !allowed {
-			writeJSON(w, http.StatusForbidden, map[string]string{
-				"error":   actions.ErrPlanRequired,
-				"message": "UbyHost MCP requires an active Max plan.",
-			})
-			return
-		}
-
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			writeRPCError(w, nil, rpcParseError, "Parse error", nil)
-			return
-		}
-		var req rpcRequest
-		if err := json.Unmarshal(body, &req); err != nil {
-			writeRPCError(w, nil, rpcParseError, "Parse error", nil)
-			return
-		}
-		if req.JSONRPC != "2.0" || strings.TrimSpace(req.Method) == "" {
-			writeRPCError(w, req.ID, rpcInvalidRequest, "Invalid Request", nil)
-			return
-		}
-
-		switch req.Method {
-		case "initialize":
-			writeRPCResult(w, req.ID, map[string]any{
-				"protocolVersion": ProtocolVersion,
-				"capabilities": map[string]any{
-					"tools": map[string]any{},
-				},
-				"serverInfo": map[string]string{
-					"name":    ServerName,
-					"version": ServerVersion,
-				},
-			})
-			return
-
-		case "notifications/initialized":
-			w.WriteHeader(http.StatusAccepted)
-			return
-
-		case "tools/list":
-			writeRPCResult(w, req.ID, map[string]any{
-				"tools": ToolDefinitions(),
-			})
-			return
-
-		case "tools/call":
-			actor := actions.Actor{
-				Type:        actions.ActorMCP,
-				OwnerUserID: ownerID,
-				GrantID:     prefix,
-			}
-			handleToolCall(w, r.Context(), deps, actor, req.ID, req.Params)
-			return
-
-		default:
-			writeRPCError(w, req.ID, rpcMethodNotFound, "Method not found", nil)
-			return
-		}
-	}
-}
-
-type toolCallParams struct {
-	Name      string          `json:"name"`
-	Arguments json.RawMessage `json:"arguments"`
-}
-
-func mcpTextResult(payload any, isError bool) map[string]any {
-	raw, _ := json.MarshalIndent(payload, "", "  ")
-	return map[string]any{
-		"content": []map[string]string{
-			{"type": "text", "text": string(raw)},
-		},
-		"isError": isError,
-	}
-}
-
-func handleToolCall(w http.ResponseWriter, ctx context.Context, deps ServerDeps, actor actions.Actor, id json.RawMessage, rawParams json.RawMessage) {
-	var params toolCallParams
-	if err := json.Unmarshal(rawParams, &params); err != nil || strings.TrimSpace(params.Name) == "" {
-		writeRPCError(w, id, rpcInvalidParams, "Invalid params", nil)
-		return
-	}
-	args := params.Arguments
-	if len(args) == 0 {
-		args = json.RawMessage("{}")
-	}
-
-	var (
-		res any
-		err error
-	)
-	switch params.Name {
-	case "list_arrivals":
-		var in struct {
-			DaysAhead int `json:"days_ahead"`
-		}
-		if err := json.Unmarshal(args, &in); err != nil {
-			writeRPCError(w, id, rpcInvalidParams, "Invalid arguments for list_arrivals", nil)
-			return
-		}
-		res, err = actions.ListArrivals(ctx, deps.Pool, actor, in.DaysAhead)
-
-	case "get_filing_status":
-		res, err = actions.GetFilingStatus(ctx, deps.Pool, actor)
-
-	case "get_stay_fee_summary":
-		var in struct {
-			Year  int `json:"year"`
-			Month int `json:"month"`
-		}
-		if err := json.Unmarshal(args, &in); err != nil {
-			writeRPCError(w, id, rpcInvalidParams, "Invalid arguments for get_stay_fee_summary", nil)
-			return
-		}
-		res, err = actions.GetStayFeeSummary(ctx, deps.Pool, actor, in.Year, in.Month)
-
-	case "get_guest_link":
-		var in struct {
-			ApartmentID int64 `json:"apartment_id"`
-		}
-		if err := json.Unmarshal(args, &in); err != nil {
-			writeRPCError(w, id, rpcInvalidParams, "Invalid arguments for get_guest_link", nil)
-			return
-		}
-		res, err = actions.GetGuestLink(ctx, deps.Pool, deps.Getenv, actor, in.ApartmentID)
-
-	case "draft_guest_message":
-		var in struct {
-			ApartmentID int64  `json:"apartment_id"`
-			Lang        string `json:"lang"`
-		}
-		if err := json.Unmarshal(args, &in); err != nil {
-			writeRPCError(w, id, rpcInvalidParams, "Invalid arguments for draft_guest_message", nil)
-			return
-		}
-		res, err = actions.DraftGuestMessage(ctx, deps.Pool, deps.Getenv, actor, in.ApartmentID, in.Lang)
-
-	case "create_stay":
-		var in struct {
-			ApartmentID    int64  `json:"apartment_id"`
-			DateFrom       string `json:"date_from"`
-			DateTo         string `json:"date_to"`
-			GuestCount     int    `json:"guest_count"`
-			GuestEmail     string `json:"guest_email"`
-			Note           string `json:"note"`
-			IdempotencyKey string `json:"idempotency_key"`
-			DryRun         *bool  `json:"dry_run"`
-		}
-		if err := json.Unmarshal(args, &in); err != nil {
-			writeRPCError(w, id, rpcInvalidParams, "Invalid arguments for create_stay", nil)
-			return
-		}
-		// Safety default: dry_run defaults to true unless explicitly set to false.
-		dryRun := true
-		if in.DryRun != nil {
-			dryRun = *in.DryRun
-		}
-		res, err = actions.CreateStay(ctx, deps.Pool, actor, actions.CreateStayInput{
-			ApartmentID:    in.ApartmentID,
-			DateFrom:       in.DateFrom,
-			DateTo:         in.DateTo,
-			GuestCount:     in.GuestCount,
-			GuestEmail:     in.GuestEmail,
-			Note:           in.Note,
-			IdempotencyKey: in.IdempotencyKey,
-		}, dryRun)
-
-	default:
-		writeRPCError(w, id, rpcInvalidParams, "Unknown tool: "+params.Name, nil)
-		return
-	}
-
+func (s *Server) pragueToday(at time.Time) time.Time {
+	loc, err := time.LoadLocation("Europe/Prague")
 	if err != nil {
-		if ae, ok := actions.AsActionError(err); ok {
-			writeRPCResult(w, id, mcpTextResult(ae, true))
-			return
-		}
-		writeRPCError(w, id, rpcInternalError, "Internal error", nil)
-		return
+		loc = time.UTC
 	}
-	writeRPCResult(w, id, mcpTextResult(res, false))
+	p := at.In(loc)
+	return time.Date(p.Year(), p.Month(), p.Day(), 0, 0, 0, 0, loc)
+}
+
+// HandleRPC processes one JSON-RPC 2.0 request for ownerID.
+// Returns (nil, false) for JSON-RPC notifications that expect no reply.
+func (s *Server) HandleRPC(ctx context.Context, ownerID int64, raw []byte) ([]byte, bool) {
+	var req RPCRequest
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return marshalResp(RPCResponse{JSONRPC: "2.0", Error: &RPCError{Code: ErrCodeParse, Message: "parse error"}}), true
+	}
+	if req.JSONRPC != "2.0" || strings.TrimSpace(req.Method) == "" {
+		return marshalResp(RPCResponse{JSONRPC: "2.0", ID: req.ID, Error: &RPCError{Code: ErrCodeInvalidRequest, Message: "invalid request"}}), true
+	}
+	// Notifications have no id and require no response.
+	if strings.HasPrefix(req.Method, "notifications/") && len(req.ID) == 0 {
+		return nil, false
+	}
+
+	var result any
+	var rpcErr *RPCError
+
+	switch req.Method {
+	case "initialize":
+		result = map[string]any{
+			"protocolVersion": ProtocolVersion,
+			"capabilities": map[string]any{
+				"tools":     map[string]any{"listChanged": false},
+				"resources": map[string]any{"subscribe": false, "listChanged": false},
+				"prompts":   map[string]any{"listChanged": false},
+			},
+			"serverInfo": map[string]any{
+				"name":    ServerName,
+				"version": ServerVersion,
+			},
+			"instructions": "UbyHost MCP server for Czech short-term rental operations. Read tools run immediately. Write/draft actions require propose_action_plan followed by explicit host confirmation via confirm_action_plan. Invoices and stay-fee reports always open as drafts. UbyPort police filing, account deletion, security changes, and raw guest passport numbers are hard-blocked.",
+		}
+	case "ping":
+		result = map[string]any{}
+	case "tools/list":
+		result = map[string]any{"tools": s.listTools()}
+	case "tools/call":
+		result, rpcErr = s.callTool(ctx, ownerID, req.Params)
+	case "resources/list":
+		result = map[string]any{"resources": s.listResources()}
+	case "resources/read":
+		result, rpcErr = s.readResource(ctx, ownerID, req.Params)
+	case "prompts/list":
+		result = map[string]any{"prompts": s.listPrompts()}
+	case "prompts/get":
+		result, rpcErr = s.getPrompt(req.Params)
+	default:
+		rpcErr = &RPCError{Code: ErrCodeMethodNotFound, Message: "method not found: " + req.Method}
+	}
+
+	resp := RPCResponse{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr}
+	return marshalResp(resp), true
+}
+
+func marshalResp(r RPCResponse) []byte {
+	b, _ := json.Marshal(r)
+	return b
+}
+
+func (s *Server) listTools() []Tool {
+	base := ai.HavelCopilotTools()
+	out := make([]Tool, 0, len(base)+2)
+	for _, td := range base {
+		out = append(out, Tool{
+			Name:        td.Name,
+			Description: td.Description,
+			InputSchema: td.Parameters,
+		})
+	}
+	out = append(out,
+		Tool{
+			Name:        "confirm_action_plan",
+			Description: "Execute a previously proposed UbyHost Action Plan (Tier 1 or Tier 2) ONLY AFTER the human host explicitly approves it. Requires proposal_id and confirm=true. Invoices and stay fees always stop at draft for host review.",
+			InputSchema: json.RawMessage(`{"type":"object","required":["proposal_id","confirm"],"properties":{"proposal_id":{"type":"string"},"confirm":{"type":"boolean","description":"Must be true only after explicit human approval."},"overrides":{"type":"object","additionalProperties":{"type":"string"}}}}`),
+		},
+		Tool{
+			Name:        "cancel_action_plan",
+			Description: "Cancel a pending UbyHost Action Plan proposal.",
+			InputSchema: json.RawMessage(`{"type":"object","required":["proposal_id"],"properties":{"proposal_id":{"type":"string"}}}`),
+		},
+	)
+	return out
+}
+
+func (s *Server) callTool(ctx context.Context, ownerID int64, rawParams json.RawMessage) (any, *RPCError) {
+	var p struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(rawParams, &p); err != nil || strings.TrimSpace(p.Name) == "" {
+		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "tool name is required"}
+	}
+	if len(p.Arguments) == 0 {
+		p.Arguments = json.RawMessage(`{}`)
+	}
+
+	at := s.now()
+	store := ai.CopilotStore{Pool: s.Pool}
+
+	switch p.Name {
+	case "confirm_action_plan":
+		var args struct {
+			ProposalID string            `json:"proposal_id"`
+			Confirm    bool              `json:"confirm"`
+			Overrides  map[string]string `json:"overrides"`
+		}
+		if err := json.Unmarshal(p.Arguments, &args); err != nil || strings.TrimSpace(args.ProposalID) == "" {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal_id is required"}`}}}, nil
+		}
+		if !args.Confirm {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"explicit human confirmation required (confirm=true)"}`}}}, nil
+		}
+		proposal, err := store.ClaimProposal(ctx, ownerID, strings.TrimSpace(args.ProposalID), at)
+		if err != nil {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"unable to claim proposal"}`}}}, nil
+		}
+		if proposal == nil {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal not found, expired, or already executed"}`}}}, nil
+		}
+		results, navTo, allOK := ai.ExecuteActionProposal(ctx, s.Pool, ownerID, proposal, args.Overrides, s.PublicBase, at)
+		status := "confirmed"
+		if !allOK {
+			status = "failed"
+		}
+		_ = store.FinishProposal(ctx, ownerID, proposal.ID, status, results, navTo)
+		payload, _ := json.Marshal(map[string]any{
+			"ok": allOK, "status": status, "proposal_id": proposal.ID,
+			"results": results, "navigate_to": navTo,
+		})
+		return ToolCallResult{IsError: !allOK, Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
+
+	case "cancel_action_plan":
+		var args struct {
+			ProposalID string `json:"proposal_id"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		cancelled, err := store.CancelProposal(ctx, ownerID, strings.TrimSpace(args.ProposalID))
+		if err != nil {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"cancel failed"}`}}}, nil
+		}
+		payload, _ := json.Marshal(map[string]any{"cancelled": cancelled})
+		return ToolCallResult{Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
+	}
+
+	tc := &ai.CopilotToolContext{
+		Pool:       s.Pool,
+		OwnerID:    ownerID,
+		Lang:       "en",
+		Today:      s.pragueToday(at),
+		Now:        at,
+		PublicBase: s.PublicBase,
+		Store:      store,
+	}
+	res := ai.ExecuteCopilotTool(ctx, tc, aigateway.ToolCall{
+		ID:        "mcp_call",
+		Name:      p.Name,
+		Arguments: p.Arguments,
+	})
+	return ToolCallResult{
+		IsError: res.IsError,
+		Content: []TextContent{{Type: "text", Text: res.Content}},
+	}, nil
+}
+
+func (s *Server) listResources() []Resource {
+	return []Resource{
+		{URI: "ubyhost://workspace/overview", Name: "Workspace overview", Description: "Live summary of properties, open alerts, upcoming stays, and unanswered Leon guest questions.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/properties", Name: "Properties", Description: "Active short-term rental properties, calendar sync, smart lock, and stay-fee configuration.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/alerts", Name: "Open alerts", Description: "Unresolved operational alerts across the workspace.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/stay-fees", Name: "Stay fees", Description: "Recent municipal stay-fee filings and totals.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/guest-questions", Name: "Leon guest questions", Description: "Open questions escalated by guests through Leon.", MimeType: "application/json"},
+	}
+}
+
+func (s *Server) readResource(ctx context.Context, ownerID int64, rawParams json.RawMessage) (any, *RPCError) {
+	var p struct {
+		URI string `json:"uri"`
+	}
+	if err := json.Unmarshal(rawParams, &p); err != nil || p.URI == "" {
+		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "uri is required"}
+	}
+	at := s.now()
+	tc := &ai.CopilotToolContext{Pool: s.Pool, OwnerID: ownerID, Lang: "en", Today: s.pragueToday(at), Now: at, PublicBase: s.PublicBase, Store: ai.CopilotStore{Pool: s.Pool}}
+	run := func(tool string, args string) any {
+		r := ai.ExecuteCopilotTool(ctx, tc, aigateway.ToolCall{ID: "res", Name: tool, Arguments: json.RawMessage(args)})
+		var v any
+		_ = json.Unmarshal([]byte(r.Content), &v)
+		return v
+	}
+
+	var data any
+	switch p.URI {
+	case "ubyhost://workspace/overview":
+		data = map[string]any{
+			"today":           tc.Today.Format("2006-01-02"),
+			"properties":      run("list_properties", `{}`),
+			"alerts":          run("list_alerts", `{"limit":10}`),
+			"upcoming_stays":  run("search_stays", fmt.Sprintf(`{"date_from":%q,"limit":10}`, tc.Today.Format("2006-01-02"))),
+			"guest_questions": run("list_guest_questions", `{"status":"open","limit":10}`),
+		}
+	case "ubyhost://workspace/properties":
+		data = run("list_properties", `{}`)
+	case "ubyhost://workspace/alerts":
+		data = run("list_alerts", `{"limit":25}`)
+	case "ubyhost://workspace/stay-fees":
+		data = run("get_stay_fees_summary", `{}`)
+	case "ubyhost://workspace/guest-questions":
+		data = run("list_guest_questions", `{"status":"open","limit":25}`)
+	default:
+		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "unknown resource uri: " + p.URI}
+	}
+	raw, _ := json.MarshalIndent(data, "", "  ")
+	return map[string]any{
+		"contents": []ResourceContent{{URI: p.URI, MimeType: "application/json", Text: string(raw)}},
+	}, nil
+}
+
+func (s *Server) listPrompts() []Prompt {
+	return []Prompt{
+		{
+			Name:        "daily_host_briefing",
+			Description: "Inspect today's arrivals, pending police registrations, open alerts, upcoming cleanings, and unanswered Leon guest questions.",
+		},
+		{
+			Name:        "draft_stay_invoice",
+			Description: "Check invoice readiness for a stay and prepare a pre-filled draft invoice for host review.",
+			Arguments: []PromptArgument{
+				{Name: "stay_query", Description: "Stay ID, guest summary, property name, or dates.", Required: true},
+				{Name: "price_czk", Description: "Optional accommodation total in CZK.", Required: false},
+			},
+		},
+		{
+			Name:        "audit_leon_guest_qa",
+			Description: "Review open questions guests asked Leon and compare them against the property's published guide cards to suggest improvements.",
+			Arguments: []PromptArgument{
+				{Name: "property_id", Description: "Optional property ID to focus on.", Required: false},
+			},
+		},
+	}
+}
+
+func (s *Server) getPrompt(rawParams json.RawMessage) (any, *RPCError) {
+	var p struct {
+		Name      string            `json:"name"`
+		Arguments map[string]string `json:"arguments"`
+	}
+	if err := json.Unmarshal(rawParams, &p); err != nil || p.Name == "" {
+		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "prompt name is required"}
+	}
+	var text string
+	switch p.Name {
+	case "daily_host_briefing":
+		text = "Use list_alerts, search_stays (for the next 7 days), list_cleaning, and list_guest_questions to produce a concise, calm daily host briefing highlighting only items that need action."
+	case "draft_stay_invoice":
+		q := strings.TrimSpace(p.Arguments["stay_query"])
+		price := strings.TrimSpace(p.Arguments["price_czk"])
+		text = fmt.Sprintf("Find the stay matching %q using search_stays, call get_invoice_readiness, and then call propose_action_plan with prepare_invoice_draft (price hint: %q). Never issue directly; stop at the draft for host review.", q, price)
+	case "audit_leon_guest_qa":
+		pid := strings.TrimSpace(p.Arguments["property_id"])
+		text = fmt.Sprintf("Call list_guest_questions (property_id: %q) and list_property_guide_cards to identify recurring guest questions Leon could not answer and propose clear new guide card topics.", pid)
+	default:
+		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "unknown prompt: " + p.Name}
+	}
+	return map[string]any{
+		"description": p.Name,
+		"messages": []PromptMessage{
+			{Role: "user", Content: TextContent{Type: "text", Text: text}},
+		},
+	}, nil
 }

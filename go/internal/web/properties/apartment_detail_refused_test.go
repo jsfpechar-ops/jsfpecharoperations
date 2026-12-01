@@ -50,7 +50,7 @@ func TestApartmentDetailRefusedBasics(t *testing.T) {
 	body := rec.Body.String()
 	adCheck(t, "basics", body, []string{
 		`data-property-settings-form data-unsaved-guard data-dirty-start="1">`,
-		`<details class="prop-sec" id="sec-basics" open>`,
+		`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`,
 		`<select id="legal_entity_id" name="legal_entity_id" required aria-describedby="operator-message" aria-invalid="true">`,
 		`<p class="err-text" id="operator-message" role="alert">Choose the operator for this property.</p>`,
 		`<select id="data_controller_entity_id" name="data_controller_entity_id">`,
@@ -88,7 +88,7 @@ func TestApartmentDetailRefusedFeeAndLock(t *testing.T) {
 		FeeLinkError: true, FeeRateError: true, FeeOperatorAccountError: true}
 	body := adRefused(t, s, adLoft, "/apartments/130201?view=settings&section=reporting", "en", view).Body.String()
 	adCheck(t, "fee", body, []string{
-		`<details class="prop-sec" id="sec-fee" open>`,
+		`<details class="prop-sec" id="sec-fee" open data-prop-tier="optional">`,
 		`id="stay-fee-rate-warning" role="alert" data-rate-warning data-field-error>`,
 		`<p class="err-text small" id="stay-fee-guest-operator-error" role="alert" data-field-error>Enter your business bank account for guest QR code and bank transfer.</p>`,
 		`aria-describedby="stay_fee_guest_operator_account-help stay-fee-guest-preview-status stay-fee-guest-operator-error"
@@ -97,7 +97,7 @@ func TestApartmentDetailRefusedFeeAndLock(t *testing.T) {
 		`value="https://revolut.me/loft" aria-invalid="true">
               <p class="err-text small" id="stay-fee-link-error" role="alert" data-field-error>Use an https link on revolut.me or revolut.com.</p>`,
 		`data-first-error="stay_fee_guest_operator_account"><span class="grow">Not saved: fix 3 fields. Nothing was changed.</span>`,
-	}, []string{`stay-fee-account-error`, `data-rate-warning hidden>`, `<details class="prop-sec" id="sec-basics" open>`})
+	}, []string{`stay-fee-account-error`, `data-rate-warning hidden>`, `<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`})
 	view = &detailView{Status: http.StatusBadRequest, SaveErrors: []detailSaveError{{"fee", "stay_fee_council_account"}}, FeeAccountError: true}
 	body = adRefused(t, s, adLoft, "/apartments/130201?view=settings&section=reporting", "en", view).Body.String()
 	adCheck(t, "fee account", body, []string{
@@ -109,7 +109,7 @@ func TestApartmentDetailRefusedFeeAndLock(t *testing.T) {
 	view = &detailView{Status: http.StatusBadRequest, SaveErrors: []detailSaveError{{"lock", "lock_checkin_hour"}}, LockTimesError: true}
 	body = adRefused(t, s, adLoft, "/apartments/130201?view=settings&section=lock", "en", view).Body.String()
 	adCheck(t, "lock", body, []string{
-		`<details class="prop-sec" id="sec-lock" open>`,
+		`<details class="prop-sec" id="sec-lock" open data-prop-tier="optional">`,
 		`<p class="err-text" id="door-code-times-error" role="alert" data-field-error>Check-in and check-out times are missing, so door codes cannot work yet. Set them first.</p>`,
 		`id="lock_checkin_hour" name="lock_checkin_hour" data-hour-twin="checkin_hour" required aria-invalid="true" aria-describedby="door-code-times-error">`,
 		`id="lock_checkout_hour" name="lock_checkout_hour" data-hour-twin="checkout_hour" required aria-invalid="true" aria-describedby="door-code-times-error">`,

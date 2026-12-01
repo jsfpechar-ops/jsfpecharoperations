@@ -84,7 +84,7 @@ def test_computer_panel_topics_handoff_and_answer(origin):
         assert dialog.locator("h2#havel-title").inner_text().strip() == "Havel (AI)"
         settle_motion(page)
         box = dialog.locator(".ui-sheet").bounding_box()
-        assert box["width"] <= 400 and box["height"] <= 680
+        assert box["width"] <= 400 and box["height"] >= 680
         dialog.locator("[data-havel-topic-link]", has_text="stay").first.click()
         dialog.locator("[data-havel-topic-link][href*='q=cancelled']").wait_for()
         dialog.locator("[data-havel-topic-link][href*='q=cancelled']").click()

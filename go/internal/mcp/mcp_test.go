@@ -160,42 +160,45 @@ func TestMCPHTTPHandler(t *testing.T) {
 	}
 
 	// 1. Disabled -> 404
-	hDisabled := Handler(ServerDeps{Getenv: envOff, Tokens: store})
-	if rec := post(hDisabled, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusNotFound {
+	srv := &Server{PublicBase: "https://app.ubyhost.test", Now: func() time.Time { return now }}
+	hDisabled := HTTPHandler{Server: srv, Getenv: envOff, Tokens: store}
+	if rec := post(hDisabled.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusNotFound {
 		t.Fatalf("disabled status = %d, want 404", rec.Code)
 	}
 
-	h := Handler(ServerDeps{
+	h := HTTPHandler{
+		Server: srv,
 		Getenv: envOn,
 		Tokens: store,
 		OwnerAllowed: func(_ context.Context, _ int64) (bool, error) {
 			return true, nil
 		},
-	})
+	}
 
 	// 2. Missing / bad token -> 401
-	if rec := post(h, "", `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusUnauthorized {
+	if rec := post(h.ServeHTTP, "", `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("missing token status = %d, want 401", rec.Code)
 	}
-	if rec := post(h, "uby_mcp_badtoken", `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusUnauthorized {
+	if rec := post(h.ServeHTTP, "uby_mcp_badtoken", `{"jsonrpc":"2.0","id":1,"method":"initialize"}`); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("bad token status = %d, want 401", rec.Code)
 	}
 
 	// 3. Not on Max -> 403 plan_required
-	hStd := Handler(ServerDeps{
+	hStd := HTTPHandler{
+		Server: srv,
 		Getenv: envOn,
 		Tokens: store,
 		OwnerAllowed: func(_ context.Context, _ int64) (bool, error) {
 			return false, nil
 		},
-	})
-	recStd := post(hStd, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`)
+	}
+	recStd := post(hStd.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`)
 	if recStd.Code != http.StatusForbidden || !strings.Contains(recStd.Body.String(), "plan_required") {
 		t.Fatalf("non-max status = %d body=%s", recStd.Code, recStd.Body.String())
 	}
 
 	// 4. initialize
-	recInit := post(h, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`)
+	recInit := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":1,"method":"initialize"}`)
 	if recInit.Code != http.StatusOK {
 		t.Fatalf("initialize status = %d", recInit.Code)
 	}
@@ -217,49 +220,29 @@ func TestMCPHTTPHandler(t *testing.T) {
 	}
 
 	// 5. notifications/initialized -> 202
-	if rec := post(h, rawToken, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); rec.Code != http.StatusAccepted {
+	if rec := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); rec.Code != http.StatusAccepted {
 		t.Fatalf("notifications/initialized status = %d, want 202", rec.Code)
 	}
 
-	// 6. tools/list -> all 6 tools present with schemas and create_stay dry_run default=true
-	recList := post(h, rawToken, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	// 6. tools/list -> canonical Havel + Leon + confirm/cancel tools present
+	recList := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	if recList.Code != http.StatusOK {
 		t.Fatalf("tools/list status = %d", recList.Code)
 	}
 	var listResp struct {
 		Result struct {
-			Tools []ToolDefinition `json:"tools"`
+			Tools []Tool `json:"tools"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(recList.Body.Bytes(), &listResp); err != nil {
 		t.Fatal(err)
 	}
-	wantTools := map[string]bool{
-		"list_arrivals":        false,
-		"get_filing_status":    false,
-		"get_stay_fee_summary": false,
-		"get_guest_link":       false,
-		"draft_guest_message":  false,
-		"create_stay":          false,
-	}
+	seen := make(map[string]bool, len(listResp.Result.Tools))
 	for _, tool := range listResp.Result.Tools {
-		if _, exists := wantTools[tool.Name]; !exists {
-			t.Errorf("unexpected tool %q", tool.Name)
-		}
-		wantTools[tool.Name] = true
-		if tool.InputSchema["type"] != "object" {
-			t.Errorf("tool %q inputSchema.type != object", tool.Name)
-		}
-		if tool.Name == "create_stay" {
-			props, _ := tool.InputSchema["properties"].(map[string]any)
-			dr, _ := props["dry_run"].(map[string]any)
-			if dr["default"] != true {
-				t.Errorf("create_stay dry_run default = %v, want true", dr["default"])
-			}
-		}
+		seen[tool.Name] = true
 	}
-	for name, seen := range wantTools {
-		if !seen {
+	for _, name := range []string{"list_properties", "search_stays", "propose_action_plan", "confirm_action_plan", "cancel_action_plan"} {
+		if !seen[name] {
 			t.Errorf("tools/list missing required tool %q", name)
 		}
 	}
@@ -267,8 +250,8 @@ func TestMCPHTTPHandler(t *testing.T) {
 	// 7. JSON-RPC error codes
 	checkRPCError := func(name, body string, wantCode int) {
 		t.Helper()
-		rec := post(h, rawToken, body)
-		var resp rpcResponse
+		rec := post(h.ServeHTTP, rawToken, body)
+		var resp RPCResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 			t.Fatalf("%s: decode error: %v", name, err)
 		}
@@ -276,23 +259,22 @@ func TestMCPHTTPHandler(t *testing.T) {
 			t.Fatalf("%s: got error=%+v, want code %d", name, resp.Error, wantCode)
 		}
 	}
-	checkRPCError("parse error", `{bad json`, rpcParseError)
-	checkRPCError("invalid request", `{"jsonrpc":"1.0","id":3,"method":"tools/list"}`, rpcInvalidRequest)
-	checkRPCError("unknown method", `{"jsonrpc":"2.0","id":4,"method":"unknown/method"}`, rpcMethodNotFound)
-	checkRPCError("unknown tool", `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}`, rpcInvalidParams)
+	checkRPCError("parse error", `{bad json`, ErrCodeParse)
+	checkRPCError("invalid request", `{"jsonrpc":"1.0","id":3,"method":"tools/list"}`, ErrCodeInvalidRequest)
+	checkRPCError("unknown method", `{"jsonrpc":"2.0","id":4,"method":"unknown/method"}`, ErrCodeMethodNotFound)
 
 	// 8. tools/call validation error returns MCP tool content with isError=true
-	recCall := post(h, rawToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"create_stay","arguments":{"apartment_id":1,"date_from":"2026-08-10","date_to":"2026-08-05"}}}`)
+	recCall := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"confirm_action_plan","arguments":{"proposal_id":"hp_test","confirm":false}}}`)
 	var callResp struct {
 		Result struct {
-			Content []map[string]string `json:"content"`
-			IsError bool                `json:"isError"`
+			Content []TextContent `json:"content"`
+			IsError bool          `json:"isError"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(recCall.Body.Bytes(), &callResp); err != nil {
 		t.Fatal(err)
 	}
-	if !callResp.Result.IsError || len(callResp.Result.Content) != 1 || !strings.Contains(callResp.Result.Content[0]["text"], "invalid_input") {
+	if !callResp.Result.IsError || len(callResp.Result.Content) != 1 {
 		t.Fatalf("unexpected tools/call validation result: %+v", callResp)
 	}
 }

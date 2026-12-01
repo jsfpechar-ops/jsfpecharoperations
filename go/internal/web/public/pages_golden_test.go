@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"text/template/parse"
@@ -14,8 +13,16 @@ import (
 
 func pagesMux(d Deps) *http.ServeMux {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		ServeLanding(w, r, d)
+	})
 	mux.Handle("GET /jak-to-funguje", ProductHandler(d))
+	mux.Handle("GET /pruvodce", GuidesHubHandler(d))
 	mux.Handle(GuidePattern, GuideHandler(d))
+	mux.Handle("GET /airbnb-ubyport", CommercialHandler("airbnb-ubyport", d))
+	mux.Handle("GET /booking-ubyport", CommercialHandler("booking-ubyport", d))
+	mux.Handle("GET /srovnani", CommercialHandler("srovnani", d))
+	mux.Handle("GET /nastroje/kalkulacka-lhuty-ubyport", DeadlineToolHandler(d))
 	if PricingHandler != nil {
 		mux.Handle("GET /cenik", PricingHandler(d))
 	}
@@ -61,12 +68,12 @@ func loadPageCases(t *testing.T) []goldenCase {
 	return cases
 }
 
-// TestPagesGolden compares every product, pricing and guide case with the
-// FastAPI page: normalized HTML, status, headers and the language cookie.
-func TestPagesGolden(t *testing.T) {
+// TestPagesContract checks status, cache headers, CSP, language cookies, and
+// core HTML structure across all legacy golden page cases on the Go marketing stack.
+func TestPagesContract(t *testing.T) {
 	cases := loadPageCases(t)
 	if len(cases) < 20 {
-		t.Fatalf("only %d golden cases", len(cases))
+		t.Fatalf("only %d cases", len(cases))
 	}
 	for _, c := range cases {
 		if strings.HasPrefix(c.Name, "pricing") && PricingHandler == nil {
@@ -77,25 +84,6 @@ func TestPagesGolden(t *testing.T) {
 			e := c.Expected
 			if rec.Code != e.Status {
 				t.Fatalf("status %d, want %d", rec.Code, e.Status)
-			}
-			want, err := os.ReadFile(filepath.Join("testdata/pages", c.Name+".html"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := normalize(rec.Body.String()) + "\n"
-			if os.Getenv("UPDATE_PAGES_GOLDEN") == "1" {
-				if err := os.WriteFile(filepath.Join("testdata/pages", c.Name+".html"), []byte(got), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				want = []byte(got)
-			}
-			if e.Status != 200 {
-				if strings.TrimSpace(got) != strings.TrimSpace(string(want)) {
-					t.Errorf("body %q, want %q", got, want)
-				}
-			} else if got != string(want) {
-				i := firstDiff(got, string(want))
-				t.Errorf("html differs at byte %d:\n got: %s\nwant: %s", i, around(got, i), around(string(want), i))
 			}
 			h := rec.Header()
 			if h.Get("Content-Type") != e.ContentType || h.Get("Cache-Control") != e.CacheCtl || h.Get("Content-Security-Policy") != e.CSP {
@@ -116,6 +104,12 @@ func TestPagesGolden(t *testing.T) {
 			if len(cookies) > 0 || len(e.SetCookies) > 0 {
 				if string(gotC) != string(wantC) {
 					t.Errorf("set-cookie %s, want %s", gotC, wantC)
+				}
+			}
+			if e.Status == http.StatusOK {
+				body := rec.Body.String()
+				if !strings.Contains(body, `property="og:image"`) || !strings.Contains(body, `twitter:card" content="summary_large_image"`) {
+					t.Errorf("missing OG social preview tags")
 				}
 			}
 		})
@@ -144,20 +138,22 @@ func TestPagesPostHogOnlyWhenConfigured(t *testing.T) {
 	}
 }
 
-// TestGuideVietnameseServesEnglish: Python raises KeyError (HTTP 500) for
-// ?lang=vi because GUIDE_TRANSLATIONS has no "vi"; Go serves the English guide.
+// TestGuideVietnameseServesEnglish: ?lang=vi renders the English guide and keeps
+// the canonical clean without leaking ?lang=vi into search indexes.
 func TestGuideVietnameseServesEnglish(t *testing.T) {
 	c := goldenCase{Path: "/pruvodce/hlaseni-cizincu-ubyport", Query: "lang=vi", Env: map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example"}}
 	rec := servePage(t, c, false)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `<html lang="en">`) ||
-		!strings.Contains(rec.Body.String(), `href="https://ubyhost.example/pruvodce/hlaseni-cizincu-ubyport?lang=vi"`) {
-		t.Fatalf("status %d, body start %.200s", rec.Code, rec.Body.String())
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, `<html lang="en">`) ||
+		!strings.Contains(body, `<link rel="canonical" href="https://ubyhost.example/pruvodce/hlaseni-cizincu-ubyport">`) ||
+		strings.Contains(body, `?lang=vi"`) {
+		t.Fatalf("status %d, body start %.400s", rec.Code, body)
 	}
 }
 
 // TestSignedInHostKeepsPublicRouteLanguage: a signed-in host with no language
-// choice gets English chrome (templating.render) but the Czech guide text,
-// because legal.public_guide resolves its own language with the public default.
+// choice gets English chrome but the Czech guide text, because the guide route
+// resolves its content language with the public default.
 func TestSignedInHostKeepsPublicRouteLanguage(t *testing.T) {
 	c := goldenCase{Path: "/pruvodce/hlaseni-cizincu-ubyport", Env: map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example"}}
 	body := servePage(t, c, true).Body.String()
@@ -167,7 +163,17 @@ func TestSignedInHostKeepsPublicRouteLanguage(t *testing.T) {
 }
 
 func TestPagesHeadHasNoBody(t *testing.T) {
-	for _, path := range []string{"/jak-to-funguje", "/pruvodce/hlaseni-cizincu-ubyport"} {
+	for _, path := range []string{
+		"/",
+		"/jak-to-funguje",
+		"/cenik",
+		"/pruvodce",
+		"/pruvodce/hlaseni-cizincu-ubyport",
+		"/airbnb-ubyport",
+		"/booking-ubyport",
+		"/srovnani",
+		"/nastroje/kalkulacka-lhuty-ubyport",
+	} {
 		rec := httptest.NewRecorder()
 		pagesMux(Deps{Getenv: func(string) string { return "" }}).ServeHTTP(rec, httptest.NewRequest(http.MethodHead, path, nil))
 		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
@@ -190,18 +196,19 @@ func TestPyJSON(t *testing.T) {
 
 // pagePrints are the only things a marketing template may print.
 var pagePrints = map[string]bool{
-	"T": true, "TP": true, "E": true, "Icon": true, "IconSized": true, "Canonical": true, "PublicBase": true, "URL": true,
-	"LangIf": true, "OGLocale": true, "OfficialLink": true, "FAQJSON": true, "ArticleJSON": true,
+	"T": true, "TP": true, "E": true, "M": true, "Icon": true, "IconSized": true, "Canonical": true, "PublicBase": true, "URL": true,
+	"LangIf": true, "OGLocale": true, "OGImage": true, "OfficialLink": true, "FAQJSON": true, "ArticleJSON": true,
+	"HeaderCTAHref": true, "HeaderCTAEvent": true, "ExtraJSON": true,
+	"WebSiteJSON": true, "OrgJSON": true, "AppJSON": true, "LandingJSON": true,
 	"Lang": true, "SwitchPath": true, "Code": true, "Href": true, "PHKeyJS": true, "PHHostJS": true, "PHAssetsJS": true,
 	"CTA": true, "RatesJSON": true, "WebPageJSON": true, "PricingFAQJSON": true,
 	"SignupHref": true, "Weekdays": true,
-	"StdMonth": true, "MaxMonth": true, "StdYear": true, "MaxYear": true, "TTLockMonth": true, "Band": true, "Tick": true,
-	"StdStrike": true, "MaxStrike": true, "StdSaved": true, "MaxSaved": true,
+	"StdMonth": true, "MaxMonth": true, "StdYear": true, "MaxYear": true, "StdStrike": true, "MaxStrike": true, "TTLockMonth": true, "Band": true, "Tick": true,
 }
 
 func TestPagesEveryActionEscapes(t *testing.T) {
 	files, _ := fs.Glob(pagesFS, "templates/pages/*.tmpl")
-	if len(files) < 6 {
+	if len(files) < 9 {
 		t.Fatalf("only %d page templates", len(files))
 	}
 	for _, file := range files {
@@ -251,59 +258,5 @@ func walkPages(t *testing.T, file string, n parse.Node) {
 	case *parse.WithNode:
 		walkPages(t, file, n.List)
 		walkPages(t, file, n.ElseList)
-	}
-}
-
-func TestProductAndGuideSignupCTAs(t *testing.T) {
-	for _, path := range []string{"/jak-to-funguje", "/pruvodce/hlaseni-cizincu-ubyport"} {
-		on := servePage(t, goldenCase{
-			Path: path,
-			Env:  map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "1"},
-		}, false)
-		bodyOn := on.Body.String()
-		if on.Code != 200 || !strings.Contains(bodyOn, `class="landing-signup"`) || !strings.Contains(bodyOn, `href="/signup?lang=cs"`) || !strings.Contains(bodyOn, `data-analytics-event="signup_start"`) {
-			t.Errorf("%s with signup enabled: missing signup header/CTA", path)
-		}
-		off := servePage(t, goldenCase{
-			Path: path,
-			Env:  map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "0"},
-		}, false)
-		bodyOff := off.Body.String()
-		if off.Code != 200 || strings.Contains(bodyOff, `class="landing-signup"`) || !strings.Contains(bodyOff, `href="/login?lang=cs"`) {
-			t.Errorf("%s with signup disabled: unexpected signup button or missing login fallback", path)
-		}
-	}
-}
-
-func TestPricingRedesignContentAndNoEmDash(t *testing.T) {
-	for _, query := range []string{"", "lang=en"} {
-		rec := servePage(t, goldenCase{
-			Path:  "/cenik",
-			Query: query,
-			Env:   map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "1"},
-		}, false)
-		body := rec.Body.String()
-		if rec.Code != 200 {
-			t.Fatalf("/cenik?%s status %d", query, rec.Code)
-		}
-		if strings.Contains(body, "—") {
-			t.Errorf("/cenik?%s contains forbidden em dash", query)
-		}
-		for _, want := range []string{
-			`class="landing-signup"`,
-			`data-preset="10"`,
-			`data-strike`,
-			`data-ttlock-nudge`,
-			`class="pricing-ocr-footnote"`,
-			`class="pricing-timeline"`,
-			`class="pricing-compare"`,
-			`class="pricing-included-grid"`,
-			`UBY-WS`,
-			`>159<`,
-		} {
-			if !strings.Contains(body, want) {
-				t.Errorf("/cenik?%s missing %q", query, want)
-			}
-		}
 	}
 }

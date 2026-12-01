@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f7f5">
-  <title>{{.E .Guide.Title}} · UbyHost</title>
-  <meta name="description" content="{{.E .Guide.Description}}">
+  <title>{{.E .RichLocale.Title}} · UbyHost</title>
+  <meta name="description" content="{{.E .RichLocale.Description}}">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="{{.Canonical}}">
   {{range .Alternates}}
@@ -13,73 +13,176 @@
   {{end}}
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="UbyHost">
-  <meta property="og:title" content="{{.E .Guide.Title}}">
-  <meta property="og:description" content="{{.E .Guide.Description}}">
+  <meta property="og:title" content="{{.E .RichLocale.Title}}">
+  <meta property="og:description" content="{{.E .RichLocale.Description}}">
   <meta property="og:url" content="{{.Canonical}}">
   <meta property="og:locale" content="{{.OGLocale}}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
   <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
   <link rel="stylesheet" href="/static/landing.css?v=20261109-1063a">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo1">
   <script type="application/ld+json">
   {{.ArticleJSON}}
   </script>
+  {{range .JSONBlocks}}
+  <script type="application/ld+json">
+  {{.ExtraJSON}}
+  </script>
+  {{end}}
   {{template "pposthog" .}}
 </head>
 <body>
-{{template "pheader" .}}
+{{$p := .}}{{template "pheader" .}}
 
   <main id="content" class="guide-shell">
     <nav class="guide-breadcrumbs" aria-label="{{.T "guide.breadcrumb_nav"}}">
-      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><span aria-current="page">{{.E .Guide.Title}}</span>
+      <a href="/?lang={{.Lang}}">UbyHost</a><span aria-hidden="true">/</span><a href="/pruvodce?lang={{.Lang}}">{{.M "header.guides"}}</a><span aria-hidden="true">/</span><span aria-current="page">{{.E .RichLocale.Title}}</span>
     </nav>
     <article>
       <header class="guide-hero">
-        <p class="landing-eyebrow">{{.E .Guide.Eyebrow}}</p>
-        <h1>{{.E .Guide.Title}}</h1>
-        <p class="guide-lede">{{.E .Guide.Lede}}</p>
-        <p class="guide-updated">{{.T "guide.updated" "date" .Guide.Updated}}</p>
+        <p class="landing-eyebrow">{{.E .RichLocale.Eyebrow}}</p>
+        <h1>{{.E .RichLocale.Title}}</h1>
+        <p class="guide-lede">{{.E .RichLocale.Lede}}</p>
+        <div class="mkt-guide-meta">
+          <span class="mkt-badge">{{.E .CategoryLbl}}</span>
+          <span>{{.E .ReadMins}} {{.M "guide.min_read"}}</span>
+          <span>{{.T "guide.updated" "date" .RichGuide.Updated}}</span>
+        </div>
       </header>
+
+      {{if .RichLocale.Sections}}
+      <nav class="mkt-toc" aria-label="{{.M "guide.toc"}}">
+        <p class="mkt-toc-title">{{.M "guide.toc"}}</p>
+        <ol>
+          {{range .RichLocale.Sections}}
+          <li><a href="#{{$p.E .ID}}">{{$p.E .Heading}}</a></li>
+          {{end}}
+        </ol>
+      </nav>
+      {{end}}
 
       <div class="guide-layout">
         <div class="guide-content">
-          {{range .Guide.Sections}}
-            <section>
-              <h2>{{$.E .Heading}}</h2>
-              {{range .Paragraphs}}
-                <p>{{$.E .}}</p>
+          {{range $idx, $sec := .RichLocale.Sections}}
+            <section id="{{$p.E $sec.ID}}">
+              <h2>{{$p.E $sec.Heading}}</h2>
+              {{range $sec.Paragraphs}}
+                <p>{{$p.E .}}</p>
+              {{end}}
+              {{if $sec.Bullets}}
+              <ul class="mkt-guide-bullets">
+                {{range $sec.Bullets}}<li>{{$p.E .}}</li>{{end}}
+              </ul>
+              {{end}}
+              {{if $sec.Steps}}
+              <ol class="mkt-guide-steps">
+                {{range $sec.Steps}}<li>{{$p.E .}}</li>{{end}}
+              </ol>
+              {{end}}
+              {{if $sec.Table}}
+              <div class="mkt-table-wrap">
+                <table class="mkt-table">
+                  <thead>
+                    <tr>
+                      {{range $sec.Table.Headers}}<th scope="col">{{$p.E .}}</th>{{end}}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{range $sec.Table.Rows}}
+                    <tr>
+                      {{range $ci, $cell := .}}
+                        {{if eq $ci 0}}<th scope="row">{{$p.E $cell}}</th>{{else}}<td>{{$p.E $cell}}</td>{{end}}
+                      {{end}}
+                    </tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+              {{end}}
+              {{if $sec.Callout}}
+              <aside class="mkt-callout is-{{$p.E $sec.Callout.Tone}}">
+                <p class="mkt-callout-title">{{$p.E $sec.Callout.Title}}</p>
+                <p>{{$p.E $sec.Callout.Body}}</p>
+              </aside>
+              {{end}}
+              {{if $sec.Links}}
+              <div class="mkt-section-links">
+                {{range $sec.Links}}
+                <a href="{{$p.E .Href}}?lang={{$p.Lang}}">{{$p.E .Label}}</a>
+                {{end}}
+              </div>
               {{end}}
             </section>
+            {{if eq $idx 1}}
+            <aside class="mkt-inline-cta" aria-label="{{$p.E $p.RichLocale.CTATitle}}">
+              <p class="mkt-inline-cta-title">{{$p.E $p.RichLocale.CTATitle}}</p>
+              <p>{{$p.E $p.RichLocale.CTABody}}</p>
+              <div class="mkt-inline-cta-actions">
+                <a href="{{$p.HeaderCTAHref}}" class="landing-button primary" data-analytics-event="{{$p.HeaderCTAEvent}}">{{$p.M "home.cta"}}</a>
+                <a href="/cenik?lang={{$p.Lang}}" class="landing-button secondary">{{$p.T "landing.nav.pricing"}}</a>
+              </div>
+            </aside>
+            {{end}}
+          {{end}}
+
+          {{if .RichLocale.FAQs}}
+          <section class="mkt-guide-faq" id="faq" aria-labelledby="guide-faq-title">
+            <h2 id="guide-faq-title">{{.M "guide.faq_title"}}</h2>
+            <div class="landing-faq-list">
+              {{range .RichLocale.FAQs}}
+              <details>
+                <summary>{{$p.E .Q}}</summary>
+                <p>{{$p.E .A}}</p>
+              </details>
+              {{end}}
+            </div>
+          </section>
           {{end}}
         </div>
 
         <aside class="guide-checklist">
           <p class="landing-eyebrow">{{.T "guide.checklist"}}</p>
           <ul>
-            {{range .Guide.Checklist}}
-              <li><span aria-hidden="true">{{$.Icon "check"}}</span>{{$.E .}}</li>
+            {{range .RichLocale.Checklist}}
+              <li><span aria-hidden="true">{{$p.Icon "check"}}</span>{{$p.E .}}</li>
             {{end}}
           </ul>
-          {{if .SignupHref}}<a href="{{.SignupHref}}" class="landing-button primary" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a href="/login?lang={{.Lang}}" class="landing-button primary" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
-          <a href="/jak-to-funguje?lang={{.Lang}}" class="guide-product-link">{{.T "landing.details.link"}} </a>
+          <a href="{{.HeaderCTAHref}}" class="landing-button primary" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+          <a href="/cenik?lang={{.Lang}}" class="guide-product-link">{{.T "landing.nav.pricing"}}</a>
+          <a href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}" class="guide-product-link">{{.M "home.guides.calc_link"}}</a>
         </aside>
       </div>
 
+      {{if .RichLocale.OfficialURL}}
       <aside class="landing-official guide-official">
         <div>
           <strong>{{.T "guide.official_title"}}</strong>
           <p>{{.T "landing.disclaimer"}}</p>
         </div>
-        <a href="{{.E .Guide.OfficialURL}}" rel="noopener noreferrer" target="_blank">ipc.gov.cz <span aria-hidden="true">{{.Icon "external-link"}}</span></a>
+        <a href="{{.E .RichLocale.OfficialURL}}" rel="noopener noreferrer" target="_blank">{{.E .RichLocale.OfficialLabel}} <span aria-hidden="true">{{.Icon "external-link"}}</span></a>
       </aside>
+      {{end}}
 
-      <nav class="guide-more" aria-label="{{.T "guide.more_nav"}}">
-        <strong>{{.T "guide.more"}}</strong>
-        {{range .Guides}}
-            <a href="/pruvodce/{{$.E .Slug}}?lang={{$.Lang}}">{{$.E .Title}} </a>
-        {{end}}
-      </nav>
+      <section class="mkt-section" aria-labelledby="related-guides-title">
+        <h2 id="related-guides-title" class="mkt-section-title">{{.T "guide.more"}}</h2>
+        <div class="mkt-card-grid">
+          {{range .RelatedCards}}
+          <a class="mkt-guide-card" href="/pruvodce/{{$p.E .Slug}}?lang={{$p.Lang}}">
+            <span class="mkt-badge">{{$p.E .CategoryLbl}}</span>
+            <h3>{{$p.E .Title}}</h3>
+            <p>{{$p.E .Description}}</p>
+            <span class="mkt-card-meta">{{$p.E .ReadMins}} {{$p.M "guide.min_read"}}</span>
+          </a>
+          {{end}}
+        </div>
+        <p class="mkt-more-links">
+          <a href="/pruvodce?lang={{.Lang}}">{{.M "guide.all_guides"}}</a> ·
+          <a href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}">{{.M "home.guides.calc_link"}}</a>
+        </p>
+      </section>
     </article>
   </main>
 

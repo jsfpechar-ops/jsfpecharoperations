@@ -18,12 +18,13 @@
   <meta property="og:description" content="{{.T "pricing.meta_description"}}">
   <meta property="og:url" content="{{.Canonical}}">
   <meta property="og:locale" content="{{.OGLocale}}">
-  <meta property="og:image" content="{{.PublicBase}}/static/apple-touch-icon.png?v=20261125-logo">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
   <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
   <link rel="stylesheet" href="/static/landing.css?v=20261109-1063a">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo1">
   <script type="application/ld+json">
   {{.WebPageJSON}}
   </script>
@@ -126,6 +127,16 @@
         <p>{{.T "pricing.bands.body"}}</p>
       </details>
       <p class="pricing-fineprint">{{.T "pricing.cta_note"}} {{.T "pricing.prices_final"}}</p>
+      <div class="mkt-ai-explainer">
+        <article class="mkt-ai-card">
+          <h3>{{.M "pricing.ai.leon.title"}}</h3>
+          <p>{{.M "pricing.ai.leon.body"}}</p>
+        </article>
+        <article class="mkt-ai-card">
+          <h3>{{.M "pricing.ai.havel.title"}}</h3>
+          <p>{{.M "pricing.ai.havel.body"}}</p>
+        </article>
+      </div>
     </section>
 
     <section class="landing-section pricing-timeline-section" aria-labelledby="timeline-title">
@@ -238,6 +249,36 @@
           <p>{{.T "pricing.included.t4.body"}}</p>
         </article>
       </div>
+    </section>
+
+    <section class="landing-section" aria-labelledby="pricing-cmp-title">
+      <div class="landing-section-head">
+        <h2 id="pricing-cmp-title">{{.M "pricing.cmp.title"}}</h2>
+      </div>
+      <div class="mkt-table-wrap">
+        <table class="mkt-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.M "pricing.cmp.col.feature"}}</th>
+              <th scope="col">{{.M "pricing.cmp.col.std"}}</th>
+              <th scope="col" class="is-highlight">{{.M "pricing.cmp.col.max"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">{{.M "pricing.cmp.row.1.label"}}</th><td>{{.M "pricing.cmp.row.1.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.1.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.2.label"}}</th><td>{{.M "pricing.cmp.row.2.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.2.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.3.label"}}</th><td>{{.M "pricing.cmp.row.3.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.3.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.4.label"}}</th><td>{{.M "pricing.cmp.row.4.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.4.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.5.label"}}</th><td>{{.M "pricing.cmp.row.5.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.5.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.6.label"}}</th><td>{{.M "pricing.cmp.row.6.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.6.max"}}</td></tr>
+            <tr><th scope="row">{{.M "pricing.cmp.row.7.label"}}</th><td>{{.M "pricing.cmp.row.7.std"}}</td><td class="is-highlight">{{.M "pricing.cmp.row.7.max"}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mkt-more-links">
+        <a href="/srovnani?lang={{.Lang}}">{{.M "footer.compare"}}</a> ·
+        <a href="/jak-to-funguje?lang={{.Lang}}">{{.T "landing.nav.how"}}</a>
+      </p>
     </section>
 
     <section class="landing-section" aria-labelledby="anchor-title">

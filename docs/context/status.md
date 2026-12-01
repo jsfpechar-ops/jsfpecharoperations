@@ -11,7 +11,7 @@ Updated: 2026-12-01.
 - Magic-link 1–2 done; `/healthz` 1.1.0; Postgres + Billing ON (`COMPOSE_PROFILES=walg,monitoring,go`); SQLite rollback: pg-cutover.
 - Payments retired (`UBYHOST_PAYMENTS_RETIRED`); Stripe off; code/data kept.
 - Go jobs: billing_snapshot, ical, push, submit, posthog, meta_capi, deadlines. Python: mail, door_codes.
-- AI: `havel,leon,guide_import` (`guide_translate` off). Backups: daily pg_dump + WAL-G 7-day PITR.
+- AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`) done. Backups: daily pg_dump + WAL-G 7-day PITR.
 
 ## Next
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 waits on Python retirement.

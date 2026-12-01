@@ -125,6 +125,9 @@ func (d deps) pgListPage(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
+	var cancelShell func()
+	c.r, cancelShell = layout.PreloadShell(c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h)
+	defer cancelShell()
 	if err := c.pgList(); err != nil {
 		c.fail(err)
 	}
@@ -133,10 +136,50 @@ func (d deps) pgListPage(w http.ResponseWriter, r *http.Request) {
 func (c *call) pgList() error {
 	ctx := c.r.Context()
 	today := pragueDay(c.at)
-	apartments, sources, err := c.pgListApartments()
+	def := defaultMonth(today)
+	month := pgParseFilter(c.r.URL.Query(), today, def, nil, nil).Month
+	keys, err := secure.LoadDataKeys(c.getenv)
 	if err != nil {
 		return err
 	}
+	dec := stayfee.FernetDecrypter(keys)
+
+	var (
+		apartments []apartment
+		sources    map[int64]*pgCopySource
+		errApts    error
+		periods    []*stayfee.Period
+		errPeriods error
+		emailsOn   bool
+		errEmails  error
+		tabs       []pageTab
+		errTabs    error
+		initWG     sync.WaitGroup
+	)
+	initWG.Add(4)
+	go func() {
+		defer initWG.Done()
+		apartments, sources, errApts = c.pgListApartments()
+	}()
+	go func() {
+		defer initWG.Done()
+		periods, errPeriods = c.pgOwnerPeriods(dec, month)
+	}()
+	go func() {
+		defer initWG.Done()
+		emailsOn, errEmails = c.pgEmailsEnabled()
+	}()
+	go func() {
+		defer initWG.Done()
+		tabs, errTabs = c.pgInvoiceTabs()
+	}()
+	initWG.Wait()
+	for _, e := range []error{errApts, errPeriods, errEmails, errTabs} {
+		if e != nil {
+			return e
+		}
+	}
+
 	ids := make([]int64, len(apartments))
 	for i, a := range apartments {
 		ids[i] = a.ID
@@ -145,19 +188,8 @@ func (c *call) pgList() error {
 	for i, s := range pgFeeStatuses {
 		statusKeys[i] = s[0]
 	}
-	def := defaultMonth(today)
 	view := pgParseFilter(c.r.URL.Query(), today, def, statusKeys, ids)
-	month := view.Month
-
-	keys, err := secure.LoadDataKeys(c.getenv)
-	if err != nil {
-		return err
-	}
-	dec := stayfee.FernetDecrypter(keys)
-	periods, err := c.pgOwnerPeriods(dec, month)
-	if err != nil {
-		return err
-	}
+	month = view.Month
 	feeReturn := pgListReturn(c.r.URL.RawQuery)
 	monthQ := monthKey(month)
 	configured := map[int64]bool{}
@@ -169,13 +201,17 @@ func (c *call) pgList() error {
 		}
 	}
 	if len(entities) > 0 {
+		entityIDs := make([]int64, 0, len(entities))
+		for eid := range entities {
+			entityIDs = append(entityIDs, eid)
+		}
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		wctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		sem := make(chan struct{}, 4)
 		var firstErr error
-		for eid := range entities {
+		for _, eid := range entityIDs {
 			eid := eid
 			wg.Add(1)
 			go func() {
@@ -342,12 +378,8 @@ func (c *call) pgList() error {
 		}
 	}
 	data.Rows = rows
-	if data.EmailsOn, err = c.pgEmailsEnabled(); err != nil {
-		return err
-	}
-	if data.Tabs, err = c.pgInvoiceTabs(); err != nil {
-		return err
-	}
+	data.EmailsOn = emailsOn
+	data.Tabs = tabs
 	page := layout.Page{Title: pageT(c.lang, "stay_fees.title"), Nav: "stay_fees", BodyKind: "list", V2: true, HowKey: "stay_fees", TurboCache: "cache"}
 	return c.pgRender(page, "stay_fees", data)
 }

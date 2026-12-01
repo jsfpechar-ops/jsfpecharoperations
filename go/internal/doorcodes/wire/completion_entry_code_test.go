@@ -45,6 +45,12 @@ func TestCompletionEntryPayloadUsesEncryptedMarkers(t *testing.T) {
 	if !contains(doc.HTML, "{{entry_code_1}}") {
 		t.Fatalf("marker in html body %s", doc.HTML)
 	}
+	if contains(doc.HTML, "entry_code.type.") {
+		t.Fatalf("raw i18n key leaked in html body: %s", doc.HTML)
+	}
+	if !contains(doc.HTML, "Gate") {
+		t.Fatalf("translated entry code label missing from html body: %s", doc.HTML)
+	}
 }
 
 func contains(s, sub string) bool { return len(sub) > 0 && len(s) >= len(sub) && index(s, sub) >= 0 }

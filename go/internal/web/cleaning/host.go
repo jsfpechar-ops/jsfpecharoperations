@@ -10,6 +10,7 @@ package cleaning
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
@@ -210,6 +211,8 @@ func (s *hostServer) index() http.HandlerFunc {
 		if !ok {
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: at}, h)
+		defer cancelShell()
 		q := r.URL.Query()
 		first, last, err := period(q, at)
 		var p *payload
@@ -237,11 +240,53 @@ func (s *hostServer) index() http.HandlerFunc {
 		data := indexPage{
 			Lang: lang, Today: iso(today(at)), Date: iso(first), Source: "/cleaning/schedule",
 			From: iso(first), To: iso(last), Notice: notice, Props: p.Properties,
-			ListHTML: template.HTML(p.ListHTML), LabelsScript: labelsScript(lang), CalScripts: calScripts(lang, p.Properties),
+			ListHTML: template.HTML(p.ListHTML), LabelsScript: labelsScript(lang),
+			CalScripts:         calScripts(lang, p.Properties) + calInitialScript(p, selectedProperty(q)),
 			cleaningPickerView: buildCleaningPicker(p, rawProp, today(at)),
 		}
 		s.page(w, r, h, at, 0, ct(lang, "title")+suffix, "cleaning", "list", data)
 	}
+}
+
+// calInitialPayload is the initial schedule JSON embedded on GET /cleaning so
+// the calendar hydrates without firing a redundant GET /cleaning/schedule XHR.
+type calInitialPayload struct {
+	From       string          `json:"from"`
+	To         string          `json:"to"`
+	Property   string          `json:"property"`
+	Properties []propOut       `json:"properties"`
+	Events     []any           `json:"events"`
+	Cleanings  []*cleaningItem `json:"cleanings"`
+}
+
+func selectedProperty(q url.Values) string {
+	raw := q.Get("property")
+	if raw == "" {
+		raw = q.Get("cal_property")
+	}
+	if raw == "" {
+		return ""
+	}
+	if n, ok := pyInt(raw); ok && n != 0 {
+		return strconv.FormatInt(n, 10)
+	}
+	return raw
+}
+
+func calInitialScript(p *payload, prop string) template.HTML {
+	b, err := json.Marshal(calInitialPayload{
+		From:       p.From,
+		To:         p.To,
+		Property:   prop,
+		Properties: p.Properties,
+		Events:     p.Events,
+		Cleanings:  p.Cleanings,
+	})
+	if err != nil {
+		return ""
+	}
+	safe := strings.ReplaceAll(string(b), "</", `<\/`)
+	return template.HTML("\n  <script type=\"application/json\" data-cal-initial>" + safe + "</script>")
 }
 
 // editPage is what cleaning_edit.tmpl reads.

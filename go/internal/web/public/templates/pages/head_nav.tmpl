@@ -1,7 +1,8 @@
 {{define "nav_items"}}
       <a href="/jak-to-funguje?lang={{.Lang}}"{{if eq .Active "how"}} aria-current="page"{{end}}>{{.T "landing.nav.how"}}</a>
       <a href="/cenik?lang={{.Lang}}"{{if eq .Active "pricing"}} aria-current="page"{{end}}>{{.T "landing.nav.pricing"}}</a>
-      <a href="/pruvodce/hlaseni-cizincu-ubyport?lang={{.Lang}}"{{if eq .Active "guides"}} aria-current="page"{{end}}>{{.T "landing.nav.guides"}}</a>
+      <a href="/pruvodce?lang={{.Lang}}"{{if eq .Active "guides"}} aria-current="page"{{end}}>{{.M "header.guides"}}</a>
+      <a href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}"{{if eq .Active "tools"}} aria-current="page"{{end}}>{{.M "header.tools"}}</a>
 {{end}}
 {{define "pheader"}}
   <a class="landing-skip" href="#content">{{.T "a11y.skip_to_content"}}</a>
@@ -16,11 +17,13 @@
         <a href="{{.SwitchPath}}?lang=en" lang="en" hreflang="en" class="{{.LangIf "en" "active"}}"{{if eq .Lang "en"}} aria-current="true"{{end}}>EN</a>
       </nav>
       <a class="landing-login" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.nav.login"}}</a>
-      {{if .SignupHref}}<a class="landing-signup" href="/signup?lang={{.Lang}}" data-analytics-event="signup_start">{{.T "landing.nav.signup"}}</a>{{end}}
+      <a class="mkt-header-cta" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "header.cta"}}</a>
     </div>
     <details class="landing-menu">
       <summary>{{.T "landing.nav.menu"}}</summary>
-      <nav aria-label="{{.T "a11y.main_navigation"}}">{{template "nav_items" .}}</nav>
+      <nav aria-label="{{.T "a11y.main_navigation"}}">{{template "nav_items" .}}
+      <a class="mkt-menu-cta" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+      </nav>
     </details>
   </header>
 {{end}}

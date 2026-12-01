@@ -481,16 +481,16 @@ func letterJSONMessage(lang string, status string, filled, missing []string) str
 	if len(filled) > 0 {
 		names := make([]string, len(filled))
 		for i, n := range filled {
-			names[i] = catalog.T(lang, labels[n], nil)
+			names[i] = apartmentSmallPostsStrings.T(lang, labels[n], nil)
 		}
-		parts = append(parts, catalog.T(lang, "police_letter.filled", map[string]any{"names": strings.Join(names, ", ")}))
+		parts = append(parts, apartmentSmallPostsStrings.T(lang, "police_letter.filled", map[string]any{"names": strings.Join(names, ", ")}))
 	}
 	if len(missing) > 0 {
 		names := make([]string, len(missing))
 		for i, n := range missing {
-			names[i] = catalog.T(lang, labels[n], nil)
+			names[i] = apartmentSmallPostsStrings.T(lang, labels[n], nil)
 		}
-		parts = append(parts, catalog.T(lang, "police_letter.type_rest", map[string]any{"names": strings.Join(names, ", ")}))
+		parts = append(parts, apartmentSmallPostsStrings.T(lang, "police_letter.type_rest", map[string]any{"names": strings.Join(names, ", ")}))
 	}
 	return strings.TrimSpace(strings.Join(parts, " "))
 }

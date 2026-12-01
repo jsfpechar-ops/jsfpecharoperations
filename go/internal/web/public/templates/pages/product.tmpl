@@ -17,26 +17,31 @@
   <meta property="og:description" content="{{.T "product.meta_description"}}">
   <meta property="og:url" content="{{.Canonical}}">
   <meta property="og:locale" content="{{.OGLocale}}">
-  <meta property="og:image" content="{{.PublicBase}}/static/apple-touch-icon.png?v=20261125-logo">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{.OGImage}}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=20261125-logo">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=20261125-logo">
   <link rel="stylesheet" href="/static/tokens.css?v=20261022-0284">
   <link rel="stylesheet" href="/static/landing.css?v=20261109-1063a">
+  <link rel="stylesheet" href="/static/marketing.css?v=20261201-seo1">
   <script type="application/ld+json">
   {{.FAQJSON}}
   </script>
   {{template "pposthog" .}}
 </head>
 <body>
-{{template "pheader" .}}
+{{$p := .}}{{template "pheader" .}}
 
   <main id="content" class="product-details">
     <header class="product-details-hero">
       <p class="landing-eyebrow">{{.T "product.eyebrow"}}</p>
       <h1>{{.T "product.title"}}</h1>
       <p>{{.T "product.lede"}}</p>
-      {{if .SignupHref}}<a class="landing-button primary" href="{{.SignupHref}}" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
+      <div class="mkt-cta-actions">
+        <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
+        <a class="landing-button secondary" href="/cenik?lang={{.Lang}}">{{.T "landing.nav.pricing"}}</a>
+      </div>
+      <p class="mkt-chips">{{.M "home.chips"}}</p>
     </header>
 
     <section class="product-feature-section" id="features" aria-labelledby="feature-title">
@@ -77,6 +82,27 @@
       </div>
     </section>
 
+    <section class="mkt-section" aria-labelledby="product-cap-title">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">{{.M "home.cap.eyebrow"}}</p>
+        <h2 id="product-cap-title">{{.M "home.cap.title"}}</h2>
+        <p>{{.M "home.cap.lede"}}</p>
+      </div>
+      <div class="mkt-cap-grid">
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.1.tag"}}</span><h3>{{.M "home.cap.1.title"}}</h3><p>{{.M "home.cap.1.body"}}</p></article>
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.2.tag"}}</span><h3>{{.M "home.cap.2.title"}}</h3><p>{{.M "home.cap.2.body"}}</p></article>
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.3.tag"}}</span><h3>{{.M "home.cap.3.title"}}</h3><p>{{.M "home.cap.3.body"}}</p></article>
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.4.tag"}}</span><h3>{{.M "home.cap.4.title"}}</h3><p>{{.M "home.cap.4.body"}}</p></article>
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.5.tag"}}</span><h3>{{.M "home.cap.5.title"}}</h3><p>{{.M "home.cap.5.body"}}</p></article>
+        <article class="mkt-cap-card"><span class="mkt-cap-tag">{{.M "home.cap.6.tag"}}</span><h3>{{.M "home.cap.6.title"}}</h3><p>{{.M "home.cap.6.body"}}</p></article>
+      </div>
+      <p class="mkt-more-links">
+        <a href="/airbnb-ubyport?lang={{.Lang}}">{{.M "footer.airbnb"}}</a> ·
+        <a href="/booking-ubyport?lang={{.Lang}}">{{.M "footer.booking"}}</a> ·
+        <a href="/srovnani?lang={{.Lang}}">{{.M "footer.compare"}}</a>
+      </p>
+    </section>
+
     <section class="product-faq" id="questions" aria-labelledby="faq-title">
       <header>
         <p class="landing-eyebrow">{{.T "landing.faq.eyebrow"}}</p>
@@ -110,18 +136,20 @@
     <section class="product-guides" id="guides" aria-labelledby="guides-title">
       <p class="landing-eyebrow">{{.T "landing.nav.guides"}}</p>
       <h2 id="guides-title">{{.T "product.guides.title"}}</h2>
-      <div class="landing-guide-grid">
-        <a href="/pruvodce/hlaseni-cizincu-ubyport?lang={{.Lang}}">
-          <span>{{.T "landing.guide.ubyport.kicker"}}</span>
-          <strong>{{.T "landing.guide.ubyport.title"}}</strong>
-          <small>{{.T "landing.guide.ubyport.meta"}} </small>
+      <div class="mkt-card-grid">
+        {{range .FeaturedGuides}}
+        <a class="mkt-guide-card" href="/pruvodce/{{$p.E .Slug}}?lang={{$p.Lang}}">
+          <span class="mkt-badge">{{$p.E .CategoryLbl}}</span>
+          <h3>{{$p.E .Title}}</h3>
+          <p>{{$p.E .Description}}</p>
+          <span class="mkt-card-meta">{{$p.E .ReadMins}} {{$p.M "guide.min_read"}}</span>
         </a>
-        <a href="/pruvodce/online-ubytovaci-kniha?lang={{.Lang}}">
-          <span>{{.T "landing.guide.book.kicker"}}</span>
-          <strong>{{.T "landing.guide.book.title"}}</strong>
-          <small>{{.T "landing.guide.book.meta"}} </small>
-        </a>
+        {{end}}
       </div>
+      <p class="mkt-more-links">
+        <a href="/pruvodce?lang={{.Lang}}">{{.M "home.guides.all"}}</a> ·
+        <a href="/nastroje/kalkulacka-lhuty-ubyport?lang={{.Lang}}">{{.M "home.guides.calc_link"}}</a>
+      </p>
     </section>
 
     {{template "privacy_first" .}}
@@ -129,7 +157,7 @@
     <section class="landing-final product-final">
       <img src="/static/ubyhost-mark.png?v=20261125-logo" alt="">
       <div><h2>{{.T "product.cta.title"}}</h2><p>{{.T "landing.final.body"}}</p></div>
-      {{if .SignupHref}}<a class="landing-button primary" href="{{.SignupHref}}" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
+      <a class="landing-button primary" href="{{.HeaderCTAHref}}" data-analytics-event="{{.HeaderCTAEvent}}">{{.M "home.cta"}}</a>
     </section>
   </main>
 

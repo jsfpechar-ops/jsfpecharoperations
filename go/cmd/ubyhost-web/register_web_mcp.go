@@ -1,5 +1,9 @@
 package main
 
+// UbyHost Streamable HTTP Model Context Protocol (MCP) endpoint (/mcp) and
+// host token management UI (/settings/mcp).
+// Dormant (404 on /mcp) until UBYHOST_MCP_ENABLED=1.
+
 import (
 	"net/http"
 	"os"
@@ -7,18 +11,24 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mcp"
 )
 
 func init() { registerRoutes(registerWebMCP) }
 
-// registerWebMCP mounts the flag-gated UbyHost MCP server and its host settings
-// page. It must not use the pool at registration time.
 func registerWebMCP(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
-	mux.Handle("POST /mcp", m.wrap("/mcp", mcp.Handler(mcp.ServerDeps{
-		Pool:   pool,
+	h := mcp.HTTPHandler{
+		Server: &mcp.Server{
+			Pool:       pool,
+			PublicBase: hostweb.PublicBase(os.Getenv),
+			Now:        time.Now,
+		},
 		Getenv: os.Getenv,
-	})))
+	}
+	mux.Handle("POST /mcp", m.wrap("POST /mcp", h.ServeHTTP))
+	mux.Handle("GET /mcp", m.wrap("GET /mcp", h.ServeHTTP))
+
 	settingsDeps := mcp.SettingsDeps{
 		Pool:   pool,
 		Getenv: os.Getenv,

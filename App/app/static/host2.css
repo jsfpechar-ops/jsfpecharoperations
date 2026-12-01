@@ -1119,17 +1119,6 @@ body.host-workspace.sidebar-collapsed .ui-sidebar .ui-search-row { width: var(--
     .host-workspace :is(.ui-menu-panel.is-open, .ui-menu-panel:not([hidden]), .host-account[open] .host-account-menu, .host-filter-panel:not(.is-collapsed)) { opacity: 0; translate: 0 calc(var(--space-1) * -1); }
   }
 
-  /* Page to page: a short cross-fade; the rail, top bar and tab bar hold still. */
-  @view-transition { navigation: auto; }
-  .host-workspace .ui-sidebar { view-transition-name: host-rail; }
-  .host-workspace .ui-tabbar { view-transition-name: host-tabbar; }
-  ::view-transition-group(*) { animation-duration: var(--motion-2); animation-timing-function: var(--ease-standard); }
-  ::view-transition-group(host-rail), ::view-transition-group(host-tabbar) { animation: none; }
-  ::view-transition-old(host-rail), ::view-transition-new(host-rail), ::view-transition-old(host-tabbar), ::view-transition-new(host-tabbar) { animation: none; }
-  @media (prefers-reduced-motion: reduce) {
-    @view-transition { navigation: none; }
-    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  }
 }
 /* 0410: option cards (choice_card macro). The label's ::after covers the whole card, so a tap
    anywhere selects; the "?" and the extra field sit above it. The focus ring goes round the card. */

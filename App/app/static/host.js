@@ -542,6 +542,110 @@
       });
     }
   });
+
+  // Instant pointerdown prefetch for primary host navigation (eliminates Turbo's
+  // 100 ms hover delay on fast clicks and mobile taps without double-fetching).
+  if (claimOnce(document, 'nav-pointerdown-prefetch')) {
+    var PREFETCH_TTL_MS = 10000;
+    var NAV_PREFETCH_SELECTOR = '#app-sidebar, .tabs, .tabbar, .ui-tabbar, nav.seg, .stays-pills, .ov-window-switch';
+    var DOWNLOAD_PATH_RE = /\.(?:pdf|zip|csv|ics|txt|json|xml)$/i;
+    var pdPrefetch = null;
+    var turboPrefetched = null;
+
+    function clearPdPrefetch() {
+      if (pdPrefetch && !pdPrefetch.adopted && pdPrefetch.controller) {
+        try { pdPrefetch.controller.abort(); } catch (_) {}
+      }
+      pdPrefetch = null;
+    }
+
+    function prefetchDisabled() {
+      var meta = document.querySelector('meta[name="turbo-prefetch"]');
+      return Boolean(meta && meta.getAttribute('content') === 'false');
+    }
+
+    document.addEventListener('pointerdown', function (event) {
+      if (!window.Turbo || typeof window.Turbo.fetch !== 'function') return;
+      if (prefetchDisabled()) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var target = event.target;
+      var link = target && target.closest ? target.closest('a[href]') : null;
+      if (!link || !link.closest(NAV_PREFETCH_SELECTOR)) return;
+      var rawHref = link.getAttribute('href');
+      if (!rawHref || rawHref.charAt(0) === '#') return;
+      if (link.hasAttribute('download') || link.hasAttribute('target')) return;
+      if (link.hasAttribute('data-sheet-open') || link.hasAttribute('data-havel-more')) return;
+      if (link.hasAttribute('data-turbo-confirm') || link.hasAttribute('data-turbo-stream') || link.hasAttribute('data-confirm')) return;
+      var turboMethod = link.getAttribute('data-turbo-method');
+      if (turboMethod && turboMethod.toLowerCase() !== 'get') return;
+      if (link.closest('[data-turbo="false"], [data-turbo-prefetch="false"], turbo-frame') || link.hasAttribute('data-turbo-frame')) return;
+      var url;
+      try { url = new URL(rawHref, document.baseURI); } catch (_) { return; }
+      if (url.origin !== window.location.origin) return;
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+      if (url.pathname + url.search === window.location.pathname + window.location.search) return;
+      if (DOWNLOAD_PATH_RE.test(url.pathname)) return;
+      var key = url.toString();
+      var now = Date.now();
+      if (turboPrefetched && turboPrefetched.url === key && turboPrefetched.expiresAt > now) return;
+      if (pdPrefetch && pdPrefetch.url === key && pdPrefetch.expiresAt > now) return;
+      clearPdPrefetch();
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var options = {
+        method: 'GET',
+        credentials: 'same-origin',
+        redirect: 'follow',
+        headers: { Accept: 'text/html, application/xhtml+xml', 'X-Sec-Purpose': 'prefetch' }
+      };
+      if (controller) options.signal = controller.signal;
+      var response = window.Turbo.fetch(key, options);
+      var entry = { url: key, response: response, controller: controller, adopted: false, expiresAt: now + PREFETCH_TTL_MS };
+      pdPrefetch = entry;
+      response.then(function (res) {
+        if ((!res || !res.ok) && pdPrefetch === entry && !entry.adopted) pdPrefetch = null;
+      }, function () {
+        if (pdPrefetch === entry && !entry.adopted) pdPrefetch = null;
+      });
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', function (event) {
+      if (!turboPrefetched) return;
+      var t = event.target;
+      if (t && t.tagName === 'A' && t.href === turboPrefetched.url) turboPrefetched = null;
+    }, { capture: true, passive: true });
+
+    document.addEventListener('turbo:before-fetch-request', function (event) {
+      var detail = event.detail;
+      if (!detail || !detail.fetchOptions || detail.fetchOptions.method !== 'GET') return;
+      if (event.target && event.target.tagName === 'FORM') return;
+      var key = detail.url ? detail.url.toString() : '';
+      if (!key) return;
+      var headers = detail.fetchOptions.headers || {};
+      var now = Date.now();
+      if (headers['X-Sec-Purpose'] === 'prefetch') {
+        if (!detail.fetchRequest && pdPrefetch && pdPrefetch.url === key && pdPrefetch.expiresAt > now) {
+          detail.fetchRequest = { response: pdPrefetch.response };
+          pdPrefetch.adopted = true;
+        }
+        turboPrefetched = { url: key, expiresAt: now + PREFETCH_TTL_MS };
+        return;
+      }
+      if (!detail.fetchRequest && pdPrefetch && pdPrefetch.url === key && pdPrefetch.expiresAt > now) {
+        detail.fetchRequest = { response: pdPrefetch.response };
+        pdPrefetch.adopted = true;
+        pdPrefetch = null;
+      } else if (pdPrefetch) {
+        clearPdPrefetch();
+      }
+      turboPrefetched = null;
+    });
+
+    document.addEventListener('turbo:load', function () {
+      clearPdPrefetch();
+      turboPrefetched = null;
+    });
+  }
 })();
 
   // 1857: phone "Show more" on Stays appends the next page in place.

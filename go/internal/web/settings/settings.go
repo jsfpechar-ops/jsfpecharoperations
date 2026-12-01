@@ -110,6 +110,8 @@ func Handler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Tim
 			http.NotFound(w, r)
 			return
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, h)
+		defer cancelShell()
 		data := &pageData{Group: group}
 		if load != nil {
 			if err := load(r.Context(), deps{pool, getenv}, h, r, at, data); err != nil {
