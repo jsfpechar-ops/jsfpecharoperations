@@ -45,6 +45,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	_ "time/tzdata" // Prague must exist on a bare container
 
@@ -355,15 +356,91 @@ func impersonationMaxAge(getenv func(string) string) int64 {
 	return hours * 3600
 }
 
+type preloadedShellKey struct{}
+
+type preloadedShell struct {
+	workspaceID int64
+	accountID   int64
+	path        string
+	done        chan struct{}
+	consumed    atomic.Bool
+	sh          shell
+	err         error
+	dur         time.Duration
+}
+
+func requestPath(r *http.Request) string {
+	if r == nil || r.URL == nil {
+		return ""
+	}
+	return r.URL.Path
+}
+
+// PreloadShell starts loadShell concurrently in the background and returns
+// a derived request carrying the pending result so layout.Render awaits it
+// instead of running shell queries serially after page queries.
+// Callers must invoke the returned cleanup function (typically via defer)
+// so an early exit cancels in-flight shell queries and waits for the
+// background goroutine to finish cleanly.
+func PreloadShell(r *http.Request, env Env, host *session.Host) (*http.Request, func()) {
+	if r == nil || host == nil || env.Pool == nil {
+		return r, func() {}
+	}
+	reqPath := requestPath(r)
+	shellCtx, cancel := context.WithCancel(r.Context())
+	ps := &preloadedShell{
+		workspaceID: host.Workspace.ID,
+		accountID:   host.Account.ID,
+		path:        reqPath,
+		done:        make(chan struct{}),
+	}
+	go func() {
+		defer close(ps.done)
+		start := time.Now()
+		ps.sh, ps.err = loadShell(shellCtx, r, env, host)
+		ps.dur = time.Since(start)
+	}()
+	ctx := context.WithValue(r.Context(), preloadedShellKey{}, ps)
+	return r.WithContext(ctx), func() {
+		cancel()
+		<-ps.done
+	}
+}
+
+func resolveShell(r *http.Request, env Env, host *session.Host, recordTiming bool) (shell, error) {
+	if host != nil && r != nil {
+		if ps, ok := r.Context().Value(preloadedShellKey{}).(*preloadedShell); ok &&
+			ps != nil &&
+			ps.workspaceID == host.Workspace.ID &&
+			ps.accountID == host.Account.ID &&
+			ps.path == requestPath(r) &&
+			ps.consumed.CompareAndSwap(false, true) {
+			select {
+			case <-ps.done:
+				if recordTiming {
+					hostweb.TimingFromContext(r.Context()).AddShell(ps.dur)
+				}
+				return ps.sh, ps.err
+			case <-r.Context().Done():
+				return shell{}, r.Context().Err()
+			}
+		}
+	}
+	shellStart := time.Now()
+	sh, err := loadShell(r.Context(), r, env, host)
+	if recordTiming {
+		hostweb.TimingFromContext(r.Context()).AddShell(time.Since(shellStart))
+	}
+	return sh, err
+}
+
 // Render writes the page: the shell around the page template name, executed
 // with data. It loads the shell data (one query) and issues the CSRF token.
 func Render(w http.ResponseWriter, r *http.Request, env Env, host *session.Host, p Page, tpl *Templates, name string, data any) error {
 	if tpl.master.Lookup(name) == nil {
 		return fmt.Errorf("layout: no template %q", name)
 	}
-	shellStart := time.Now()
-	sh, err := loadShell(r.Context(), r, env, host)
-	hostweb.TimingFromContext(r.Context()).AddShell(time.Since(shellStart))
+	sh, err := resolveShell(r, env, host, true)
 	if err != nil {
 		return err
 	}
@@ -386,7 +463,7 @@ func RenderPinnedCSRF(w http.ResponseWriter, r *http.Request, env Env, host *ses
 	if tpl.master.Lookup(name) == nil {
 		return fmt.Errorf("layout: no template %q", name)
 	}
-	sh, err := loadShell(r.Context(), r, env, host)
+	sh, err := resolveShell(r, env, host, false)
 	if err != nil {
 		return err
 	}

@@ -95,21 +95,18 @@ def test_fold_outs_slide_open_and_floating_menus_are_not_clipped(wide_host, wide
         browser.close()
 
 
-def test_page_changes_cross_fade_with_the_rail_held_still(wide_host, wide_base):
+def test_page_changes_stay_instant_without_view_transition_freeze(wide_host, wide_base):
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
         context = _rail_context(browser, wide_host, wide_base, 1280, collapsed=False)
         context.add_init_script(PAGE_SWAP_RECORDER)
-        # 0720: the host-rail view transition is old-shell only (group C); checked on the booking-site old shell (0785a).
         page = _rail_page(context, wide_base, _old_shell_path(wide_host))
-        assert page.evaluate("getComputedStyle(document.getElementById('app-sidebar')).viewTransitionName") == "host-rail"
-        assert page.evaluate(OPTS_IN) is True
+        assert page.evaluate(OPTS_IN) is False
         page.locator('.ui-nav a[href="/reservations"]').click()
         page.wait_for_url("**/reservations**")
         page.wait_for_load_state("networkidle")
-        # Headless Chromium sometimes drops the new half; a dropped fade just snaps, so check both ends opted in.
-        assert page.evaluate("sessionStorage.getItem('swapFaded')") == "true"
-        assert page.evaluate(OPTS_IN) is True
+        assert page.evaluate("sessionStorage.getItem('swapFaded')") == "false"
+        assert page.evaluate(OPTS_IN) is False
         context.close()
         browser.close()
 

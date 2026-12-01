@@ -4,7 +4,6 @@
 package secure
 
 import (
-	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
@@ -13,13 +12,16 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"hash"
 	"io"
+	"sync"
 	"time"
 )
 
 const (
 	fernetVersion   = 0x80
 	fernetClockSkew = 60
+	fernetMinLen    = 1 + 8 + aes.BlockSize + aes.BlockSize + sha256.Size
 )
 
 // ErrInvalidToken is returned for any token that does not decrypt or verify.
@@ -39,8 +41,10 @@ func LegacyKey(secret string) []byte {
 
 // Fernet is one key: bytes 0-15 sign, bytes 16-31 encrypt.
 type Fernet struct {
-	sign []byte
-	enc  []byte
+	sign     []byte
+	enc      []byte
+	block    cipher.Block
+	hmacPool sync.Pool
 }
 
 // NewFernet parses a urlsafe-base64 Fernet key (32 bytes once decoded).
@@ -49,16 +53,36 @@ func NewFernet(key []byte) (*Fernet, error) {
 	if err != nil || len(raw) != 32 {
 		return nil, ErrInvalidToken
 	}
-	return &Fernet{sign: raw[:16], enc: raw[16:]}, nil
+	block, err := aes.NewCipher(raw[16:])
+	if err != nil {
+		return nil, err
+	}
+	return &Fernet{sign: raw[:16], enc: raw[16:], block: block}, nil
+}
+
+func (f *Fernet) cipherBlock() (cipher.Block, error) {
+	if f.block != nil {
+		return f.block, nil
+	}
+	return aes.NewCipher(f.enc)
+}
+
+func (f *Fernet) getHMAC() hash.Hash {
+	if pooled := f.hmacPool.Get(); pooled != nil {
+		h := pooled.(hash.Hash)
+		h.Reset()
+		return h
+	}
+	return hmac.New(sha256.New, f.sign)
 }
 
 // Encrypt encrypts with the current time and a random IV.
 func (f *Fernet) Encrypt(data []byte) (string, error) {
-	iv := make([]byte, aes.BlockSize)
-	if _, err := io.ReadFull(rand.Reader, iv); err != nil {
+	var iv [aes.BlockSize]byte
+	if _, err := io.ReadFull(rand.Reader, iv[:]); err != nil {
 		return "", err
 	}
-	return f.EncryptAt(data, time.Now(), iv)
+	return f.EncryptAt(data, time.Now(), iv[:])
 }
 
 // EncryptAt encrypts with an injected time and IV (tests and fixtures only).
@@ -66,37 +90,56 @@ func (f *Fernet) EncryptAt(data []byte, now time.Time, iv []byte) (string, error
 	if len(iv) != aes.BlockSize {
 		return "", ErrInvalidToken
 	}
-	block, err := aes.NewCipher(f.enc)
+	block, err := f.cipherBlock()
 	if err != nil {
 		return "", err
 	}
 	pad := aes.BlockSize - len(data)%aes.BlockSize
-	padded := append(append([]byte{}, data...), bytes.Repeat([]byte{byte(pad)}, pad)...)
-	ct := make([]byte, len(padded))
-	cipher.NewCBCEncrypter(block, iv).CryptBlocks(ct, padded)
+	paddedLen := len(data) + pad
+	msg := make([]byte, 1+8+aes.BlockSize+paddedLen, 1+8+aes.BlockSize+paddedLen+sha256.Size)
+	msg[0] = fernetVersion
+	binary.BigEndian.PutUint64(msg[1:9], uint64(now.Unix()))
+	copy(msg[9:9+aes.BlockSize], iv)
+	ct := msg[9+aes.BlockSize:]
+	copy(ct, data)
+	for i := len(data); i < paddedLen; i++ {
+		ct[i] = byte(pad)
+	}
+	cipher.NewCBCEncrypter(block, iv).CryptBlocks(ct, ct)
 
-	msg := make([]byte, 0, 1+8+aes.BlockSize+len(ct)+sha256.Size)
-	msg = append(msg, fernetVersion)
-	msg = binary.BigEndian.AppendUint64(msg, uint64(now.Unix()))
-	msg = append(msg, iv...)
-	msg = append(msg, ct...)
-	mac := hmac.New(sha256.New, f.sign)
+	mac := f.getHMAC()
 	mac.Write(msg)
 	msg = mac.Sum(msg)
+	f.hmacPool.Put(mac)
 	return base64.URLEncoding.EncodeToString(msg), nil
+}
+
+func decodeFernetToken(token string) ([]byte, error) {
+	raw, err := base64.URLEncoding.DecodeString(token)
+	if err != nil || len(raw) < fernetMinLen || raw[0] != fernetVersion {
+		return nil, ErrInvalidToken
+	}
+	return raw, nil
 }
 
 // Decrypt verifies and decrypts a token. A ttl of 0 means no age limit.
 func (f *Fernet) Decrypt(token string, ttl time.Duration, now time.Time) ([]byte, error) {
-	raw, err := base64.URLEncoding.DecodeString(token)
-	const minLen = 1 + 8 + aes.BlockSize + aes.BlockSize + sha256.Size
-	if err != nil || len(raw) < minLen || raw[0] != fernetVersion {
-		return nil, ErrInvalidToken
+	raw, err := decodeFernetToken(token)
+	if err != nil {
+		return nil, err
 	}
+	return f.decryptRaw(raw, ttl, now)
+}
+
+// decryptRaw verifies raw and decrypts ciphertext in-place once the MAC passes.
+func (f *Fernet) decryptRaw(raw []byte, ttl time.Duration, now time.Time) ([]byte, error) {
 	body, mac := raw[:len(raw)-sha256.Size], raw[len(raw)-sha256.Size:]
-	check := hmac.New(sha256.New, f.sign)
+	check := f.getHMAC()
 	check.Write(body)
-	if !hmac.Equal(check.Sum(nil), mac) {
+	var expected [sha256.Size]byte
+	ok := hmac.Equal(check.Sum(expected[:0]), mac)
+	f.hmacPool.Put(check)
+	if !ok {
 		return nil, ErrInvalidToken
 	}
 	ts := int64(binary.BigEndian.Uint64(raw[1:9]))
@@ -113,22 +156,22 @@ func (f *Fernet) Decrypt(token string, ttl time.Duration, now time.Time) ([]byte
 	if len(ct) == 0 || len(ct)%aes.BlockSize != 0 {
 		return nil, ErrInvalidToken
 	}
-	block, err := aes.NewCipher(f.enc)
+	block, err := f.cipherBlock()
 	if err != nil {
 		return nil, err
 	}
-	pt := make([]byte, len(ct))
-	cipher.NewCBCDecrypter(block, iv).CryptBlocks(pt, ct)
-	n := int(pt[len(pt)-1])
+	cipher.NewCBCDecrypter(block, iv).CryptBlocks(ct, ct)
+	n := int(ct[len(ct)-1])
 	if n < 1 || n > aes.BlockSize {
 		return nil, ErrInvalidToken
 	}
-	for _, b := range pt[len(pt)-n:] {
+	for _, b := range ct[len(ct)-n:] {
 		if int(b) != n {
 			return nil, ErrInvalidToken
 		}
 	}
-	return pt[:len(pt)-n], nil
+	end := len(ct) - n
+	return ct[:end:end], nil
 }
 
 // MultiFernet tries keys in order on decrypt and encrypts with the first.
@@ -164,8 +207,12 @@ func (m *MultiFernet) EncryptAt(data []byte, now time.Time, iv []byte) (string, 
 
 // Decrypt returns the plaintext from the first key that verifies the token.
 func (m *MultiFernet) Decrypt(token string, ttl time.Duration, now time.Time) ([]byte, error) {
+	raw, err := decodeFernetToken(token)
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
 	for _, f := range m.fernets {
-		if pt, err := f.Decrypt(token, ttl, now); err == nil {
+		if pt, err := f.decryptRaw(raw, ttl, now); err == nil {
 			return pt, nil
 		}
 	}

@@ -1,6 +1,7 @@
 /* The server renders the full list; calendar updates replace that same view. */
 (function () {
   "use strict";
+  if (document.documentElement.hasAttribute("data-turbo-preview")) return;
   const root = document.querySelector("[data-calendar][data-cleaning='true']");
   if (!root) return;
   const labels = JSON.parse(document.querySelector("[data-cleaning-labels]").textContent);
@@ -10,10 +11,10 @@
   let events = new Map(), dragged = null;
   function showError(text) { error.textContent = text; error.hidden = !text; }
   function applySnapshot(data) {
-    events = new Map(data.cleanings.map(item => [String(item.eventId), item]));
+    events = new Map((data.cleanings || []).map(item => [String(item.eventId), item]));
     // listHtml comes only from the escaped Jinja template at the authorized
     // same-origin endpoint. Codes are never put into browser storage.
-    list.innerHTML = data.listHtml;
+    if (typeof data.listHtml === "string" && data.listHtml) list.innerHTML = data.listHtml;
     showError("");
     for (const name of ["from", "to"]) {
       const input = document.querySelector("#cleaning-" + name);

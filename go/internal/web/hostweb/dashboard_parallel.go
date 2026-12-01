@@ -88,13 +88,22 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		monthNights   int
 		monthReported int
 		obStats       onboardingStats
-		bare          []stays.Row
+		enrichedRows  []stays.Row
 		filesByStay   map[int64]bool
 		aptMeta       map[int64]aptNudgeMeta
 		nudgeSnoozed  bool
 	)
 
 	err := runBounded(ctx, 4,
+		func(ctx context.Context) error {
+			bare, files, err := loadBareStays(ctx, pool, owner, today)
+			if err != nil {
+				return err
+			}
+			filesByStay = files
+			enrichedRows, _, err = stays.EnrichDashboardRows(ctx, pool, getenv, bare, at)
+			return err
+		},
 		func(ctx context.Context) error {
 			var err error
 			apts, feedCount, err = loadDashApartments(ctx, pool, owner)
@@ -108,11 +117,6 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		func(ctx context.Context) error {
 			var err error
 			obStats, err = loadOnboardingStats(ctx, pool, owner)
-			return err
-		},
-		func(ctx context.Context) error {
-			var err error
-			bare, filesByStay, err = loadBareStays(ctx, pool, owner, today)
 			return err
 		},
 		func(ctx context.Context) error {
@@ -153,10 +157,7 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		return out, aptMeta, nudgeSnoozed, nil
 	}
 	out.filesByStay = filesByStay
-	out.Rows, _, err = stays.EnrichDashboardRows(ctx, pool, getenv, bare, at)
-	if err != nil {
-		return out, nil, false, err
-	}
+	out.Rows = enrichedRows
 	out.DemoLoaded = anyDemoApartment(out.Apartments)
 	out.CalRows = overviewCalendarRows(out.Apartments, out.Rows, today, out.Lang)
 	out.TodayRows = todayRowsOf(out.Rows, today)

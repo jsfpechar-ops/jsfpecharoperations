@@ -2,6 +2,7 @@
 package hostweb
 
 import (
+	"context"
 	"embed"
 	"html/template"
 	"net/http"
@@ -200,20 +201,33 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			host = h
 			hw.NoteSession(r.Context(), host.Payload, getenv, at)
 		}
+		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, host)
+		defer cancelShell()
 		today := stays.PragueToday(at)
-		if err := welcomeback.Check(r.Context(), pool, host.Account.ID, host.Workspace.ID, today); err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
 		calView := r.URL.Query().Get("cal_view") != "" || strings.HasPrefix(r.URL.RawQuery, "cal_")
-		data, aptMeta, nudgeSnoozed, err := loadDashboardParallel(r.Context(), pool, getenv, host.Workspace.ID, at, calView, hw.Lang(r))
+		lang := hw.Lang(r)
+		var (
+			data         DashboardData
+			aptMeta      map[int64]aptNudgeMeta
+			nudgeSnoozed bool
+		)
+		err = runBounded(r.Context(), 2,
+			func(ctx context.Context) error {
+				return welcomeback.Check(ctx, pool, host.Account.ID, host.Workspace.ID, today)
+			},
+			func(ctx context.Context) error {
+				var err error
+				data, aptMeta, nudgeSnoozed, err = loadDashboardParallel(ctx, pool, getenv, host.Workspace.ID, at, calView, lang)
+				return err
+			},
+		)
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
 		data.NyLines, data.NyCount = calmNeedsYouLines(data.Rows, today, data.Lang, data.SetupBanner, data.filesByStay, aptMeta, nudgeSnoozed)
 		page := layout.Page{
-			Title:      dashStrings.T(hw.Lang(r), "dashboard.title", nil),
+			Title:      dashStrings.T(lang, "dashboard.title", nil),
 			Nav:        "dashboard",
 			BodyKind:   "detail",
 			V2:         true,
@@ -223,7 +237,7 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 		pd := dashboardPage{DashboardData: data}
 		if calView {
 			page.Nav = "calendar"
-			page.Title = dashStrings.T(hw.Lang(r), "nav.calendar", nil)
+			page.Title = dashStrings.T(lang, "nav.calendar", nil)
 			pd.Cal = buildCalendarView(data, r.URL.Query().Get("cal_property"), today)
 		} else {
 			pd.PropertyRails, pd.TotalActiveProps = buildPropertyRails(data.Apartments, data.Rows, today)

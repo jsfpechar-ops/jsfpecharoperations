@@ -208,6 +208,8 @@ func (s *Pages) entities(w http.ResponseWriter, r *http.Request) {
 		hostweb.NotFoundPage(w, r)
 		return
 	}
+	r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host)
+	defer cancelShell()
 	ctx := r.Context()
 	ws := host.Workspace.ID
 	d := &entitiesData{NextPath: safeLocalPath(queryLast(r, "next"), "")}
@@ -228,8 +230,7 @@ func (s *Pages) entities(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	liveApartmentSQL = `SELECT COUNT(*) FROM apartment WHERE archived_at IS NULL AND owner_user_id IS NOT DISTINCT FROM $1`
-	liveEntitySQL    = `SELECT COUNT(*) FROM legal_entity WHERE owner_user_id IS NOT DISTINCT FROM $1 AND archived_at IS NULL`
+	liveEntitySQL = `SELECT COUNT(*) FROM legal_entity WHERE owner_user_id IS NOT DISTINCT FROM $1 AND archived_at IS NULL`
 )
 
 type apartmentsData struct {
@@ -248,29 +249,37 @@ func (s *Pages) apartments(w http.ResponseWriter, r *http.Request) {
 	if host == nil {
 		return
 	}
+	r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host)
+	defer cancelShell()
 	ctx := r.Context()
 	ws := host.Workspace.ID
-	var live, operators int64
-	if err := s.pool.QueryRow(ctx, liveApartmentSQL, ws).Scan(&live); err != nil {
+	lang := hostweb.Lang(r)
+	var (
+		operators int64
+		banner    Banner
+		rows      []apartmentListRow
+	)
+	err = runBounded(ctx, 3,
+		func(ctx context.Context) error {
+			var err error
+			rows, err = s.apartmentListRows(ctx, ws, lang, now)
+			return err
+		},
+		func(ctx context.Context) error {
+			return s.pool.QueryRow(ctx, liveEntitySQL, ws).Scan(&operators)
+		},
+		func(ctx context.Context) error {
+			var err error
+			banner, err = s.onboardingBanner(ctx, ws, "/apartments")
+			return err
+		},
+	)
+	if err != nil {
 		fail(w, err)
 		return
 	}
-	if err := s.pool.QueryRow(ctx, liveEntitySQL, ws).Scan(&operators); err != nil {
-		fail(w, err)
-		return
-	}
-	d := apartmentsData{HasOperator: operators > 0}
-	if d.Banner, err = s.onboardingBanner(ctx, ws, "/apartments"); err != nil {
-		fail(w, err)
-		return
-	}
-	if live > 0 {
-		if d.Rows, err = s.apartmentListRows(ctx, ws, hostweb.Lang(r), now); err != nil {
-			fail(w, err)
-			return
-		}
-	}
-	page := layout.Page{Title: catalog.T(hostweb.Lang(r), "apartments.title", nil), Nav: "apartments", BodyKind: "list", V2: true, HowKey: "properties", TurboCache: "cache"}
+	d := apartmentsData{Banner: banner, HasOperator: operators > 0, Rows: rows}
+	page := layout.Page{Title: catalog.T(lang, "apartments.title", nil), Nav: "apartments", BodyKind: "list", V2: true, HowKey: "properties", TurboCache: "cache"}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, pages, "apartments", d); err != nil {
 		fail(w, err)
 	}
