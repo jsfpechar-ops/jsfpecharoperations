@@ -64,13 +64,14 @@ type onboardingPageFinish struct {
 
 // onboardingPageProgress is the part of onboarding.progress the page reads.
 type onboardingPageProgress struct {
-	Steps     []onboardingPageStep
-	Current   *onboardingPageStep
-	Completed int
-	Total     int
-	Finished  bool
-	Finish    *onboardingPageFinish
-	Dismissed bool
+	Steps         []onboardingPageStep
+	Current       *onboardingPageStep
+	Completed     int
+	Total         int
+	Finished      bool
+	Finish        *onboardingPageFinish
+	Dismissed     bool
+	HasProperties bool
 }
 
 // onboardingPageData is the template data: progress, the demo card switch
@@ -213,6 +214,7 @@ AND r.status = 'active' AND r.source = 'manual'`, owner).Scan(&manualStays); err
 		}
 	}
 	count := len(apartments)
+	p.HasProperties = count > 0
 	var first *onboardingPageApartment
 	if count > 0 {
 		first = &apartments[0]

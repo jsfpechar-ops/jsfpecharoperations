@@ -81,7 +81,9 @@ type wizardView struct {
 	HasPassword   bool
 	Entities      []wizardEntity
 	OperatorFirst string // message_operator_first_name
-	SweepMinutes  int    // config.SUBMIT_SWEEP_MINUTES
+	OperatorICO   string
+	OperatorSeat  string
+	SweepMinutes  int // config.SUBMIT_SWEEP_MINUTES
 	PollMinutes   int    // config.ICAL_POLL_MINUTES
 	LockAvailable bool
 	DoorBuffer    int // door_code.buffer (config.DOOR_CODE_BUFFER_HOURS); LockAvailable says door_code exists
@@ -189,15 +191,24 @@ func (s *wizardServer) wizardBuildView(ctx context.Context, r *http.Request, c *
 		}
 		v.Checklist = Checklist(state, a.setup(), c.Facts, c.LockAvailable)
 		v.Ready = c.State != nil && c.State.Tested && c.Facts.ReportComplete
-		if v.Ready {
+		if v.Permalink != "" {
 			if v.ReadyQR, err = wizardQR(v.Permalink); err != nil {
 				return nil, err
 			}
 		}
-		fallthrough
+		if v.LinkNext, err = s.wizardNextStayWindow(ctx, a, at); err != nil {
+			return nil, err
+		}
 	case "guest_link":
 		if v.LinkNext, err = s.wizardNextStayWindow(ctx, a, at); err != nil {
 			return nil, err
+		}
+		if v.Demo, err = s.wizardDemoFor(ctx, a, c.LinkKey, lang, at); err != nil {
+			return nil, err
+		}
+	case "police":
+		if a.LegalEntityID != nil {
+			_ = s.pool.QueryRow(ctx, `SELECT COALESCE(ico, ''), COALESCE(seat, '') FROM legal_entity WHERE id = $1`, *a.LegalEntityID).Scan(&v.OperatorICO, &v.OperatorSeat)
 		}
 	case "try_it":
 		if v.Demo, err = s.wizardDemoFor(ctx, a, c.LinkKey, lang, at); err != nil {

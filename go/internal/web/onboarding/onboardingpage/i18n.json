@@ -66,6 +66,9 @@
   "onboarding.skipped_title": "Průvodce nastavením je skrytý",
   "onboarding.step_done": "Hotovo",
   "onboarding.step_of": "Krok nastavení %(n)s z %(total)s: %(title)s",
+  "onboarding.quick_start.body": "Vyplňte provozovatele přes ARES a adresu bytu na jedné stránce.",
+  "onboarding.quick_start.cta": "Přidat první ubytování (2 min)",
+  "onboarding.quick_start.title": "Rychlý start bez obcházení",
   "onboarding.welcome_title": "Nastavení UbyHostu v pěti krocích"
  },
  "en": {
@@ -135,6 +138,9 @@
   "onboarding.skipped_title": "Setup guidance hidden",
   "onboarding.step_done": "Done",
   "onboarding.step_of": "Setup step %(n)s of %(total)s: %(title)s",
+  "onboarding.quick_start.body": "Fill in your operator via ARES and property address on one page.",
+  "onboarding.quick_start.cta": "Add your first property (2 min)",
+  "onboarding.quick_start.title": "Quick start on one page",
   "onboarding.welcome_title": "Set up UbyHost in five steps"
  },
  "vi": {
@@ -204,6 +210,9 @@
   "onboarding.skipped_title": "Đã ẩn hướng dẫn thiết lập",
   "onboarding.step_done": "Xong",
   "onboarding.step_of": "Bước thiết lập %(n)s/%(total)s: %(title)s",
+  "onboarding.quick_start.body": "Điền đơn vị vận hành qua ARES và địa chỉ chỗ ở trên cùng một trang.",
+  "onboarding.quick_start.cta": "Thêm chỗ ở đầu tiên (2 phút)",
+  "onboarding.quick_start.title": "Bắt đầu nhanh trên một trang",
   "onboarding.welcome_title": "Thiết lập UbyHost trong năm bước"
  }
 }

@@ -1,35 +1,89 @@
-{{/* Port of App/app/templates/setup_wizard/guest_link.html. Brief 1599. */}}
+{{/* B6: Step 2 "Aha Moment" — live phone preview, inline 30s test run, crisp platform tabs. */}}
 {{define "wizard_help"}}{{help_tip "wiz-why-guest_link" (t "why.guest_link")}}{{end}}
 {{define "wizard_content"}}
-<div class="setup-wizard-cards">
-  <section class="setup-wizard-card" aria-labelledby="wizard-link-title">
-    <h2 id="wizard-link-title">{{t "wizard.guest_link.link_title"}}</h2>
-    <p class="setup-wizard-url" id="wizard-guest-url">{{.Permalink}}</p>
-    <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-url" data-copy-label="{{t "wizard.guest_link.copy_link"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_link"}}</button>
-  </section>
-  <section class="setup-wizard-card" aria-labelledby="wizard-pin-title">
-    <div class="field-label-row">
-      <h2 id="wizard-pin-title">{{t "wizard.guest_link.pin_title"}}{{help_tip "wizard-pin-help" (t "wizard.guest_link.pin_why")}}</h2>
+<div class="wiz-guest-layout">
+  <aside class="wiz-phone-preview" aria-label="{{t "wizard.guest_link.phone_kicker"}}">
+    <span class="wiz-phone-notch" aria-hidden="true"></span>
+    <div class="wiz-phone-screen">
+      <p class="wiz-phone-kicker">{{t "wizard.guest_link.phone_kicker"}}</p>
+      <p class="wiz-phone-apt">{{.Apt.InternalName}}</p>
+      {{with .OperatorName}}<p class="wiz-phone-op">{{.}}</p>{{end}}
+      <div class="wiz-phone-fields" aria-hidden="true">
+        <span class="wiz-phone-field-bar"></span>
+        <span class="wiz-phone-field-bar"></span>
+        <span class="wiz-phone-field-bar"></span>
+      </div>
+      <span class="wiz-phone-cta" aria-hidden="true">{{t "wizard.guest_link.phone_cta"}}</span>
     </div>
-    <p class="setup-wizard-pin" id="wizard-guest-pin">{{.Pin}}</p>
-    <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-pin" data-copy-label="{{t "wizard.guest_link.copy_pin"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_pin"}}</button>
-  </section>
+  </aside>
+
+  <div class="wiz-guest-main">
+    {{if and .Demo (eq .Demo.State "registered")}}
+    <section class="wiz-rehearsal-card is-done" data-rehearsal-inline="done">
+      <div class="wiz-rehearsal-copy">
+        <strong><span aria-hidden="true">✓</span> {{t "wizard.guest_link.try_done_title"}}</strong>
+        <p>{{t "wizard.guest_link.try_done_body"}}</p>
+      </div>
+      <a class="ui-btn ui-btn-secondary" href="/reservations/{{.Demo.ReservationID}}">{{t "wizard.guest_link.try_done_open"}}</a>
+    </section>
+    {{else}}
+    <section class="wiz-rehearsal-card" data-rehearsal-inline="ready">
+      <div class="wiz-rehearsal-copy">
+        <strong>{{t "wizard.guest_link.try_title"}}</strong>
+        <p>{{t "wizard.guest_link.try_body"}}</p>
+      </div>
+      <form method="post" action="/apartments/{{.Apt.ID}}/setup" class="inline" target="_blank" rel="noopener">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="step" value="try_it">
+        <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="demo">{{t "wizard.guest_link.try_btn"}}</button>
+      </form>
+    </section>
+    {{end}}
+
+    <div class="wiz-copy-pills">
+      <div class="wiz-copy-pill">
+        <div class="wiz-copy-pill-val">
+          <span class="wiz-copy-pill-label">{{t "wizard.guest_link.link_title"}}</span>
+          <code class="wiz-copy-pill-code" id="wizard-guest-url">{{.Permalink}}</code>
+        </div>
+        <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-url" data-copy-label="{{t "wizard.guest_link.copy_link"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_link"}}</button>
+      </div>
+      {{if .Pin}}
+      <div class="wiz-copy-pill">
+        <div class="wiz-copy-pill-val">
+          <span class="wiz-copy-pill-label">{{t "wizard.guest_link.pin_title"}}{{help_tip "wizard-pin-help" (t "wizard.guest_link.pin_why")}}</span>
+          <strong class="wiz-copy-pill-code" id="wizard-guest-pin">{{.Pin}}</strong>
+        </div>
+        <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-pin" data-copy-label="{{t "wizard.guest_link.copy_pin"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_pin"}}</button>
+      </div>
+      {{end}}
+    </div>
+
+    <section class="setup-wizard-message" aria-labelledby="wizard-message-title">
+      <header class="setup-wizard-message-head">
+        <h3 id="wizard-message-title">{{t "wizard.guest_link.message_title"}}</h3>
+        <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-message" data-copy-label="{{t "wizard.guest_link.copy_message"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_message"}}</button>
+      </header>
+      <div class="wiz-platform-tabs" role="tablist" aria-label="{{t "wizard.guest_link.message_title"}}">
+        <button class="wiz-platform-tab is-active" type="button" role="tab" aria-selected="true" data-wiz-tab="airbnb" data-wiz-message="{{.GuestMessage "airbnb"}}">{{t "wizard.guest_link.tab_airbnb"}}</button>
+        <button class="wiz-platform-tab" type="button" role="tab" aria-selected="false" data-wiz-tab="booking" data-wiz-message="{{.GuestMessage "booking"}}">{{t "wizard.guest_link.tab_booking"}}</button>
+        <button class="wiz-platform-tab" type="button" role="tab" aria-selected="false" data-wiz-tab="whatsapp" data-wiz-message="{{.GuestMessage "whatsapp"}}">{{t "wizard.guest_link.tab_whatsapp"}}</button>
+      </div>
+      <textarea id="wizard-guest-message" class="wiz-short-msg" readonly rows="5" aria-labelledby="wizard-message-title">{{.GuestMessage "airbnb"}}</textarea>
+      <details class="wiz-where-tip">
+        <summary>{{t "wizard.guest_link.where_title"}}</summary>
+        <p data-wiz-tip="airbnb">{{t "wizard.guest_link.where_airbnb"}}</p>
+        <p data-wiz-tip="booking" hidden>{{t "wizard.guest_link.where_booking"}}</p>
+        <p data-wiz-tip="whatsapp" hidden>{{t "wizard.guest_link.where_whatsapp"}}</p>
+      </details>
+    </section>
+
+    <p class="setup-wizard-instruction link-window-note" data-link-window-note>
+      {{template "wizard_link_note" .}}
+      <a href="{{.Permalink}}" target="_blank" rel="noopener" data-link-preview>{{t "workflow.link.preview"}}</a>
+    </p>
+  </div>
 </div>
-<p class="setup-wizard-instruction link-window-note" data-link-window-note>
-  {{template "wizard_link_note" .}}
-  <a href="{{.Permalink}}" target="_blank" rel="noopener" data-link-preview>{{t "workflow.link.preview"}}</a>
-</p>
-<section class="setup-wizard-message" aria-labelledby="wizard-message-title">
-  <header class="setup-wizard-message-head">
-    <h3 id="wizard-message-title">{{t "wizard.guest_link.message_title"}}</h3>
-    <button class="ui-btn ui-btn-secondary setup-wizard-copy" type="button" data-copy="wizard-guest-message" data-copy-label="{{t "wizard.guest_link.copy_message"}}" data-copied-label="{{t "common.copied"}}">{{t "wizard.guest_link.copy_message"}}</button>
-  </header>
-  <ol class="setup-wizard-message-steps">
-    <li>{{t "wizard.guest_link.message_step1"}}</li>
-    <li>{{t "wizard.guest_link.message_step2"}}</li>
-  </ol>
-  <textarea id="wizard-guest-message" readonly rows="14" aria-labelledby="wizard-message-title">{{t "wizard.guest_link.message_template" "url" .Permalink "pin" .Pin "operator_first_name" .OperatorFirst "property_name" .Apt.InternalName}}</textarea>
-</section>
 {{end}}
 {{define "wizard_actions"}}
 <span></span>
