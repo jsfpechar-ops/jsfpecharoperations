@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -96,23 +97,43 @@ type signupView struct {
 	Workspace      string
 	MarketingOptIn bool
 
+	// signup_sent.html.
+	BackHref string
+
 	// signup_verify.html.
 	Token   string
 	Expired bool
 }
 
+// signupSelectionSummary describes a pricing selection carried into /signup.
+type signupSelectionSummary struct {
+	HasPlan   bool
+	Text      string
+	ChangeURL string
+}
+
+// signupInboxLink is a static, zero-tracking link to a common webmail provider.
+type signupInboxLink struct {
+	URL      string
+	Provider string
+}
+
 // signupPage is the whole template context.
 type signupPage struct {
-	V              signupView
-	Lang           string
-	CSRF           string
-	Next           string // lang_next, or the path and query
-	Notice         string
-	SignedIn       bool
-	Mock           bool
-	MockProduction bool
-	OperatorEmail  string
-	SiteKey        string
+	V                signupView
+	Lang             string
+	CSRF             string
+	Next             string // lang_next, or the path and query
+	Notice           string
+	SignedIn         bool
+	Mock             bool
+	MockProduction   bool
+	OperatorEmail    string
+	SiteKey          string
+	IsSignup         bool
+	SelectionSummary signupSelectionSummary
+	Inbox            *signupInboxLink
+	BackHref         string
 }
 
 // T is {{ t(key) }}, escaped.
@@ -212,17 +233,30 @@ func renderSignup(w http.ResponseWriter, r *http.Request, getenv func(string) st
 	if operator == "" {
 		operator = "support@ubyhost.com"
 	}
+	lang := signupPageLang(r, signupSignedIn)
+	backHref := v.BackHref
+	if backHref == "" {
+		backHref = "/signup?lang=" + lang
+	}
+	var inbox *signupInboxLink
+	if v.Template == "signup_sent.html" {
+		inbox = signupInboxForEmail(v.Email)
+	}
 	p := &signupPage{
-		V:              v,
-		Lang:           signupPageLang(r, signupSignedIn),
-		CSRF:           csrf,
-		Next:           v.LangNext,
-		Notice:         signupNoticeKeys[signupQuery(r, "notice")],
-		SignedIn:       signupSignedIn,
-		Mock:           ubyport == "mock",
-		MockProduction: turnstile.FromEnv(getenv).Deployment == "production",
-		OperatorEmail:  operator,
-		SiteKey:        turnstile.PageSiteKey(getenv),
+		V:                v,
+		Lang:             lang,
+		CSRF:             csrf,
+		Next:             v.LangNext,
+		Notice:           signupNoticeKeys[signupQuery(r, "notice")],
+		SignedIn:         signupSignedIn,
+		Mock:             ubyport == "mock",
+		MockProduction:   turnstile.FromEnv(getenv).Deployment == "production",
+		OperatorEmail:    operator,
+		SiteKey:          turnstile.PageSiteKey(getenv),
+		IsSignup:         true,
+		SelectionSummary: buildSelectionSummary(lang, v.Selection),
+		Inbox:            inbox,
+		BackHref:         backHref,
 	}
 	if p.Next == "" {
 		p.Next = r.URL.Path
@@ -258,4 +292,107 @@ func signupQuery(r *http.Request, key string) string {
 		return ""
 	}
 	return vals[len(vals)-1]
+}
+
+// buildSelectionSummary formats the pricing selection (plan, apartments,
+// interval, ttlock) for the calm summary pill at the top of /signup.
+func buildSelectionSummary(lang string, sel [][2]string) signupSelectionSummary {
+	m := map[string]string{}
+	for _, kv := range sel {
+		m[kv[0]] = kv[1]
+	}
+	var planLabel string
+	switch m["plan"] {
+	case "standard":
+		planLabel = "Standard"
+	case "max":
+		planLabel = "Max"
+	default:
+		return signupSelectionSummary{}
+	}
+	parts := []string{planLabel}
+	if apts := m["apartments"]; apts != "" {
+		if n, err := strconv.Atoi(apts); err == nil && n > 0 {
+			switch lang {
+			case "en":
+				if n == 1 {
+					parts = append(parts, "1 apartment")
+				} else {
+					parts = append(parts, strconv.Itoa(n)+" apartments")
+				}
+			case "vi":
+				parts = append(parts, strconv.Itoa(n)+" căn hộ")
+			default:
+				if n == 1 {
+					parts = append(parts, "1 apartmán")
+				} else if n >= 2 && n <= 4 {
+					parts = append(parts, strconv.Itoa(n)+" apartmány")
+				} else {
+					parts = append(parts, strconv.Itoa(n)+" apartmánů")
+				}
+			}
+		}
+	}
+	switch m["interval"] {
+	case "year":
+		switch lang {
+		case "en":
+			parts = append(parts, "yearly")
+		case "vi":
+			parts = append(parts, "theo năm")
+		default:
+			parts = append(parts, "ročně")
+		}
+	case "month":
+		switch lang {
+		case "en":
+			parts = append(parts, "monthly")
+		case "vi":
+			parts = append(parts, "theo tháng")
+		default:
+			parts = append(parts, "měsíčně")
+		}
+	}
+	if m["ttlock"] == "1" {
+		parts = append(parts, "+ TTLock")
+	}
+	var prefix, trial string
+	switch lang {
+	case "en":
+		prefix, trial = "Selected: ", "30 days free"
+	case "vi":
+		prefix, trial = "Đã chọn: ", "30 ngày miễn phí"
+	default:
+		prefix, trial = "Vybráno: ", "30 dní zdarma"
+	}
+	parts = append(parts, trial)
+	return signupSelectionSummary{
+		HasPlan:   true,
+		Text:      prefix + strings.Join(parts, " · "),
+		ChangeURL: "/cenik?lang=" + lang,
+	}
+}
+
+// signupInboxForEmail maps common Czech and global webmail domains to a static
+// webmail URL without any tracking or outbound network requests.
+func signupInboxForEmail(email string) *signupInboxLink {
+	at := strings.LastIndex(email, "@")
+	if at < 0 || at+1 >= len(email) {
+		return nil
+	}
+	domain := strings.ToLower(strings.TrimSpace(email[at+1:]))
+	switch domain {
+	case "seznam.cz", "email.cz", "post.cz":
+		return &signupInboxLink{URL: "https://email.seznam.cz/", Provider: "Seznam Email"}
+	case "gmail.com", "googlemail.com":
+		return &signupInboxLink{URL: "https://mail.google.com/", Provider: "Gmail"}
+	case "outlook.com", "outlook.cz", "hotmail.com", "live.com":
+		return &signupInboxLink{URL: "https://outlook.live.com/mail/", Provider: "Outlook"}
+	case "icloud.com", "me.com":
+		return &signupInboxLink{URL: "https://www.icloud.com/mail", Provider: "iCloud Mail"}
+	case "centrum.cz", "atlas.cz", "volny.cz":
+		return &signupInboxLink{URL: "https://mail.centrum.cz/", Provider: "Centrum Mail"}
+	default:
+		return nil
+	}
 }

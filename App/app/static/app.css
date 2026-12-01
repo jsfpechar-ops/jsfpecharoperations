@@ -3295,3 +3295,119 @@ label { color: var(--ink-secondary); font-weight: 620; }
 .security-prompt-later-btn:focus-visible { outline: 2px solid var(--brand-action); outline-offset: 2px; }
 .security-prompt-footnote { margin: 4px 0 0; text-align: center; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .passkey-row + .settings-move { margin-top: -6px; }
+
+/* Brief B4: frictionless self sign-up surfaces. */
+.signup-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 16px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.signup-pill-plan {
+  border-color: var(--coral-200);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.signup-pill-change {
+  color: var(--brand-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.signup-pill-change:hover { color: var(--brand-pressed); }
+.signup-hero-reassurance {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.signup-hero-reassurance li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.signup-hero-reassurance .ui-icon {
+  flex: 0 0 auto;
+  color: var(--green);
+}
+.signup-sent-email {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+}
+.signup-sent-email strong {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.signup-sent-edit {
+  color: var(--brand-ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.signup-sent-edit:hover { color: var(--brand-pressed); }
+.signup-inbox-cta {
+  margin-bottom: 14px;
+}
+.signup-sent-meta {
+  margin: 0 0 20px;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+.signup-sent-meta a {
+  color: var(--brand-ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.signup-sent-next {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+}
+.signup-sent-next h2 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.signup-sent-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.signup-sent-note {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
