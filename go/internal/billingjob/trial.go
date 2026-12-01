@@ -2,6 +2,7 @@ package billingjob
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -204,8 +205,62 @@ func (r *Runner) finishTrial(ctx context.Context, owner int64) (string, error) {
 // billing-trial-<owner>-<end>-<days>; true when a mail row exists or was queued.
 func (r *Runner) billingTrialMail(ctx context.Context, owner int64, daysLeft int, ends string) (bool, error) {
 	lang := mailnotify.HostMailLanguage(ctx, r.Pool, owner)
-	content := mail.BuildBillingTrialLang(AppBaseURL(), PublicBaseURL(), OperatorEmail(), lang, daysLeft, mailnotify.FormatDateLocale(lang, ends))
+	stats, err := r.loadTrialStats(ctx, owner)
+	if err != nil {
+		return false, err
+	}
+	content := mail.BuildBillingTrialWithStatsLang(AppBaseURL(), PublicBaseURL(), OperatorEmail(), lang, daysLeft, mailnotify.FormatDateLocale(lang, ends), stats)
 	return r.queueServiceMail(ctx, "billing_trial", fmt.Sprintf("billing-trial-%d-%s-%d", owner, ends, daysLeft), owner, lang, content)
+}
+
+func (r *Runner) loadTrialStats(ctx context.Context, owner int64) (mail.TrialStats, error) {
+	var stats mail.TrialStats
+	if err := r.Pool.QueryRow(ctx,
+		`SELECT
+			COUNT(*) FILTER (WHERE g.archived_at IS NULL),
+			COUNT(*) FILTER (WHERE g.archived_at IS NULL AND g.submit_state = 'sent')
+		 FROM guest g
+		 JOIN reservation r ON r.id = g.reservation_id
+		 JOIN apartment a ON a.id = r.apartment_id
+		 WHERE a.owner_user_id = $1
+		   AND r.archived_at IS NULL
+		   AND COALESCE(r.source, '') != 'demo'`, owner).Scan(&stats.Guests, &stats.Filed); err != nil {
+		return stats, err
+	}
+	var rawSelection *string
+	err := r.Pool.QueryRow(ctx,
+		`SELECT signup_selection_json FROM user_account WHERE id = $1`, owner).Scan(&rawSelection)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return stats, err
+	}
+	if rawSelection != nil {
+		stats.SelectedPlan, stats.SelectedInterval = parseSignupSelection(*rawSelection)
+	}
+	return stats, nil
+}
+
+func parseSignupSelection(raw string) (plan, interval string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", ""
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(raw), &m); err != nil || m == nil {
+		return "", ""
+	}
+	if p, ok := m["plan"].(string); ok {
+		switch strings.ToLower(strings.TrimSpace(p)) {
+		case "standard", "max":
+			plan = strings.ToLower(strings.TrimSpace(p))
+		}
+	}
+	if iv, ok := m["interval"].(string); ok {
+		switch strings.ToLower(strings.TrimSpace(iv)) {
+		case "month", "year":
+			interval = strings.ToLower(strings.TrimSpace(iv))
+		}
+	}
+	return plan, interval
 }
 
 // queueServiceMail is mail.enqueue for the trial and overdue mails: to the billing
