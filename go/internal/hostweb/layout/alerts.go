@@ -486,6 +486,16 @@ type alertStack struct {
 
 // buildAlertStack is the logic at the top of _host_alerts.html.
 func buildAlertStack(cards []alertCard, more int, path, apartmentQuery string, expanded, phHidePin bool, t func(string, ...any) string) alertStack {
+	if strings.HasPrefix(path, "/reservations/") {
+		filtered := make([]alertCard, 0, len(cards))
+		for _, c := range cards {
+			if c.ReservationID != nil && "/reservations/"+strconv.FormatInt(*c.ReservationID, 10) == path {
+				continue
+			}
+			filtered = append(filtered, c)
+		}
+		cards = filtered
+	}
 	st := alertStack{Show: len(cards) > 0 || more != 0}
 	if !st.Show {
 		return st

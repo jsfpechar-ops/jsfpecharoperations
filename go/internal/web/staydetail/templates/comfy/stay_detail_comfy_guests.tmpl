@@ -40,7 +40,7 @@
   {{range .GuestRows}}
     <tr>
       <td>
-        <b><a class="guest-name-link" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}">{{.Guest.Row.FirstName}} {{or .Guest.Row.Surname "—"}}</a></b>{{if .Guest.IsLead}} <span class="pill">{{t "stay.detail.guests.lead"}}</span>{{end}}
+        <b><a class="guest-name-link" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}">{{.Guest.Row.FirstName}} {{or .Guest.Row.Surname "—"}}</a></b>{{if .Guest.IsLead}} <span class="pill guest-lead-pill">{{t "stay.detail.guests.lead"}}</span>{{end}}
         {{template "staydetail.id_line" (guest_line . $.Access)}}
         {{if .Guest.Row.Note}}<small>{{t "stay.detail.guests.note" "text" .Guest.Row.Note}}</small>{{end}}
         {{if .Guest.EnteredBy}}<small>{{t "stay.detail.guests.entered_by"}}: <span>{{entered_by_label lang .Guest.EnteredBy}}</span></small>{{end}}

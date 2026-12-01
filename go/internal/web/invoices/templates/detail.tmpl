@@ -39,7 +39,7 @@
         </div>
       </div>
     </div>
-    <div class="stay-metrics detail-hero">
+    <div class="stay-metrics detail-hero invoice-metrics-strip">
       <div class="detail-metric">
         <div class="metric-label">{{t "invoice.detail.total"}}</div>
         <div class="metric-value">{{.Total}}</div>
@@ -84,7 +84,7 @@
   </section>
 
   <h2>{{t "invoice.section.items"}}</h2>
-  <div class="ui-table-wrap">
+  <div class="card ui-table-wrap invoice-items-card">
     <table class="ui-table ui-table-stack">
       <thead>
         {{if .Payer}}
