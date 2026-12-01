@@ -39,9 +39,9 @@ func (f *fakeCopilotGW) StreamTurn(ctx context.Context, req aigateway.TurnReques
 }
 
 func TestCopilotToolsAndTier3HardBlocks(t *testing.T) {
-	tools := HavelCopilotTools()
-	if len(tools) < 10 {
-		t.Fatalf("expected full copilot toolset, got %d", len(tools))
+	tools := append(HavelCopilotTools(), AgenticCopilotTools()...)
+	if len(tools) < 13 {
+		t.Fatalf("expected full copilot + agentic toolset, got %d", len(tools))
 	}
 	for _, td := range tools {
 		var obj map[string]any

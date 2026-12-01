@@ -8,20 +8,29 @@ import (
 
 // ActorType values identify who initiated an action.
 const (
-	ActorHost   = "host"
-	ActorHavel  = "havel"
-	ActorMCP    = "mcp"
-	ActorSystem = "system"
+	ActorHost       = "host"
+	ActorHavel      = "havel"
+	ActorLeon       = "leon"
+	ActorMCP        = "mcp"
+	ActorAutopilot  = "autopilot"
+	ActorGuest      = "guest"
+	ActorSystem     = "system"
+	ActorAPIKey     = "api_key"
+	ActorTeamMember = "team_member"
 )
 
-// Fixed ActionError codes shared across Havel, MCP, and host actions.
+// Fixed ActionError codes shared across Havel, MCP, API, and host actions.
 const (
-	ErrNotFound     = "not_found"
-	ErrForbidden    = "forbidden"
-	ErrInvalidInput = "invalid_input"
-	ErrPlanRequired = "plan_required"
-	ErrConflict     = "conflict"
-	ErrInternal     = "internal"
+	ErrNotFound         = "not_found"
+	ErrForbidden        = "forbidden"
+	ErrInvalidInput     = "invalid_input"
+	ErrPlanRequired     = "plan_required"
+	ErrConflict         = "conflict"
+	ErrInternal         = "internal"
+	ErrUbyPortRejected  = "ubyport_rejected"
+	ErrUbyPortDuplicate = "ubyport_duplicate"
+	ErrUbyPortAuth      = "ubyport_auth"
+	ErrUbyPortTransport = "ubyport_transport"
 )
 
 // Actor identifies the authenticated principal and channel invoking an action.
@@ -39,6 +48,7 @@ type ActionError struct {
 	MessageCS string `json:"message_cs"`
 	MessageEN string `json:"message_en"`
 	Field     string `json:"field,omitempty"`
+	Fixer     string `json:"fixer,omitempty"` // "host" | "guest" | "system"
 }
 
 func (e *ActionError) Error() string {

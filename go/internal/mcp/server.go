@@ -97,8 +97,8 @@ func marshalResp(r RPCResponse) []byte {
 }
 
 func (s *Server) listTools() []Tool {
-	base := ai.HavelCopilotTools()
-	out := make([]Tool, 0, len(base)+2)
+	base := append(ai.HavelCopilotTools(), ai.AgenticCopilotTools()...)
+	out := make([]Tool, 0, len(base)+4)
 	for _, td := range base {
 		out = append(out, Tool{
 			Name:        td.Name,
@@ -107,6 +107,16 @@ func (s *Server) listTools() []Tool {
 		})
 	}
 	out = append(out,
+		Tool{
+			Name:        "calculate_ubyport_deadline",
+			Description: "Deterministically calculate the statutory Czech Foreign Police (UbyPort) 3-working-day reporting deadline and hard -6h auto-send cap for an arrival date (YYYY-MM-DD).",
+			InputSchema: json.RawMessage(`{"type":"object","required":["arrival_date"],"properties":{"arrival_date":{"type":"string","description":"Arrival date in YYYY-MM-DD format."}}}`),
+		},
+		Tool{
+			Name:        "check_reporting_duty",
+			Description: "Determine Czech Foreign Police (UbyPort), house-book (domovni kniha), and municipal stay-fee reporting duties for an ISO-3 nationality code (e.g. DEU, SVK, USA, CZE).",
+			InputSchema: json.RawMessage(`{"type":"object","required":["nationality_iso3"],"properties":{"nationality_iso3":{"type":"string","description":"3-letter ISO-3166-1 alpha-3 nationality code."}}}`),
+		},
 		Tool{
 			Name:        "confirm_action_plan",
 			Description: "Execute a previously proposed UbyHost Action Plan (Tier 1 or Tier 2) ONLY AFTER the human host explicitly approves it. Requires proposal_id and confirm=true. Invoices and stay fees always stop at draft for host review.",
@@ -137,6 +147,26 @@ func (s *Server) callTool(ctx context.Context, ownerID int64, rawParams json.Raw
 	store := ai.CopilotStore{Pool: s.Pool}
 
 	switch p.Name {
+	case "calculate_ubyport_deadline":
+		var args struct {
+			ArrivalDate string `json:"arrival_date"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		res, err := CalculateUbyPortDeadline(args.ArrivalDate, at)
+		if err != nil {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: fmt.Sprintf(`{"error":%q}`, err.Error())}}}, nil
+		}
+		payload, _ := json.Marshal(res)
+		return ToolCallResult{Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
+
+	case "check_reporting_duty":
+		var args struct {
+			NationalityISO3 string `json:"nationality_iso3"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		payload, _ := json.Marshal(CheckReportingDuty(args.NationalityISO3))
+		return ToolCallResult{Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
+
 	case "confirm_action_plan":
 		var args struct {
 			ProposalID string            `json:"proposal_id"`
@@ -208,6 +238,8 @@ func (s *Server) listResources() []Resource {
 		{URI: "ubyhost://workspace/alerts", Name: "Open alerts", Description: "Unresolved operational alerts across the workspace.", MimeType: "application/json"},
 		{URI: "ubyhost://workspace/stay-fees", Name: "Stay fees", Description: "Recent municipal stay-fee filings and totals.", MimeType: "application/json"},
 		{URI: "ubyhost://workspace/guest-questions", Name: "Leon guest questions", Description: "Open questions escalated by guests through Leon.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/exceptions", Name: "Canonical exceptions", Description: "Unified 12-code operational exceptions across filings, locks, calendars, and Leon.", MimeType: "application/json"},
+		{URI: "ubyhost://workspace/zero-touch", Name: "Zero-touch autopilot metrics", Description: "Live 30-day Zero-Touch Rate and stay funnel telemetry.", MimeType: "application/json"},
 	}
 }
 
@@ -245,6 +277,10 @@ func (s *Server) readResource(ctx context.Context, ownerID int64, rawParams json
 		data = run("get_stay_fees_summary", `{}`)
 	case "ubyhost://workspace/guest-questions":
 		data = run("list_guest_questions", `{"status":"open","limit":25}`)
+	case "ubyhost://workspace/exceptions":
+		data = run("list_exceptions", `{"limit":25}`)
+	case "ubyhost://workspace/zero-touch":
+		data = run("get_zero_touch_summary", `{"window_days":30}`)
 	default:
 		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "unknown resource uri: " + p.URI}
 	}
@@ -275,6 +311,10 @@ func (s *Server) listPrompts() []Prompt {
 				{Name: "property_id", Description: "Optional property ID to focus on.", Required: false},
 			},
 		},
+		{
+			Name:        "triage_exceptions",
+			Description: "Triage all open canonical operational exceptions, check UbyPort filing readiness on affected stays, and propose prioritized recovery actions.",
+		},
 	}
 }
 
@@ -297,6 +337,8 @@ func (s *Server) getPrompt(rawParams json.RawMessage) (any, *RPCError) {
 	case "audit_leon_guest_qa":
 		pid := strings.TrimSpace(p.Arguments["property_id"])
 		text = fmt.Sprintf("Call list_guest_questions (property_id: %q) and list_property_guide_cards to identify recurring guest questions Leon could not answer and propose clear new guide card topics.", pid)
+	case "triage_exceptions":
+		text = "Call list_exceptions and get_zero_touch_summary. For any exception tied to a stay, call check_filing_readiness. Present critical issues first, specify who needs to fix each one (guest, host, or system), and propose reversible fixes via propose_action_plan."
 	default:
 		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "unknown prompt: " + p.Name}
 	}

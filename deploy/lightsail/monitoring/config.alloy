@@ -75,6 +75,17 @@ prometheus.scrape "ubyhost_go" {
   forward_to      = [prometheus.remote_write.grafanacloud.receiver]
 }
 
+// T4 in-process deadline/queue-stall watchdog metrics (keeps job="ubyhost-go").
+prometheus.scrape "ubyhost_watchdog" {
+  targets = [
+    { "__address__" = "ubyhost-go:8081",   "job" = "ubyhost-go" },
+    { "__address__" = "ubyhost-go-b:8081", "job" = "ubyhost-go" },
+  ]
+  metrics_path    = "/watchdog/metrics"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.grafanacloud.receiver]
+}
+
 prometheus.remote_write "grafanacloud" {
   endpoint {
     url = env("GRAFANA_PROM_URL")
