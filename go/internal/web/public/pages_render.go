@@ -96,6 +96,9 @@ func ProductHandler(d Deps) http.HandlerFunc {
 		cfg := loadConfig(d.Getenv)
 		p := newPG("/jak-to-funguje", resolveLang(r, d.SignedIn), cfg)
 		p.Active, p.SwitchPath = "how", "/jak-to-funguje"
+		if cfg.SignupEnabled {
+			p.SignupHref = "/signup?lang=" + p.Lang
+		}
 		p.headLinks(r)
 		renderPage(w, r, cfg, "product", p)
 	}
@@ -128,6 +131,9 @@ func GuideHandler(d Deps) http.HandlerFunc {
 		p := newPG(path, resolveLang(r, d.SignedIn), cfg)
 		p.Slug, p.Guide = slug, guide
 		p.Active, p.SwitchPath = "", path
+		if cfg.SignupEnabled {
+			p.SignupHref = "/signup?lang=" + p.Lang
+		}
 		if slug == "hlaseni-cizincu-ubyport" {
 			p.Active = "guides"
 		}

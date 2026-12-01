@@ -16,6 +16,7 @@
         <a href="{{.SwitchPath}}?lang=en" lang="en" hreflang="en" class="{{.LangIf "en" "active"}}"{{if eq .Lang "en"}} aria-current="true"{{end}}>EN</a>
       </nav>
       <a class="landing-login" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.nav.login"}}</a>
+      {{if .SignupHref}}<a class="landing-signup" href="/signup?lang={{.Lang}}" data-analytics-event="signup_start">{{.T "landing.nav.signup"}}</a>{{end}}
     </div>
     <details class="landing-menu">
       <summary>{{.T "landing.nav.menu"}}</summary>

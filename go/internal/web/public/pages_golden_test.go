@@ -83,6 +83,12 @@ func TestPagesGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := normalize(rec.Body.String()) + "\n"
+			if os.Getenv("UPDATE_PAGES_GOLDEN") == "1" {
+				if err := os.WriteFile(filepath.Join("testdata/pages", c.Name+".html"), []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				want = []byte(got)
+			}
 			if e.Status != 200 {
 				if strings.TrimSpace(got) != strings.TrimSpace(string(want)) {
 					t.Errorf("body %q, want %q", got, want)
@@ -190,6 +196,7 @@ var pagePrints = map[string]bool{
 	"CTA": true, "RatesJSON": true, "WebPageJSON": true, "PricingFAQJSON": true,
 	"SignupHref": true, "Weekdays": true,
 	"StdMonth": true, "MaxMonth": true, "StdYear": true, "MaxYear": true, "TTLockMonth": true, "Band": true, "Tick": true,
+	"StdStrike": true, "MaxStrike": true, "StdSaved": true, "MaxSaved": true,
 }
 
 func TestPagesEveryActionEscapes(t *testing.T) {
@@ -244,5 +251,59 @@ func walkPages(t *testing.T, file string, n parse.Node) {
 	case *parse.WithNode:
 		walkPages(t, file, n.List)
 		walkPages(t, file, n.ElseList)
+	}
+}
+
+func TestProductAndGuideSignupCTAs(t *testing.T) {
+	for _, path := range []string{"/jak-to-funguje", "/pruvodce/hlaseni-cizincu-ubyport"} {
+		on := servePage(t, goldenCase{
+			Path: path,
+			Env:  map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "1"},
+		}, false)
+		bodyOn := on.Body.String()
+		if on.Code != 200 || !strings.Contains(bodyOn, `class="landing-signup"`) || !strings.Contains(bodyOn, `href="/signup?lang=cs"`) || !strings.Contains(bodyOn, `data-analytics-event="signup_start"`) {
+			t.Errorf("%s with signup enabled: missing signup header/CTA", path)
+		}
+		off := servePage(t, goldenCase{
+			Path: path,
+			Env:  map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "0"},
+		}, false)
+		bodyOff := off.Body.String()
+		if off.Code != 200 || strings.Contains(bodyOff, `class="landing-signup"`) || !strings.Contains(bodyOff, `href="/login?lang=cs"`) {
+			t.Errorf("%s with signup disabled: unexpected signup button or missing login fallback", path)
+		}
+	}
+}
+
+func TestPricingRedesignContentAndNoEmDash(t *testing.T) {
+	for _, query := range []string{"", "lang=en"} {
+		rec := servePage(t, goldenCase{
+			Path:  "/cenik",
+			Query: query,
+			Env:   map[string]string{"UBYHOST_PUBLIC_BASE_URL": "https://ubyhost.example", "UBYHOST_SIGNUP_ENABLED": "1"},
+		}, false)
+		body := rec.Body.String()
+		if rec.Code != 200 {
+			t.Fatalf("/cenik?%s status %d", query, rec.Code)
+		}
+		if strings.Contains(body, "—") {
+			t.Errorf("/cenik?%s contains forbidden em dash", query)
+		}
+		for _, want := range []string{
+			`class="landing-signup"`,
+			`data-preset="10"`,
+			`data-strike`,
+			`data-ttlock-nudge`,
+			`class="pricing-ocr-footnote"`,
+			`class="pricing-timeline"`,
+			`class="pricing-compare"`,
+			`class="pricing-included-grid"`,
+			`UBY-WS`,
+			`>159<`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/cenik?%s missing %q", query, want)
+			}
+		}
 	}
 }

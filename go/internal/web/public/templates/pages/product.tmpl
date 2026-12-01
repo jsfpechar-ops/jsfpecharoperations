@@ -36,7 +36,7 @@
       <p class="landing-eyebrow">{{.T "product.eyebrow"}}</p>
       <h1>{{.T "product.title"}}</h1>
       <p>{{.T "product.lede"}}</p>
-      <a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>
+      {{if .SignupHref}}<a class="landing-button primary" href="{{.SignupHref}}" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
     </header>
 
     <section class="product-feature-section" id="features" aria-labelledby="feature-title">
@@ -129,7 +129,7 @@
     <section class="landing-final product-final">
       <img src="/static/ubyhost-mark.png?v=20261125-logo" alt="">
       <div><h2>{{.T "product.cta.title"}}</h2><p>{{.T "landing.final.body"}}</p></div>
-      <a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>
+      {{if .SignupHref}}<a class="landing-button primary" href="{{.SignupHref}}" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a class="landing-button primary" href="/login?lang={{.Lang}}" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
     </section>
   </main>
 

@@ -61,7 +61,7 @@
               <li><span aria-hidden="true">{{$.Icon "check"}}</span>{{$.E .}}</li>
             {{end}}
           </ul>
-          <a href="/login?lang={{.Lang}}" class="landing-button primary" data-analytics-event="login_click">{{.T "landing.cta"}}</a>
+          {{if .SignupHref}}<a href="{{.SignupHref}}" class="landing-button primary" data-analytics-event="signup_start">{{.T "landing.cta"}}</a>{{else}}<a href="/login?lang={{.Lang}}" class="landing-button primary" data-analytics-event="login_click">{{.T "landing.cta"}}</a>{{end}}
           <a href="/jak-to-funguje?lang={{.Lang}}" class="guide-product-link">{{.T "landing.details.link"}} </a>
         </aside>
       </div>

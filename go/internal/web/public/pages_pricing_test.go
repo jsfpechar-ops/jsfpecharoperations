@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"testing"
 	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 )
 
 // Values below were printed by legal._graduated, _per_month and _kc.
@@ -46,5 +48,33 @@ func TestSignupHrefMintsLikePython(t *testing.T) {
 	}
 	if got := signupHref(secret, "vi", url.Values{}, time.Now()); got != "/signup?lang=vi" {
 		t.Fatalf("plain signupHref = %s", got)
+	}
+}
+
+// TestPublicRatesMatchBillingQuote ensures catalog_pages.json public rates never
+// drift from billing.Quote across apartment bands, plans, intervals and TTLock.
+func TestPublicRatesMatchBillingQuote(t *testing.T) {
+	ttlockRates := pcat.Rates["ttlock"].(map[string]any)
+	for _, apts := range []int{1, 4, 5, 9, 10, 15} {
+		for _, plan := range []string{"standard", "max"} {
+			for _, interval := range []string{"month", "year"} {
+				for _, ttlockOn := range []bool{false, true} {
+					q, err := billing.Quote(apts, plan, interval, ttlockOn, false, 0)
+					if err != nil {
+						t.Fatalf("billing.Quote(%d, %s, %s, %v): %v", apts, plan, interval, ttlockOn, err)
+					}
+					pubTotal := graduated(apts, rateList("base", interval))
+					if plan == "max" {
+						pubTotal += graduated(apts, rateList("max", interval))
+					} else if ttlockOn {
+						pubTotal += int(ttlockRates[interval].(float64)) * apts
+					}
+					if pubTotal != q.Total {
+						t.Errorf("apts=%d plan=%s interval=%s ttlock=%v: public=%d billing=%d",
+							apts, plan, interval, ttlockOn, pubTotal, q.Total)
+					}
+				}
+			}
+		}
 	}
 }
