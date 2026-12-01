@@ -48,7 +48,7 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 			}
 			body := rec.Body.String()
 			for _, want := range []string{
-				`/static/marketing.css?v=20261201-seo1`,
+				`/static/marketing.css?v=20261201-seo2`,
 				`https://ubyhost.com/static/og-ubyhost.png?v=20261201-seo1`,
 				`name="twitter:card" content="summary_large_image"`,
 				`application/ld+json`,
@@ -72,9 +72,26 @@ func TestMarketingPagesSignupCTAsAndSEO(t *testing.T) {
 
 func TestAllRichGuidesRenderBilingualAndValid(t *testing.T) {
 	slugs := RichGuideSlugs()
-	if len(slugs) < 14 {
-		t.Fatalf("expected at least 14 rich guides, got %d", len(slugs))
+	if len(slugs) != 15 {
+		t.Fatalf("expected 15 rich guides, got %d", len(slugs))
 	}
+	seenDates := map[string]string{}
+	prevDate := "9999-99-99"
+	for _, slug := range slugs {
+		d := RichGuideUpdated(slug)
+		if d == "" {
+			t.Fatalf("guide %s missing updated date", slug)
+		}
+		if other, dup := seenDates[d]; dup {
+			t.Errorf("guides %s and %s share identical date %s", other, slug, d)
+		}
+		seenDates[d] = slug
+		if d > prevDate {
+			t.Errorf("guides not sorted newest-first: %s (%s) after %s", slug, d, prevDate)
+		}
+		prevDate = d
+	}
+
 	mux := pagesMux(testMarketingDeps(true))
 	for _, slug := range slugs {
 		for _, lang := range []string{"cs", "en"} {
@@ -147,8 +164,10 @@ func TestSitemapIncludesGuidesWithLastmodAndExcludesLogin(t *testing.T) {
 		"https://ubyhost.com/srovnani?lang=cs",
 		"https://ubyhost.com/nastroje/kalkulacka-lhuty-ubyport?lang=cs",
 		"https://ubyhost.com/pruvodce/eturista-pro-airbnb-a-ubytovatele?lang=cs",
-		"https://ubyhost.com/pruvodce/poplatek-z-pobytu-praha?lang=en",
-		"<lastmod>2026-12-01</lastmod>",
+		"https://ubyhost.com/pruvodce/dac7-dane-airbnb-booking-cr?lang=en",
+		"<lastmod>2026-11-27</lastmod>",
+		"<lastmod>2026-11-19</lastmod>",
+		"<lastmod>2026-10-02</lastmod>",
 	} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("sitemap missing %q", want)

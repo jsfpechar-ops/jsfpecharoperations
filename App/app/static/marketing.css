@@ -25,7 +25,9 @@
 .mkt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.45; }
 .mkt-chips > span, .mkt-chips > li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .mkt-chips > li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--brand-action); flex: 0 0 auto; }
-.mkt-works-with { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 20px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.landing-hero .mkt-chips, .product-details-hero .mkt-chips { justify-content: center; text-align: center; font-size: var(--text-sm); color: var(--ink-muted); margin: 18px auto 0; max-width: 680px; }
+.product-details-hero .mkt-cta-actions { justify-content: center; margin-top: 28px; }
+.mkt-works-with { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; width: min(1040px, calc(100% - 48px)); margin: 0 auto 40px; padding: 20px 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .mkt-works-with-label { color: var(--ink-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .mkt-works-with-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
 .mkt-works-with-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-secondary); font-size: var(--text-sm); font-weight: 500; line-height: 1.25; white-space: nowrap; }
@@ -230,6 +232,14 @@ a.mkt-pill:focus-visible { outline: 2px solid var(--brand-action); outline-offse
 .mkt-tool-badge.is-overdue { background: var(--red-bg); color: var(--red); }
 .mkt-tool-rule { margin: 0; color: var(--ink-secondary); font-size: var(--text-base); line-height: 1.55; }
 
+/* Visual-audit layout alignment & contrast polish */
+.product-details > .mkt-section { width: min(1240px, calc(100% - 48px)); margin-inline: auto; }
+.product-details > .mkt-section .landing-section-head { margin-bottom: 40px; }
+.product-details > .mkt-section .landing-section-head h2 { margin: 0; font-size: clamp(2.3rem, 4.4vw, 3.8rem); font-weight: 780; line-height: 1.02; letter-spacing: -0.05em; }
+.product-guides .mkt-card-grid { margin-top: 32px; }
+.pricing-page .landing-section-head { margin-bottom: 32px; }
+.mkt-cta-box .landing-button.secondary, .mkt-inline-cta .landing-button.secondary { background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink); }
+
 /* Responsive adjustments (tablet 768px & mobile 390px) */
 @media (max-width: 960px) {
   .mkt-cap-grid, .mkt-guide-cards, .mkt-card-grid, .mkt-steps-grid, .mkt-workflow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -245,8 +255,10 @@ a.mkt-pill:focus-visible { outline: 2px solid var(--brand-action); outline-offse
   .mkt-tool-form button[type="submit"], .mkt-banner .landing-button { width: 100%; text-align: center; }
   .mkt-table thead th, .mkt-table tbody th, .mkt-table tbody td { padding: 11px 12px; }
 }
+@media (max-width: 600px) {
+  .product-details > .mkt-section { width: calc(100% - 32px); }
+  .mkt-works-with { width: calc(100% - 32px); margin-bottom: 28px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mkt-header-cta, .mkt-menu-cta, .mkt-cap-card, .mkt-guide-card, .mkt-filter-pill, a.mkt-pill, .mkt-section-links a, .mkt-tool-form button[type="submit"] { transition: none; }
 }
-
-.mkt-works-with { max-width: 1040px; margin-inline: auto; justify-content: center; padding-inline: 24px; }

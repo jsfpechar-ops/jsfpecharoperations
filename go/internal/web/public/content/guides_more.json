@@ -3,7 +3,7 @@
     {
       "slug": "jak-zacit-pronajimat-airbnb-cr",
       "category": "eturista",
-      "updated": "2026-12-01",
+      "updated": "2026-11-04",
       "reading_minutes": 7,
       "featured": true,
       "cs": {
@@ -37,13 +37,37 @@
             ],
             "table": {
               "caption": "Povinnosti hostitele Airbnb a Booking.com v České republice",
-              "headers": ["Oblast", "Příslušný úřad / zákon", "Co musíte udělat"],
+              "headers": [
+                "Oblast",
+                "Příslušný úřad / zákon",
+                "Co musíte udělat"
+              ],
               "rows": [
-                ["Živnostenské oprávnění", "Živnostenský úřad (zákon č. 455/1991 Sb.)", "Ohlásit volnou živnost (obor č. 55 Ubytovací služby) a označit provozovnu"],
-                ["Hlášení cizinců (UbyPort)", "Cizinecká policie (zákon č. 326/1999 Sb.)", "Zaregistrovat ubytovací zařízení, získat IDUB a hlásit každého cizince do 3 pracovních dnů"],
-                ["Poplatek z pobytu", "Obecní nebo městský úřad (zákon č. 565/1990 Sb.)", "Přihlásit se k místnímu poplatku, vybírat sazbu obce a pravidelně poplatek odvádět"],
-                ["Ubytovací a evidenční kniha", "Cizinecká policie + obec", "Vést domovní a evidenční knihu se všemi zákonnými údaji a archivovat záznamy 6 let"],
-                ["Daně a hlášení DAC7", "Finanční úřad (zákon č. 586/1992 Sb.)", "Přiznat příjmy v § 7 (a případně DPH ze servisních poplatků platforem z EU jako identifikovaná osoba)"]
+                [
+                  "Živnostenské oprávnění",
+                  "Živnostenský úřad (zákon č. 455/1991 Sb.)",
+                  "Ohlásit volnou živnost (obor č. 55 Ubytovací služby) a označit provozovnu"
+                ],
+                [
+                  "Hlášení cizinců (UbyPort)",
+                  "Cizinecká policie (zákon č. 326/1999 Sb.)",
+                  "Zaregistrovat ubytovací zařízení, získat IDUB a hlásit každého cizince do 3 pracovních dnů"
+                ],
+                [
+                  "Poplatek z pobytu",
+                  "Obecní nebo městský úřad (zákon č. 565/1990 Sb.)",
+                  "Přihlásit se k místnímu poplatku, vybírat sazbu obce a pravidelně poplatek odvádět"
+                ],
+                [
+                  "Ubytovací a evidenční kniha",
+                  "Cizinecká policie + obec",
+                  "Vést domovní a evidenční knihu se všemi zákonnými údaji a archivovat záznamy 6 let"
+                ],
+                [
+                  "Daně a hlášení DAC7",
+                  "Finanční úřad (zákon č. 586/1992 Sb.)",
+                  "Přiznat příjmy v § 7 (a případně DPH ze servisních poplatků platforem z EU jako identifikovaná osoba)"
+                ]
               ]
             },
             "links": [
@@ -170,13 +194,37 @@
             ],
             "table": {
               "caption": "Core compliance obligations for Czech short-term rental hosts",
-              "headers": ["Area", "Authority / Law", "Required action"],
+              "headers": [
+                "Area",
+                "Authority / Law",
+                "Required action"
+              ],
               "rows": [
-                ["Trade license", "Trade Licensing Office (Act No. 455/1991 Coll.)", "Register the free trade Accommodation Services (Ubytovací služby) and list your operating premises"],
-                ["Foreign guest reporting (UbyPort)", "Czech Foreign Police (Act No. 326/1999 Coll.)", "Register your property, obtain an IDUB code, and report every non-Czech guest within 3 working days"],
-                ["Municipal stay fee", "Local municipal office (Act No. 565/1990 Coll.)", "Register as a stay-fee collector, charge the local nightly rate, and remit fees on schedule"],
-                ["Guest book and fee ledger", "Foreign Police + Municipality", "Maintain both the Foreign Police home book and municipal stay-fee book and keep records for 6 years"],
-                ["Taxes and DAC7 reporting", "Czech Tax Authority (Act No. 586/1992 Coll.)", "Declare Section 7 income and check VAT identified-person rules on EU platform service fees"]
+                [
+                  "Trade license",
+                  "Trade Licensing Office (Act No. 455/1991 Coll.)",
+                  "Register the free trade Accommodation Services (Ubytovací služby) and list your operating premises"
+                ],
+                [
+                  "Foreign guest reporting (UbyPort)",
+                  "Czech Foreign Police (Act No. 326/1999 Coll.)",
+                  "Register your property, obtain an IDUB code, and report every non-Czech guest within 3 working days"
+                ],
+                [
+                  "Municipal stay fee",
+                  "Local municipal office (Act No. 565/1990 Coll.)",
+                  "Register as a stay-fee collector, charge the local nightly rate, and remit fees on schedule"
+                ],
+                [
+                  "Guest book and fee ledger",
+                  "Foreign Police + Municipality",
+                  "Maintain both the Foreign Police home book and municipal stay-fee book and keep records for 6 years"
+                ],
+                [
+                  "Taxes and DAC7 reporting",
+                  "Czech Tax Authority (Act No. 586/1992 Coll.)",
+                  "Declare Section 7 income and check VAT identified-person rules on EU platform service fees"
+                ]
               ]
             },
             "links": [
@@ -276,7 +324,7 @@
     {
       "slug": "poplatek-z-pobytu-brno-a-mesta",
       "category": "stay-fee",
-      "updated": "2026-12-01",
+      "updated": "2026-09-16",
       "reading_minutes": 6,
       "featured": false,
       "cs": {
@@ -305,14 +353,42 @@
             ],
             "table": {
               "caption": "Přehled typických sazeb poplatku z pobytu ve vybraných destinacích ČR",
-              "headers": ["Destinace", "Orientační sazba / noc", "Poznámka pro ubytovatele"],
+              "headers": [
+                "Destinace",
+                "Orientační sazba / noc",
+                "Poznámka pro ubytovatele"
+              ],
               "rows": [
-                ["Praha", "50 Kč", "Plošně na celém území hl. m. Prahy, evidence a podání přes městskou část"],
-                ["Brno", "40 Kč", "Sazba stanovena obecně závaznou vyhláškou města Brna, odvod přes magistrát"],
-                ["Český Krumlov", "50 Kč", "Maximální zákonná sazba, město pravidelně kontroluje evidenci krátkodobých pobytů"],
-                ["Karlovy Vary", "50 Kč", "Lázeňské město s maximální sazbou, sledujte výjimky pro lázeňskou péči hrazenou ZP"],
-                ["Špindlerův Mlýn", "50 Kč", "Horské středisko na stropu 50 Kč, silná sezónní kontrola chat a apartmánů"],
-                ["Lipno nad Vltavou", "Dle platné vyhlášky obce (až 50 Kč)", "Sazbu i termín hlášení vždy ověřte v aktuální obecně závazné vyhlášce obce na daný rok"]
+                [
+                  "Praha",
+                  "50 Kč",
+                  "Plošně na celém území hl. m. Prahy, evidence a podání přes městskou část"
+                ],
+                [
+                  "Brno",
+                  "40 Kč",
+                  "Sazba stanovena obecně závaznou vyhláškou města Brna, odvod přes magistrát"
+                ],
+                [
+                  "Český Krumlov",
+                  "50 Kč",
+                  "Maximální zákonná sazba, město pravidelně kontroluje evidenci krátkodobých pobytů"
+                ],
+                [
+                  "Karlovy Vary",
+                  "50 Kč",
+                  "Lázeňské město s maximální sazbou, sledujte výjimky pro lázeňskou péči hrazenou ZP"
+                ],
+                [
+                  "Špindlerův Mlýn",
+                  "50 Kč",
+                  "Horské středisko na stropu 50 Kč, silná sezónní kontrola chat a apartmánů"
+                ],
+                [
+                  "Lipno nad Vltavou",
+                  "Dle platné vyhlášky obce (až 50 Kč)",
+                  "Sazbu i termín hlášení vždy ověřte v aktuální obecně závazné vyhlášce obce na daný rok"
+                ]
               ]
             },
             "callout": {
@@ -433,14 +509,42 @@
             ],
             "table": {
               "caption": "Typical municipal stay-fee rates across popular Czech destinations",
-              "headers": ["Destination", "Typical rate / adult / night", "Practical host note"],
+              "headers": [
+                "Destination",
+                "Typical rate / adult / night",
+                "Practical host note"
+              ],
               "rows": [
-                ["Prague (Praha)", "50 CZK", "Applies citywide; registration and filings go through the relevant Prague city district"],
-                ["Brno", "40 CZK", "Set by Brno municipal decree; remit directly to the Brno City Magistrate"],
-                ["Český Krumlov", "50 CZK", "At the statutory maximum; local authorities actively inspect short-term rental ledgers"],
-                ["Karlovy Vary", "50 CZK", "At the statutory maximum; verify statutory exemptions for public-insurance spa care"],
-                ["Špindlerův Mlýn", "50 CZK", "Mountain resort at the 50 CZK cap with seasonal checks on chalets and apartments"],
-                ["Lipno nad Vltavou", "Per current local decree (up to 50 CZK)", "Check the municipality's current-year decree each January for exact rate and due dates"]
+                [
+                  "Prague (Praha)",
+                  "50 CZK",
+                  "Applies citywide; registration and filings go through the relevant Prague city district"
+                ],
+                [
+                  "Brno",
+                  "40 CZK",
+                  "Set by Brno municipal decree; remit directly to the Brno City Magistrate"
+                ],
+                [
+                  "Český Krumlov",
+                  "50 CZK",
+                  "At the statutory maximum; local authorities actively inspect short-term rental ledgers"
+                ],
+                [
+                  "Karlovy Vary",
+                  "50 CZK",
+                  "At the statutory maximum; verify statutory exemptions for public-insurance spa care"
+                ],
+                [
+                  "Špindlerův Mlýn",
+                  "50 CZK",
+                  "Mountain resort at the 50 CZK cap with seasonal checks on chalets and apartments"
+                ],
+                [
+                  "Lipno nad Vltavou",
+                  "Per current local decree (up to 50 CZK)",
+                  "Check the municipality's current-year decree each January for exact rate and due dates"
+                ]
               ]
             },
             "callout": {
@@ -539,7 +643,7 @@
     {
       "slug": "samoobsluzny-checkin-apartman",
       "category": "automation",
-      "updated": "2026-12-01",
+      "updated": "2026-08-26",
       "reading_minutes": 6,
       "featured": false,
       "cs": {
@@ -592,13 +696,43 @@
             ],
             "table": {
               "caption": "Porovnání metod předání klíčů u krátkodobých pronájmů",
-              "headers": ["Kritérium", "Osobní předání", "Mechanický lockbox", "Chytrý zámek + check-in brána (UbyHost)"],
+              "headers": [
+                "Kritérium",
+                "Osobní předání",
+                "Mechanický lockbox",
+                "Chytrý zámek + check-in brána (UbyHost)"
+              ],
               "rows": [
-                ["Noční a zpožděné příjezdy", "Náročné, hostitel musí čekat", "Funguje 24/7", "Funguje 24/7 bez zásahu hostitele"],
-                ["Bezpečnost přístupového kódu", "Fyzický klíč (riziko ztráty)", "Statický kód, nutná ruční změna", "Unikátní PIN pro každou rezervaci, sám expiruje"],
-                ["Splnění UbyPortu včas", "Focení nebo přepis na místě", "Hosté často zapomenou poslat údaje", "PIN se vydá až po dokončení online check-inu"],
-                ["Výběr poplatku z pobytu", "Hotovost na místě", "Obálka na stole, časté nedoplatky", "QR platba přímo během předpříjezdového check-inu"],
-                ["Předání uklízečce", "Nutná další sada klíčů", "Sdílený kód s hosty", "Vlastní trvalý nebo časový PIN jen pro úklid"]
+                [
+                  "Noční a zpožděné příjezdy",
+                  "Náročné, hostitel musí čekat",
+                  "Funguje 24/7",
+                  "Funguje 24/7 bez zásahu hostitele"
+                ],
+                [
+                  "Bezpečnost přístupového kódu",
+                  "Fyzický klíč (riziko ztráty)",
+                  "Statický kód, nutná ruční změna",
+                  "Unikátní PIN pro každou rezervaci, sám expiruje"
+                ],
+                [
+                  "Splnění UbyPortu včas",
+                  "Focení nebo přepis na místě",
+                  "Hosté často zapomenou poslat údaje",
+                  "PIN se vydá až po dokončení online check-inu"
+                ],
+                [
+                  "Výběr poplatku z pobytu",
+                  "Hotovost na místě",
+                  "Obálka na stole, časté nedoplatky",
+                  "QR platba přímo během předpříjezdového check-inu"
+                ],
+                [
+                  "Předání uklízečce",
+                  "Nutná další sada klíčů",
+                  "Sdílený kód s hosty",
+                  "Vlastní trvalý nebo časový PIN jen pro úklid"
+                ]
               ]
             }
           },
@@ -710,13 +844,43 @@
             ],
             "table": {
               "caption": "Comparison of guest access methods for Czech apartments",
-              "headers": ["Criterion", "In-person handoff", "Mechanical lockbox", "Smart lock + check-in gate (UbyHost)"],
+              "headers": [
+                "Criterion",
+                "In-person handoff",
+                "Mechanical lockbox",
+                "Smart lock + check-in gate (UbyHost)"
+              ],
               "rows": [
-                ["Late-night or delayed flights", "Requires host waiting on site", "Available 24/7", "Available 24/7 with zero host effort"],
-                ["Access security", "Physical key (loss risk)", "Static code unless changed manually", "Unique PIN per stay, expires automatically"],
-                ["On-time UbyPort filing", "Manual photo or typing on arrival", "Guests often skip sending ID details", "PIN releases only after online check-in is complete"],
-                ["Stay-fee collection", "Cash in person", "Cash envelope, frequent shortfalls", "QR payment completed during online check-in"],
-                ["Cleaner handoffs", "Extra physical key set required", "Shared code with guests", "Dedicated cleaner PIN with independent schedule"]
+                [
+                  "Late-night or delayed flights",
+                  "Requires host waiting on site",
+                  "Available 24/7",
+                  "Available 24/7 with zero host effort"
+                ],
+                [
+                  "Access security",
+                  "Physical key (loss risk)",
+                  "Static code unless changed manually",
+                  "Unique PIN per stay, expires automatically"
+                ],
+                [
+                  "On-time UbyPort filing",
+                  "Manual photo or typing on arrival",
+                  "Guests often skip sending ID details",
+                  "PIN releases only after online check-in is complete"
+                ],
+                [
+                  "Stay-fee collection",
+                  "Cash in person",
+                  "Cash envelope, frequent shortfalls",
+                  "QR payment completed during online check-in"
+                ],
+                [
+                  "Cleaner handoffs",
+                  "Extra physical key set required",
+                  "Shared code with guests",
+                  "Dedicated cleaner PIN with independent schedule"
+                ]
               ]
             }
           },
@@ -782,7 +946,7 @@
     {
       "slug": "evidence-ceskych-hostu-ubytovaci-kniha",
       "category": "guestbook",
-      "updated": "2026-12-01",
+      "updated": "2026-07-08",
       "reading_minutes": 5,
       "featured": false,
       "cs": {
@@ -822,17 +986,57 @@
             ],
             "table": {
               "caption": "Rozdíl mezi domovní knihou (cizinecká policie) a evidenční knihou (obec)",
-              "headers": ["Údaj hosta", "Domovní kniha (cizinci, z. 326/1999 Sb.)", "Evidenční kniha (všichni hosté, z. 565/1990 Sb.)"],
+              "headers": [
+                "Údaj hosta",
+                "Domovní kniha (cizinci, z. 326/1999 Sb.)",
+                "Evidenční kniha (všichni hosté, z. 565/1990 Sb.)"
+              ],
               "rows": [
-                ["Koho zapisujete", "Pouze cizince (bez občanství ČR)", "Všechny ubytované osoby (české i zahraniční)"],
-                ["Jméno a příjmení", "Povinné", "Povinné"],
-                ["Datum narození", "Povinné", "Povinné (mimo jiné pro ověření osvobození do 18 let)"],
-                ["Státní občanství", "Povinné (ISO kód)", "Uvádí se u cizinců, v praxi vždy pro rozlišení"],
-                ["Adresa místa přihlášení / bydliště", "Nepovinné (hlídá se doklad)", "Povinné (adresa místa přihlášení nebo obdobného pobytu v zahraničí)"],
-                ["Číslo dokladu (OP nebo pas)", "Povinné (cestovní doklad / EU OP)", "Povinné (číslo občanského průkazu nebo cestovního dokladu)"],
-                ["Číslo víza", "Povinné, pokud host vízum má", "Nevyžaduje se"],
-                ["Den počátku a konce pobytu", "Povinné", "Povinné"],
-                ["Výše poplatku / důvod osvobození", "Nevyžaduje se", "Povinné (vybraný poplatek nebo zákonný důvod osvobození)"]
+                [
+                  "Koho zapisujete",
+                  "Pouze cizince (bez občanství ČR)",
+                  "Všechny ubytované osoby (české i zahraniční)"
+                ],
+                [
+                  "Jméno a příjmení",
+                  "Povinné",
+                  "Povinné"
+                ],
+                [
+                  "Datum narození",
+                  "Povinné",
+                  "Povinné (mimo jiné pro ověření osvobození do 18 let)"
+                ],
+                [
+                  "Státní občanství",
+                  "Povinné (ISO kód)",
+                  "Uvádí se u cizinců, v praxi vždy pro rozlišení"
+                ],
+                [
+                  "Adresa místa přihlášení / bydliště",
+                  "Nepovinné (hlídá se doklad)",
+                  "Povinné (adresa místa přihlášení nebo obdobného pobytu v zahraničí)"
+                ],
+                [
+                  "Číslo dokladu (OP nebo pas)",
+                  "Povinné (cestovní doklad / EU OP)",
+                  "Povinné (číslo občanského průkazu nebo cestovního dokladu)"
+                ],
+                [
+                  "Číslo víza",
+                  "Povinné, pokud host vízum má",
+                  "Nevyžaduje se"
+                ],
+                [
+                  "Den počátku a konce pobytu",
+                  "Povinné",
+                  "Povinné"
+                ],
+                [
+                  "Výše poplatku / důvod osvobození",
+                  "Nevyžaduje se",
+                  "Povinné (vybraný poplatek nebo zákonný důvod osvobození)"
+                ]
               ]
             }
           },
@@ -946,17 +1150,57 @@
             ],
             "table": {
               "caption": "Field comparison: Foreign Police home book vs. municipal stay-fee ledger",
-              "headers": ["Guest field", "Foreign Police home book (Act 326/1999)", "Municipal stay-fee ledger (Act 565/1990)"],
+              "headers": [
+                "Guest field",
+                "Foreign Police home book (Act 326/1999)",
+                "Municipal stay-fee ledger (Act 565/1990)"
+              ],
               "rows": [
-                ["Who is recorded", "Foreign nationals only (non-Czech)", "All staying guests (Czech and foreign)"],
-                ["First and last name", "Required", "Required"],
-                ["Date of birth", "Required", "Required (also verifies under-18 exemption)"],
-                ["Nationality", "Required (ISO code)", "Recorded for foreign guests; useful for all guests"],
-                ["Permanent residence address", "Not required", "Required (registered residence address or foreign equivalent)"],
-                ["ID or passport number", "Required (travel document / EU ID)", "Required (national ID card or passport number)"],
-                ["Visa number", "Required if guest holds a visa", "Not required"],
-                ["Arrival and departure dates", "Required", "Required"],
-                ["Fee amount / exemption reason", "Not required", "Required (fee collected or statutory exemption reason)"]
+                [
+                  "Who is recorded",
+                  "Foreign nationals only (non-Czech)",
+                  "All staying guests (Czech and foreign)"
+                ],
+                [
+                  "First and last name",
+                  "Required",
+                  "Required"
+                ],
+                [
+                  "Date of birth",
+                  "Required",
+                  "Required (also verifies under-18 exemption)"
+                ],
+                [
+                  "Nationality",
+                  "Required (ISO code)",
+                  "Recorded for foreign guests; useful for all guests"
+                ],
+                [
+                  "Permanent residence address",
+                  "Not required",
+                  "Required (registered residence address or foreign equivalent)"
+                ],
+                [
+                  "ID or passport number",
+                  "Required (travel document / EU ID)",
+                  "Required (national ID card or passport number)"
+                ],
+                [
+                  "Visa number",
+                  "Required if guest holds a visa",
+                  "Not required"
+                ],
+                [
+                  "Arrival and departure dates",
+                  "Required",
+                  "Required"
+                ],
+                [
+                  "Fee amount / exemption reason",
+                  "Not required",
+                  "Required (fee collected or statutory exemption reason)"
+                ]
               ]
             }
           },
@@ -1030,6 +1274,333 @@
           {
             "q": "Can I keep the municipal stay-fee ledger entirely in digital form?",
             "a": "Yes. Section 3g of Act No. 565/1990 Coll. explicitly allows electronic ledgers as long as they contain all statutory fields and remain accessible for inspection for 6 years."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "dac7-dane-airbnb-booking-cr",
+      "category": "eturista",
+      "updated": "2026-10-02",
+      "reading_minutes": 6,
+      "featured": false,
+      "cs": {
+        "title": "DAC7, daně a fakturace u Airbnb a Booking.com v ČR",
+        "description": "Co pro české hostitele znamená směrnice DAC7: hlášení příjmů z Airbnb a Booking.com Finanční správě, rozdíl mezi § 7 a § 9, identifikovaná osoba k DPH a fakturace.",
+        "eyebrow": "Daně a směrnice DAC7",
+        "lede": "Evropská směrnice DAC7 zásadně změnila dohled nad krátkodobými pronájmy v České republice. Platformy jako Airbnb a Booking.com dnes každý rok automaticky posílají přehled vašich výplat a počtu nocí přímo Finanční správě. Tento průvodce přehledně vysvětluje zdanění podle § 7 vs. § 9, DPH z provizí platforem a správnou evidenci pobytů a faktur.",
+        "official_url": "https://www.financnisprava.cz/",
+        "official_label": "financnisprava.cz",
+        "cta_title": "Mějte pobyty, faktury s ARES i poplatky z pobytu připravené pro účetní",
+        "cta_body": "UbyHost vede přehled všech pobytů, vystavuje faktury s automatickým doplněním firemních údajů z ARES a uchovává podklady k poplatku z pobytu i UbyPortu na jednom místě bez sledovacích cookies pro hosty.",
+        "sections": [
+          {
+            "id": "co-je-dac7-a-co-platformy-hlasi",
+            "heading": "Co znamená směrnice DAC7 pro české hostitele",
+            "paragraphs": [
+              "Směrnice EU DAC7 (v českém právu promítnutá do zákona o mezinárodní spolupráci při správě daní) ukládá digitálním platformám povinnost každoročně reportovat příjmy uživatelů, kteří přes ně pronajímají nemovitosti. Airbnb, Booking.com i další zprostředkovatelé posílají tyto souhrny za uplynulý kalendářní rok do konce ledna příslušnému daňovému úřadu, odkud si je předává Finanční správa ČR.",
+              "Nejde o novou daň, ale o automatickou výměnu dat. Finanční úřad tak má k dispozici přesná čísla o vašich ročních výplatách ještě před termínem pro podání daňového přiznání."
+            ],
+            "bullets": [
+              "Identifikační údaje hostitele (jméno, adresa, datum narození, IČO nebo DIČ a číslo bankovního účtu)",
+              "Celková výše vyplacených příjmů po jednotlivých čtvrtletích a souhrn stržených provizí či poplatků platformy",
+              "Adresa pronajímané nemovitosti, případně údaj z katastru nemovitostí",
+              "Celkový počet pronajatých nocí za každou nemovitost v daném kalendářním roce"
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Finanční správa porovnává hlášení DAC7 s daňovými přiznáními",
+              "body": "Pokud platforma nahlásí vaše příjmy podle DAC7 a v daňovém přiznání chybí odpovídající položka nebo registrace k DPH z provizí, finanční úřad vás může vyzvat k vysvětlení a doměřit daň včetně penále."
+            }
+          },
+          {
+            "id": "paragraf-7-vs-paragraf-9",
+            "heading": "Zdanění příjmů: § 7 (ubytovací služby) vs. § 9 (dlouhodobý nájem)",
+            "paragraphs": [
+              "Česká finanční správa dlouhodobě rozlišuje mezi pasivním dlouhodobým nájmem podle § 9 zákona o daních z příjmů a krátkodobým ubytováním podle § 7. Pokud nabízíte byt či apartmán opakovaně na dny nebo týdny přes Airbnb nebo Booking.com a zajišťujete úklid, lůžkoviny, ručníky nebo předání klíčů, posuzuje se činnost jako ubytovací služba podle § 7.",
+              "U § 7 potřebujete živnostenské oprávnění (volná živnost Ubytovací služby), podáváte daňové přiznání jako OSVČ a odvádíte sociální a zdravotní pojištění. Můžete uplatnit výdajový paušál 60 % (do zákonného limitu) nebo prokazatelné skutečné výdaje. Režim § 9 s 30% paušálem a bez pojistného patří jen dlouhodobým nájmům k uspokojení bytové potřeby bez doprovodných ubytovacích služeb."
+            ],
+            "links": [
+              {
+                "label": "Jak začít pronajímat přes Airbnb v ČR: živnost, UbyPort a povinnosti",
+                "href": "/pruvodce/jak-zacit-pronajimat-airbnb-cr"
+              }
+            ]
+          },
+          {
+            "id": "identifikovana-osoba-dph-provize",
+            "heading": "Identifikovaná osoba k DPH u provizí Airbnb a Booking.com",
+            "paragraphs": [
+              "Jednou z nejčastějších pastí pro neplátce DPH je povinnost registrace jako identifikovaná osoba k DPH. Airbnb Ireland i Booking.com B.V. (Nizozemsko) sídlí v jiném členském státě EU. Když vám taková platforma naúčtuje servisní poplatek nebo provizi za zprostředkování pobytu, přijímáte službu z jiného členského státu EU v režimu přenesené daňové povinnosti.",
+              "Jako identifikovaná osoba neúčtujete DPH hostům za samotné ubytování v ČR (dokud nepřekročíte obrat pro plátcovství DPH), ale v měsících, kdy obdržíte fakturu za provizi od zahraniční platformy, musíte podat měsíční přiznání k DPH a odvést z provize 21 % české DPH bez nároku na odpočet."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Hlídejte si lhůtu 15 dnů pro registraci",
+              "body": "Přihlášku k registraci identifikované osoby podáváte do 15 dnů ode dne, kdy jste se jí stali (typicky dnem přijetí první zdanitelné služby od zahraniční platformy). Konkrétní daňový postup a výši základu daně vždy ověřte se svou účetní nebo daňovým poradcem."
+            }
+          },
+          {
+            "id": "prehled-danovych-a-evidencnich-povinnosti",
+            "heading": "Přehled daňových a evidenčních povinností hostitele",
+            "paragraphs": [
+              "Dobře vedená průběžná evidence pobytů a dokladů výrazně usnadňuje roční uzávěrku i případnou kontrolu z finančního nebo obecního úřadu. Následující tabulka shrnuje hlavní okruhy, které na sebe v praxi navazují."
+            ],
+            "table": {
+              "caption": "Srovnání hlavních daňových a evidenčních povinností u Airbnb a Booking.com v ČR",
+              "headers": [
+                "Oblast",
+                "Kdy se vás týká",
+                "Jaké podklady uchovávat"
+              ],
+              "rows": [
+                [
+                  "Hlášení DAC7",
+                  "Každý rok při pronájmu přes digitální platformy (Airbnb, Booking.com)",
+                  "Roční DAC7 výpisy z platforem spárované s přehledem pobytů a výplat"
+                ],
+                [
+                  "Daň z příjmů (§ 7 ZDP)",
+                  "Opakované krátkodobé ubytování na živnostenské oprávnění",
+                  "Evidence hrubých příjmů před stržením provize, faktury a daňové doklady"
+                ],
+                [
+                  "Identifikovaná osoba k DPH",
+                  "Přijetí provizní služby od platformy se sídlem v jiném státě EU",
+                  "Měsíční provizní faktury od platforem a podaná přiznání k DPH"
+                ],
+                [
+                  "Fakturace hostům a firmám",
+                  "Na žádost hosta, při přímých rezervacích a u firemních pobytů",
+                  "Číselná řada faktur s daty pobytu, IČO/DIČ odběratele a rozpisem poplatku"
+                ],
+                [
+                  "Poplatek z pobytu",
+                  "V obcích s platnou obecně závaznou vyhláškou",
+                  "Evidenční kniha všech hostů (archivace 6 let) a potvrzení o odvodu obci"
+                ]
+              ]
+            },
+            "links": [
+              {
+                "label": "Poplatek z pobytu v Praze: sazba 50 Kč, osvobození a odvod",
+                "href": "/pruvodce/poplatek-z-pobytu-praha"
+              }
+            ]
+          },
+          {
+            "id": "jak-ubyhost-pripravi-podklady-pro-ucetni",
+            "heading": "Jak udržet pobyty, faktury a poplatky přehledně v UbyHostu",
+            "paragraphs": [
+              "Největší časovou ztrátou na konci roku bývá zpětné dohledávání, ke kterému pobytu patří jaká platba, jaký byl poplatek z pobytu a jaké fakturační údaje měl firemní host. UbyHost shromažďuje všechny pobyty z Airbnb, Booking.com i přímých rezervací v jedné strukturované evidenci.",
+              "Pro hosty a firmy můžete vystavit přehlednou fakturu přímo z detailu pobytu včetně automatického vyhledání firemních údajů podle IČO v registru ARES. Současně máte na stejném místě oddělené podklady pro poplatek z pobytu i potvrzení z UbyPortu."
+            ],
+            "steps": [
+              "Propojte kalendáře Airbnb a Booking.com přes iCal, aby se pobyty v UbyHostu zakládaly automaticky.",
+              "Nechte hosty vyplnit online check-in před příjezdem a automaticky spočítejte obecní poplatek z pobytu.",
+              "Vystavujte faktury přímo u pobytu a u firemních hostů doplňte údaje jedním kliknutím přes ARES.",
+              "Na konci měsíce nebo roku předejte účetní čisté přehledy pobytů, faktur a odvodů poplatku z pobytu."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Čistá evidence hostů bez zbytečných sledovacích nástrojů",
+              "body": "Hostovské formuláře v UbyHostu používají žádné sledovací cookies, ukládají pouze potřebná data pro zákonné povinnosti a drží pobyty, faktury i poplatky přehledně pohromadě."
+            },
+            "links": [
+              {
+                "label": "Podívat se na ceník UbyHostu",
+                "href": "/cenik"
+              },
+              {
+                "label": "Jak začít pronajímat přes Airbnb v ČR: kompletní checklist",
+                "href": "/pruvodce/jak-zacit-pronajimat-airbnb-cr"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Zkontrolujte, že máte pro krátkodobé ubytování ohlášenou volnou živnost (Ubytovací služby) a příjmy daníte podle § 7",
+          "Ověřte u účetní registraci identifikované osoby k DPH kvůli provizím od Airbnb Ireland a Booking.com B.V.",
+          "Stáhněte si každý rok v lednu DAC7 přehled z platforem a zkontrolujte, že odpovídá vašemu účetnictví",
+          "Uchovávejte hrubé částky pobytů i provizní faktury (zdanitelným příjmem je obvykle hrubá cena před stržením provize)",
+          "Oddělujte na fakturách cenu ubytování a obecní poplatek z pobytu a archivujte evidenční knihu po dobu 6 let"
+        ],
+        "faqs": [
+          {
+            "q": "Hlásí Airbnb a Booking.com Finanční správě i malé příjmy z občasného pronájmu?",
+            "a": "Ano. U pronájmu nemovitostí podle směrnice DAC7 neplatí výjimka pro drobné prodeje zboží (30 transakcí / 2 000 EUR). Platformy reportují pronájmy nemovitostí bez spodního finančního limitu."
+          },
+          {
+            "q": "Jaký je hlavní rozdíl mezi zdaněním podle § 7 a § 9 zákona o daních z příjmů?",
+            "a": "Paragraf 7 platí pro podnikání a ubytovací služby (typicky krátkodobé pobyty na Airbnb/Booking.com s úklidem a lůžkovinami), vyžaduje živnost a odvody pojistného, ale nabízí 60% výdajový paušál. Paragraf 9 se týká dlouhodobého pronájmu k bydlení bez ubytovacích služeb."
+          },
+          {
+            "q": "Musím být identifikovanou osobou k DPH, i když mám malý obrat a nejsem plátce DPH?",
+            "a": "Ano, pokud přijímáte zprostředkovatelské služby (provize) od zahraniční platformy se sídlem v jiném státě EU, vzniká povinnost registrace jako identifikovaná osoba bez ohledu na výši vašeho obratu. DPH pak odvádíte pouze ze samotných přijatých provizí."
+          },
+          {
+            "q": "Pomůže mi UbyHost s fakturací pro firemní hosty a podklady pro účetní?",
+            "a": "Ano. V UbyHostu můžete ke každému pobytu vystavit fakturu s automatickým doplněním údajů firmy z registru ARES a zároveň exportovat přehledy pobytů a obecních poplatků pro svou účetní."
+          }
+        ]
+      },
+      "en": {
+        "title": "DAC7 Reporting, Taxes and Invoicing for Airbnb and Booking.com in Czechia",
+        "description": "What EU Directive DAC7 means for Czech short-term rental hosts: automatic reporting to Finanční správa, Section 7 vs Section 9 taxes, VAT identified person rules, and clean invoicing.",
+        "eyebrow": "Taxes and DAC7",
+        "lede": "EU Directive DAC7 transformed tax transparency for short-term rentals in Czechia. Platforms such as Airbnb and Booking.com now report your annual payouts and booked nights directly to the Czech Financial Administration (Finanční správa). This guide explains Section 7 vs Section 9 income tax, VAT identified-person rules on EU platform commissions, and how to keep stay and invoice records ready for your accountant.",
+        "official_url": "https://www.financnisprava.cz/",
+        "official_label": "financnisprava.cz",
+        "cta_title": "Keep stays, ARES-powered invoices, and stay fees ready for your accountant",
+        "cta_body": "UbyHost keeps structured stay records, generates guest and corporate invoices with automatic Czech ARES company lookup, and tracks municipal stay fees and UbyPort receipts in one place with no tracking cookies for guests.",
+        "sections": [
+          {
+            "id": "what-dac7-reports-in-czechia",
+            "heading": "What EU Directive DAC7 means for hosts in Czechia",
+            "paragraphs": [
+              "Under EU Directive DAC7 (implemented in Czech law through the Act on International Cooperation in Tax Administration), digital rental platforms must annually report hosts who rent out property. Every January, Airbnb, Booking.com, and similar platforms submit a structured summary of the previous calendar year's activity to tax authorities, which is shared directly with the Czech Financial Administration (Finanční správa).",
+              "DAC7 does not introduce a new tax, but it gives tax authorities exact visibility into your payouts, platform fees, and occupancy before the annual Czech income tax filing deadline."
+            ],
+            "bullets": [
+              "Host identification details (full name, address, date of birth, Czech IČO/DIČ tax ID, and payout bank account)",
+              "Total payouts broken down by quarter along with commissions and service fees withheld by the platform",
+              "Rental property address and land registry identifier where applicable",
+              "Total number of booked nights per property during the calendar year"
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Finanční správa cross-checks DAC7 feeds against your tax returns",
+              "body": "If Airbnb or Booking.com reports payouts under DAC7 and your Czech tax return omits that income or misses VAT identified-person filings on platform commissions, the tax office can open an inquiry and assess back taxes and penalties."
+            }
+          },
+          {
+            "id": "section-7-vs-section-9-czech-tax",
+            "heading": "Income tax in Czechia: Section 7 (business) vs Section 9 (long-term lease)",
+            "paragraphs": [
+              "Czech tax law draws a strict line between passive residential leasing under Section 9 of the Income Tax Act and commercial accommodation services under Section 7. Recurring short stays booked on Airbnb or Booking.com with services such as cleaning, linens, towels, and key handoff are treated by Czech authorities as Section 7 business income.",
+              "Under Section 7, you need a Czech trade license (živnostenské oprávnění, free trade Accommodation Services), declare self-employment income, and pay Czech social and health insurance contributions. You can deduct actual business expenses or claim the 60% flat-rate expense deduction (up to the statutory cap). Section 9 (30% flat-rate deduction, no social or health insurance) applies only to long-term leases for housing without hotel-style services."
+            ],
+            "links": [
+              {
+                "label": "How to start hosting on Airbnb in Czechia: legal checklist and UbyPort",
+                "href": "/pruvodce/jak-zacit-pronajimat-airbnb-cr"
+              }
+            ]
+          },
+          {
+            "id": "vat-identified-person-eu-commissions",
+            "heading": "VAT identified person (identifikovaná osoba) for foreign platform commissions",
+            "paragraphs": [
+              "One of the most common surprises for non-VAT-registered Czech hosts is the VAT identified-person rule (identifikovaná osoba). Both Airbnb Ireland and Booking.com B.V. (Netherlands) are established in other EU member states. When they charge you a host service fee or booking commission, you are receiving a cross-border B2B service subject to reverse-charge VAT in Czechia.",
+              "As a VAT identified person, you still do not add VAT to your domestic guest stays (unless you exceed the full VAT payer turnover threshold). However, for every month in which you receive a commission invoice from an EU platform, you must file a monthly Czech VAT return and pay 21% VAT on that commission without input VAT deduction."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Register within 15 days of receiving your first EU platform commission",
+              "body": "Czech law requires registering as a VAT identified person within 15 days of the date you become liable (typically the first cross-border platform fee invoice). Always confirm your exact filing setup with a Czech accountant or tax advisor."
+            }
+          },
+          {
+            "id": "comparison-of-host-tax-and-record-obligations",
+            "heading": "Overview of tax, invoicing, and record-keeping obligations",
+            "paragraphs": [
+              "Keeping clean monthly records avoids year-end reconciliation headaches and prepares you for any tax or municipal inspection. The table below summarizes how the main obligations fit together."
+            ],
+            "table": {
+              "caption": "Summary of tax, VAT, and record obligations for Czech Airbnb and Booking.com hosts",
+              "headers": [
+                "Obligation",
+                "When it applies",
+                "Records to maintain"
+              ],
+              "rows": [
+                [
+                  "DAC7 annual report",
+                  "Every calendar year for rentals listed on Airbnb, Booking.com, and similar platforms",
+                  "Annual platform DAC7 statements reconciled against stay and payout logs"
+                ],
+                [
+                  "Income tax (Section 7)",
+                  "Recurring short-term accommodation operated under a Czech trade license",
+                  "Gross stay revenue (before commission), expense receipts or 60% lump-sum records, and invoices"
+                ],
+                [
+                  "VAT identified person",
+                  "Receiving commission or service-fee invoices from EU-based platforms",
+                  "Monthly Airbnb/Booking.com commission invoices and filed Czech VAT returns"
+                ],
+                [
+                  "Guest and corporate invoices",
+                  "Direct bookings, guest requests, and business-travel stays",
+                  "Sequentially numbered invoices showing stay dates, buyer IČO/DIČ (ARES), and stay-fee line"
+                ],
+                [
+                  "Municipal stay fee",
+                  "Properties located in a Czech municipality with a local stay-fee decree",
+                  "6-year municipal stay-fee guest ledger and proof of municipal fee remittances"
+                ]
+              ]
+            },
+            "links": [
+              {
+                "label": "Prague municipal stay fee: 50 CZK rate, exemptions, and filing",
+                "href": "/pruvodce/poplatek-z-pobytu-praha"
+              }
+            ]
+          },
+          {
+            "id": "clean-records-and-invoices-in-ubyhost",
+            "heading": "How UbyHost keeps stays, invoices, and stay fees accountant-ready",
+            "paragraphs": [
+              "At tax time, the biggest bottleneck for hosts is piecing together which payout matches which stay, how much municipal stay fee was collected, and which corporate guests needed a Czech invoice. UbyHost keeps all Airbnb, Booking.com, and direct stays in one structured timeline.",
+              "You can issue clean guest and corporate invoices directly from any stay, with automatic Czech company lookup via ARES by IČO. Municipal stay-fee summaries and UbyPort filing receipts live alongside the same stay records."
+            ],
+            "steps": [
+              "Connect your Airbnb and Booking.com iCal feeds so every reservation appears automatically in UbyHost.",
+              "Collect guest check-in details before arrival and calculate municipal stay fees automatically.",
+              "Generate guest or corporate invoices right from the stay view using one-click ARES company lookup.",
+              "Hand your accountant clean monthly or annual exports of stays, invoices, and municipal stay fees."
+            ],
+            "callout": {
+              "tone": "tip",
+              "title": "Structured compliance records with privacy built in",
+              "body": "UbyHost guest check-in pages use no tracking cookies, collect only legally required fields, and keep your stays, invoices, and stay-fee ledgers organized for tax and municipal reviews."
+            },
+            "links": [
+              {
+                "label": "View UbyHost pricing",
+                "href": "/cenik"
+              },
+              {
+                "label": "How to start hosting on Airbnb in Czechia: full checklist",
+                "href": "/pruvodce/jak-zacit-pronajimat-airbnb-cr"
+              }
+            ]
+          }
+        ],
+        "checklist": [
+          "Confirm you hold a Czech trade license (Accommodation Services) and report recurring short stays under Section 7",
+          "Check VAT identified-person (identifikovaná osoba) registration with your accountant for EU platform commissions",
+          "Download your annual DAC7 statements from Airbnb and Booking.com each January and reconcile them with your books",
+          "Track gross booking amounts and platform commission invoices separately for accurate tax reporting",
+          "Show municipal stay fees clearly on invoices and retain your municipal stay-fee ledger for 6 years"
+        ],
+        "faqs": [
+          {
+            "q": "Do Airbnb and Booking.com report small or occasional Czech rental income under DAC7?",
+            "a": "Yes. The DAC7 threshold exception (30 sales or 2,000 EUR) applies only to the sale of goods, not real estate rentals. Platforms report immovable property rentals in Czechia regardless of total payout size."
+          },
+          {
+            "q": "What is the main difference between Section 7 and Section 9 for Czech rental taxes?",
+            "a": "Section 7 covers business accommodation services (short stays with cleaning, linens, and turnover), requires a trade license and social/health insurance, and allows a 60% flat-rate expense deduction. Section 9 applies only to passive long-term residential leases."
+          },
+          {
+            "q": "Do I have to register as a VAT identified person if my turnover is below the Czech VAT threshold?",
+            "a": "Yes, if you receive commission or service-fee invoices from a platform established in another EU country such as Airbnb Ireland or Booking.com B.V. You only pay 21% Czech reverse-charge VAT on those platform commissions, not on your domestic guest stays."
+          },
+          {
+            "q": "How does UbyHost help with invoicing and accountant handoffs?",
+            "a": "UbyHost stores every stay in a structured ledger, lets you issue guest and business invoices with automatic Czech ARES company lookup, and keeps municipal stay-fee totals and UbyPort receipts organized for your accountant."
           }
         ]
       }
