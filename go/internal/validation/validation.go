@@ -20,6 +20,7 @@ package validation
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // registers the JPEG decoder for DecodeConfig
@@ -110,15 +111,20 @@ var purposeCodes = map[string]bool{
 	"07": true, "10": true, "11": true, "12": true, "13": true, "27": true, "93": true, "99": true,
 }
 
-var sigMagic = map[string][]byte{
-	"image/png":  []byte("\x89PNG\r\n\x1a\n"),
-	"image/jpeg": []byte("\xff\xd8\xff"),
-}
+const (
+	sigPrefixPNG  = "data:image/png;base64,"
+	sigPrefixJPEG = "data:image/jpeg;base64,"
+)
 
 var (
-	sigDataURLRE = regexp.MustCompile(`^data:(image/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]*)$`)
-	idubRE       = regexp.MustCompile(`^[A-Za-z0-9]{12,14}$`)
-	markRE       = regexp.MustCompile(`^[A-Za-z0-9]{5,6}$`)
+	sigMagicPNG         = []byte("\x89PNG\r\n\x1a\n")
+	sigMagicJPEG        = []byte("\xff\xd8\xff")
+	errInvalidSignature = errors.New("signature")
+)
+
+var (
+	idubRE = regexp.MustCompile(`^[A-Za-z0-9]{12,14}$`)
+	markRE = regexp.MustCompile(`^[A-Za-z0-9]{5,6}$`)
 	// Python \d is Unicode (Nd), so \p{Nd} here; the patterns are IGNORECASE in Python.
 	houseRE   = regexp.MustCompile(`(?i)^(?:\p{Nd}{1,4}|E\p{Nd}{1,4}|\p{Nd}{1,4}E)$`)
 	orientRE  = regexp.MustCompile(`^\p{Nd}{1,3}[A-Za-z]?$`)
@@ -465,35 +471,46 @@ func validateGuest(g GuestRow, stayFrom, stayTo *time.Time, today time.Time, raw
 // parseSignatureDataURL is validation.parse_signature_data_url. It returns the
 // image bytes, or an error where Python raises ValueError.
 func parseSignatureDataURL(value string) ([]byte, error) {
-	m := sigDataURLRE.FindStringSubmatch(pyStrip(value))
-	if m == nil {
-		return nil, fmt.Errorf("signature")
+	s := pyStrip(value)
+	var (
+		magic   []byte
+		payload string
+	)
+	switch {
+	case strings.HasPrefix(s, sigPrefixPNG):
+		magic = sigMagicPNG
+		payload = s[len(sigPrefixPNG):]
+	case strings.HasPrefix(s, sigPrefixJPEG):
+		magic = sigMagicJPEG
+		payload = s[len(sigPrefixJPEG):]
+	default:
+		return nil, errInvalidSignature
 	}
-	magic, ok := sigMagic[m[1]]
-	if !ok {
-		return nil, fmt.Errorf("signature")
+	if payload == "" || len(payload) > maxSignaturePayloadChars {
+		return nil, errInvalidSignature
 	}
-	payload := m[2]
-	if payload == "" || pyLen(payload) > maxSignaturePayloadChars {
-		return nil, fmt.Errorf("signature")
+	// base64.StdEncoding.DecodeString skips \r and \n, whereas Python's data URL
+	// regex only allows [A-Za-z0-9+/=].
+	if strings.IndexByte(payload, '\n') >= 0 || strings.IndexByte(payload, '\r') >= 0 {
+		return nil, errInvalidSignature
 	}
 	content, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
-		return nil, fmt.Errorf("signature")
+		return nil, errInvalidSignature
 	}
 	if len(content) == 0 || len(content) > maxSignatureBytes {
-		return nil, fmt.Errorf("signature")
+		return nil, errInvalidSignature
 	}
 	if !bytes.HasPrefix(content, magic) {
-		return nil, fmt.Errorf("signature")
+		return nil, errInvalidSignature
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
 	if err != nil {
-		return nil, fmt.Errorf("signature")
+		return nil, errInvalidSignature
 	}
 	if cfg.Width > maxSignatureSide || cfg.Height > maxSignatureSide ||
 		cfg.Width*cfg.Height > maxSignaturePixels {
-		return nil, fmt.Errorf("signature")
+		return nil, errInvalidSignature
 	}
 	return content, nil
 }
