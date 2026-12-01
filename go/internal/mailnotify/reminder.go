@@ -328,3 +328,133 @@ func twoDigitHour(h int) string {
 	d2 := byte('0' + (h % 10))
 	return string([]byte{d1, d2, ':', '0', '0'})
 }
+
+// ReminderHostDigestItem is one arriving stay listed in BuildReminderHostDigest.
+type ReminderHostDigestItem struct {
+	PropertyName string
+	Date         string
+	Filled       int
+	Expected     *int
+	Claimed      bool
+}
+
+// ReminderHostDigestInput is the input to BuildReminderHostDigest.
+type ReminderHostDigestInput struct {
+	Lang      string
+	Date      string
+	ActionURL string
+	Stays     []ReminderHostDigestItem
+}
+
+type digestHostCopy struct {
+	pill        string
+	subjectFmt  string
+	heading     string
+	introFmt    string
+	preheader   string
+	panelTitle  string
+	action      string
+	footer      string
+	countPair   string
+	countSingle string
+}
+
+var reminderHostDigestCopy = map[string]digestHostCopy{
+	"en": {
+		pill:        "Check-in started",
+		subjectFmt:  "UbyHost: %d stays arriving today need guest forms",
+		heading:     "Today's check-ins missing guest forms",
+		introFmt:    "%d stays arriving on %s still have incomplete guest registration.",
+		preheader:   "Guests arriving today still need to complete registration.",
+		panelTitle:  "Stays needing forms",
+		action:      "Review stays",
+		footer:      "Sent once a day when check-in starts and guest forms are still missing.",
+		countPair:   "%d/%d forms",
+		countSingle: "%d forms",
+	},
+	"cs": {
+		pill:        "Check-in začal",
+		subjectFmt:  "UbyHost: %d dnešních pobytů čeká na údaje hostů",
+		heading:     "Dnešní příjezdy bez kompletní registrace",
+		introFmt:    "U %d pobytů s příjezdem %s zatím hosté nedokončili registraci.",
+		preheader:   "U dnešních příjezdů stále chybí údaje hostů.",
+		panelTitle:  "Pobyty čekající na údaje",
+		action:      "Otevřít pobyty",
+		footer:      "Odesíláno jednou denně po začátku check-inu, pokud stále chybí údaje hostů.",
+		countPair:   "%d/%d vyplněno",
+		countSingle: "%d vyplněno",
+	},
+	"vi": {
+		pill:        "Đã đến giờ nhận phòng",
+		subjectFmt:  "UbyHost: %d lượt lưu trú hôm nay chưa đủ thông tin khách",
+		heading:     "Các lượt nhận phòng hôm nay chưa hoàn tất đăng ký",
+		introFmt:    "%d lượt lưu trú nhận phòng ngày %s vẫn chưa hoàn tất đăng ký khách.",
+		preheader:   "Khách nhận phòng hôm nay vẫn chưa hoàn tất đăng ký.",
+		panelTitle:  "Lượt lưu trú cần hoàn tất",
+		action:      "Xem các lượt lưu trú",
+		footer:      "Gửi một lần mỗi ngày khi đến giờ nhận phòng mà vẫn thiếu thông tin khách.",
+		countPair:   "%d/%d đã điền",
+		countSingle: "%d đã điền",
+	},
+}
+
+// BuildReminderHostDigest builds a single coalesced check-in summary email for
+// a host who has multiple stays arriving today without complete guest forms.
+func BuildReminderHostDigest(publicBaseURL string, in ReminderHostDigestInput) Content {
+	lang := HostLanguage(in.Lang)
+	cp := reminderHostDigestCopy[lang]
+	n := len(in.Stays)
+	subject := fmt.Sprintf(cp.subjectFmt, n)
+	intro := fmt.Sprintf(cp.introFmt, n, in.Date)
+
+	rows := make([]PanelRow, 0, n)
+	textItems := make([]string, 0, n)
+	for _, s := range in.Stays {
+		var status string
+		if s.Expected != nil {
+			status = fmt.Sprintf(cp.countPair, s.Filled, *s.Expected)
+		} else {
+			status = fmt.Sprintf(cp.countSingle, s.Filled)
+		}
+		rows = append(rows, PanelRow{
+			Label: s.PropertyName,
+			Value: status,
+		})
+		textItems = append(textItems, "- "+s.PropertyName+": "+status)
+	}
+
+	blocks := []string{
+		BlockStatusPill(cp.pill, "warning"),
+		BlockHeading(cp.heading),
+		BlockParagraph(intro, false),
+		BlockActionPanel(cp.panelTitle, rows, nil, ""),
+		BlockActionButton(in.ActionURL, cp.action),
+	}
+
+	lines := make([]string, 0, len(textItems)+8)
+	lines = append(lines, intro, "")
+	lines = append(lines, textItems...)
+	lines = append(lines,
+		"",
+		cp.action+": "+in.ActionURL,
+		"",
+		"--",
+		"UbyHost",
+		cp.footer,
+	)
+
+	return Content{
+		Subject: subject,
+		Text:    strings.Join(lines, "\n"),
+		HTML: RenderShell(RenderShellParams{
+			PublicBaseURL: publicBaseURL,
+			Lang:          lang,
+			Title:         cp.heading,
+			Preheader:     cp.preheader,
+			Blocks:        blocks,
+			FooterLines:   []any{"UbyHost", cp.footer},
+			FallbackURL:   in.ActionURL,
+			FallbackLabel: HostLinkFallback(lang),
+		}),
+	}
+}

@@ -21,4 +21,5 @@ func registerWebHostwebDashboard(mux *http.ServeMux, m *metrics, pool *pgxpool.P
 	// Exact root only ({ $ } disambiguates from the method-only catch-all patterns).
 	mux.Handle("GET /{$}", m.wrap("/", hostweb.DashboardHandler(pool, os.Getenv, os.LookupEnv, time.Now)))
 	mux.Handle("POST /dashboard/dismiss-guest-link-nudge", m.wrap("/dashboard/dismiss-guest-link-nudge", hostweb.DismissGuestLinkNudgeHandler(pool, os.Getenv, time.Now)))
+	mux.Handle("POST /dashboard/dismiss-stay/{id}", m.wrap("/dashboard/dismiss-stay/{id}", hostweb.DismissStayNotificationHandler(pool, os.Getenv, time.Now)))
 }

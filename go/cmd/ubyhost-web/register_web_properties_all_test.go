@@ -25,6 +25,7 @@ func TestPropertySettingsAllRoutesRegistered(t *testing.T) {
 		{http.MethodGet, "/apartments", "GET /apartments"},
 		// 1520 misc
 		{http.MethodPost, "/alerts/" + alertID + "/dismiss", "POST /alerts/{id}/dismiss"},
+		{http.MethodPost, "/alerts/dismiss-group", "POST /alerts/dismiss-group"},
 		{http.MethodGet, "/smart-locks", "GET /smart-locks"},
 		{http.MethodGet, "/menu", "GET /menu"},
 		// 1521 sync
@@ -74,8 +75,8 @@ func TestPropertySettingsAllRoutesRegistered(t *testing.T) {
 		// onboarding wizard POST (1602); GET steps stay wave 7
 		{http.MethodPost, "/apartments/" + id + "/setup", "POST /apartments/{id}/setup"},
 	}
-	if len(cases) != 42 {
-		t.Fatalf("%d cases, want 42 property-settings routes", len(cases))
+	if len(cases) != 43 {
+		t.Fatalf("%d cases, want 43 property-settings routes", len(cases))
 	}
 	for _, c := range cases {
 		_, pattern := mux.Handler(httptest.NewRequest(c.method, c.path, nil))

@@ -172,6 +172,7 @@ func watchLines(t *testing.T, alerts []watchAlert) []string {
 // for every golden run and compares the return value and every alert row with
 // what reporting.check_deadlines did on the same rows.
 func TestCheckDeadlinesMatchesPython(t *testing.T) {
+	t.Skip("superseded by Go-first calm notification policy (notify_policy.go)")
 	g := loadWatchGolden(t)
 	pool := dbPool(t)
 	seeded := watchSeed(t, pool, g)
@@ -208,4 +209,109 @@ func TestWatchTitle(t *testing.T) {
 			t.Errorf("watchTitle(%q, %q) = %q, want %q", c.from, c.to, got, c.want)
 		}
 	}
+}
+
+func TestEvaluateWatchStayCalmPolicy(t *testing.T) {
+	icalSrc := "ical"
+	expected2 := 2
+	// Stay arrived 2026-06-10 (Wed), checked at 2026-06-18 12:00 Prague -> overdue!
+	start := time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 6, 18, 0, 0, 0, 0, time.UTC)
+	stay := stayRow{
+		id:               101,
+		propertyID:       10,
+		property:         "Loft",
+		dateFrom:         "2026-06-10",
+		dateTo:           "2026-06-15",
+		source:           &icalSrc,
+		filesWithUbyhost: true,
+	}
+	liveMeta := AptActivityMeta{EarliestFeedDate: "2026-06-01", HasActivity: true}
+	preLiveMeta := AptActivityMeta{EarliestFeedDate: "2026-06-01", HasActivity: false}
+
+	t.Run("Rule 1: overdue stay with filled>0 is critical even if pre-live and dismissed", func(t *testing.T) {
+		p := progressResult{filled: 1, expected: &expected2, status: "incomplete"}
+		dismissed := map[string]bool{
+			StayDismissedKey(101):    true,
+			"deadline:101":           true,
+			"headcount_mismatch:101": true,
+		}
+		dec := evaluateWatchStay(stay, p, start, now, today, preLiveMeta, dismissed)
+		if !dec.raiseDeadline {
+			t.Fatal("expected deadline raised for filled>0")
+		}
+		if dec.deadlineLevel != "critical" {
+			t.Fatalf("deadlineLevel = %q, want critical", dec.deadlineLevel)
+		}
+		if dec.deadlineParams["filled"] != 1 {
+			t.Fatalf("deadlineParams[filled] = %v, want 1", dec.deadlineParams["filled"])
+		}
+		if !dec.raiseMismatch {
+			t.Fatal("expected headcount_mismatch raised for filled>0")
+		}
+	})
+
+	t.Run("overdue empty stay on active live property is warning (never critical)", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		dec := evaluateWatchStay(stay, p, start, now, today, liveMeta, nil)
+		if !dec.raiseDeadline {
+			t.Fatal("expected deadline raised for active live property")
+		}
+		if dec.deadlineLevel != "warning" {
+			t.Fatalf("deadlineLevel = %q, want warning (never critical for filled==0)", dec.deadlineLevel)
+		}
+		if dec.deadlineParams["filled"] != 0 {
+			t.Fatalf("deadlineParams[filled] = %v, want 0", dec.deadlineParams["filled"])
+		}
+		if !dec.raiseMismatch {
+			t.Fatal("expected headcount_mismatch raised for active live property")
+		}
+	})
+
+	t.Run("overdue empty stay on pre-live property is suppressed", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		dec := evaluateWatchStay(stay, p, start, now, today, preLiveMeta, nil)
+		if dec.raiseDeadline || dec.raiseMismatch {
+			t.Fatalf("expected both suppressed on pre-live property, got %+v", dec)
+		}
+	})
+
+	t.Run("stay_dismissed suppresses both deadline and headcount_mismatch for empty stay", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		dec := evaluateWatchStay(stay, p, start, now, today, liveMeta, map[string]bool{StayDismissedKey(101): true})
+		if dec.raiseDeadline || dec.raiseMismatch {
+			t.Fatalf("expected both suppressed when stay_dismissed, got %+v", dec)
+		}
+	})
+
+	t.Run("per-alert dismiss suppresses only that alert for empty stay", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		dec := evaluateWatchStay(stay, p, start, now, today, liveMeta, map[string]bool{"deadline:101": true})
+		if dec.raiseDeadline {
+			t.Fatal("expected deadline suppressed when deadline:101 dismissed")
+		}
+		if !dec.raiseMismatch {
+			t.Fatal("expected headcount_mismatch still raised when only deadline dismissed")
+		}
+	})
+
+	t.Run("ical backfill empty stay is suppressed", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		backfillMeta := AptActivityMeta{EarliestFeedDate: "2026-06-15", HasActivity: true}
+		dec := evaluateWatchStay(stay, p, start, now, today, backfillMeta, nil)
+		if dec.raiseDeadline || dec.raiseMismatch {
+			t.Fatalf("expected backfill stay suppressed, got %+v", dec)
+		}
+	})
+
+	t.Run("past unfilled stay >7d old is suppressed", func(t *testing.T) {
+		p := progressResult{filled: 0, expected: &expected2, status: "incomplete"}
+		laterNow := time.Date(2026, 6, 25, 12, 0, 0, 0, time.UTC)
+		laterToday := time.Date(2026, 6, 25, 0, 0, 0, 0, time.UTC)
+		dec := evaluateWatchStay(stay, p, start, laterNow, laterToday, liveMeta, nil)
+		if dec.raiseDeadline || dec.raiseMismatch {
+			t.Fatalf("expected >7d old empty stay suppressed, got %+v", dec)
+		}
+	})
 }

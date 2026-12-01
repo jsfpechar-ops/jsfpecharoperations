@@ -168,3 +168,31 @@ func TestReminderHostDesignQAAllLanguages(t *testing.T) {
 		})
 	}
 }
+
+func TestReminderHostDigestDesignQAAllLanguages(t *testing.T) {
+	expected2 := 2
+	for _, lang := range []string{"cs", "en", "vi"} {
+		t.Run("reminder_host_digest_"+lang, func(t *testing.T) {
+			dateStr := FormatDateLocale(lang, "2026-05-05")
+			c := BuildReminderHostDigest("https://ubyhost.com", ReminderHostDigestInput{
+				Lang:      lang,
+				Date:      dateStr,
+				ActionURL: "https://app.ubyhost.com/#needs-action",
+				Stays: []ReminderHostDigestItem{
+					{PropertyName: "Old Town Loft", Date: dateStr, Filled: 1, Expected: &expected2, Claimed: true},
+					{PropertyName: "Riverside Studio", Date: dateStr, Filled: 0, Expected: nil, Claimed: false},
+				},
+			})
+			assertEmailDesignQA(t, "reminder_host_digest/"+lang, lang, c.Subject, c.Text, c.HTML, false, true)
+			if !strings.Contains(c.HTML, "Old Town Loft") || !strings.Contains(c.HTML, "Riverside Studio") {
+				t.Errorf("reminder_host_digest/%s: missing property names in HTML", lang)
+			}
+			if !strings.Contains(c.Text, "Old Town Loft") || !strings.Contains(c.Text, "Riverside Studio") {
+				t.Errorf("reminder_host_digest/%s: missing property names in text", lang)
+			}
+			if lang == "vi" && strings.Contains(c.HTML, "If the button does not work") {
+				t.Errorf("reminder_host_digest/vi: leaked English link fallback")
+			}
+		})
+	}
+}

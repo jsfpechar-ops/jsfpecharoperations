@@ -49,14 +49,15 @@ type calRow struct {
 
 // nyLine is one "What needs you" line (needs_you.build).
 type nyLine struct {
-	Kind      string
-	Tone      string
-	Subject   string
-	Text      string
-	Action    string
-	Href      string
-	StayID    int64
-	DismissID int64
+	Kind       string
+	Tone       string
+	Subject    string
+	Text       string
+	Action     string
+	Href       string
+	StayID     int64
+	DismissID  int64
+	Archivable bool
 }
 
 // todayRow is one line of the Today table on the overview.
@@ -875,6 +876,9 @@ func stayLine(row stays.Row, today time.Time, lang string, t func(string, map[st
 	if files && row.Progress.Cell.Level == "overdue" {
 		if status == "ready" || status == "awaiting_verification" {
 			return line("red", t("needs_you.short.overdue", nil), t("needs_you.action.send", nil), base+"#now")
+		}
+		if row.Progress.Filled == 0 && len(row.Progress.Guests) == 0 {
+			return line("amber", t("needs_you.short.not_registered", nil), t("needs_you.action.open", nil), base)
 		}
 		return line("red", t("needs_you.short.overdue", nil), t("needs_you.action.open", nil), base)
 	}

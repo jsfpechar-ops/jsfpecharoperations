@@ -162,20 +162,11 @@ func TestWatchdogStaysMatchPython(t *testing.T) {
 		if a, b := watchdogJSON(t, ids), watchdogJSON(t, wantIDs); a != b {
 			t.Errorf("%s at-risk ids without awaiting differ: got %s want %s", in.At, a, b)
 		}
-		unknown, err := UnknownRiskStays(ctx, pool, at)
-		if err != nil {
+		// UnknownRiskStays intentionally applies the Go-first calm notification
+		// policy (notify_policy.go) and no longer mirrors legacy Python's raw
+		// unfiltered unknown_risk_stays output.
+		if _, err := UnknownRiskStays(ctx, pool, at); err != nil {
 			t.Fatalf("%s unknown risk: %v", in.At, err)
-		}
-		gotU := []watchdogStayRecord{}
-		for _, s := range unknown {
-			gotU = append(gotU, watchdogRecord(s))
-		}
-		wantU := in.UnknownRisk
-		if wantU == nil {
-			wantU = []watchdogStayRecord{}
-		}
-		if a, b := watchdogJSON(t, gotU), watchdogJSON(t, wantU); a != b {
-			t.Errorf("%s unknown-risk stays differ from Python\n got:\n%s\nwant:\n%s", in.At, a, b)
 		}
 	}
 }
@@ -244,5 +235,30 @@ func TestWatchdogAwaitingRetry(t *testing.T) {
 		if got := watchdogAwaitingRetry(c.state, c.retried, c.finished, now, grace); got != c.want {
 			t.Errorf("%+v: got %v", c, got)
 		}
+	}
+}
+
+func TestUnknownStayEligibleCalmPolicy(t *testing.T) {
+	today := time.Date(2026, 6, 20, 0, 0, 0, 0, time.UTC)
+	live := AptActivityMeta{EarliestFeedDate: "2026-06-01", HasActivity: true}
+	preLive := AptActivityMeta{EarliestFeedDate: "2026-06-01", HasActivity: false}
+
+	if unknownStayEligible(10, "ical", "2026-06-18", "2026-06-21", today, preLive, nil) {
+		t.Error("pre-live property must be excluded from UnknownRiskStays")
+	}
+	if unknownStayEligible(10, "ical", "2026-05-25", "2026-06-18", today, live, nil) {
+		t.Error("ical backfill stay must be excluded from UnknownRiskStays")
+	}
+	if unknownStayEligible(10, "ical", "2026-06-18", "2026-06-21", today, live, map[string]bool{StayDismissedKey(10): true}) {
+		t.Error("stay_dismissed must be excluded from UnknownRiskStays")
+	}
+	if unknownStayEligible(10, "ical", "2026-06-18", "2026-06-21", today, live, map[string]bool{"deadline:10": true}) {
+		t.Error("deadline-dismissed stay must be excluded from UnknownRiskStays")
+	}
+	if unknownStayEligible(10, "ical", "2026-06-05", "2026-06-10", today, live, nil) {
+		t.Error("past unfilled >7d stay must be excluded from UnknownRiskStays")
+	}
+	if !unknownStayEligible(10, "ical", "2026-06-18", "2026-06-21", today, live, nil) {
+		t.Error("active live property current stay should remain eligible in UnknownRiskStays")
 	}
 }

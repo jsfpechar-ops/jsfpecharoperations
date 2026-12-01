@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/stays"
 )
 
@@ -66,7 +67,7 @@ func runBounded(ctx context.Context, limit int, fns ...func(context.Context) err
 	return firstErr
 }
 
-func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner int64, at time.Time, calView bool, lang string) (DashboardData, map[int64]aptNudgeMeta, bool, error) {
+func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, owner int64, at time.Time, calView bool, lang string) (DashboardData, map[int64]calendar.AptActivityMeta, map[string]bool, bool, error) {
 	today := stays.PragueToday(at)
 	out := DashboardData{
 		TodayISO:  today.Format("2006-01-02"),
@@ -90,7 +91,8 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		obStats       onboardingStats
 		enrichedRows  []stays.Row
 		filesByStay   map[int64]bool
-		aptMeta       map[int64]aptNudgeMeta
+		aptMeta       map[int64]calendar.AptActivityMeta
+		dismissed     map[string]bool
 		nudgeSnoozed  bool
 	)
 
@@ -121,7 +123,12 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		},
 		func(ctx context.Context) error {
 			var err error
-			aptMeta, err = loadAptNudgeMeta(ctx, pool, owner)
+			aptMeta, err = calendar.LoadAptActivityMeta(ctx, pool, &owner)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			dismissed, err = calendar.LoadDismissedAlertKeys(ctx, pool, &owner)
 			return err
 		},
 		func(ctx context.Context) error {
@@ -130,7 +137,7 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		},
 	)
 	if err != nil {
-		return out, nil, false, err
+		return out, nil, nil, false, err
 	}
 
 	out.Apartments = make([]apartmentRow, len(apts))
@@ -154,7 +161,7 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 		})
 	}
 	if len(out.Apartments) == 0 {
-		return out, aptMeta, nudgeSnoozed, nil
+		return out, aptMeta, dismissed, nudgeSnoozed, nil
 	}
 	out.filesByStay = filesByStay
 	out.Rows = enrichedRows
@@ -164,7 +171,7 @@ func loadDashboardParallel(ctx context.Context, pool *pgxpool.Pool, getenv func(
 	out.KeyRows = keyRowsOf(out.Rows, today)
 	out.NextArrival = nextArrivalOf(out.Rows, today)
 	out.NyLines, out.NyCount = needsYouLines(out.Rows, today, out.Lang, out.SetupBanner, out.filesByStay)
-	return out, aptMeta, nudgeSnoozed, nil
+	return out, aptMeta, dismissed, nudgeSnoozed, nil
 }
 
 func loadDashApartments(ctx context.Context, pool *pgxpool.Pool, owner int64) ([]dashApartment, int, error) {
