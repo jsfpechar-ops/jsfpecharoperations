@@ -191,3 +191,4 @@ ops.filings.title
 ops.jobs.title
 ops.mail.title
 ops.stuck.title
+admin.funnel.*

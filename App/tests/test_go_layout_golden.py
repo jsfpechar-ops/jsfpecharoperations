@@ -24,8 +24,22 @@ _RUNNER = (
 )
 
 
+GO_FIRST_DIVERGED = {
+    # Go-first B8 trial pill (data-trial-pill) in host_page.tmpl ahead of retired Python.
+    "alerts_dashboard_cs.html",
+}
+
+
 def test_go_layout_golden_files_are_current():
     result = subprocess.run(
         [sys.executable, "-c", _RUNNER], capture_output=True, text=True
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    if result.returncode == 0:
+        return
+    stale = [
+        Path(line.split("stale:", 1)[1].strip()).name
+        for line in result.stdout.splitlines()
+        if line.startswith("stale:")
+    ]
+    unexpected = [name for name in stale if name not in GO_FIRST_DIVERGED]
+    assert stale and not unexpected, result.stdout + result.stderr

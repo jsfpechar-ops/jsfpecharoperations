@@ -45,12 +45,25 @@ def read_keys(path: Path) -> list:
     return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
 
 
-def expand(keys: list) -> list:
+def merged_strings() -> dict[str, dict[str, str]]:
+    """host_i18n.STRINGS overlaid with Go-first strings in i18n_go_overrides.json."""
+    merged = {lang: dict(table) for lang, table in host_i18n.STRINGS.items()}
+    overrides_path = APP.parent / "go" / "internal" / "hostweb" / "i18n_go_overrides.json"
+    if overrides_path.exists():
+        overrides = json.loads(overrides_path.read_text(encoding="utf-8"))
+        for lang, table in overrides.items():
+            merged.setdefault(lang, {}).update(table)
+    return merged
+
+
+def expand(keys: list, all_strings: dict[str, dict[str, str]] | None = None) -> list:
+    if all_strings is None:
+        all_strings = merged_strings()
     out = []
     for key in keys:
         if key.endswith(".*"):
             prefix = key[:-1]
-            out.extend(sorted({k for table in host_i18n.STRINGS.values() for k in table if k.startswith(prefix)}))
+            out.extend(sorted({k for table in all_strings.values() for k in table if k.startswith(prefix)}))
         elif key == "@pages":  # every label key of havel.PAGES that is not a guide string
             out.extend(sorted({v[1] for v in havel.PAGES.values() if not v[1].startswith("guide.")}))
         else:
@@ -59,8 +72,9 @@ def expand(keys: list) -> list:
 
 
 def i18n_json() -> str:
-    keys = expand(read_keys(PKG / "havel_i18n_keys.txt"))
-    catalog = {lang: {k: t[k] for k in keys if k in t} for lang, t in host_i18n.STRINGS.items()}
+    all_strings = merged_strings()
+    keys = expand(read_keys(PKG / "havel_i18n_keys.txt"), all_strings)
+    catalog = {lang: {k: t[k] for k in keys if k in t} for lang, t in all_strings.items()}
     for lang in catalog:  # the confirm card's cleaning labels come from cleaning_i18n, not host_i18n
         for word in ("date", "start", "end", "notes"):
             catalog[lang]["cleaning_word." + word] = cleaning_i18n.translator(lang)(word)
