@@ -23,11 +23,16 @@ func TestProbePostgresOldestDueUsesRealJobSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Finished and leased-within-lease jobs must not count as stalled.
+	// pgx prepares Exec, so each INSERT is its own statement.
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO job (kind, run_at, payload, created_at, done_at) VALUES ('ical', $1, '{}', $1, $1)`,
+		jobStamp(at)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO job (kind, run_at, payload, created_at, done_at) VALUES ('ical', $1, '{}', $1, $1);
 		INSERT INTO job (kind, run_at, payload, created_at, locked_at, locked_by)
-		VALUES ('push', $2, '{}', $2, $1, 'worker-1')`,
-		jobStamp(at), jobStamp(at.Add(-5*time.Minute))); err != nil {
+		VALUES ('push', $1, '{}', $1, $2, 'worker-1')`,
+		jobStamp(at.Add(-5*time.Minute)), jobStamp(at)); err != nil {
 		t.Fatal(err)
 	}
 
