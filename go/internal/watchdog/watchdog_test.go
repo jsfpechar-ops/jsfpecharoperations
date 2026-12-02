@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
 )
 
 func TestMonitorHealthyAndStallEscalationWithCooldown(t *testing.T) {
@@ -139,5 +141,40 @@ func TestConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	})
 	if cfg2.OperatorEmail != "admin@example.com" {
 		t.Fatalf("expected UBYHOST_ADMIN_EMAIL fallback, got %q", cfg2.OperatorEmail)
+	}
+}
+
+func TestOldestDueJobSQLMatchesJobTable(t *testing.T) {
+	// 00003_job.sql: run_at, done_at, dead_at, locked_at. No run_after, no state.
+	if strings.Contains(oldestDueJobSQL, "run_after") || strings.Contains(oldestDueJobSQL, "state") {
+		t.Fatal("watchdog job probe still queries non-existent job.run_after / job.state")
+	}
+	for _, col := range []string{"run_at", "done_at", "dead_at", "locked_at"} {
+		if !strings.Contains(oldestDueJobSQL, col) {
+			t.Errorf("oldestDueJobSQL missing column %s", col)
+		}
+	}
+}
+
+func TestParseTimestampAcceptsJobNowFormat(t *testing.T) {
+	raw := jobs.Now(0)
+	got, err := parseTimestamp(raw)
+	if err != nil {
+		t.Fatalf("parseTimestamp(%q): %v", raw, err)
+	}
+	if got.Location() != time.UTC {
+		t.Fatalf("want UTC, got %v", got.Location())
+	}
+}
+
+func TestJobStampMatchesJobsNowLayout(t *testing.T) {
+	at := time.Date(2026, 12, 2, 11, 3, 29, 123, time.UTC)
+	got := jobStamp(at)
+	want := "2026-12-02T11:03:29+00:00"
+	if got != want {
+		t.Fatalf("jobStamp = %q, want %q", got, want)
+	}
+	if _, err := parseTimestamp(got); err != nil {
+		t.Fatalf("parseTimestamp(jobStamp): %v", err)
 	}
 }

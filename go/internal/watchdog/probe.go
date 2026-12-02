@@ -7,8 +7,18 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 )
+
+// oldestDueJobSQL is the age of the oldest unfinished due job that is not
+// currently leased. The job table (00003_job.sql) uses run_at / done_at /
+// dead_at / locked_at; there is no run_after or state column.
+const oldestDueJobSQL = `
+		SELECT MIN(run_at) FROM job
+		WHERE done_at IS NULL AND dead_at IS NULL
+		  AND run_at <= $1
+		  AND (locked_at IS NULL OR locked_at < $2)`
 
 func (m *Monitor) deliverDirect(ctx context.Context, to, subject, body string) error {
 	getenv := m.Getenv
@@ -26,16 +36,18 @@ func (m *Monitor) deliverDirect(ctx context.Context, to, subject, body string) e
 	return err
 }
 
+func jobStamp(at time.Time) string {
+	return at.UTC().Truncate(time.Second).Format("2006-01-02T15:04:05") + "+00:00"
+}
+
 func (m *Monitor) probePostgres(ctx context.Context, at time.Time) (ProbeResult, error) {
 	if m.Pool == nil {
 		return ProbeResult{}, nil
 	}
+	nowStamp := jobStamp(at)
+	leaseCutoff := jobStamp(at.Add(-time.Duration(jobs.LeaseMinutes) * time.Minute))
 	var oldestDue *string
-	err := m.Pool.QueryRow(ctx, `
-		SELECT MIN(run_after) FROM job
-		WHERE state = 'pending' AND run_after <= $1`,
-		at.UTC().Format("2006-01-02T15:04:05+00:00"),
-	).Scan(&oldestDue)
+	err := m.Pool.QueryRow(ctx, oldestDueJobSQL, nowStamp, leaseCutoff).Scan(&oldestDue)
 	if err != nil {
 		return ProbeResult{}, err
 	}
