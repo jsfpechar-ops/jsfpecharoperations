@@ -98,9 +98,11 @@ func toolListGuestQuestions(ctx context.Context, tc *CopilotToolContext, args ma
 		conds = append(conds, "q.status = "+addArg(st))
 	}
 	qArgs = append(qArgs, lim)
-	sql := fmt.Sprintf(`SELECT q.id, q.apartment_id, a.internal_name, COALESCE(q.reservation_id, 0),
+	sql := fmt.Sprintf(`SELECT q.id, q.apartment_id, a.internal_name, COALESCE(gc.reservation_id, 0),
 	       q.status, COALESCE(q.summary,''), q.created_at
-	FROM guest_question q JOIN apartment a ON a.id = q.apartment_id
+	FROM guest_question q
+	JOIN apartment a ON a.id = q.apartment_id
+	LEFT JOIN guest_chat gc ON gc.id = q.chat_id
 	WHERE %s ORDER BY q.id DESC LIMIT $%d`, strings.Join(conds, " AND "), len(qArgs))
 	rows, err := tc.Pool.Query(ctx, sql, qArgs...)
 	if err != nil {
