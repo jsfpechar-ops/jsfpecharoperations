@@ -45,4 +45,17 @@
       if (s && s.open) s.close();
     }
   }, true);
+  // Route Enter in the Havel Copilot composer through form.requestSubmit()
+  // before legacy havel.js can intercept keydown and POST to /havel directly.
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    var ta = event.target;
+    if (!ta || ta.id !== "havel-message") return;
+    var root = ta.closest && ta.closest("[data-havel-copilot-bound]");
+    var form = ta.closest && ta.closest("[data-havel-form]");
+    if (!root || !form || !ta.value.trim()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+  }, true);
 })();

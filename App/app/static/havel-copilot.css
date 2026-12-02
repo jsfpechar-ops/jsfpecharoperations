@@ -33,6 +33,11 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
 
 /* Desktop docked right split-drawer (>= 1024px) */
 @media (min-width: 1024px) {
+  /* Show only one Havel launcher on desktop when the sidebar .side-havel card is present. */
+  body.host-workspace:has(.side-havel) .havel-fab,
+  body.host-workspace:has(.side-havel) .havel-side-trigger {
+    display: none !important;
+  }
   body.host-workspace:has(#havel-sheet[open]) .main,
   body.host-workspace:has(#havel-sheet[open]) .wrap.with-sidebar,
   body.host-workspace.havel-docked .main,
@@ -157,7 +162,10 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
 .host-workspace .havel-plan-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
 .host-workspace .havel-plan-result-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--size-13, 13px); font-weight: 600; color: var(--accent-ink, var(--accent)); text-decoration: underline; }
 
-.host-workspace .havel-quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-4, 16px); margin-top: var(--space-4, 16px); }
+/* Hide the legacy 5-card FAQ topic picker when Copilot quick-action chips are active. */
+body.host-workspace .havel-dialog.havel-copilot-drawer [data-havel-topics] { display: none; }
+
+.host-workspace .havel-quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); margin-top: var(--space-3, 12px); }
 .host-workspace .havel-thread:has(.havel-msg-host) .havel-quick-actions { display: none; }
 .host-workspace .havel-quick-chip {
   min-height: var(--control-h, 40px); padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: var(--radius-pill); border: 1px solid var(--line);
