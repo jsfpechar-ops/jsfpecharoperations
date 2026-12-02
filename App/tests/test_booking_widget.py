@@ -5,6 +5,8 @@ no network.
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -89,8 +91,10 @@ def test_widget_shown_when_ready(owner, monkeypatch):
 def test_check_computes_total(owner, monkeypatch):
     _complete_account(owner, monkeypatch)
     client = _client()
+    start = date.today() + timedelta(days=14)
+    end = start + timedelta(days=3)
     response = client.post(f"/p/{_slug(owner)}/book",
-                           data={"date_from": "2026-12-01", "date_to": "2026-12-04", "guests": "2"})
+                           data={"date_from": start.isoformat(), "date_to": end.isoformat(), "guests": "2"})
     assert response.status_code == 200
     assert "3 nights" in response.text
     assert "1200" in response.text
