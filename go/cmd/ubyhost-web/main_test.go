@@ -323,9 +323,14 @@ func TestWrapSlowRequestLogsSafeFields(t *testing.T) {
 		_, _ = w.Write([]byte("ok"))
 	}, logger)
 	fast.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/fast?secret=123", nil))
-	if buf.Len() != 0 {
-		t.Fatalf("fast request logged unexpectedly: %s", buf.String())
+	fastLog := buf.String()
+	if strings.Contains(fastLog, `"msg":"slow_request"`) {
+		t.Fatalf("fast request logged slow_request unexpectedly: %s", fastLog)
 	}
+	if strings.Contains(fastLog, "secret=123") {
+		t.Fatalf("fast request log leaked query string: %s", fastLog)
+	}
+	buf.Reset()
 
 	slow := m.wrapWith("/reservations/{id}", func(w http.ResponseWriter, r *http.Request) {
 		hostweb.TimingFromContext(r.Context()).AddShell(5 * time.Millisecond)

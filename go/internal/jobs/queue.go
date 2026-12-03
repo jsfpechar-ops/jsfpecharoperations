@@ -13,6 +13,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/obs"
 )
 
 const (
@@ -279,9 +281,13 @@ func drain(ctx context.Context, pool *pgxpool.Pool, kinds []string, handlers map
 			break
 		}
 		ran++
+		jobCtx, _ := obs.EnsureTraceID(ctx, "")
+		jobCtx, endSpan := obs.StartJobSpan(jobCtx, j.Kind)
 		start := time.Now()
-		rows, runErr := handlers[j.Kind](ctx)
+		rows, runErr := handlers[j.Kind](jobCtx)
+		endSpan(runErr)
 		ms := time.Since(start).Milliseconds()
+		obs.DefaultMetrics.ObserveJob(j.Kind, runErr == nil, time.Since(start))
 		if runErr != nil {
 			dead, err := Fail(ctx, pool, j, runErr, intervals[j.Kind])
 			if err != nil {
@@ -292,14 +298,14 @@ func drain(ctx context.Context, pool *pgxpool.Pool, kinds []string, handlers map
 					slog.Error("job_failed alert not raised", "job", j.Kind)
 				}
 			}
-			slog.Info("job run", "job", j.Kind, "ok", 0, "ms", ms, "rows", rows)
+			slog.InfoContext(jobCtx, "job run", "job", j.Kind, "ok", 0, "ms", ms, "rows", rows)
 			continue
 		}
 		if err := Finish(ctx, pool, j.ID); err != nil {
 			slog.Error("job finish not recorded", "job", j.Kind)
 		}
 		recordOK(ctx, pool, j.Kind)
-		slog.Info("job run", "job", j.Kind, "ok", 1, "ms", ms, "rows", rows)
+		slog.InfoContext(jobCtx, "job run", "job", j.Kind, "ok", 1, "ms", ms, "rows", rows)
 	}
 	return ran
 }

@@ -120,6 +120,10 @@ services:
     # A new variable read in go/ must be added here.
     environment:
       GOMEMLIMIT: ${UBYHOST_GO_MEMLIMIT:-100MiB}
+      UBYHOST_LOG_FORMAT: ${UBYHOST_LOG_FORMAT:-json}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-0.10}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-ubyhost-go}
       UBYHOST_ADMIN_EMAIL:
       UBYHOST_ADMIN_USERNAME:
       UBYHOST_ADS_CONVERSION_NAME:
@@ -407,6 +411,10 @@ services:
       GRAFANA_LOKI_URL: ${GRAFANA_LOKI_URL:-}
       GRAFANA_LOKI_USER: ${GRAFANA_LOKI_USER:-}
       GRAFANA_LOKI_TOKEN: ${GRAFANA_LOKI_TOKEN:-}
+      # Non-routable fallback keeps Alloy's otlphttp config valid while Phase 2 tracing is off.
+      GRAFANA_TEMPO_URL: ${GRAFANA_TEMPO_URL:-http://127.0.0.1:1}
+      GRAFANA_TEMPO_USER: ${GRAFANA_TEMPO_USER:-}
+      GRAFANA_TEMPO_TOKEN: ${GRAFANA_TEMPO_TOKEN:-}
     volumes:
       - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
