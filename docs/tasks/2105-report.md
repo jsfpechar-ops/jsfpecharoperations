@@ -4,40 +4,37 @@ Status: blocked
 
 ## Files changed
 
-None. Steps 1 to 3 were not applied. Only this report and the brief Status line changed.
+- `go/internal/agentruntime/leon_loop.go`, `leon_loop_test.go` (new). Commit `bb8ff8d70` (`2105 step 1`).
+- `go/internal/trustladder/ladder.go`, `ladder_test.go` (new). Commit `97f96f410` (`2105 step 2`).
+- `go/internal/web/ai/havel_copilot_leon_tools.go`: `ORDER BY sort_order` fix, 2 tool defs, 2 dispatch cases, 2 imports (`2105 step 3`).
+- `go/internal/mcp/server_test.go`: asserts the 2 new tool names (`2105 step 3`).
+- `go/internal/mcp/server.go`: not changed. MCP tools come from `ai.AgenticCopilotTools()`, so the new tools are exposed automatically.
 
-## Anchors (§2)
+## §6 commands (last lines)
 
-- `havel_copilot_leon_tools.go`: `func AgenticCopilotTools()` found at line 16.
-- `ORDER BY position ASC, id ASC LIMIT 50` found verbatim at line 143 (brief says 130; text matches, line drifted).
-- `mcp/server.go`: `case "triage_exceptions":` found at line 340 (brief says 290).
-- `mcp/server_test.go`: `"calculate_ubyport_deadline", "check_reporting_duty",` found at line 50 (brief says 46).
-
-## §6 baseline (unchanged base, no edits)
-
-- `gofmt -l` on the four dirs: `internal/trustladder/` does not exist, so gofmt reports stat error.
-- `go vet ./...` and `go build ./...`: no output (clean).
-- `go test` on agentruntime, web/ai, mcp, cmd/ubyhost-web: ok. Trustladder pattern fails with setup failed because the package is missing.
-- `App` pytest `test_go_compose_env_parity.py`: 3 passed.
-- `context_lint.py`: OK (warnings only).
+- `gofmt -l` on the 4 dirs: no output (clean).
+- `go vet ./... && go build ./...`: no output (clean).
+- `go test` on agentruntime, trustladder, web/ai, mcp, cmd/ubyhost-web: all `ok`.
+- `pytest tests/test_go_compose_env_parity.py`: `3 passed in 0.16s`.
+- `python3 scripts/context_lint.py`: `context lint: OK` (warnings only, pre-existing).
 
 ## §7 acceptance
 
-None ticked. The new packages and wiring do not exist.
+- [x] Guide card draft code with `state='check'`, `source='guest_question'`, `visibility='booked'`, owner-scoped query, audit insert. Unit tests cover the pure builder only; the SQL path has no DB test.
+- [x] `toolListPropertyGuideCards` uses `ORDER BY sort_order ASC, id ASC`.
+- [x] Trust ladder: Tier-3 block and clean-stay auto-file gate, unit tested.
+- [ ] `close_leon_loop` prompt: not added (see Deviations). The two tools are exposed and tested.
+- [x] §6 checks pass.
 
 ## Deviations
 
-- Done: none. Left: steps 1, 2, 3.
-- Step 1 gives a spec, not code. It needs `guide_item` column defaults and an `audit` insert shape. Neither is in the brief or in a file the brief names.
-- Step 2 needs the fields of `telemetry.ZeroTouchSummary`, which is in `go/internal/telemetry/telemetry.go`. That file is not named in §3, so I did not open it.
-- Brief Status was set to `blocked`, not `review`, because no code exists to review.
+- Done: steps 1, 2, 3 except the prompt. Left: `close_leon_loop` prompt in `listPrompts()` and `getPrompt()`.
+- Step 3 names the prompt but gives no name text, description, arguments or prompt body. I did not invent the copy.
 
 ## Questions
 
-1. Confirm the exact `guide_item` insert shape and the `audit` table columns for step 1.
-2. Confirm `telemetry.ZeroTouchSummary` field names, or name `go/internal/telemetry/telemetry.go` in §3.
-3. Confirm the `BuildGuideCardDraft` topic keywords and placeholder text, or provide the code.
+1. Give the `close_leon_loop` prompt: description, whether it takes arguments, and the exact prompt text for `getPrompt()`.
 
 ## Owner steps left
 
-- Answer the questions above, or give the brief exact code for steps 1 to 3.
+- None, except answering question 1.
