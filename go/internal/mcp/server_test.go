@@ -48,6 +48,7 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 		"list_guest_questions", "list_property_guide_cards",
 		"list_exceptions", "get_zero_touch_summary", "check_filing_readiness",
 		"calculate_ubyport_deadline", "check_reporting_duty",
+		"draft_guide_card_from_question", "get_trust_ladder_status",
 	} {
 		if !names[want] {
 			t.Errorf("missing tool %q in MCP tools/list", want)

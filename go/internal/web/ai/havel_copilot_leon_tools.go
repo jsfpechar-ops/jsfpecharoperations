@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/agentruntime"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
 // AgenticCopilotTools returns read-only operational spine tools (canonical
@@ -15,6 +17,16 @@ import (
 // shared by Havel Copilot and the UbyHost MCP server.
 func AgenticCopilotTools() []aigateway.ToolDef {
 	return []aigateway.ToolDef{
+		{
+			Name:        "draft_guide_card_from_question",
+			Description: "Turn an escalated guest question into a host-reviewable guide card draft (state check, visible to booked guests after host review).",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"question_id":{"type":"integer"},"answer_hint":{"type":"string"}},"required":["question_id"]}`),
+		},
+		{
+			Name:        "get_trust_ladder_status",
+			Description: "Return each property's Property Trust Ladder level (manual, supervised, autopilot) and whether it is ready to graduate, based on the live Zero-Touch window.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"window_days":{"type":"integer","description":"Lookback window in days (default 30, max 365)."}}}`),
+		},
 		{
 			Name:        "list_exceptions",
 			Description: "List open operational exceptions across alerts, Leon guest questions, and failed door codes using the canonical 12-code severity & fixer model.",
@@ -74,6 +86,16 @@ func ExecuteLeonCopilotTool(ctx context.Context, tc *CopilotToolContext, name st
 		}
 		res, err := actions.CheckFilingReadiness(ctx, tc.Pool, actions.Actor{Type: actions.ActorHavel, OwnerUserID: tc.OwnerID}, rid, tc.Now)
 		return res.Data, true, err
+	case "draft_guide_card_from_question":
+		qid, ok := argInt64(args, "question_id")
+		if !ok {
+			return nil, true, fmt.Errorf("question_id is required")
+		}
+		out, err := agentruntime.DraftGuideCardFromQuestion(ctx, tc.Pool, tc.OwnerID, qid, argStr(args, "answer_hint"), tc.Now)
+		return out, true, err
+	case "get_trust_ladder_status":
+		out, err := trustladder.PortfolioStatus(ctx, tc.Pool, tc.OwnerID, argInt(args, "window_days", 30, 1, 365), tc.Now)
+		return out, true, err
 	default:
 		return nil, false, nil
 	}
@@ -140,7 +162,7 @@ func toolListPropertyGuideCards(ctx context.Context, tc *CopilotToolContext, arg
 	}
 	rows, err := tc.Pool.Query(ctx,
 		`SELECT id, kind, COALESCE(title,''), state, COALESCE(location,''), COALESCE(steps,'')
-		 FROM guide_item WHERE apartment_id = $1 ORDER BY position ASC, id ASC LIMIT 50`, pid)
+		 FROM guide_item WHERE apartment_id = $1 ORDER BY sort_order ASC, id ASC LIMIT 50`, pid)
 	if err != nil {
 		return nil, err
 	}
