@@ -1,6 +1,6 @@
 # 2105: Phase 2 — Havel <-> Leon self-learning loop and Property Trust Ladder (Go-only)
 
-Status: blocked
+Status: review
 Depends on: none | Base commit: 48078a18b | Branch: cursor/phase2-leon-loop-and-trust-ladder-6ff9
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 

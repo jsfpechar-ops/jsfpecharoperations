@@ -116,7 +116,7 @@ ORDER BY id ASC LIMIT 100`, ownerID)
 	defer rows.Close()
 
 	report := PortfolioLadderReport{
-		WindowDays:       windowDays,
+		WindowDays:       sum.WindowDays,
 		ZeroTouchRatePct: sum.ZeroTouchRatePct,
 		TotalStays:       sum.TotalStays,
 		RejectedFilings:  sum.RejectedFilings,
