@@ -64,11 +64,11 @@ No other file may change.
    - Update `test_havel_copilot_browser.py` to assert `.havel-fab` is hidden at `1280px` and `[data-havel-topics]` is hidden inside `#havel-sheet[open]`.
    - Capture 390/768/1280 screenshots and inspect them per UX gate (#10).
 
-## 5. Out of scope
+## 5. Do not touch
 
 - No changes to Go AI gateway, MCP, database migrations, or Python backend routes.
 
-## 6. Verification
+## 6. Commands
 
 ```bash
 cd App && .venv/bin/python -m pytest tests/test_static_versions.py tests/test_havel_browser.py tests/test_havel_copilot_browser.py tests/test_layout_lint_browser.py -q -rs --tb=short 2>&1 | tail -30
@@ -84,8 +84,12 @@ python3 scripts/context_lint.py 2>&1 | tail -20
 - [ ] Opening `.havel-copilot-drawer` shows only the 4 Copilot quick-action chips (5 legacy FAQ boxes hidden).
 - [ ] All §6 tests pass with 0 skipped and 0 layout-lint findings.
 
-## 8. Stop conditions
+## 8. Stop and ask
 
 - Any anchor not found verbatim in §2.
 - Any test fails twice after one fix attempt.
 - Token or tool-call checkpoint reached (commit current step, set `Status: blocked`).
+
+## 9. Report
+
+Write `docs/tasks/2104-report.md` (<= 600 tokens): files changed, §6 command tails, §7 ticked, 390/768/1280 screenshots inspected, deviations, owner steps. Set `Status: review`.

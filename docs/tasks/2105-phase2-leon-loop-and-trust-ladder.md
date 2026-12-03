@@ -81,11 +81,11 @@ No other file may change.
    - Run §6 verification commands.
    - Commit: `2105 step 3`.
 
-## 5. Out of scope
+## 5. Do not touch
 
 - No Python edits, no new migrations, no `docker-compose.yml` changes, no new `UBYHOST_*` env vars.
 
-## 6. Verification
+## 6. Commands
 
 ```bash
 cd go && gofmt -l internal/agentruntime/ internal/trustladder/ internal/web/ai/ internal/mcp/
@@ -103,8 +103,12 @@ python3 scripts/context_lint.py 2>&1 | tail -20
 - [ ] `draft_guide_card_from_question`, `get_trust_ladder_status`, and `close_leon_loop` are exposed in Havel Copilot and MCP and covered by tests.
 - [ ] All §6 checks pass with 0 errors.
 
-## 8. Stop conditions
+## 8. Stop and ask
 
 - Any anchor in §2 not found verbatim.
 - Any test fails twice after one fix attempt.
 - Reached 25 tool calls or ~50k tokens (commit current step, write report with `Status: blocked`).
+
+## 9. Report
+
+Write `docs/tasks/2105-report.md` (<= 600 tokens): files changed, §6 command tails, §7 ticked, deviations, owner steps. Set `Status: review`.
