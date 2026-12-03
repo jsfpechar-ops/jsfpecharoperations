@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/obs"
 )
 
 // Gateway is the single in-process security, budget, routing, failover, and
@@ -204,7 +206,11 @@ func (g *Gateway) StreamTurn(ctx context.Context, req TurnRequest, onEvent Strea
 	return g.execute(ctx, req, onEvent)
 }
 
-func (g *Gateway) execute(ctx context.Context, req TurnRequest, onEvent StreamCallback) (TurnResponse, error) {
+func (g *Gateway) execute(ctx context.Context, req TurnRequest, onEvent StreamCallback) (out TurnResponse, retErr error) {
+	start := time.Now()
+	defer func() {
+		obs.DefaultMetrics.ObserveAI(req.Feature, retErr == nil, time.Since(start))
+	}()
 	if g == nil || !g.Cfg.Features[strings.ToLower(strings.TrimSpace(req.Feature))] {
 		return TurnResponse{}, &Error{Reason: "disabled", Disabled: true}
 	}
