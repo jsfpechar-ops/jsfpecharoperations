@@ -1,6 +1,6 @@
 # 2108: Wire briefing + intake into Havel/MCP and add CI Havel Agent Eval Suite
 
-Status: todo
+Status: review
 Depends on: 2106, 2107 | Base commit: 41fd6dd34 | Branch: cursor/phase2-leon-loop-and-trust-ladder-6ff9
 Executor: Haiku 5.5 | Fits one session: 20 tool calls, 40k tokens
 
