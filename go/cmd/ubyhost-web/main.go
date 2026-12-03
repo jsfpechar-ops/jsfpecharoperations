@@ -26,6 +26,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/maildetails"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/obs"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/auth/authpage"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/guest"
@@ -40,8 +41,10 @@ type key struct {
 
 // metrics counts requests per route pattern and status code.
 type metrics struct {
-	mu     sync.Mutex
-	counts map[key]int64
+	mu      sync.Mutex
+	counts  map[key]int64
+	webPool *pgxpool.Pool
+	bgPool  *pgxpool.Pool
 }
 
 type statusRecorder struct {
@@ -147,6 +150,7 @@ func newPoolConfig(dbURL string, s poolSizing) (*pgxpool.Config, error) {
 	cfg.MinConns = s.minConns
 	cfg.MaxConnIdleTime = s.maxConnIdleTime
 	cfg.MaxConnLifetime = s.maxConnLifetime
+	cfg.ConnConfig.Tracer = &obs.SlowQueryTracer{Threshold: 200 * time.Millisecond}
 	return cfg, nil
 }
 
@@ -173,6 +177,7 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 		}
 		start := time.Now()
 		ctx, rt := hostweb.WithRequestTiming(r.Context())
+		ctx, _ = obs.EnsureTraceID(ctx, r.Header.Get("traceparent"))
 		r = r.WithContext(ctx)
 		for _, hv := range hardenHeaders {
 			w.Header().Set(hv[0], hv[1])
@@ -193,6 +198,15 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 		m.mu.Lock()
 		m.counts[key{route, rec.code}]++
 		m.mu.Unlock()
+		obs.DefaultMetrics.ObserveHTTP(route, rec.code, dur)
+		if logger != nil && route != "/healthz" && route != "/metrics" && route != "/watchdog/metrics" {
+			logger.InfoContext(ctx, "http_request",
+				"method", r.Method,
+				"route", route,
+				"status", rec.code,
+				"ms", dur.Milliseconds(),
+			)
+		}
 		if dur >= slowRequestThreshold && logger != nil {
 			shellMs, renderMs := rt.Breakdown()
 			attrs := []any{
@@ -207,7 +221,7 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 			if renderMs > 0 {
 				attrs = append(attrs, "render_ms", renderMs)
 			}
-			logger.Warn("slow_request", attrs...)
+			logger.WarnContext(ctx, "slow_request", attrs...)
 		}
 	})
 }
@@ -229,6 +243,18 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 	b.WriteString("# TYPE ubyhost_go_http_requests_total counter\n")
 	for _, k := range keys {
 		fmt.Fprintf(&b, "ubyhost_go_http_requests_total{route=\"%s\",code=\"%d\"} %d\n", k.route, k.code, m.counts[k])
+	}
+	obs.DefaultMetrics.WritePrometheus(&b)
+	webSnap, hasWeb := obs.SnapshotPool(m.webPool)
+	bgSnap, hasBg := obs.SnapshotPool(m.bgPool)
+	if hasWeb || hasBg {
+		obs.WritePoolMetricsHeader(&b)
+		if hasWeb {
+			obs.WritePoolMetrics(&b, "web", webSnap)
+		}
+		if hasBg {
+			obs.WritePoolMetrics(&b, "bg", bgSnap)
+		}
 	}
 	m.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
@@ -346,7 +372,7 @@ func getenv(name, def string) string {
 }
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, nil)))
+	slog.SetDefault(obs.NewLoggerFromEnv(os.Stdout, os.Getenv("UBYHOST_LOG_FORMAT")))
 	os.Exit(run())
 }
 
@@ -422,7 +448,7 @@ func run() int {
 	// Brief 1452: tasks from registerBackground; joined with the jobs above.
 	startBackground(jobCtx, bgPool, &jobsDone)
 
-	m := &metrics{counts: map[key]int64{}}
+	m := &metrics{counts: map[key]int64{}, webPool: webPool, bgPool: bgPool}
 	mux := newMux(m, webPool)
 
 	// Python's exception handler renders error.html for a failed HTML request;
