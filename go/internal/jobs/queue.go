@@ -282,8 +282,10 @@ func drain(ctx context.Context, pool *pgxpool.Pool, kinds []string, handlers map
 		}
 		ran++
 		jobCtx, _ := obs.EnsureTraceID(ctx, "")
+		jobCtx, endSpan := obs.StartJobSpan(jobCtx, j.Kind)
 		start := time.Now()
 		rows, runErr := handlers[j.Kind](jobCtx)
+		endSpan(runErr)
 		ms := time.Since(start).Milliseconds()
 		obs.DefaultMetrics.ObserveJob(j.Kind, runErr == nil, time.Since(start))
 		if runErr != nil {

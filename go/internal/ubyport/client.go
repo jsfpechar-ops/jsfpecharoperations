@@ -132,7 +132,9 @@ func (c *Client) defaultTransport() *http.Transport {
 // envelope may have reached UbyPort, and ErrTransport otherwise.
 func (c *Client) Post(ctx context.Context, method, envelope string) (out string, retErr error) {
 	start := time.Now()
+	ctx, endSpan := obs.StartUbyPortSpan(ctx, method)
 	defer func() {
+		endSpan(retErr)
 		result := "ok"
 		if retErr != nil {
 			result = "error"

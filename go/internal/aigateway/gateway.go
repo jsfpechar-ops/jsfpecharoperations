@@ -208,7 +208,9 @@ func (g *Gateway) StreamTurn(ctx context.Context, req TurnRequest, onEvent Strea
 
 func (g *Gateway) execute(ctx context.Context, req TurnRequest, onEvent StreamCallback) (out TurnResponse, retErr error) {
 	start := time.Now()
+	ctx, endSpan := obs.StartAISpan(ctx, req.Feature)
 	defer func() {
+		endSpan(retErr)
 		obs.DefaultMetrics.ObserveAI(req.Feature, retErr == nil, time.Since(start))
 	}()
 	if g == nil || !g.Cfg.Features[strings.ToLower(strings.TrimSpace(req.Feature))] {

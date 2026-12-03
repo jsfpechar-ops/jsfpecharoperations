@@ -150,7 +150,7 @@ func newPoolConfig(dbURL string, s poolSizing) (*pgxpool.Config, error) {
 	cfg.MinConns = s.minConns
 	cfg.MaxConnIdleTime = s.maxConnIdleTime
 	cfg.MaxConnLifetime = s.maxConnLifetime
-	cfg.ConnConfig.Tracer = &obs.SlowQueryTracer{Threshold: 200 * time.Millisecond}
+	cfg.ConnConfig.Tracer = &obs.SlowQueryTracer{Threshold: 200 * time.Millisecond, StartSpanFn: obs.StartDBSpan}
 	return cfg, nil
 }
 
@@ -177,7 +177,12 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 		}
 		start := time.Now()
 		ctx, rt := hostweb.WithRequestTiming(r.Context())
+		ctx = obs.ExtractHTTPTrace(ctx, r.Header)
 		ctx, _ = obs.EnsureTraceID(ctx, r.Header.Get("traceparent"))
+		var endSpan func(int)
+		if route != "/healthz" && route != "/metrics" && route != "/watchdog/metrics" {
+			ctx, endSpan = obs.StartHTTPSpan(ctx, r.Method, route)
+		}
 		r = r.WithContext(ctx)
 		for _, hv := range hardenHeaders {
 			w.Header().Set(hv[0], hv[1])
@@ -195,6 +200,9 @@ func (m *metrics) wrapWith(route string, h http.HandlerFunc, logger *slog.Logger
 		h(rec, r)
 		dur := time.Since(start)
 		rec.writeHeaderOnce()
+		if endSpan != nil {
+			endSpan(rec.code)
+		}
 		m.mu.Lock()
 		m.counts[key{route, rec.code}]++
 		m.mu.Unlock()
@@ -401,6 +409,17 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	otelShutdown, otelOn, otelErr := obs.InitTracer(ctx, "1.1.0")
+	if otelErr != nil {
+		slog.Warn("otel tracer init failed; continuing without tracing", "error", otelErr.Error())
+	} else if otelOn {
+		defer func() {
+			shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = otelShutdown(shutCtx)
+		}()
+		slog.Info("otel tracing enabled")
+	}
 
 	if err := envguard.ValidateStagingNoLogin(os.Getenv); err != nil {
 		slog.Error(err.Error())
