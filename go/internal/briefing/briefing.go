@@ -110,6 +110,7 @@ LIMIT 30`, ownerID, today, cutoff)
 		it.RegisteredGuests = int(registered)
 		it.ForeignGuests = int(foreign)
 		it.ForeignSent = int(foreignSent)
+		it.URL = fmt.Sprintf("/reservations/%d", it.ReservationID)
 		arrivals = append(arrivals, it)
 	}
 	if err := rows.Err(); err != nil {
