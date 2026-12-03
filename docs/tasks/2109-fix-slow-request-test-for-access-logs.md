@@ -1,6 +1,6 @@
 # 2109: Update TestWrapSlowRequestLogsSafeFields for Phase 1 http_request access logs
 
-Status: review
+Status: done
 Depends on: 2108 | Base commit: 5d97132bb | Branch: cursor/otel-observability-phases-1-2-d43a
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
