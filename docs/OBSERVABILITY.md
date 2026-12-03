@@ -9,7 +9,7 @@ profile "monitoring"): alloy, node-exporter, cadvisor.
 | node-exporter | host CPU, memory, disk | Grafana Cloud Prometheus |
 | cadvisor | per-container CPU, memory | Grafana Cloud Prometheus |
 | ubyhost (app) | request counters + duration histogram per route *template* (`/metrics`, compose-internal only; caddy answers 404 to the world) | Grafana Cloud Prometheus, job `ubyhost` |
-| ubyhost-go (Go app, profile `go`) | `ubyhost_go_up` + request counter per route template and status code (`/metrics` on :8081) | Grafana Cloud Prometheus, job `ubyhost-go` |
+| ubyhost-go (Go app, profile `go`) | `ubyhost_go_up`, request counter and latency histogram per route template and status code, UbyPort, job, AI and DB-pool metrics (`/metrics` on :8081) | Grafana Cloud Prometheus, job `ubyhost-go` |
 
 Both Go slots (`ubyhost-go`, `ubyhost-go-b`) are scraped under job `ubyhost-go`; the idle slot is stopped, so `up == 0` for it is normal. While `COMPOSE_PROFILES` has no `go`, both Go targets are down and caddy logs a failed active health check for `ubyhost-go:8081` every 2 s — expected noise, all traffic still goes to `ubyhost` (Python).
 
@@ -108,7 +108,12 @@ Metric families: `ubyhost_requests_total{method,route,status}`,
 
 ### Go app (job `ubyhost-go`)
 
-Metric families: `ubyhost_go_up`, `ubyhost_go_http_requests_total{route,code}`.
+Metric families: `ubyhost_go_up`, `ubyhost_go_http_requests_total{route,code}`,
+`ubyhost_go_http_request_duration_seconds{route,code}` (histogram),
+`ubyhost_go_ubyport_calls_total{op,result}` and `ubyhost_go_ubyport_duration_seconds{op}`,
+`ubyhost_go_job_runs_total{kind,ok}` and `ubyhost_go_job_duration_seconds{kind}`,
+`ubyhost_go_ai_calls_total{feature,ok}` and `ubyhost_go_ai_duration_seconds{feature}`,
+`ubyhost_go_db_pool_{acquired,idle,total,max}_conns{pool}` and `ubyhost_go_db_pool_empty_acquire_total{pool}`.
 Both slots are scraped; the idle slot is stopped, so `up == 0` for it is normal.
 
     # a live slot is up
@@ -127,6 +132,8 @@ Access lines are logfmt (`method=GET route=/dashboard status=200 ms=12 db_ms=4 h
     # worker alive (no /metrics; it logs when it runs jobs)
     count_over_time({container="worker"}[1h]) > 0
 
+`ubyhost-go` emits JSON `slog` by default (`UBYHOST_LOG_FORMAT=json`) with the W3C `trace_id`, route templates only (never raw paths or tokens), and `slow_query` warnings (at least 200 ms) with the SQL verb and table only (never bind args).
+
 ### Deliberate gaps (do not "fix" without an owner decision)
 
 - Caddy request metrics are not collected: brief 1808 is a planned win, OPS-3
@@ -136,6 +143,14 @@ Access lines are logfmt (`method=GET route=/dashboard status=200 ms=12 db_ms=4 h
 - Postgres has no exporter (new dependency, owner decision): per-container
   CPU/RAM comes from cAdvisor, db time from `ubyhost_request_db_seconds_total`
   and the `db_ms` log field.
+
+## Distributed tracing (OpenTelemetry -> Alloy -> Grafana Cloud Tempo)
+
+- **Opt-in.** Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` and fill `GRAFANA_TEMPO_{URL,USER,TOKEN}` in `deploy/lightsail/.env`. While the endpoint is blank, nothing is exported. Alloy listens on the compose-internal `web` network only; port 4318 is never published on the host.
+- **Sampling.** `ubyport.*` and `job.submit` spans are always sampled. Routine HTTP requests are head-sampled at `OTEL_TRACES_SAMPLER_ARG` (default `0.10`).
+- **Privacy boundary.** `NewPIIScrubbingExporter` enforces an attribute allowlist and drops any value containing `@`, `/s/`, `Bearer `, or `token=`. SQL bind args and raw URL paths are never recorded. Grafana Labs is already a listed ROPA subprocessor; set Tempo retention to 7-14 days.
+- **Resources.** When you enable OTel, bump `UBYHOST_GO_MEM=256m` and `UBYHOST_GO_MEMLIMIT=200MiB`.
+- **Check.** In Grafana, Explore -> Tempo, confirm traces arrive for `service.name="ubyhost-go"`. Click a `trace_id` in Loki to jump to its trace.
 
 ## Verifying the pipeline (post-deploy health check)
 
