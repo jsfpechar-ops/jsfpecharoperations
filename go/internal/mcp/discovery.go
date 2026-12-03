@@ -27,7 +27,7 @@ UbyHost is a Czech compliance and operations platform for short-term rental host
 ## Links
 
 - Home: {{base}}/
-- Guest guide: {{base}}/guide
+- Host guide: {{base}}/guide
 - Privacy: {{base}}/privacy
 - Legal: {{base}}/legal
 - MCP discovery: {{base}}/.well-known/ubyhost-mcp.json

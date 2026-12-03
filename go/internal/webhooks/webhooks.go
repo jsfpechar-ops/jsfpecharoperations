@@ -46,7 +46,7 @@ func ValidateTargetURL(rawURL string) error {
 	if u.User != nil {
 		return errors.New("webhooks: target must not contain userinfo")
 	}
-	host := strings.ToLower(u.Hostname())
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	if host == "" {
 		return errors.New("webhooks: target host is empty")
 	}
@@ -161,12 +161,18 @@ func Deliver(ctx context.Context, client *http.Client, targetURL, secret string,
 	if err := ValidatePayload(ev.Data); err != nil {
 		return 0, err
 	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if client == nil {
+		if err := ValidateTargetURL(targetURL); err != nil {
+			return 0, err
+		}
+		client = &http.Client{Timeout: defaultTimeout}
+	}
 	body, err := json.Marshal(ev)
 	if err != nil {
 		return 0, fmt.Errorf("webhooks: marshal: %w", err)
-	}
-	if client == nil {
-		client = &http.Client{Timeout: defaultTimeout}
 	}
 	c := *client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error {
