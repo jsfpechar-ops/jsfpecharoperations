@@ -60,6 +60,17 @@
           </details>
         {{- end}}
       </div>
+      {{if .MCPEnabled -}}
+      <div class="settings-action-list" id="settings-mcp">
+        <div class="settings-action-row">
+          <div>
+            <strong>AI &amp; MCP</strong>
+            <small>Claude, Cursor, ChatGPT</small>
+          </div>
+          <a class="ui-btn ui-btn-secondary ui-btn-compact" href="/settings/mcp">MCP</a>
+        </div>
+      </div>
+      {{- end}}
     </div>
 </div></section>
 {{end}}{{end}}{{end}}

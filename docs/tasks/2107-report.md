@@ -1,45 +1,41 @@
-# 2107 report
+# 2107 report: Booking-confirmation email intake parser
 
-Status: blocked
-Branch: cursor/otel-observability-phases-1-2-d43a
+Status: review
+Branch: cursor/phase2-leon-loop-and-trust-ladder-6ff9 (not pushed)
 
 ## Files changed
 
-- `deploy/lightsail/monitoring/config.alloy`: appended the OTLP/HTTP receiver (0.0.0.0:4318, container-internal) to batch to `otelcol.exporter.otlphttp` with `otelcol.auth.basic` for Tempo (step 1).
-- `deploy/lightsail/docker-compose.yml`: `UBYHOST_LOG_FORMAT`, `OTEL_*` on `ubyhost-go` (`ubyhost-go-b` inherits via `extends`), `GRAFANA_TEMPO_*` on `alloy`. No host `ports:` added (step 2).
-- `deploy/lightsail/.env.example`: Phase 2 block with all new vars (step 3).
-- `docs/OBSERVABILITY.md`: top-table row, Go metric families, JSON slog note, new "Distributed tracing" section (step 4).
-- `docs/context/architecture.md`: `go/internal/obs/` added to the Go port row (step 4).
-- `docs/tasks/2107-alloy-tempo-and-observability-docs.md`: `Status` changed to `in-progress`, then to `blocked`. The `in-progress` change was committed inside step 1 because the brief file was untracked.
+- `go/internal/intake/booking_email.go` (new): `ParsedBooking`, `ParseBookingEmail`. Stdlib only (`regexp`, `sort`, `strconv`, `strings`, `time`, `unicode/utf8`).
+- `go/internal/intake/booking_email_test.go` (new): 6 table cases (the 5 from the brief, plus a same-day case).
+- `docs/tasks/2107-booking-email-intake.md`: Status set to `review`.
 
-## Commands (last lines)
+## Section 6 results
 
-- Step 1, `grep -n "otelcol.receiver.otlp" deploy/lightsail/monitoring/config.alloy`: `102:otelcol.receiver.otlp "ubyhost" {`
-- Step 2, YAML parse: go OTEL vars `['OTEL_EXPORTER_OTLP_ENDPOINT', 'OTEL_TRACES_SAMPLER_ARG', 'OTEL_SERVICE_NAME']`; alloy tempo vars `['GRAFANA_TEMPO_URL', 'GRAFANA_TEMPO_USER', 'GRAFANA_TEMPO_TOKEN']`; `alloy ports: None go ports: None`
-- Step 3, `grep -nE "OTEL_EXPORTER_OTLP_ENDPOINT|GRAFANA_TEMPO_URL" deploy/lightsail/.env.example`: lines 193 and 195 match.
-- Step 4, `python3 scripts/context_lint.py`, last lines:
-  - `ERROR docs/context/decisions.md: ~2202 tokens > cap 2200.`
-  - `context lint: FAIL`
-  - `architecture.md` failed on the first run (~1509 > 1500). Fixed by shortening my row. It now passes.
+- `gofmt -l internal/intake/`: no output (clean).
+- `go vet ./internal/intake/...`: no output (clean).
+- `go test -count=1 ./internal/intake/...`: `ok ... internal/intake 0.002s`.
+- `python3 scripts/context_lint.py`: `context lint: OK` (pre-existing WARN lines about other briefs and App/ status drift, unrelated to this change).
 
-## Acceptance (§7)
+## Section 7
 
-- [x] `config.alloy` has the OTLP/HTTP -> batch -> Tempo pipeline.
-- [x] Compose passes `OTEL_*` to Go and `GRAFANA_TEMPO_*` to alloy with no new host ports.
-- [x] `.env.example` documents all new env vars.
-- [ ] `context_lint.py` passes. Not met (see below).
+- [x] Parser is stdlib only and deterministic.
+- [x] All 5 test cases pass.
+- [x] All §6 commands pass with 0 errors.
 
 ## Deviations
 
-- Step 2 edit used a Python script with exact-match asserts instead of the edit tool. The edit tool was blocked by the 350-line read hook on `docker-compose.yml`. The edits are the brief's lines, inserted at the anchors.
-- Step 1 commit also included the brief status change (see Files changed).
-- Done: steps 1 to 4. Left: lint fix only (below).
+- Guest regex: the brief's `host[ůyé]?` pattern is written as explicit alternatives (`hosté|hosty|hostů|host`) followed by `(?:[^\p{L}]|$)` instead of a trailing `\b`. Go's `\b` is ASCII-only, so it would not match `3 hosté` before a space. Same intent, all listed forms still match.
+- The `now` parameter is accepted but unused, as the brief's signature requires.
+
+## Commits
+
+- `2107 step 1` (02be2ae51)
+- `2107 report` (this commit)
 
 ## Questions
 
-- `docs/context/decisions.md` is over the 2200-token cap (~2202). The cause is the orchestrator's uncommitted one-line addition in that file, which I did not touch. It should be compacted or split by the orchestrator, then `python3 scripts/context_lint.py` should pass.
-- The brief's Step 4 text says "Grafana Labs is already a listed ROPA subprocessor" and "Tempo retention 7-14 days". I did not verify either against `docs/privacy/ROPA.md`.
+- None.
 
 ## Owner steps left
 
-- Owner does the Grafana Cloud and `.env` setup listed in the brief's "Owner steps" section. Nothing was pushed or deployed.
+- Review and open a PR from `cursor/phase2-leon-loop-and-trust-ladder-6ff9` when ready (not pushed by the executor, per instructions).

@@ -1,4 +1,4 @@
-# 2105: Wire Phase 1 observability into ubyhost-web, jobs, ubyport, and aigateway
+# 2112: Wire Phase 1 observability into ubyhost-web, jobs, ubyport, and aigateway
 
 Status: done
 Depends on: 2104 | Base commit: 296ebc241 | Branch: cursor/otel-observability-phases-1-2-d43a

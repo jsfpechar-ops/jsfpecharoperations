@@ -1,4 +1,4 @@
-# 2108: Fix Alloy empty GRAFANA_TEMPO_URL startup default and /metrics mutex scope
+# 2115: Fix Alloy empty GRAFANA_TEMPO_URL startup default and /metrics mutex scope
 
 Status: done
 Depends on: 2107 | Base commit: 209675f73 | Branch: cursor/otel-observability-phases-1-2-d43a

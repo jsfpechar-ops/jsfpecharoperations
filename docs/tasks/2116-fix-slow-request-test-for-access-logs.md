@@ -1,4 +1,4 @@
-# 2109: Update TestWrapSlowRequestLogsSafeFields for Phase 1 http_request access logs
+# 2116: Update TestWrapSlowRequestLogsSafeFields for Phase 1 http_request access logs
 
 Status: done
 Depends on: 2108 | Base commit: 5d97132bb | Branch: cursor/otel-observability-phases-1-2-d43a

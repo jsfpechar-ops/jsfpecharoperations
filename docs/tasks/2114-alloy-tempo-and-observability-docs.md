@@ -1,4 +1,4 @@
-# 2107: Alloy OTLP/Tempo pipeline, Compose env wiring, and observability docs
+# 2114: Alloy OTLP/Tempo pipeline, Compose env wiring, and observability docs
 
 Status: done
 Depends on: 2106 | Base commit: 296ebc241 | Branch: cursor/otel-observability-phases-1-2-d43a

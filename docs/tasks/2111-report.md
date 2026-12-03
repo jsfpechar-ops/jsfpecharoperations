@@ -1,4 +1,4 @@
-# 2104 report: Go observability package (Phase 1)
+# 2111 report: Go observability package (Phase 1)
 
 Status: review
 Branch: cursor/otel-observability-phases-1-2-d43a
