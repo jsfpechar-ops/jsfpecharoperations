@@ -411,7 +411,8 @@ services:
       GRAFANA_LOKI_URL: ${GRAFANA_LOKI_URL:-}
       GRAFANA_LOKI_USER: ${GRAFANA_LOKI_USER:-}
       GRAFANA_LOKI_TOKEN: ${GRAFANA_LOKI_TOKEN:-}
-      GRAFANA_TEMPO_URL: ${GRAFANA_TEMPO_URL:-}
+      # Non-routable fallback keeps Alloy's otlphttp config valid while Phase 2 tracing is off.
+      GRAFANA_TEMPO_URL: ${GRAFANA_TEMPO_URL:-http://127.0.0.1:1}
       GRAFANA_TEMPO_USER: ${GRAFANA_TEMPO_USER:-}
       GRAFANA_TEMPO_TOKEN: ${GRAFANA_TEMPO_TOKEN:-}
     volumes:
