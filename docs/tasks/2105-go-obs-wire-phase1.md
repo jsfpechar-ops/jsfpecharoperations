@@ -1,6 +1,6 @@
 # 2105: Wire Phase 1 observability into ubyhost-web, jobs, ubyport, and aigateway
 
-Status: review
+Status: done
 Depends on: 2104 | Base commit: 296ebc241 | Branch: cursor/otel-observability-phases-1-2-d43a
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 

@@ -1,8 +1,9 @@
 # Status
 
-Updated: 2026-12-01.
+Updated: 2026-12-03.
 
-## Done (11-25 to 12-01)
+## Done (11-25 to 12-03)
+- Observability Phases 1–2 (`go/internal/obs`, 2104–2107): JSON `slog` + W3C `trace_id`, PII-safe `pgx` slow-query tracer, HTTP/UbyPort/job/AI Prometheus histograms + DB pool gauges, opt-in OTel OTLP/HTTP -> Alloy -> Tempo.
 - Growth & Max superpowers ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908` Max), `/cenik`, `/signup` → `/welcome` (ARES+RÚIAN), value-first wizard + QR PDF, Launchpad + trial pill + admin funnel, 3-tip lifecycle mail, `actions`/Agentic Havel/MCP (Go).
 - Go cutover: PR #1319 (2040–2085, `parity_gate.sh` PASS); owner: merge #1319, deploy (autopurge off week 1).
 - Email i18n (`user_account.lang` 00029, `RenderShell`, `cs`/`en`/`vi`), TTLock 30d+DST (`00025`), stay journey 5-step (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103) done.
