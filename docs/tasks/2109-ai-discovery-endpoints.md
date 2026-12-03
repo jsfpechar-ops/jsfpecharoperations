@@ -1,6 +1,6 @@
 # 2109: Phase 3 — AI discovery endpoints (`/llms.txt` and `/.well-known/ubyhost-mcp.json`, Go-only)
 
-Status: todo
+Status: review
 Depends on: 2108 | Base commit: 686270296 | Branch: cursor/phase3-ai-discovery-and-webhooks-6ff9
 Executor: Haiku 5.5 | Fits one session: 20 tool calls, 40k tokens
 
