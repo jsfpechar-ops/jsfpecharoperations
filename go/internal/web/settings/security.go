@@ -13,6 +13,7 @@ package settings
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
@@ -32,6 +33,18 @@ type SecurityData struct {
 	TOTPEnabled       bool // current_user.totp_enabled
 	PasskeysAvailable bool // passkeys.available()
 	Passkeys          []Passkey
+	MCPEnabled        bool // UBYHOST_MCP_ENABLED truthy
+}
+
+func mcpFeatureEnabled(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(getenv("UBYHOST_MCP_ENABLED"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 // The signed-in account's own rows: both are keyed by h.Account.ID (Python
@@ -45,7 +58,10 @@ const (
 // "passkeys" (_own_passkeys) and "passkeys_available", and the template's
 // current_user.totp_enabled.
 func loadSecurity(ctx context.Context, d deps, h *session.Host, _ *http.Request, _ time.Time, p *pageData) error {
-	v := &SecurityData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}
+	v := &SecurityData{
+		PasskeysAvailable: authpage.PasskeysAvailable(d.getenv),
+		MCPEnabled:        mcpFeatureEnabled(d.getenv),
+	}
 	if err := d.pool.QueryRow(ctx, totpSQL, h.Account.ID).Scan(&v.TOTPEnabled); err != nil {
 		return err
 	}
