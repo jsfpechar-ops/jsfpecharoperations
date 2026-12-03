@@ -1,6 +1,6 @@
 # 2104: Go observability package (Phase 1: trace_id, JSON slog, pgx slow-query tracer, Prometheus histograms)
 
-Status: in-progress
+Status: review
 Depends on: none | Base commit: 296ebc241 | Branch: cursor/otel-observability-phases-1-2-d43a
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
