@@ -9,6 +9,8 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/agentruntime"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/briefing"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/intake"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
@@ -41,6 +43,16 @@ func AgenticCopilotTools() []aigateway.ToolDef {
 			Name:        "check_filing_readiness",
 			Description: "Deterministically evaluate whether a stay is ready for UbyPort reporting (statutory 3-working-day deadline, hard -6h cap, credentials, guest completeness, and exact blockers).",
 			Parameters:  json.RawMessage(`{"type":"object","required":["reservation_id"],"properties":{"reservation_id":{"type":"integer"}}}`),
+		},
+		{
+			Name:        "get_daily_briefing",
+			Description: "Return a unified daily host morning briefing (next 48h arrivals, critical & open exceptions, 30-day zero-touch rate, and properties ready for Autopilot).",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
+		},
+		{
+			Name:        "parse_booking_email",
+			Description: "Deterministically parse a pasted Airbnb, Booking.com, or direct booking confirmation email into structured check-in/check-out dates, nights, guest count, and confirmation code for a create_stay proposal.",
+			Parameters:  json.RawMessage(`{"type":"object","required":["raw_text"],"properties":{"raw_text":{"type":"string"}}}`),
 		},
 	}
 }
@@ -96,6 +108,15 @@ func ExecuteLeonCopilotTool(ctx context.Context, tc *CopilotToolContext, name st
 	case "get_trust_ladder_status":
 		out, err := trustladder.PortfolioStatus(ctx, tc.Pool, tc.OwnerID, argInt(args, "window_days", 30, 1, 365), tc.Now)
 		return out, true, err
+	case "get_daily_briefing":
+		out, err := briefing.BuildDailyBriefing(ctx, tc.Pool, tc.OwnerID, tc.Now)
+		return out, true, err
+	case "parse_booking_email":
+		raw := argStr(args, "raw_text")
+		if raw == "" {
+			return nil, true, fmt.Errorf("raw_text is required")
+		}
+		return intake.ParseBookingEmail(raw, tc.Now), true, nil
 	default:
 		return nil, false, nil
 	}

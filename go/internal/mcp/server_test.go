@@ -49,6 +49,7 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 		"list_exceptions", "get_zero_touch_summary", "check_filing_readiness",
 		"calculate_ubyport_deadline", "check_reporting_duty",
 		"draft_guide_card_from_question", "get_trust_ladder_status",
+		"get_daily_briefing", "parse_booking_email",
 	} {
 		if !names[want] {
 			t.Errorf("missing tool %q in MCP tools/list", want)
@@ -67,6 +68,10 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"check_reporting_duty","arguments":{"nationality_iso3":"CZE"}}}`))
 	if !strings.Contains(string(raw), `\"must_file_ubyport\":false`) {
 		t.Fatalf("expected CZE must_file_ubyport=false, got: %s", raw)
+	}
+	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"parse_booking_email","arguments":{"raw_text":"Airbnb confirmation HM9988AABB Check-in: 2026-12-10 Check-out: 2026-12-13 2 guests"}}}`))
+	if !strings.Contains(string(raw), "HM9988AABB") || !strings.Contains(string(raw), "2026-12-10") {
+		t.Fatalf("unexpected parse_booking_email response: %s", raw)
 	}
 
 	// 4. Tier-3 action is hard-blocked via MCP
