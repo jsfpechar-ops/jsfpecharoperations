@@ -1,6 +1,6 @@
 # 2107: Booking-confirmation email intake parser (`go/internal/intake`)
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 41fd6dd34 | Branch: cursor/phase2-leon-loop-and-trust-ladder-6ff9
 Executor: Haiku 5.5 | Fits one session: 20 tool calls, 40k tokens
 
