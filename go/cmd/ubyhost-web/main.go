@@ -252,6 +252,7 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 	for _, k := range keys {
 		fmt.Fprintf(&b, "ubyhost_go_http_requests_total{route=\"%s\",code=\"%d\"} %d\n", k.route, k.code, m.counts[k])
 	}
+	m.mu.Unlock()
 	obs.DefaultMetrics.WritePrometheus(&b)
 	webSnap, hasWeb := obs.SnapshotPool(m.webPool)
 	bgSnap, hasBg := obs.SnapshotPool(m.bgPool)
@@ -264,7 +265,6 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 			obs.WritePoolMetrics(&b, "bg", bgSnap)
 		}
 	}
-	m.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
 }
