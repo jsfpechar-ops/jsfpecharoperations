@@ -29,6 +29,16 @@ func TestValidateTargetURL(t *testing.T) {
 	if err := ValidateTargetURL("https://hooks.example.com/ubyhost"); err != nil {
 		t.Errorf("unexpected rejection: %v", err)
 	}
+	// Trailing dot on host must not bypass localhost/private checks (DNS trick).
+	for _, u := range []string{
+		"https://localhost./hook",
+		"https://127.0.0.1./hook",
+		"https://svc.internal./hook",
+	} {
+		if err := ValidateTargetURL(u); err == nil {
+			t.Errorf("expected rejection for trailing-dot host %s", u)
+		}
+	}
 }
 
 func TestValidatePayload(t *testing.T) {
@@ -110,6 +120,29 @@ func TestDeliver(t *testing.T) {
 	}
 	if sig := gotHdr.Get("X-Ubyhost-Signature-256"); !VerifySignature(secret, sig, gotBody, now, 0) {
 		t.Error("received signature does not verify")
+	}
+}
+
+func TestDeliverNilClientRejectsBlockedTarget(t *testing.T) {
+	ev := EventPayload{Data: map[string]any{"reservation_id": 1}}
+	_, err := Deliver(context.Background(), nil, "https://127.0.0.1/hook", "secret", ev, time.Now())
+	if err == nil {
+		t.Fatal("expected SSRF rejection when client is nil")
+	}
+}
+
+func TestDeliverRejectsEmptySecret(t *testing.T) {
+	_, err := Deliver(context.Background(), nil, "https://hooks.example.com/x", "", EventPayload{Data: map[string]any{}}, time.Now())
+	if err == nil {
+		t.Fatal("expected error for empty secret")
+	}
+}
+
+func TestDeliverRejectsForbiddenPayload(t *testing.T) {
+	ev := EventPayload{Data: map[string]any{"guest_email": "a@b.c"}}
+	_, err := Deliver(context.Background(), http.DefaultClient, "https://hooks.example.com/x", "secret", ev, time.Now())
+	if err == nil {
+		t.Fatal("expected payload validation error")
 	}
 }
 
