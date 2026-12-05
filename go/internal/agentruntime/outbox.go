@@ -237,6 +237,7 @@ type ExceptionRaiser func(ctx context.Context, in exceptions.RaiseInput, now tim
 type Router struct {
 	RaiseException ExceptionRaiser
 	OnEscalated    func(ctx context.Context, ev Event, exceptionID int64) error
+	DeliverWebhook func(ctx context.Context, ev Event, now time.Time) error
 }
 
 // Route processes one domain event deterministically.
@@ -281,21 +282,21 @@ func (r Router) Route(ctx context.Context, ev Event, now time.Time) error {
 			SummaryCS:     strFromPayload(ev.Payload, "summary_cs"),
 			SummaryEN:     strFromPayload(ev.Payload, "summary_en"),
 		}
-	default:
-		return nil
 	}
-	if r.RaiseException == nil {
-		return nil
-	}
-	exID, err := r.RaiseException(ctx, *in, now)
-	if err != nil {
-		if errors.Is(err, exceptions.ErrTableNotReady) {
-			return nil
+	if in != nil && r.RaiseException != nil {
+		exID, err := r.RaiseException(ctx, *in, now)
+		if err != nil {
+			if !errors.Is(err, exceptions.ErrTableNotReady) {
+				return err
+			}
+		} else if r.OnEscalated != nil {
+			if err := r.OnEscalated(ctx, ev, exID); err != nil {
+				return err
+			}
 		}
-		return err
 	}
-	if r.OnEscalated != nil {
-		return r.OnEscalated(ctx, ev, exID)
+	if r.DeliverWebhook != nil {
+		return r.DeliverWebhook(ctx, ev, now)
 	}
 	return nil
 }

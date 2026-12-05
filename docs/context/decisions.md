@@ -72,3 +72,4 @@ Append-only.
 - 2026-11-28 [door-codes] TTLock 30d + DST sweep; `door_code_buffer_hours` (`1` default / `0` exact; 00025) | owner
 - 2026-11-29 [mail] `user_account.lang` (00029, default `cs`); unified `RenderShell`, property-first guest headers, no `HostURL` in completion (host CC kept), `cs`/`en`/`vi` host+billing mails | owner
 - 2026-12-01 [growth] Option A Max (`229/1908`, Band 3 `39/370`), featured Max `/cenik` + TTLock decoy, value-first wizard (ARES+RÚIAN), 3-tip lifecycle, Max `actions`/Havel/MCP | owner | [plan](../plans/self-signup-pricing-onboarding-20261201.md)
+- 2026-12-03 [dep] OTel Go tracing (`otel`, `sdk`, `otlptracehttp`; OTLP/HTTP, grpc indirect) opt-in -> Alloy -> Tempo; PII scrubber | owner | 2111–2116
