@@ -35,6 +35,8 @@ func TestUbyHostSampler(t *testing.T) {
 	cases := map[string]bool{
 		"ubyport.Submit": true,
 		"job.submit":     true,
+		"job.ical":       true,
+		"job.deadlines":  true,
 		"GET /dashboard": false,
 	}
 	for name, want := range cases {
