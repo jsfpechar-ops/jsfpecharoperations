@@ -445,7 +445,9 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
     panel.classList.remove("is-open");
     panel.style.position = "";
     panel.style.left = "";
+    panel.style.right = "";
     panel.style.top = "";
+    panel.style.bottom = "";
     panel.style.zIndex = "";
     var home = rowMenuHome(panel);
     if (home && panel.parentElement !== home) {
@@ -467,12 +469,25 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
     panel.style.position = "fixed";
     panel.style.zIndex = "10000";
     if (panel.classList.contains("ui-menu-panel") && window.matchMedia("(max-width: 1023px)").matches) {
+      panel.style.left = "";
+      panel.style.right = "";
+      panel.style.top = "";
+      panel.style.bottom = "";
       return; // 0151: below 1024 px the panel is the bottom sheet of host2.css; CSS places it
     }
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    panel.style.left = "0px";
+    panel.style.top = "0px";
     var rect = trigger.getBoundingClientRect();
-    var width = panel.offsetWidth || 180;
+    var width = panel.offsetWidth || 200;
+    var height = panel.offsetHeight || 160;
     var left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
-    var top = Math.min(rect.bottom + 6, window.innerHeight - panel.offsetHeight - 8);
+    var spaceBelow = window.innerHeight - rect.bottom - 14;
+    var spaceAbove = rect.top - 14;
+    var top = (spaceBelow < height && spaceAbove >= height)
+      ? Math.max(8, rect.top - height - 6)
+      : Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - height - 8));
     panel.style.left = left + "px";
     panel.style.top = top + "px";
   }

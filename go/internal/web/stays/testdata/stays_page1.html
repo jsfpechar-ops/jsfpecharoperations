@@ -22,16 +22,20 @@
     <div class="stay-rep-status"><span class="ui-badge ui-badge-action" data-tone="blue" title="Guest forms are complete. Click Send because this property uses manual reporting."><span class="ui-badge-step" data-journey-step="4">Step 4 of 5 · </span>Ready (you send)</span></div>
   </td>
   <td class="row-actions" data-card="actions" data-label="">
-    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="true"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
-      <a class="row-menu-item" href="/reservations/1000?return_to=%2Freservations%3Frange%3Dall" role="menuitem">Open</a>
-      <input class="sr-only" type="text" id="stay-link-1000" readonly value="https://guest.example/l/tok/1000" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1000" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay">Copy guest form link</button>
-      <a class="row-menu-item" href="/reservations/1000/guests/new" role="menuitem">Add a guest</a>
-      <a class="row-menu-item" href="/l/tok/1000" target="_blank" rel="noopener" role="menuitem">Open guest form</a>
+    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="menu"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
+      <a class="row-menu-item" href="/reservations/1000?return_to=%2Freservations%3Frange%3Dall" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Open</a>
+      <a class="row-menu-item" href="/reservations/1000/guests/new" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add a guest</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
+      <input class="sr-only" type="text" id="stay-link-1000" readonly value="https://guest.example/l/tok/1000" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1000" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy guest form link</button>
+      <a class="row-menu-item" href="/l/tok/1000" target="_blank" rel="noopener" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Open guest form</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
       
       <form method="post" action="/reservations/1000/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="/reservations?range=all">
         <input type="hidden" name="_csrf" value="GOLDEN-CSRF">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived.">Delete</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived."><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>Delete</button>
       </form>
       
     </div></div>
@@ -59,16 +63,20 @@
     <div class="stay-rep-status"><span class="ui-badge ui-badge-action" data-tone="blue" title="Guest forms are complete. Click Send because this property uses manual reporting."><span class="ui-badge-step" data-journey-step="4">Step 4 of 5 · </span>Ready (you send)</span></div>
   </td>
   <td class="row-actions" data-card="actions" data-label="">
-    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="true"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
-      <a class="row-menu-item" href="/reservations/1001?return_to=%2Freservations%3Frange%3Dall" role="menuitem">Open</a>
-      <input class="sr-only" type="text" id="stay-link-1001" readonly value="https://guest.example/l/tok/1001" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1001" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay">Copy guest form link</button>
-      <a class="row-menu-item" href="/reservations/1001/guests/new" role="menuitem">Add a guest</a>
-      <a class="row-menu-item" href="/l/tok/1001" target="_blank" rel="noopener" role="menuitem">Open guest form</a>
+    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="menu"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
+      <a class="row-menu-item" href="/reservations/1001?return_to=%2Freservations%3Frange%3Dall" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Open</a>
+      <a class="row-menu-item" href="/reservations/1001/guests/new" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add a guest</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
+      <input class="sr-only" type="text" id="stay-link-1001" readonly value="https://guest.example/l/tok/1001" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1001" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy guest form link</button>
+      <a class="row-menu-item" href="/l/tok/1001" target="_blank" rel="noopener" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Open guest form</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
       
       <form method="post" action="/reservations/1001/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="/reservations?range=all">
         <input type="hidden" name="_csrf" value="GOLDEN-CSRF">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived.">Delete</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived."><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>Delete</button>
       </form>
       
     </div></div>
@@ -96,16 +104,20 @@
     <div class="stay-rep-status"><span class="ui-badge ui-badge-action" data-tone="blue" title="Guest forms are complete. Click Send because this property uses manual reporting."><span class="ui-badge-step" data-journey-step="4">Step 4 of 5 · </span>Ready (you send)</span></div>
   </td>
   <td class="row-actions" data-card="actions" data-label="">
-    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="true"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
-      <a class="row-menu-item" href="/reservations/1002?return_to=%2Freservations%3Frange%3Dall" role="menuitem">Open</a>
-      <input class="sr-only" type="text" id="stay-link-1002" readonly value="https://guest.example/l/tok/1002" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1002" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay">Copy guest form link</button>
-      <a class="row-menu-item" href="/reservations/1002/guests/new" role="menuitem">Add a guest</a>
-      <a class="row-menu-item" href="/l/tok/1002" target="_blank" rel="noopener" role="menuitem">Open guest form</a>
+    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="menu"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
+      <a class="row-menu-item" href="/reservations/1002?return_to=%2Freservations%3Frange%3Dall" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Open</a>
+      <a class="row-menu-item" href="/reservations/1002/guests/new" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add a guest</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
+      <input class="sr-only" type="text" id="stay-link-1002" readonly value="https://guest.example/l/tok/1002" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1002" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy guest form link</button>
+      <a class="row-menu-item" href="/l/tok/1002" target="_blank" rel="noopener" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Open guest form</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
       
       <form method="post" action="/reservations/1002/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="/reservations?range=all">
         <input type="hidden" name="_csrf" value="GOLDEN-CSRF">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived.">Delete</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived."><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>Delete</button>
       </form>
       
     </div></div>
@@ -133,16 +145,20 @@
     <div class="stay-rep-status"><span class="ui-badge ui-badge-action" data-tone="blue" title="Guest forms are complete. Click Send because this property uses manual reporting."><span class="ui-badge-step" data-journey-step="4">Step 4 of 5 · </span>Ready (you send)</span></div>
   </td>
   <td class="row-actions" data-card="actions" data-label="">
-    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="true"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
-      <a class="row-menu-item" href="/reservations/1003?return_to=%2Freservations%3Frange%3Dall" role="menuitem">Open</a>
-      <input class="sr-only" type="text" id="stay-link-1003" readonly value="https://guest.example/l/tok/1003" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1003" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay">Copy guest form link</button>
-      <a class="row-menu-item" href="/reservations/1003/guests/new" role="menuitem">Add a guest</a>
-      <a class="row-menu-item" href="/l/tok/1003" target="_blank" rel="noopener" role="menuitem">Open guest form</a>
+    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="menu"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
+      <a class="row-menu-item" href="/reservations/1003?return_to=%2Freservations%3Frange%3Dall" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Open</a>
+      <a class="row-menu-item" href="/reservations/1003/guests/new" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add a guest</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
+      <input class="sr-only" type="text" id="stay-link-1003" readonly value="https://guest.example/l/tok/1003" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1003" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy guest form link</button>
+      <a class="row-menu-item" href="/l/tok/1003" target="_blank" rel="noopener" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Open guest form</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
       
       <form method="post" action="/reservations/1003/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="/reservations?range=all">
         <input type="hidden" name="_csrf" value="GOLDEN-CSRF">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived.">Delete</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived."><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>Delete</button>
       </form>
       
     </div></div>
@@ -170,16 +186,20 @@
     <div class="stay-rep-status"><span class="ui-badge ui-badge-action" data-tone="blue" title="Guest forms are complete. Click Send because this property uses manual reporting."><span class="ui-badge-step" data-journey-step="4">Step 4 of 5 · </span>Ready (you send)</span></div>
   </td>
   <td class="row-actions" data-card="actions" data-label="">
-    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="true"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
-      <a class="row-menu-item" href="/reservations/1004?return_to=%2Freservations%3Frange%3Dall" role="menuitem">Open</a>
-      <input class="sr-only" type="text" id="stay-link-1004" readonly value="https://guest.example/l/tok/1004" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1004" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay">Copy guest form link</button>
-      <a class="row-menu-item" href="/reservations/1004/guests/new" role="menuitem">Add a guest</a>
-      <a class="row-menu-item" href="/l/tok/1004" target="_blank" rel="noopener" role="menuitem">Open guest form</a>
+    <div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="More actions" aria-expanded="false" aria-haspopup="menu"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>
+      <a class="row-menu-item" href="/reservations/1004?return_to=%2Freservations%3Frange%3Dall" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Open</a>
+      <a class="row-menu-item" href="/reservations/1004/guests/new" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add a guest</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
+      <input class="sr-only" type="text" id="stay-link-1004" readonly value="https://guest.example/l/tok/1004" tabindex="-1" aria-hidden="true"> <button class="row-menu-item" type="button" data-copy="stay-link-1004" data-copy-label="Copy guest form link" data-copied-label="Copied" role="menuitem" title="Copy the guest link for this stay"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy guest form link</button>
+      <a class="row-menu-item" href="/l/tok/1004" target="_blank" rel="noopener" role="menuitem"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="external-link"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Open guest form</a>
+      
+      <div class="row-menu-sep" role="separator"></div>
       
       <form method="post" action="/reservations/1004/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="/reservations?range=all">
         <input type="hidden" name="_csrf" value="GOLDEN-CSRF">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived.">Delete</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="This item will move to Archived."><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>Delete</button>
       </form>
       
     </div></div>

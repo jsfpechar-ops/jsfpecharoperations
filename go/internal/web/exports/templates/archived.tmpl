@@ -47,10 +47,10 @@
           <td class="ui-sub" data-label="{{t "archive.col.when"}}">{{date_cz .Archived}}</td>
           <td class="nowrap row-actions" data-label="">{{row_open (printf "/reservations/%d" .ID)}}
             {{row_menu_begin}}
-              <a class="row-menu-item" href="/reservations/{{.ID}}" role="menuitem">{{t "common.open"}}</a>
+              <a class="row-menu-item" href="/reservations/{{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
               <form method="post" action="/reservations/{{.ID}}/unarchive" class="row-menu-form">
                 <input type="hidden" name="return_to" value="{{$.ReturnTo}}">
-                <button class="row-menu-item" type="submit" role="menuitem">{{t "common.restore"}}</button>
+                <button class="row-menu-item" type="submit" role="menuitem">{{icon "refresh-cw" 16}}{{t "common.restore"}}</button>
               </form>
             {{row_menu_end}}
           </td>
@@ -85,10 +85,10 @@
           <td class="ui-num" data-label="{{t "archive.col.stays_count"}}">{{.Reservations}}</td>
           <td class="nowrap row-actions" data-label="">{{row_open (printf "/apartments/%d" .ID)}}
             {{row_menu_begin}}
-              <a class="row-menu-item" href="/apartments/{{.ID}}" role="menuitem">{{t "common.open"}}</a>
+              <a class="row-menu-item" href="/apartments/{{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
               <form method="post" action="/apartments/{{.ID}}/unarchive" class="row-menu-form">
                 <input type="hidden" name="return_to" value="{{$.ReturnTo}}">
-                <button class="row-menu-item" type="submit" role="menuitem">{{t "common.restore"}}</button>
+                <button class="row-menu-item" type="submit" role="menuitem">{{icon "refresh-cw" 16}}{{t "common.restore"}}</button>
               </form>
             {{row_menu_end}}
           </td>
@@ -158,10 +158,10 @@
           <td class="ui-mono" data-label="IČO">{{or .ICO "—"}}</td>
           <td class="nowrap row-actions" data-label="">{{row_open (printf "/entities?edit=%d" .ID)}}
             {{row_menu_begin}}
-              <a class="row-menu-item" href="/entities?edit={{.ID}}" role="menuitem">{{t "common.open"}}</a>
+              <a class="row-menu-item" href="/entities?edit={{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
               <form method="post" action="/entities/{{.ID}}/unarchive" class="row-menu-form">
                 <input type="hidden" name="return_to" value="{{$.ReturnTo}}">
-                <button class="row-menu-item" type="submit" role="menuitem">{{t "common.restore"}}</button>
+                <button class="row-menu-item" type="submit" role="menuitem">{{icon "refresh-cw" 16}}{{t "common.restore"}}</button>
               </form>
             {{row_menu_end}}
           </td>

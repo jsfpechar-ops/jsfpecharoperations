@@ -118,6 +118,7 @@ var statelessFuncs = template.FuncMap{
 	"property_identity": propertyIdentity,
 	"copy_icon":         copyIcon,
 	"row_menu_end":      rowMenuEnd,
+	"row_menu_sep":      rowMenuSep,
 	"source_mark":       sourceMark,
 	"source_badge":      sourceBadge,
 	"settings_group":    settingsGroup,

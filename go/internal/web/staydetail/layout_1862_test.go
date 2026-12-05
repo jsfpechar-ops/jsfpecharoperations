@@ -21,7 +21,7 @@ func TestLayout1862Both(t *testing.T) {
 			`host-stay-detail stay-layout`,
 			`<span class="ph-only">`,
 			`<span class="ph-hide">`,
-			`<a class="row-menu-item ph-hide" href="/guide#guests"`,
+			`class="row-menu-sep" role="separator"`,
 			`class="card stay-rows"`,
 			`action="/reservations/7/submit"`,
 			`<a class="btn ghost ph-hide" href="/invoices/new?reservation_id=7&amp;return_to=%2freservations%2f7">`,

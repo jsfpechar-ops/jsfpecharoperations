@@ -140,16 +140,23 @@ body.v2 .env-banner{background:var(--warns);color:var(--warn);border-radius:10px
 body.v2 .ui-tabbar,body.v2 .havel-fab{display:none}
 body.v2 form[action="/demo/reset"] button{background:none;border:0;padding:0;box-shadow:none;font:inherit;font-size:13px;color:var(--ink3);text-decoration:none;cursor:pointer}
 body.v2 form[action="/demo/reset"] button:hover{text-decoration:underline}
-body.v2 .row-menu{position:relative;display:inline-block}
-body.v2 .row-menu-trigger{border:0;background:none;box-shadow:none;color:var(--ink3);letter-spacing:.1em}
-body.v2 .row-menu-panel{position:absolute;right:0;top:100%;z-index:20;min-width:200px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:6px}
+body.v2 .row-menu{position:relative;display:inline-flex;align-items:center}
+body.v2 .row-menu-trigger{border:0;background:transparent;box-shadow:none;color:var(--ink3);letter-spacing:.1em;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+body.v2 .row-menu-trigger:hover,body.v2 .row-menu-trigger[aria-expanded="true"]{background:var(--side2,#f4f3ef);color:var(--ink)}
+body.v2 .row-menu-trigger:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body.v2 .row-menu-panel{position:absolute;right:0;top:100%;z-index:20;width:max-content;min-width:204px;max-width:280px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--card-radius,12px);box-shadow:var(--shadow-2,0 8px 24px rgba(0,0,0,.08));padding:6px;box-sizing:border-box}
 body.v2 .row-menu-panel[hidden]{display:none}
-body.v2 .row-menu-item{display:block;font:inherit;font-size:13px;min-height:36px;box-sizing:border-box;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer;text-decoration:none}
-body.v2 .row-menu-item:hover{background:#f6f6f4}
-body.v2 .row-menu-item svg{width:16px;height:16px;vertical-align:middle}
-body.v2 .row-menu-panel.is-open{position:fixed}
+body.v2 .row-menu-item{display:flex;align-items:center;gap:10px;font:inherit;font-size:13.5px;font-weight:500;min-height:36px;box-sizing:border-box;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap}
+body.v2 .row-menu-item:hover{background:var(--side2,#f6f6f4);color:var(--ink)}
+body.v2 .row-menu-item:focus-visible{background:var(--side2,#f6f6f4);outline:2px solid var(--acc);outline-offset:-2px}
+body.v2 .row-menu-item svg{width:16px;height:16px;flex:none;color:var(--ink3)}
+body.v2 .row-menu-item.danger{color:var(--bad,#b42318)}
+body.v2 .row-menu-item.danger svg{color:currentColor}
+body.v2 .row-menu-item.danger:hover,body.v2 .row-menu-item.danger:focus-visible{background:var(--bad-soft,#fef3f2);color:var(--bad,#b42318)}
+body.v2 .row-menu-sep{height:1px;background:var(--line);margin:4px 6px}
+body.v2 .row-menu-panel.is-open{position:fixed;right:auto;bottom:auto}
 body.v2 .row-menu-item[hidden]{display:none}
-@media (max-width:1023px){body.v2 .ui-menu-panel.is-open,body.v2 .row-menu-panel.is-open{position:fixed;left:8px;right:8px;bottom:8px;top:auto;min-width:0}body.v2 .row-menu-item{min-height:44px}}
+@media (max-width:1023px){body.v2 .ui-menu-panel.is-open,body.v2 .row-menu-panel.is-open{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;max-width:none;min-width:0}body.v2 .row-menu-item{min-height:44px}}
 body.v2 .onboarding-banner-setup-link{display:inline-flex;align-items:center;justify-content:center;background:var(--acc);color:#fff;font-weight:600;font-size:13px;padding:8px 16px;border-radius:999px;text-decoration:none}
 @media (max-width:1023px){body.v2 .onboarding-banner-setup-link{min-height:44px}}
 body.v2 .crow{grid-auto-rows:44px}
@@ -232,7 +239,7 @@ body.v2 .ui-btn-quiet{background:transparent;border:0;box-shadow:none;padding:6p
 body.v2 .ui-btn-quiet:hover{background:var(--side2);color:var(--ink)}
 body.v2 .ui-btn-quiet.ui-btn-icon,body.v2 .row-menu-trigger.ui-btn-quiet{padding:0;background:transparent}
 @media (max-width:1023px){body.v2 .ui-btn-quiet{min-height:44px;padding:10px 16px;font-size:14px}body.v2 .ui-btn-quiet:not(.ui-btn-icon):not(.row-menu-trigger):not(.list-filter-more-toggle){background:var(--side2);color:var(--ink)}body.v2 .search{min-height:44px}}
-@media (min-width:1024px){body.v2 .row-menu-trigger{min-width:24px;min-height:24px}}
+@media (min-width:1024px){body.v2 .row-menu-trigger{min-width:36px;min-height:36px}}
 /* 0716 v2 shell parity: env badge under the logo, quiet support link in the bottom block */
 .side .env-badge{display:inline-block;margin:0 8px;padding:0 8px;border-radius:999px;font-size:12px;line-height:16px;color:var(--ink2);background:var(--side2)}
 .side .support-link{display:block;font-size:12px;margin-bottom:12px}
@@ -676,7 +683,7 @@ body.v2 .ui-btn:not(.ui-btn-secondary):not(.ui-btn-quiet)[data-copy].copied { co
 /* 0529: phone guests heading takes the full row; the stay title keeps the mockup line height */
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-guests-h h2.sec{flex:1 1 100%}body.v2 .host-stay-detail .head h1.big{line-height:1.15}}
 /* 0529: the phone action bar is the header CTA placed at the bottom by CSS (one form, one render) */
-@media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta{display:block;position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);padding:12px 20px;z-index:4}body.v2 .host-stay-detail .stay-head-cta form{display:block}body.v2 .host-stay-detail .stay-head-cta .btn{width:100%}}
+@media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta{display:block;position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:12px 16px;z-index:4}body.v2 .host-stay-detail .stay-head-cta form{display:block}body.v2 .host-stay-detail .stay-head-cta .btn{width:100%}}
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta:not(:has(form, a.btn)){display:none}body.v2 .host-stay-detail:has(.stay-head-cta :is(form, a.btn)){padding-bottom:180px}}
 /* 0529 final: stay page table and phone row rules take the mockup line colour (--line), not ink */
 body.v2 .host-stay-detail table th,body.v2 .host-stay-detail table td,body.v2 .host-stay-detail .list .row{border-bottom-color:var(--line)}
@@ -688,7 +695,7 @@ body.v2 .host-stay-detail h1.big{font-size:30px;line-height:1.15;font-weight:800
 body.v2 .host-stay-detail .sub-phone{text-align:center;color:var(--ink3);font-size:16px;margin:0 0 24px}
 /* The police heading clears the fixed bottom action bar by 12 px or more. */
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-reports>h2.sec{margin-top:40px}}
-body.v2 .host-stay-detail .stay-dates>div{padding:18px 20px}
+body.v2 .host-stay-detail .stay-dates>div{padding:18px 20px;min-width:0}
 body.v2 .host-stay-detail .stay-dates>div+div{border-left:1px solid var(--line)}
 body.v2 .host-stay-detail .stay-dates small{display:block;color:var(--ink3);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 body.v2 .host-stay-detail .stay-dates b{display:block;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.4;margin-top:4px}
@@ -1894,11 +1901,11 @@ body.v2:has(.settings-lane,.pr-lane,.entities-page,.archive-type-filters) .archi
 body.v2:has(.settings-lane,.pr-lane,.entities-page,.archive-type-filters) .ui-form-actions{gap:12px}
 
 /* 0789a settings index and group sub-pages (Airbnb pattern, every width) */
-body.v2 .airbnb-header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0 24px}
+body.v2 .airbnb-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:16px 0 24px}
 /* B14: when the H1 has a sibling page-help "?", keep the title and help on one row (avoids help-stranded at 320–390). */
-body.v2 .airbnb-header>.page-help,body.v2 .airbnb-header>.page-help-wrap{margin:0}
+body.v2 .airbnb-header>.page-help,body.v2 .airbnb-header>.page-help-wrap{margin:0;flex:0 0 auto;align-self:flex-start}
 body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-back{margin-right:calc(100% - 44px)}
-body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-title{width:auto;flex:0 1 auto;min-width:0}
+body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-title{width:auto;flex:1 1 0;min-width:0}
 /* B14: host_page ui-ph — page "?" sits beside the H1 (not inside it); meta stays on the next row. */
 body.v2 .ui-ph{display:block;width:100%;min-width:0}
 body.v2 .ui-page:has(> .ui-ph) > .ui-ph{margin:0 0 16px}
@@ -3589,7 +3596,7 @@ body.v2 .ruian-status{margin:4px 0 12px}
 
 /* 1862: stay page header, desktop only. Scoped to .stay-layout, which only the Go template sets. */
 @media (min-width:1024px){
-  body.v2 .host-stay-detail.stay-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+  body.v2 .host-stay-detail.stay-layout{display:grid;grid-template-columns:minmax(260px,1fr) auto;column-gap:16px;align-items:center}
   body.v2 .host-stay-detail.stay-layout>*{grid-column:1/-1}
   body.v2 .host-stay-detail.stay-layout>.airbnb-header,body.v2 .host-stay-detail.stay-layout>.head,body.v2 .host-stay-detail.stay-layout>.head>div:first-child{display:contents}
   body.v2 .host-stay-detail.stay-layout .airbnb-header>.page-help-wrap{display:none}
@@ -3601,12 +3608,10 @@ body.v2 .ruian-status{margin:4px 0 12px}
 }
 
 @media (min-width:1024px){
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>form.inline:not(.stay-restore){order:-1}
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>.stay-restore{order:1}
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>.row-menu{order:2}
-  body.v2 .host-stay-detail.stay-layout .stay-head-cta [data-stay-header-copy]{order:-1}
   body.v2 .host-stay-detail.stay-layout.stay-archived .stay-head-cta .btn{background:#efefeb;color:var(--ink)}
   body.v2 .host-stay-detail.stay-layout .stay-archived-banner{display:none}
+  body.v2 .stay-claim-line .stay-command-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+  body.v2 .stay-claim-line .stay-command-actions form.inline{margin:0}
 }
 
 @media (min-width:1024px){

@@ -22,7 +22,7 @@ Look: Wolt style (`mockup/ubyhost-redesign-v2.html`), our sand neutrals plus the
 | Component | Rule |
 |---|---|
 | Buttons | `primary` (coral, one per group), `secondary` (bordered), `quiet`, `danger` (always behind a confirm), row `Open`. Height 40 / 44 phone, label under 24 characters, icon-only has `aria-label`. |
-| Overflow ⋮ | Holds secondary actions that do not fit; trigger is 44 px; items are verbs. |
+| Overflow ⋮ | Holds secondary actions that do not fit (never fewer than 2 items — a single action is a direct button); trigger is 36–40 px desktop / 44 px phone; items are verbs with leading icons; destructive actions (`Delete`) go last behind a `role="separator"` with `.danger`; help links never go inside action menus (use `?`). |
 | Forms | Single column, 16 px between fields, `field_pair` only from 768. Errors under the field, never a toast. Auth forms work without JavaScript. Phone inputs fill the column. |
 | Cards | One level only: no card in a card, no table in a padded card. Radius 12, 1 px `--line`, padding 16. |
 | Badges | Always a word. Green only for verified data; amber = look; coral = you must act; grey = waiting. |
