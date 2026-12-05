@@ -1,5 +1,5 @@
 {{define "dashboard.title"}}{{end}}
-{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261128-tabs"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261201-ux-polish4">{{end}}
+{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261128-tabs"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261205-2119">{{end}}
 {{define "dashboard"}}
 {{- $d := . -}}
 {{if not $d.Apartments}}
@@ -77,12 +77,43 @@
   {{- end}}
 </section>
 
+{{- if $d.OpenExceptions}}
+<section id="agent-exceptions" class="ov-section ph-hide" data-agent-exceptions aria-labelledby="agent-exceptions-title">
+  <h2 id="agent-exceptions-title" class="sec">{{if eq $d.Lang "cs"}}Otevřené výjimky{{else}}Open exceptions{{end}} <span class="ov-ny-badge">{{len $d.OpenExceptions}}</span></h2>
+  <ul class="needs-you-list">
+    {{- range $ex := $d.OpenExceptions}}
+    <li class="card needs-you-item need" data-tone="{{if eq $ex.Severity "critical"}}red{{else if eq $ex.Severity "warning"}}amber{{else}}info{{end}}" data-exception-id="{{$ex.ID}}">
+      <span class="needs-you-icon" aria-hidden="true">{{if eq $ex.Severity "critical"}}{{icon "triangle-alert" 16}}{{else}}{{icon "info" 16}}{{end}}</span>
+      <div class="needs-you-copy">
+        <strong>{{$ex.Title}}</strong>
+        <span class="needs-you-sub">{{if $ex.PropertyName}}{{$ex.PropertyName}}{{end}}{{if $ex.DeadlineAt}}{{if $ex.PropertyName}} · {{end}}{{if eq $d.Lang "cs"}}Termín: {{else}}Due: {{end}}{{$ex.DeadlineAt}}{{end}}</span>
+      </div>
+      <div class="needs-you-actions">
+        {{- if $ex.URL}}<a class="btn sm ghost line" href="{{$ex.URL}}">{{t "common.open"}}</a>{{end}}
+        <form method="post" action="/dashboard/exceptions/{{$ex.ID}}/snooze" class="inline">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <button type="submit" class="btn sm ghost line">{{if eq $d.Lang "cs"}}Odložit 24 h{{else}}Snooze 24h{{end}}</button>
+        </form>
+        <form method="post" action="/dashboard/exceptions/{{$ex.ID}}/resolve" class="inline">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <button type="submit" class="btn sm">{{if eq $d.Lang "cs"}}Vyřešit{{else}}Resolve{{end}}</button>
+        </form>
+      </div>
+    </li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+
 <div class="ov-month-bar ph-hide" data-dashboard-month>
   <span class="ov-month-kicker">{{t "dashboard.month.label"}}</span>
   <div class="ov-month-stats">
     <div class="ov-month-stat"><b>{{$d.MonthGuests}}</b><span>{{tp "dashboard.month.guests" $d.MonthGuests}}</span></div>
     <div class="ov-month-stat"><b>{{$d.MonthNights}}</b><span>{{tp "dashboard.month.nights" $d.MonthNights}}</span></div>
     <div class="ov-month-stat"><b>{{$d.MonthReported}}</b><span>{{tp "dashboard.month.reported" $d.MonthReported}}</span></div>
+    {{- if gt $d.ZeroTouch.TotalStays 0}}
+    <div class="ov-month-stat" data-zero-touch-rate><b>{{printf "%.0f" $d.ZeroTouch.ZeroTouchRatePct}} %</b><span>{{if eq $d.Lang "cs"}}Zero-touch (30 d){{else}}Zero-touch (30d){{end}}</span></div>
+    {{- end}}
   </div>
 </div>
 

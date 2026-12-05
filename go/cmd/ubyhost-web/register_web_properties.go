@@ -18,5 +18,6 @@ func init() {
 		properties.Register(mux, m.wrap, pool, os.Getenv, time.Now)
 		properties.RegisterPages(mux, m.wrap, pool, os.Getenv, os.LookupEnv, time.Now)
 		properties.RegisterLists(mux, m.wrap, pool, os.Getenv, time.Now)
+		mux.Handle("POST /apartments/{id}/trust-level", m.wrap("/apartments/{id}/trust-level", properties.TrustLevelPostHandler(pool, os.Getenv, time.Now)))
 	})
 }

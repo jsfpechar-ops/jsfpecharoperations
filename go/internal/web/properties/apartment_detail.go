@@ -34,6 +34,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/payments"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validationi18n"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/exports"
@@ -148,6 +149,7 @@ type detailView struct {
 	AddrRow2         []apartmentNewAddr
 	AutomationModes  []string
 	AutomationShown  string
+	TrustLevel       string
 	BasicsState      string
 	PoliceState      string
 	CalendarsState   string
@@ -476,6 +478,9 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 	if v.EntryCodes, err = s.detailEntryCodes(ctx, lang, a, queryLast(r, "entry_add"), queryLast(r, "entry_edit"), now, s.getenv); err != nil {
 		return err
 	}
+	if lvl, err := trustladder.LoadPropertyLevel(ctx, s.pool, a.ID); err == nil {
+		v.TrustLevel = trustladder.DisplayKey(lvl)
+	}
 	gp, err := ai.PropertyGuideProgress(ctx, s.pool, a.ID)
 	if err != nil {
 		return err
@@ -568,6 +573,9 @@ func (v *detailView) derive(lang string) {
 			v.AutomationShown = m
 		}
 	}
+	if v.TrustLevel == "" {
+		v.TrustLevel = trustladder.DisplayKey(trustladder.LevelFromAutomationMode(a.AutomationMode))
+	}
 	missing := func() string { return detailTP(lang, "property_nav.report_missing", v.ReportMissing) }
 	// The one-line state of each section header (sec_state).
 	v.BasicsState = firstText(func() string {
@@ -631,6 +639,9 @@ func (v *detailView) derive(lang string) {
 				if a.AutomationMode == m {
 					v.AutomationShown = m
 				}
+			}
+			if v.TrustLevel == "" {
+				v.TrustLevel = trustladder.DisplayKey(trustladder.LevelFromAutomationMode(a.AutomationMode))
 			}
 			missing := func() string { return detailTP(lang, "property_nav.report_missing", v.ReportMissing) }
 			// The one-line state of each section header (sec_state).

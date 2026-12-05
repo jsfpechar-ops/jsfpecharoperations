@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/stays"
 )
 
@@ -110,6 +112,10 @@ type DashboardData struct {
 
 	// Onboarding is the workspace checklist the empty overview renders.
 	Onboarding OnboardingState
+
+	// Agentic Spine: open exceptions inbox + 30-day zero-touch telemetry.
+	OpenExceptions []exceptions.Exception
+	ZeroTouch      telemetry.ZeroTouchSummary
 }
 
 // OnboardingState is onboarding.progress(): the five setup steps and the
@@ -317,6 +323,12 @@ func loadDashboard(ctx context.Context, pool *pgxpool.Pool, getenv func(string) 
 	out.KeyRows = keyRowsOf(out.Rows, today)
 	out.NextArrival = nextArrivalOf(out.Rows, today)
 	out.NyLines, out.NyCount = needsYouLines(out.Rows, today, out.Lang, out.SetupBanner, out.filesByStay)
+	if excs, err := exceptions.ListOpenAgentExceptions(ctx, pool, owner, out.Lang, 10); err == nil {
+		out.OpenExceptions = excs
+	}
+	if zt, err := telemetry.LiveZeroTouchSummary(ctx, pool, owner, 30, at); err == nil {
+		out.ZeroTouch = zt
+	}
 	return out, nil
 }
 

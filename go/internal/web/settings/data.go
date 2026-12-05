@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/briefing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/retention"
@@ -40,13 +41,14 @@ const retentionYears = 6
 type toggle struct{ Shown, On bool }
 
 type accountData struct {
-	Identity     string // display_name or email or username
-	Email        string
-	IsAdmin      bool
-	BusinessHref string
-	Onboarding   toggle
-	StayFee      toggle
-	GuestDetails toggle
+	Identity       string // display_name or email or username
+	Email          string
+	IsAdmin        bool
+	BusinessHref   string
+	Onboarding     toggle
+	StayFee        toggle
+	GuestDetails   toggle
+	MorningBriefOn bool
 }
 
 const accountSQL = `SELECT username, COALESCE(display_name, ''), COALESCE(email, ''),
@@ -100,6 +102,9 @@ func loadAccount(ctx context.Context, d deps, h *session.Host, _ *http.Request, 
 		if hasFee {
 			a.StayFee = toggle{true, feeOut == 0}
 		}
+	}
+	if on, err := briefing.IsOptedIn(ctx, d.pool, h.Workspace.ID); err == nil {
+		a.MorningBriefOn = on
 	}
 	p.Account = a
 	return nil

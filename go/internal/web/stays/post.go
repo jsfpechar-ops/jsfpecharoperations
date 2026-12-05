@@ -20,6 +20,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -307,6 +308,19 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			optionalText(formStr(r, "host_note")),
 			stamp,
 		).Scan(&id)
+		if err == nil && id > 0 {
+			aptRef := *apartmentID
+			resRef := id
+			_, _ = telemetry.RecordStayEvent(r.Context(), pool, telemetry.StayEvent{
+				OwnerUserID:   c.owner,
+				ApartmentID:   &aptRef,
+				ReservationID: &resRef,
+				Stage:         telemetry.StageCreated,
+				ActorType:     "host",
+				Meta:          map[string]any{"source": "manual"},
+				OccurredAt:    c.at,
+			})
+		}
 		if err != nil {
 			serverError(w, err)
 			return

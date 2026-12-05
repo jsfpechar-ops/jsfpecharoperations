@@ -24,14 +24,14 @@
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261201-ux-polish4">
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
-  {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261203-2104">{{end}}
+  {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261205-2119">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261127-2093a">
   {{else}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/app.css?v=20261201-growth">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/components.css?v=20261103-0930">
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
-  {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261203-2104">{{end}}
+  {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261205-2119">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261127-2093a">
   {{if .ShowNav}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/host.css?v=20261130-ux-fixes1">
@@ -56,7 +56,7 @@
   {{if and .ShowNav .Passkeys}}<script src="/static/passkeys.js?v=20261129-turbo1" defer data-turbo-track="reload"></script>{{end}}
   {{if .ShowNav}}<script src="/static/shell.js?v=20261025-0373" defer data-turbo-track="reload"></script>{{end}}
   {{if and .ShowNav .SignedIn}}<script src="/static/havel.js?v=20261203-2104" defer data-turbo-track="reload"></script>{{end}}
-  {{if and .ShowNav .SignedIn}}<script src="/static/havel-copilot.js?v=20261201-ux-polish4" defer data-turbo-track="reload"></script>{{end}}
+  {{if and .ShowNav .SignedIn}}<script src="/static/havel-copilot.js?v=20261205-2119" defer data-turbo-track="reload"></script>{{end}}
 </head>
 <body class="layout-host {{if .ShowNav}}host-workspace{{end}} {{if not .ShowNav}}no-nav{{end}}{{if .V2}} v2{{end}}{{if .AdminWorkspace}} admin-workspace{{end}}">
 <a class="skip-link" href="#main-content">{{t "a11y.skip_to_content"}}</a>

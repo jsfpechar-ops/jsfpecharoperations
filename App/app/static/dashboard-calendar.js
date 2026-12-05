@@ -507,7 +507,13 @@
         button.type = "button"; button.dataset.calMonthOpen = day;
         button.setAttribute("aria-label", fullDate(day));
         const events = state.events.filter(event => displayOverlap(event, day, addDays(day, 1)));
-        if (events.length) button.classList.add("has-stays");
+        const stays = events.filter(event => event.kind !== "cleaning");
+        if (day < root.dataset.today) button.classList.add("is-past");
+        if (events.length) {
+          button.classList.add("has-stays");
+          const lead = stays[0] || events[0];
+          if (lead && lead.propertyId !== undefined) button.dataset.calColor = propertyColor(lead.propertyId);
+        }
         if (events.some(event => event.tone === "overdue" || event.tone === "action")) button.classList.add("has-action");
         if (day === root.dataset.today) button.classList.add("is-today");
         days.append(button);

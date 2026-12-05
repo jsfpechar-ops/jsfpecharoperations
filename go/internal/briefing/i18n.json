@@ -1,0 +1,30 @@
+{
+ "cs": {
+  "morning_brief.title": "Ranní přehled",
+  "morning_brief.subtitle": "Každé ráno vám pošleme e-mailem přehled příjezdů a otevřených položek. Neobsahuje osobní údaje hostů.",
+  "morning_brief.saved": "Nastavení ranního přehledu bylo uloženo.",
+  "morning_brief.toggle.heading": "Posílat ranní přehled",
+  "morning_brief.toggle.help": "Jednou denně, po 7:00 pražského času, pošleme shrnutí na váš účet e-mailem.",
+  "morning_brief.toggle.label": "Ano, posílat ranní přehled e-mailem",
+  "morning_brief.toggle.submit": "Uložit",
+  "morning_brief.preview.heading": "Náhled dnešního přehledu",
+  "morning_brief.preview.arrivals": "Příjezdy (48 h)",
+  "morning_brief.preview.exceptions": "Otevřené položky",
+  "morning_brief.preview.zero_touch": "Zero-touch podání (30 dní)",
+  "morning_brief.back": "Zpět do nastavení"
+ },
+ "en": {
+  "morning_brief.title": "Morning brief",
+  "morning_brief.subtitle": "Each morning we can email you a short summary of arrivals and open items. It contains no guest personal data.",
+  "morning_brief.saved": "Morning brief setting saved.",
+  "morning_brief.toggle.heading": "Send morning brief",
+  "morning_brief.toggle.help": "Once a day, after 07:00 Prague time, we send the summary to your account email.",
+  "morning_brief.toggle.label": "Yes, email me the morning brief",
+  "morning_brief.toggle.submit": "Save",
+  "morning_brief.preview.heading": "Preview of today's brief",
+  "morning_brief.preview.arrivals": "Arrivals (48 h)",
+  "morning_brief.preview.exceptions": "Open items",
+  "morning_brief.preview.zero_touch": "Zero-touch filing (30 days)",
+  "morning_brief.back": "Back to settings"
+ }
+}

@@ -128,6 +128,13 @@
             <a data-turbo="false" class="ui-btn ui-btn-secondary ui-btn-compact" href="/admin/incidents">{{t "settings.account.incidents_action"}}</a>
           </div>
         {{end}}
+        <div class="settings-action-row" id="settings-morning-brief">
+          <div>
+            <strong>Morning brief / Ranní přehled</strong>
+            <small>{{if .MorningBriefOn}}On · Daily 07:00 Prague{{else}}Off · Daily 07:00 Prague{{end}}</small>
+          </div>
+          <a class="ui-btn ui-btn-secondary ui-btn-compact" href="/settings/morning-brief">{{t "common.open"}}</a>
+        </div>
       </div>
     </div>
 </div></section>
