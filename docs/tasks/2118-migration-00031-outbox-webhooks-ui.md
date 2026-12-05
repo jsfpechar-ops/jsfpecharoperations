@@ -1,4 +1,4 @@
-# 2117: Promote Migration 00031, Persistent Outbox Webhook Delivery, Host Webhooks UI, and `close_leon_loop` MCP Prompt
+# 2118: Promote Migration 00031, Persistent Outbox Webhook Delivery, Host Webhooks UI, and `close_leon_loop` MCP Prompt
 
 Status: review
 Depends on: none | Base commit: 95b7962bc | Branch: cursor/2117-migration-00031-outbox-webhooks-ui-9332
@@ -104,4 +104,4 @@ python3 scripts/context_lint.py 2>&1 | tail -20
 
 ## 9. Report
 
-Write `docs/tasks/2117-report.md` (<= 600 tokens): files changed, §6 command tails, §7 ticked, deviations, owner steps. Set `Status: review`.
+Write `docs/tasks/2118-report.md` (<= 600 tokens): files changed, §6 command tails, §7 ticked, deviations, owner steps. Set `Status: review`.
