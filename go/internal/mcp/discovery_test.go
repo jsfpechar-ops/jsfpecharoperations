@@ -22,7 +22,7 @@ func TestLLMsTxtHandler(t *testing.T) {
 		t.Errorf("Cache-Control = %q", cc)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"3 working days", "no tracking cookies", "https://example.test/.well-known/ubyhost-mcp.json", "https://example.test/mcp"} {
+	for _, want := range []string{"3 working days", "no tracking cookies", "Host guide: https://example.test/guide", "https://example.test/.well-known/ubyhost-mcp.json", "https://example.test/mcp"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
