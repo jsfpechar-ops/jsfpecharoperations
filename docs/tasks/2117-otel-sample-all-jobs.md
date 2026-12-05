@@ -1,6 +1,6 @@
 # 2117: Always sample all background job.* spans in OTel sampler
 
-Status: review
+Status: done
 Depends on: 2113 | Base commit: origin/main | Branch: cursor/otel-sample-all-jobs-d43a
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
