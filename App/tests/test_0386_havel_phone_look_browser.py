@@ -19,7 +19,8 @@ SHOTS = Path(__file__).resolve().parents[2] / "docs" / "tasks" / "screenshots-03
 
 
 def _open_sheet(page):
-    page.locator("[data-havel-fab]").click()
+    sel = "[data-havel-side-trigger]" if page.viewport_size["width"] >= 1024 else "[data-havel-fab]"
+    page.locator(sel).click()
     sheet = page.locator("#havel-sheet[open]")
     sheet.wait_for()
     # The first-open fetch replaces the topic nodes before filling this wrapper.
@@ -49,8 +50,8 @@ def test_topics_are_chips(origin):
     with sync_api.sync_playwright() as pw:
         browser, context = _context(pw, origin, 390)
         page = context.new_page()
-        page.goto(origin[0] + "/")
-        sheet = _open_sheet(page)
+        page.goto(origin[0] + "/havel")
+        sheet = page.locator("[data-havel-page]")
         chips = sheet.locator(".havel-chip[data-havel-topic-link]")
         assert chips.count() == 5  # five topics; the composer is always there
         assert sheet.locator(".ui-menu-panel").count() == 0
@@ -129,6 +130,7 @@ def test_cs_home_1280(origin):
         page = context.new_page()
         page.goto(origin[0] + "/?lang=cs")
         sheet = _open_sheet(page)
-        assert sheet.locator(".havel-chip[data-havel-topic-link]").count() == 5
+        sync_api.expect(sheet.locator("[data-havel-topics]")).to_be_hidden()
+        sync_api.expect(sheet.locator("[data-havel-quick-actions] button")).to_have_count(4)
         page.screenshot(path=str(SHOTS / "home-cs-1280.png"))
         browser.close()
