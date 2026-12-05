@@ -30,13 +30,18 @@ def test_havel_copilot_drawer_shortcuts_docking_and_geometry(origin, width):
             side_btn = page.locator("[data-havel-side-trigger]")
             sync_api.expect(side_btn).to_be_visible()
             assert "Ask Havel" in side_btn.inner_text()
+            sync_api.expect(page.locator("[data-havel-fab]")).to_be_hidden()
+            sync_api.expect(page.locator(".side-havel")).to_be_hidden()
             # Open with global Ctrl+J shortcut
             page.keyboard.press("Control+j")
         else:
+            sync_api.expect(page.locator("[data-havel-fab]")).to_be_visible()
             page.locator("[data-havel-fab]").click()
 
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
+        sync_api.expect(dialog.locator("[data-havel-topics]")).to_be_hidden()
+        sync_api.expect(dialog.locator("[data-havel-quick-actions] button")).to_have_count(4)
         sync_api.expect(dialog.locator("#havel-message")).to_be_visible()
         sync_api.expect(dialog.locator("[data-havel-head-tools] button")).to_have_count(2)
         sync_api.expect(dialog.locator("[data-havel-context-bar]")).to_be_visible()
@@ -55,6 +60,13 @@ def test_havel_copilot_drawer_shortcuts_docking_and_geometry(origin, width):
             assert m_box["x"] + m_box["width"] <= d_box["x"] + 2
 
         page.screenshot(path=str(ARTIFACTS / f"havel-copilot-{width}.png"))
+
+        posts = []
+        page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+        with page.expect_request(lambda r: "/havel/stream" in r.url and r.method == "POST"):
+            dialog.locator("#havel-message").fill("Enter routing check")
+            dialog.locator("#havel-message").press("Enter")
+        assert not any(u.rstrip("/").endswith("/havel") for u in posts)
 
         # Context pill is dismissible
         dialog.locator(".havel-context-clear").click()

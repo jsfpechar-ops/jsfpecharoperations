@@ -70,36 +70,38 @@ def test_computer_panel_topics_handoff_and_answer(origin):
     with sync_api.sync_playwright() as pw:
         browser, context = _context(pw, origin, 1280)
         page = context.new_page()
+        # Legacy 5-topic flow lives on the full /havel page (outside .havel-copilot-drawer).
+        page.goto(origin[0] + "/havel")
+        assert page.locator("[data-havel-topic-link]").count() == 5
+        page.locator("[data-havel-topic-link]", has_text="stay").first.click()
+        page.locator("[data-havel-topic-link][href*='q=cancelled']").wait_for()
+        page.locator("[data-havel-topic-link][href*='q=cancelled']").click()
+        page.locator("[data-havel-ask-open]").wait_for()
+        assert "topic=stays" in (page.locator("[data-havel-ask-open]").get_attribute("href") or "")
+        page.screenshot(path=str(SHOTS / "panel-topic-1280.png"))
+        page.locator("[data-havel-ask-open]").click()
+        sync_api.expect(page.locator("#havel-message")).to_be_focused()
+        # Desktop Copilot drawer on /: single sidebar launcher, .havel-fab and legacy topics hidden.
         page.goto(origin[0] + "/")
-        launcher = page.locator("[data-havel-fab]")
+        launcher = page.locator("[data-havel-side-trigger]")
         assert launcher.is_visible()
         launcher.click()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
         assert page.evaluate("document.querySelector('#havel-sheet').matches(':modal')") is False
-        assert launcher.count() == 1 and not launcher.is_visible()
+        assert page.locator("[data-havel-fab]").is_visible() is False
         sidebar = page.locator("#app-sidebar").bounding_box()
         assert page.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('#app-sidebar')", [sidebar["x"] + sidebar["width"] / 2, sidebar["y"] + sidebar["height"] / 2])
-        assert dialog.locator("[data-havel-topic-link]").count() == 5  # five topics; the composer is always there
+        sync_api.expect(dialog.locator("[data-havel-topics]")).to_be_hidden()
         assert dialog.locator("h2#havel-title").inner_text().strip() == "Havel (AI)"
         settle_motion(page)
         box = dialog.locator(".ui-sheet").bounding_box()
         assert box["width"] <= 400 and box["height"] >= 680
-        dialog.locator("[data-havel-topic-link]", has_text="stay").first.click()
-        dialog.locator("[data-havel-topic-link][href*='q=cancelled']").wait_for()
-        dialog.locator("[data-havel-topic-link][href*='q=cancelled']").click()
-        dialog.locator("[data-havel-ask-open]").wait_for()
-        page.screenshot(path=str(SHOTS / "panel-topic-1280.png"))
-        dialog.locator("[data-havel-ask-open]").click()
-        sync_api.expect(page.locator("#havel-message")).to_be_focused()
-        assert dialog.locator("[data-havel-topic]").input_value() == "stays"
+        dialog.locator("#havel-message").click()
         page.keyboard.type("And if the guest never arrives?")
         page.keyboard.press("Enter")
-        dialog.locator(".havel-msg-havel:not([data-havel-writing])").last.wait_for()
+        sync_api.expect(dialog.locator(".havel-bubble ol li")).to_have_count(2)
         assert dialog.locator(".havel-msg-host").count() == 1
-        assert dialog.locator(".havel-bubble ol li").count() == 2
-        assert page.evaluate("document.activeElement.className").startswith("havel-msg havel-msg-havel")
-        assert dialog.locator("[data-havel-topics]").count() == 0
         page.screenshot(path=str(SHOTS / "panel-answer-1280.png"))
         page.keyboard.press("Escape")
         assert page.locator("#havel-sheet[open]").count() == 0
@@ -218,11 +220,12 @@ def test_czech_greeting_on_the_phone(origin):
 @pytest.mark.parametrize("width", [1280, 390])
 def test_chat_follows_the_host_across_pages(origin, width):
     SHOTS_0374.mkdir(parents=True, exist_ok=True)
+    sel = "[data-havel-side-trigger]" if width >= 1024 else "[data-havel-fab]"
     with sync_api.sync_playwright() as pw:
         browser, context = _context(pw, origin, width)
         page = context.new_page()
         page.goto(origin[0] + "/")
-        page.locator("[data-havel-fab]").click()
+        page.locator(sel).click()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
         composer = dialog.locator("#havel-message")
@@ -244,11 +247,11 @@ def test_chat_follows_the_host_across_pages(origin, width):
         dialog.locator("[data-sheet-close]").first.click()
         sync_api.expect(page.locator("#havel-sheet[open]")).to_have_count(0)
         # The close event (which saves the chat as closed and shows the button again) runs after the attribute goes; wait for it.
-        sync_api.expect(page.locator("[data-havel-fab]")).to_be_visible()
+        sync_api.expect(page.locator(sel)).to_be_visible()
         page.goto(origin[0] + "/")
-        sync_api.expect(page.locator("[data-havel-fab]")).to_be_visible()
+        sync_api.expect(page.locator(sel)).to_be_visible()
         assert page.locator("#havel-sheet[open]").count() == 0
-        page.locator("[data-havel-fab]").click()
+        page.locator(sel).click()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
         sync_api.expect(dialog.locator(".havel-msg-host", has_text="How do I add a stay?")).to_have_count(1)
