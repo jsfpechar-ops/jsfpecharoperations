@@ -43,7 +43,8 @@ func (h copilotHandlers) streamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	uid := c.h.Account.ID
+	uid := c.h.Workspace.ID
+	actorID := c.h.Account.ID
 
 	var body struct {
 		Message    string `json:"message"`
@@ -196,7 +197,7 @@ func (h copilotHandlers) streamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = c.store.RecordMessage(ctx, uid, c.at)
+	_ = c.store.RecordMessage(ctx, actorID, c.at)
 	_ = c.store.RecordStat(ctx, "answer", c.today())
 
 	if store.Available(ctx) && threadID > 0 {
@@ -224,7 +225,7 @@ func (h copilotHandlers) listThreadsHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	store := CopilotStore{Pool: h.deps.Pool}
-	threads, err := store.ListThreads(r.Context(), c.h.Account.ID, c.at)
+	threads, err := store.ListThreads(r.Context(), c.h.Workspace.ID, c.at)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "db_error"})
 		return
@@ -243,7 +244,7 @@ func (h copilotHandlers) getThreadHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	store := CopilotStore{Pool: h.deps.Pool}
-	th, err := store.GetThread(r.Context(), c.h.Account.ID, tid, c.at)
+	th, err := store.GetThread(r.Context(), c.h.Workspace.ID, tid, c.at)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "db_error"})
 		return
@@ -252,7 +253,7 @@ func (h copilotHandlers) getThreadHandler(w http.ResponseWriter, r *http.Request
 		h.writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found"})
 		return
 	}
-	msgs, err := store.ListMessages(r.Context(), c.h.Account.ID, tid, 60)
+	msgs, err := store.ListMessages(r.Context(), c.h.Workspace.ID, tid, 60)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "db_error"})
 		return
@@ -268,7 +269,7 @@ func (h copilotHandlers) getThreadHandler(w http.ResponseWriter, r *http.Request
 			"created_at": m.CreatedAt,
 		}
 		if pid, ok := m.Meta["proposal_id"].(string); ok && pid != "" {
-			if prop, _ := store.GetProposal(r.Context(), c.h.Account.ID, pid); prop != nil {
+			if prop, _ := store.GetProposal(r.Context(), c.h.Workspace.ID, pid); prop != nil {
 				item["proposal"] = prop
 			}
 		}
@@ -288,7 +289,7 @@ func (h copilotHandlers) deleteThreadHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	store := CopilotStore{Pool: h.deps.Pool}
-	deleted, err := store.DeleteThread(r.Context(), c.h.Account.ID, tid)
+	deleted, err := store.DeleteThread(r.Context(), c.h.Workspace.ID, tid)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "db_error"})
 		return
@@ -326,7 +327,7 @@ func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	store := CopilotStore{Pool: h.deps.Pool}
-	proposal, err := store.ClaimProposal(r.Context(), c.h.Account.ID, pid, c.at)
+	proposal, err := store.ClaimProposal(r.Context(), c.h.Workspace.ID, pid, c.at)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
 		return
@@ -337,14 +338,14 @@ func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	results, navTo, allOK := ExecuteActionProposal(
-		r.Context(), h.deps.Pool, c.h.Account.ID, proposal, overrides,
+		r.Context(), h.deps.Pool, c.h.Workspace.ID, proposal, overrides,
 		hostweb.PublicBase(c.env.Getenv), c.at,
 	)
 	finalStatus := "confirmed"
 	if !allOK {
 		finalStatus = "failed"
 	}
-	_ = store.FinishProposal(r.Context(), c.h.Account.ID, pid, finalStatus, results, navTo)
+	_ = store.FinishProposal(r.Context(), c.h.Workspace.ID, pid, finalStatus, results, navTo)
 
 	h.writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          allOK,
@@ -362,7 +363,7 @@ func (h copilotHandlers) cancelActionHandler(w http.ResponseWriter, r *http.Requ
 	}
 	pid := strings.TrimSpace(r.PathValue("id"))
 	store := CopilotStore{Pool: h.deps.Pool}
-	cancelled, err := store.CancelProposal(r.Context(), c.h.Account.ID, pid)
+	cancelled, err := store.CancelProposal(r.Context(), c.h.Workspace.ID, pid)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "cancel_failed"})
 		return
