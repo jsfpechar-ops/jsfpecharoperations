@@ -24,10 +24,12 @@ PINNED = set(PYTHON_TABLES)
 
 # "table.column": why it has no TRANSITIONS table. Keep each reason to one line.
 EXEMPT = {
+    "agent_exception.state": "Agentic spine inbox state (00031), one writer (agentruntime); pinned in Go unit tests.",
     "bank_payment.status": "CHECK of 4 values, one writer (bank_import).",
     "billing_month_snapshot.status": "Copy of billing_account.status taken once a month; never updated.",
     "cleaning_event.state": "CHECK of 3 values, written by the calendar sync only.",
     "data_subject_request.status": "CHECK of 5 values, one writer (dsr).",
+    "domain_outbox.state": "Go-only transactional domain outbox lifecycle (go/internal/agentruntime); pinned in Go unit tests.",
     "export_artifact.status": "Go-only async export state machine (go/internal/exports); pinned in Go unit tests.",
     "guest.manual_prev_state": "Stores the submit_state an undo restores; the machine is guest.submit_state.",
     "guest_inbox.status": "CHECK of 3 values, no writer yet (1834); brief 1837 replaces this with a Go TRANSITIONS table and pin test.",

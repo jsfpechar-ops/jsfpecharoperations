@@ -298,7 +298,9 @@
     ta.addEventListener("keydown", function (event) {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
-        send();
+        var f = ta.closest && ta.closest("[data-havel-form]");
+        if (f && typeof f.requestSubmit === "function") f.requestSubmit();
+        else send();
       }
     });
   }

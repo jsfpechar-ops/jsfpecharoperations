@@ -6,12 +6,15 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/agentruntime"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/webhooks"
 )
 
 func init() {
@@ -25,6 +28,16 @@ func agentRuntimeTask(pool *pgxpool.Pool) (func(context.Context), error) {
 			return nil, nil
 		}
 		w := &agentruntime.Worker{Pool: pool}
+		store := webhooks.PGStore{Pool: pool, Getenv: os.Getenv}
+		w.Router.DeliverWebhook = func(ctx context.Context, ev agentruntime.Event, now time.Time) error {
+			return webhooks.DeliverForOwner(ctx, store, nil, ev.OwnerUserID, webhooks.EventPayload{
+				DeliveryID:  fmt.Sprintf("outbox_%d", ev.ID),
+				EventType:   ev.EventType,
+				OwnerUserID: ev.OwnerUserID,
+				OccurredAt:  ev.CreatedAt,
+				Data:        ev.Payload,
+			}, now)
+		}
 		return w.Run, nil
 	default:
 		return nil, nil

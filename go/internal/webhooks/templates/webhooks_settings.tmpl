@@ -1,0 +1,60 @@
+{{define "webhooks_settings"}}
+<section class="ui-section">
+  <p class="ui-sub">{{t "webhooks.subtitle"}}</p>
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  {{if .NewSecret}}
+  <div class="ui-card" data-webhook-secret-card>
+    <h2>{{t "webhooks.secret.heading"}}</h2>
+    <p role="status"><strong>{{t "webhooks.secret.once_warning"}}</strong></p>
+    <p><code id="webhook-new-secret">{{.NewSecret}}</code> {{copy_button "webhook-new-secret"}}</p>
+  </div>
+  {{end}}
+  <div class="ui-card" data-webhook-list-card>
+    <h2>{{t "webhooks.list.heading"}}</h2>
+    {{if .Hooks}}
+    {{range .Hooks}}
+    <div class="ui-card" data-webhook-row>
+      <dl class="ui-dl">
+        <div><dt>{{t "webhooks.row.url"}}</dt><dd><code>{{.URL}}</code></dd></div>
+        <div><dt>{{t "webhooks.row.events"}}</dt><dd>{{if .Events}}{{range $i, $e := .Events}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}{{else}}{{t "webhooks.row.events_all"}}{{end}}</dd></div>
+        <div><dt>{{t "webhooks.row.secret"}}</dt><dd><code>{{.SecretPrefix}}...</code></dd></div>
+        <div><dt>{{t "webhooks.row.created"}}</dt><dd>{{.CreatedAt}}</dd></div>
+        <div><dt>{{t "webhooks.row.last"}}</dt><dd>{{if .LastDeliveredAt}}{{.LastDeliveredAt}} &middot; {{.LastStatus}}{{if .LastError}} &middot; {{.LastError}}{{end}}{{else}}{{t "webhooks.row.never"}}{{end}}</dd></div>
+      </dl>
+      <div class="ui-actions">
+        <form method="post" action="/settings/webhooks">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <input type="hidden" name="action" value="test">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <button class="ui-btn ui-btn-secondary" type="submit">{{t "webhooks.row.test"}}</button>
+        </form>
+        <form method="post" action="/settings/webhooks">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <button class="ui-btn ui-btn-quiet" type="submit">{{t "webhooks.row.delete"}}</button>
+        </form>
+      </div>
+    </div>
+    {{end}}
+    {{else}}
+    <p class="ui-sub">{{t "webhooks.list.empty"}}</p>
+    {{end}}
+  </div>
+  <div class="ui-card" data-webhook-create-card>
+    <h2>{{t "webhooks.create.heading"}}</h2>
+    <p class="ui-sub">{{t "webhooks.safety.note"}}</p>
+    <form method="post" action="/settings/webhooks">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="action" value="create">
+      <p><label for="webhook-url">{{t "webhooks.field.url"}}</label><br><input id="webhook-url" name="url" type="url" required placeholder="https://"></p>
+      <p><label for="webhook-events">{{t "webhooks.field.events"}}</label><br><input id="webhook-events" name="events" type="text" placeholder="stay.created, stay.updated"></p>
+      <p class="ui-sub">{{t "webhooks.field.events_help"}}</p>
+      <button class="ui-btn ui-btn-primary" type="submit">{{t "webhooks.create.submit"}}</button>
+    </form>
+  </div>
+  <p><a class="ui-btn ui-btn-quiet" href="/settings">{{t "webhooks.back"}}</a></p>
+</section>
+{{end}}
