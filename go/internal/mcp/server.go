@@ -315,6 +315,13 @@ func (s *Server) listPrompts() []Prompt {
 			Name:        "triage_exceptions",
 			Description: "Triage all open canonical operational exceptions, check UbyPort filing readiness on affected stays, and propose prioritized recovery actions.",
 		},
+		{
+			Name:        "close_leon_loop",
+			Description: "Close the Havel <-> Leon self-learning loop by reviewing unanswered guest questions and drafting property guide cards for host approval.",
+			Arguments: []PromptArgument{
+				{Name: "property_id", Description: "Optional property ID to focus on.", Required: false},
+			},
+		},
 	}
 }
 
@@ -339,6 +346,9 @@ func (s *Server) getPrompt(rawParams json.RawMessage) (any, *RPCError) {
 		text = fmt.Sprintf("Call list_guest_questions (property_id: %q) and list_property_guide_cards to identify recurring guest questions Leon could not answer and propose clear new guide card topics.", pid)
 	case "triage_exceptions":
 		text = "Call list_exceptions and get_zero_touch_summary. For any exception tied to a stay, call check_filing_readiness. Present critical issues first, specify who needs to fix each one (guest, host, or system), and propose reversible fixes via propose_action_plan."
+	case "close_leon_loop":
+		pid := strings.TrimSpace(p.Arguments["property_id"])
+		text = fmt.Sprintf("Call list_guest_questions (property_id: %q) and list_property_guide_cards to find unanswered or repeated guest questions, then call draft_guide_card_from_question for each clear gap so the host can review and publish the new guide cards.", pid)
 	default:
 		return nil, &RPCError{Code: ErrCodeInvalidParams, Message: "unknown prompt: " + p.Name}
 	}
