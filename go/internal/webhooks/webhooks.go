@@ -64,6 +64,34 @@ func isBlockedIP(ip net.IP) bool {
 		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
 }
 
+// newSafeTransport checks every address DNS returns at dial time, so a hostname
+// that passed ValidateTargetURL cannot rebind to a private or loopback address.
+func newSafeTransport() *http.Transport {
+	dialer := &net.Dialer{Timeout: defaultTimeout}
+	return &http.Transport{
+		TLSHandshakeTimeout: defaultTimeout,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil {
+				return nil, err
+			}
+			if len(ips) == 0 {
+				return nil, errors.New("webhooks: target host resolved to no addresses")
+			}
+			for _, ip := range ips {
+				if isBlockedIP(ip.IP) {
+					return nil, errors.New("webhooks: target address is not allowed")
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+		},
+	}
+}
+
 func ValidatePayload(data map[string]any) error {
 	return checkKeys(data)
 }
@@ -168,7 +196,7 @@ func Deliver(ctx context.Context, client *http.Client, targetURL, secret string,
 		if err := ValidateTargetURL(targetURL); err != nil {
 			return 0, err
 		}
-		client = &http.Client{Timeout: defaultTimeout}
+		client = &http.Client{Timeout: defaultTimeout, Transport: newSafeTransport()}
 	}
 	body, err := json.Marshal(ev)
 	if err != nil {

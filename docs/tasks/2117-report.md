@@ -1,48 +1,40 @@
-# 2117 report (executor: Haiku 5.5)
+# 2117 report (executor session 2)
 
-Status: blocked
-Branch: cursor/2117-migration-00031-outbox-webhooks-ui-9332 (not pushed, no PR)
+Status: blocked (UX gate not yet run; see Left)
 
-## Files changed
+## Done (steps 2, 3b, 5, 6, 7 of brief; steps 1, 3a, 4 were already committed)
 
-- `App/migrations_pg/00031_agentic_spine.sql`: created from `docs/plans/agentic-spine-00031.sql`; draft header replaced by `-- Agentic Spine` line. SQL body unchanged.
-- `App/tests/test_sm_registry.py`: added `agent_exception.state` to `EXEMPT` (first alphabetical position).
+Files changed:
+- `go/internal/webhooks/webhooks.go`: `Deliver` with nil client uses `newSafeTransport()`; dial resolves via `net.DefaultResolver.LookupIPAddr`, rejects if any IP is blocked or none returned, dials first validated IP.
+- `go/internal/webhooks/store.go` (new): `WebhookRecord`, `MatchesEvent`, `Store`, `PGStore` (settings key `webhooks_owner_<id>`, `FOR UPDATE` tx, audit `webhook_created`/`webhook_deleted`, max 10 per owner, encrypted secret via `secure.LoadDataKeys`), `DeliverForOwner`.
+- `go/internal/webhooks/settings_page.go`, `i18n.json` (cs, en), `templates/webhooks_settings.tmpl` (new): `GET` and `POST /settings/webhooks` with `create`, `test`, `delete`; CSRF + login; secret rendered once with `copy_button`.
+- `go/cmd/ubyhost-web/register_web_webhooks.go` (new), `register_agent_runtime.go` (wires `Router.DeliverWebhook` to `DeliverForOwner`).
+- `go/internal/web/settings/templates/group_security.tmpl`: `#settings-webhooks` row after `#settings-mcp`.
+- Tests: `webhooks_test.go` (MatchesEvent, normalizeEvents, SSRF dial block, DeliverForOwner fan-out with recorded status, login+CSRF handler gate, PII reject), `runtime_test.go` (Route dispatches all events to DeliverWebhook), `mcp/server_test.go` (close_leon_loop list and get).
 
-## Not done (step 1 partial)
+## Command tails (DB: local Postgres 16, `UBYHOST_TEST_DATABASE_URL` set)
 
-- `App/tests/test_db_postgres.py` lines 260, 261, 354 (`80->84`, `10->14`, `tables=80->84`): NOT edited. The file-size hook blocked Read, Grep-range, and StrReplace on this file (1724 lines).
-- `App/tests/test_sm_registry.py`: `domain_outbox.state` NOT added to `EXEMPT`. Only `agent_exception.state` was added (the `domain_outbox.state` edit was never made).
-- `deploy/lightsail/docker-compose.yml`: `AGENT_RUNTIME_ENABLED:` NOT added to `ubyhost-go` environment. The file-size hook (505 lines) blocked Read and StrReplace.
-
-## Steps 2 to 5
-
-Not started. The brief's checkpoint was reached.
-
-## §6 commands
-
-Not run. Running them now would fail on the un-updated `test_db_postgres.py` table counts (migration adds 4 tables) and on the missing compose key.
-
-## §7 acceptance
-
-- [ ] migration exists and matches SQL (copy done; header edited)
-- [ ] `test_sm_registry.py` and `test_go_compose_env_parity.py` pass (not verified)
-- [ ] `/settings/webhooks` (not started)
-- [ ] `webhooks.Deliver` SSRF DialContext (not started)
-- [ ] `agentruntime.Router.Route` DeliverWebhook (not started)
-- [ ] `close_leon_loop` prompt (not started)
-- [ ] §6 commands pass (not run)
+- Go: `ok` webhooks, agentruntime, mcp, web/settings, cmd/ubyhost-web. gofmt clean.
+- Python: `6 passed, 1 warning` (test_sm_registry, test_go_compose_env_parity).
+- `context_lint.py`: `context lint: OK` (WARN lines are pre-existing).
 
 ## Deviations
 
-Done: step 1 partial (migration copy, header, sm_registry agent_exception entry).
-Left: step 1 remainder (test_db_postgres.py counts x3, sm_registry domain_outbox.state, compose AGENT_RUNTIME_ENABLED), then steps 2 to 5.
+- Secret-shown-once and "never shown again" are not covered by an automated test. The handler test only covers the login and CSRF gate.
+- `PGStore` has no DB round-trip test (Add, Delete, RecordDelivery, encryption).
+- Czech and English only; the `vi` catalog entry used by MCP is not added.
 
-Blocker: the file-size hook blocks Read and StrReplace on files over 350 lines (`test_db_postgres.py`, `docker-compose.yml`), even for ranges and direct anchor edits. I did not bypass the hook with shell edits.
+## Left
+
+- Browser and geometry tests for `/settings/webhooks` and Settings -> Security (`test_layout_lint_browser.py`, 0 skipped).
+- 390 px screenshots of both pages, and the PR UX notes (brief section 2, UX gate).
+- PGStore round-trip test.
+- Brief status stays `blocked` until the above is done.
 
 ## Questions
 
-- Should the owner or orchestrator lift the hook for `test_db_postgres.py` and `docker-compose.yml`, or should these edits be done by another session that can access them?
+- A failing webhook target makes `Route` return an error, so the outbox event is retried. A permanently failing target therefore retries indefinitely. Confirm whether that is the intended behaviour.
 
-## Owner steps left
+## Owner steps
 
-- None yet. After the remaining steps, run the §6 commands and review the `test_db_postgres.py` assertion changes before merging, since the migration adds 4 tables.
+- None before merge. After merge, set `UBYHOST_DATA_KEYS` (or the secret key) on the server, or `/settings/webhooks` create will fail with "secret storage not configured".
