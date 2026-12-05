@@ -30,10 +30,9 @@ def _shots_dir() -> Path:
 
 
 def _enc(plain: str) -> str:
-    os.environ["UBYHOST_SECRET_KEY"] = "harness-fixture-secret-012345678901234567"
-    from app import db
+    from tests.go_web_harness import encrypt_secret
 
-    return db.encrypt_field(plain)
+    return encrypt_secret(plain)
 
 
 @pytest.fixture(scope="module")

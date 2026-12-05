@@ -236,10 +236,9 @@ def test_go_harness_rejects_a_signed_out_request(go_web):
 
 
 def _access_enc(plain: str) -> str:
-    os.environ["UBYHOST_SECRET_KEY"] = "harness-fixture-secret-012345678901234567"
-    from app import db
+    from tests.go_web_harness import encrypt_secret
 
-    return db.encrypt_field(plain)
+    return encrypt_secret(plain)
 
 
 def _access_clear(cur, apt: int) -> None:

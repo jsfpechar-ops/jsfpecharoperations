@@ -45,6 +45,16 @@ def _out_dir() -> Path:
     return Path(base) / "layout-lint" if base else Path("/tmp/ubyhost-layout-lint")
 
 
+def encrypt_secret(plain: str, secret: str = FIXTURE_SECRET) -> str:
+    """Fernet-encrypt using the legacy SHA-256(secret) key derivation."""
+    import base64
+    import hashlib
+    from cryptography.fernet import Fernet
+
+    key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
+    return Fernet(key).encrypt(plain.encode("utf-8")).decode("ascii")
+
+
 def apply_migrations(db_url: str, migrations_dir: Path = MIGRATIONS_DIR) -> None:
     """Apply migrations_pg/*.sql goose Up sections and record goose_db_version."""
     files = sorted(migrations_dir.glob("[0-9][0-9][0-9][0-9][0-9]_*.sql"))

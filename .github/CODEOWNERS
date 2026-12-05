@@ -4,7 +4,7 @@
 /.github/                           @jsfpechar-ops
 /deploy/                            @jsfpechar-ops
 /scripts/                           @jsfpechar-ops
-/App/app/migrations/                @jsfpechar-ops
-/App/app/auth.py                    @jsfpechar-ops
-/App/app/ubyport*                   @jsfpechar-ops
+/migrations_pg/                      @jsfpechar-ops
+/go/internal/session/                @jsfpechar-ops
+/go/internal/ubyport/                @jsfpechar-ops
 /Dockerfile                         @jsfpechar-ops

@@ -25,13 +25,14 @@ Branch: `cursor/retire-python-app-9645`
 
 ## Verification
 
-- `cd go && test -z "$(gofmt -l .)" && go vet ./... && go build ./cmd/ubyhost-web`: PASS
-- `cd go && go test ./... -count=1`: all non-DB packages PASS (only `housebook` and `settings` require `UBYHOST_TEST_DATABASE_URL`, provided by CI's Postgres 17 service)
-- `node --test tests/test_passkeys_client.cjs`: PASS (19/19)
-- `bash scripts/test_merge_guard_lib.sh`: PASS
-- `bash -n deploy/lightsail/scripts/*.sh scripts/*.sh`: PASS
-- `python3 scripts/migration_guard.py origin/main`: `migration guard: OK`
-- `python3 scripts/context_lint.py`: `context lint: OK`
+- `cd go && test -z "$(gofmt -l .)" && go vet ./... && go build ./cmd/ubyhost-web`: **PASS**
+- `cd go && UBYHOST_TEST_DATABASE_URL=... go test ./... -count=1`: **PASS — 96/96 packages, 0 failures** (against live PostgreSQL)
+- `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 ... pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs` + `ci_junit.py --no-skips`: **PASS — 17/17 passed, 0 failed, 0 skipped**
+- `shellcheck -S error deploy/lightsail/scripts/*.sh scripts/*.sh`: **PASS**
+- `node --test tests/test_passkeys_client.cjs`: **PASS (19/19)**
+- `bash scripts/test_merge_guard_lib.sh`: **PASS**
+- `python3 scripts/migration_guard.py origin/main`: **`migration guard: OK`**
+- `python3 scripts/context_lint.py`: **`context lint: OK`**
 
 ## Remaining owner reminders (server/external)
 
