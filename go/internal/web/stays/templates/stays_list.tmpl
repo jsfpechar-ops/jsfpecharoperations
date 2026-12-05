@@ -86,20 +86,24 @@
   </td>
   <td class="row-actions" data-card="actions" data-label="">
     {{row_menu_begin}}
-      <a class="row-menu-item" href="{{$href}}" role="menuitem">{{t "common.open"}}</a>
-      {{if $res.PermalinkToken}}{{copy_inline (printf "stay-link-%d" $res.ID) (printf "%s/l/%s/%d" $root.PublicBase (slug_or $res.PermalinkSlug $res.PermalinkToken) $res.ID) (t "host.copy_guest_form_link") "menuitem"}}{{end}}
-      <a class="row-menu-item" href="/reservations/{{$res.ID}}/guests/new" role="menuitem">{{t "stays.row.add_guest"}}</a>
-      {{if $res.PermalinkToken}}<a class="row-menu-item" href="/l/{{slug_or $res.PermalinkSlug $res.PermalinkToken}}/{{$res.ID}}" target="_blank" rel="noopener" role="menuitem">{{t "stays.row.open_guest_form"}}</a>{{end}}
+      <a class="row-menu-item" href="{{$href}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
+      <a class="row-menu-item" href="/reservations/{{$res.ID}}/guests/new" role="menuitem">{{icon "plus" 16}}{{t "stays.row.add_guest"}}</a>
+      {{if $res.PermalinkToken}}
+      {{row_menu_sep}}
+      {{copy_inline (printf "stay-link-%d" $res.ID) (printf "%s/l/%s/%d" $root.PublicBase (slug_or $res.PermalinkSlug $res.PermalinkToken) $res.ID) (t "host.copy_guest_form_link") "menuitem"}}
+      <a class="row-menu-item" href="/l/{{slug_or $res.PermalinkSlug $res.PermalinkToken}}/{{$res.ID}}" target="_blank" rel="noopener" role="menuitem">{{icon "external-link" 16}}{{t "stays.row.open_guest_form"}}</a>
+      {{end}}
+      {{row_menu_sep}}
       {{if $root.ShowArchive}}
       <form method="post" action="/reservations/{{$res.ID}}/unarchive" class="row-menu-form">
         <input type="hidden" name="_csrf" value="{{csrf}}">
-        <button class="row-menu-item" type="submit" role="menuitem">{{t "stays.row.restore"}}</button>
+        <button class="row-menu-item" type="submit" role="menuitem">{{icon "refresh-cw" 16}}{{t "stays.row.restore"}}</button>
       </form>
       {{else}}
       <form method="post" action="/reservations/{{$res.ID}}/archive" class="row-menu-form">
         <input type="hidden" name="return_to" value="{{$root.ReturnTo}}">
         <input type="hidden" name="_csrf" value="{{csrf}}">
-        <button class="row-menu-item" type="submit" role="menuitem" data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">{{t "host.delete"}}</button>
+        <button class="row-menu-item danger" type="submit" role="menuitem" data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">{{icon "trash-2" 16}}{{t "host.delete"}}</button>
       </form>
       {{end}}
     {{row_menu_end}}

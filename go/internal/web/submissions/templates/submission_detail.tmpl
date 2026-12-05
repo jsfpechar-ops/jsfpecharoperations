@@ -107,9 +107,7 @@
           {{if .Errors}}<div class="ui-sub err-text">{{.Errors}}</div>{{end}}
         </td>
         <td class="ui-cell-acts row-actions" data-card="actions" data-label="">{{row_open (printf "/guests/%d?return_to=/submissions/%d" .ID $s.ID)}}
-          {{row_menu_begin}}
-            <a class="row-menu-item" href="/guests/{{.ID}}?return_to=/submissions/{{$s.ID}}" role="menuitem">{{t "common.edit"}}</a>
-          {{row_menu_end}}
+          <a class="ui-btn ui-btn-quiet ui-btn-compact" href="/guests/{{.ID}}?return_to=/submissions/{{$s.ID}}">{{t "common.edit"}}</a>
         </td>
       </tr>
     {{else}}
