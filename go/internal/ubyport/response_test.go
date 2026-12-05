@@ -10,7 +10,7 @@ import (
 )
 
 // respGoldenDir is the Python oracle folder, relative to this package.
-const respGoldenDir = "../../../App/tests/golden/ubyport/responses"
+const respGoldenDir = "testdata/golden/responses"
 
 type goldenDoc struct {
 	Tables struct {

@@ -50,306 +50,6 @@ jobs:
           fi
           echo "event=${EVENT} base=${BASE_SHA:-none} code=${code}"
           echo "code=${code}" >> "$GITHUB_OUTPUT"
-  test:
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: App
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            App/requirements.txt
-            App/requirements.lock
-            App/requirements-dev.txt
-
-      - name: Install system tools used by tests
-        run: |
-          set -euo pipefail
-          install_age_binary() {
-            ver=1.2.1
-            tmp="$(mktemp -d)"
-            curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${ver}/age-v${ver}-linux-amd64.tar.gz" \
-              | tar -xzf - -C "${tmp}"
-            sudo install -m 0755 "${tmp}/age/age" "${tmp}/age/age-keygen" /usr/local/bin/
-            rm -rf "${tmp}"
-          }
-          apt_install() {
-            local attempt
-            # 2 attempts and 45s caps keep the worst case under the test job's
-            # 15-minute timeout so age's curl fallback can still run (PR review).
-            for attempt in 1 2; do
-              if timeout 45s sudo apt-get -o Acquire::Retries=5 update -qq \
-                && timeout 45s sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends "$@"; then
-                return 0
-              fi
-              echo "apt attempt ${attempt} of 2 failed for: $*" >&2
-              if [ "${attempt}" -lt 2 ]; then
-                sleep 10
-              fi
-            done
-            return 1
-          }
-          if ! command -v age >/dev/null; then
-            if ! apt_install age; then
-              install_age_binary
-            fi
-          fi
-          if ! command -v sqlite3 >/dev/null; then
-            apt_install sqlite3 || true
-          fi
-          command -v age >/dev/null
-          age --version
-          sqlite3 --version
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-
-      - name: Passkey client logic (node)
-        working-directory: ${{ github.workspace }}
-        run: node --test App/tests/test_passkeys_client.cjs
-
-      - name: Install dependencies
-        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
-
-      - name: Dependency vulnerability audit
-        run: pip install pip-audit==2.9.0 && pip-audit --require-hashes -r requirements.lock --strict
-
-      - name: Lint for runtime errors
-        run: ruff check app tests tools --select E9,F63,F7,F82,F401,F841
-
-      - name: Design lint (docs/design/MASTER.md 11.1)
-        working-directory: ${{ github.workspace }}
-        run: python3 scripts/design_lint.py
-
-      - name: Run tests with coverage
-        env:
-          UBYHOST_UBYPORT_ENV: mock
-          UBYHOST_DEPLOYMENT: staging
-          UBYHOST_ENABLE_SCHEDULER: "0"
-        run: >-
-          python -m pytest tests -q
-          --cov=app
-          --cov-report=term-missing
-          --cov-fail-under=86
-          --junitxml=/tmp/ubyhost-tests.xml
-
-      - name: Test report
-        id: report
-        if: always()
-        run: python3 ${{ github.workspace }}/scripts/ci_junit.py /tmp/ubyhost-tests.xml Tests
-
-      - name: ${{ steps.report.outputs.failure_1 || 'Failure detail 1' }}
-        if: failure() && steps.report.outputs.failure_1 != ''
-        run: 'true'
-
-      - name: ${{ steps.report.outputs.failure_2 || 'Failure detail 2' }}
-        if: failure() && steps.report.outputs.failure_2 != ''
-        run: 'true'
-
-      - name: ${{ steps.report.outputs.failure_3 || 'Failure detail 3' }}
-        if: failure() && steps.report.outputs.failure_3 != ''
-        run: 'true'
-
-  test-postgres:
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: App
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ubyhost
-          POSTGRES_DB: ubyhost_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-retries 10
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            App/requirements.txt
-            App/requirements.lock
-            App/requirements-dev.txt
-
-      - name: Install dependencies
-        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
-
-      - name: Install goose v3.29.0 (pinned by SHA-256)
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSLo "$RUNNER_TEMP/bin/goose" https://github.com/pressly/goose/releases/download/v3.29.0/goose_linux_x86_64
-          echo "cc56e2f75532a4dd52f5ef2d31db0121e91079a9c2617bc0ad4e04e2d41c228b  $RUNNER_TEMP/bin/goose" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/goose"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: goose builds the baseline
-        env:
-          PGPASSWORD: ubyhost
-          URL_GOOSE: postgresql://postgres:ubyhost@localhost:5432/ubyhost_goose_test
-          URL: postgresql://postgres:ubyhost@localhost:5432/ubyhost_test
-        run: |
-          set -euo pipefail
-          # goose builds the schema from migrations_pg and Python checks it
-          createdb -h localhost -U postgres ubyhost_goose_test
-          goose -dir migrations_pg postgres "$URL_GOOSE" up
-          UBYHOST_DATABASE_URL="$URL_GOOSE" python scripts/pg_schema.py check --expect-database ubyhost_goose_test
-          # Python builds the schema on a fresh database and records it; goose must read that as applied
-          psql -h localhost -U postgres -d ubyhost_test -v ON_ERROR_STOP=1 -q -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-          UBYHOST_DATABASE_URL="$URL" python scripts/pg_schema.py apply --expect-database ubyhost_test
-          status=$(goose -dir migrations_pg postgres "$URL" status 2>&1)
-          echo "$status"
-          if grep -q Pending <<<"$status"; then echo "goose sees pending files after Python apply"; exit 1; fi
-          out=$(goose -dir migrations_pg postgres "$URL" up 2>&1)
-          echo "$out"
-          grep -q "no migrations to run" <<<"$out"
-
-      - name: pg_dump from the PostgreSQL service image
-        run: |
-          set -euo pipefail
-          # 1472: the runner's pg_dump can be older than the service (postgres:17);
-          # run the service container's own pg_dump instead. No new package.
-          printf '#!/bin/sh\nexec docker exec -i %s pg_dump "$@"\n' "${{ job.services.postgres.id }}" > "$RUNNER_TEMP/bin/pg_dump"
-          chmod +x "$RUNNER_TEMP/bin/pg_dump"
-          pg_dump --version
-
-      - name: Run PostgreSQL tests
-        if: hashFiles('App/tests/test_db_postgres.py') != ''
-        env:
-          UBYHOST_TEST_DATABASE_URL: postgresql://postgres:ubyhost@localhost:5432/ubyhost_test
-        run: |
-          set -o pipefail
-          python -m pytest tests/test_db_postgres.py tests/test_goose_equivalence.py -q -rs --tb=short 2>&1 | tee "$RUNNER_TEMP/pg-tests.log" | tail -30
-
-      - name: Fail if PostgreSQL tests were skipped
-        if: hashFiles('App/tests/test_db_postgres.py') != ''
-        run: |
-          if grep -qE '(^|[^a-z])[1-9][0-9]* skipped' "$RUNNER_TEMP/pg-tests.log"; then echo "PostgreSQL tests skipped; they must run with 0 skipped"; exit 1; fi
-
-      - name: App works as the non-superuser role
-        if: hashFiles('App/tests/test_db_postgres.py') != ''
-        env:
-          PGPASSWORD: ubyhost
-        run: |
-          set -euo pipefail
-          # 1206: the production role script, then migrate and read as ubyhost_app
-          psql -h localhost -U postgres -d ubyhost_test -v ON_ERROR_STOP=1 -q -f ../deploy/lightsail/scripts/pg-app-role.sql
-          psql -h localhost -U postgres -d ubyhost_test -v ON_ERROR_STOP=1 -q -c "ALTER ROLE ubyhost_app PASSWORD 'ubyhost'"
-          export UBYHOST_DATABASE_URL=postgresql://ubyhost_app:ubyhost@localhost:5432/ubyhost_test
-          python scripts/pg_schema.py apply --expect-database ubyhost_test
-          python scripts/pg_schema.py check --expect-database ubyhost_test
-          # 1834: the guest role script, after the contract tables exist
-          psql -h localhost -U postgres -d ubyhost_test -v ON_ERROR_STOP=1 -q -f ../deploy/lightsail/scripts/pg-guest-role.sql
-
-      - name: No PostgreSQL module yet
-        if: hashFiles('App/tests/test_db_postgres.py') == ''
-        run: echo "no PostgreSQL module yet"
-
-  postgres-full-shard:
-    name: postgres full shard ${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    # Each shard is about a quarter of the old 31 minutes.
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    defaults:
-      run:
-        working-directory: App
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ubyhost
-          POSTGRES_DB: ubyhost_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-retries 10
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            App/requirements.txt
-            App/requirements.lock
-            App/requirements-dev.txt
-
-      - name: Install dependencies
-        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
-
-      - name: Run this shard on PostgreSQL
-        env:
-          UBYHOST_DATABASE_URL: postgresql://postgres:ubyhost@localhost:5432/ubyhost_test
-        run: |
-          mapfile -t files < <(printf '%s\n' tests/test_*.py tests/*_test.py \
-            | grep -v -e '^tests/test_db_postgres\.py$' -e '[*]' | sort -u \
-            | python3 ../scripts/ci_shard.py pick --weights ../.github/ci-weights/postgres.json --shards 4 --index ${{ matrix.shard }})
-          if [ "${#files[@]}" -eq 0 ]; then echo "Empty shard: refusing to run the whole suite"; exit 1; fi
-          echo "Shard ${{ matrix.shard }}: ${files[*]}"
-          python -m pytest "${files[@]}" -m "not sqlite_only" -q -o faulthandler_timeout=120 --junitxml=pg-full-${{ matrix.shard }}.xml
-
-      - name: Upload junit XML
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pg-full-junit-${{ matrix.shard }}
-          path: App/pg-full-${{ matrix.shard }}.xml
-          if-no-files-found: warn
-
-  test-postgres-full:
-    # Aggregate. The deploy gate and the PR checks look for this name.
-    if: always()
-    needs: [changes, postgres-full-shard]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: All four Postgres shards passed
-        env:
-          SHARDS: ${{ needs.postgres-full-shard.result }}
-          CODE: ${{ needs.changes.outputs.code }}
-        run: |
-          if [ "${SHARDS}" = "success" ]; then exit 0; fi
-          if [ "${SHARDS}" = "skipped" ] && [ "${CODE}" = "false" ]; then exit 0; fi
-          echo "shards: ${SHARDS} (code=${CODE})" >&2
-          exit 1
 
   go:
     runs-on: ubuntu-latest
@@ -387,212 +87,11 @@ jobs:
           go test ./... -count=1
           go build ./cmd/ubyhost-web
 
-  smoke:
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: App
+      - name: Passkey client JS unit tests
+        run: node --test tests/test_passkeys_client.cjs
 
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            App/requirements.txt
-            App/requirements.lock
-            App/requirements-dev.txt
-
-      - name: Install dependencies
-        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
-
-      - name: Start app and run page smoke
-        env:
-          UBYHOST_UBYPORT_ENV: mock
-          UBYHOST_DEPLOYMENT: staging
-          UBYHOST_ENABLE_SCHEDULER: "0"
-          # The smoke run exercises actual host pages through staging's
-          # synthetic no-login profile. Its fixtures belong to this scratch
-          # database and are scoped to the bootstrapped synthetic admin.
-          UBYHOST_STAGING_NO_LOGIN: "1"
-          UBYHOST_BOOTSTRAP_ADMIN: "1"
-          UBYHOST_ADMIN_EMAIL: smoke@example.invalid
-          UBYHOST_ADMIN_USERNAME: smoke-admin
-          UBYHOST_GUEST_PIN: "0"
-          UBYHOST_MAIL_BACKEND: disabled
-          UBYHOST_DATA_DIR: ${{ runner.temp }}/ubyhost-smoke
-          PORT: "18080"
-        run: |
-          python -m mock_ubyport.server &
-          sleep 2
-          python -m uvicorn app.main:app --host 127.0.0.1 --port 18080 &
-          for _ in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:18080/healthz >/dev/null && break
-            sleep 1
-          done
-          python tools/smoke.py http://127.0.0.1:18080
-
-  browser-shard:
-    # Every browser test, collected by pattern so none can be forgotten.
-    # Four shards run in parallel; each needs Chromium, some need WebKit.
-    name: browser shard ${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    # Match the Python package below: browsers and OS libraries are preinstalled.
-    # Installing them separately on every shard could consume the whole job.
-    container:
-      image: mcr.microsoft.com/playwright/python:v1.63.0-noble
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    defaults:
-      run:
-        shell: bash
-        working-directory: App
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Prepare image Python
-        id: browser_python
-        run: |
-          if ! output=$(python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version' 2>&1); then
-            printf 'problem=%s\n' "$(echo "$output" | tr '\n' ' ' | cut -c1-1500)" >> "$GITHUB_OUTPUT"
-            echo "$output"
-            exit 1
-          fi
-          if ! output=$(python3 -m venv --without-pip /tmp/ubyhost-browser-venv 2>&1); then
-            printf 'problem=%s\n' "$(echo "$output" | tr '\n' ' ' | cut -c1-1500)" >> "$GITHUB_OUTPUT"
-            echo "$output"
-            exit 1
-          fi
-          echo "CI_IMAGE_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
-          echo "/tmp/ubyhost-browser-venv/bin" >> "$GITHUB_PATH"
-
-      - name: ${{ steps.browser_python.outputs.problem || 'Image Python ready' }}
-        if: always()
-        run: 'true'
-
-      - name: Install Python dependencies
-        timeout-minutes: 8
-        run: |
-          "$CI_IMAGE_PYTHON" -m pip --python /tmp/ubyhost-browser-venv install --require-hashes -r requirements.lock
-          "$CI_IMAGE_PYTHON" -m pip --python /tmp/ubyhost-browser-venv install -r requirements-dev.txt playwright==1.63.0
-
-      - name: Verify preinstalled Chromium and WebKit
-        timeout-minutes: 2
-        run: |
-          python - <<'PY'
-          from playwright.sync_api import sync_playwright
-
-          with sync_playwright() as playwright:
-              for browser_type in (playwright.chromium, playwright.webkit):
-                  browser = browser_type.launch()
-                  page = browser.new_page()
-                  page.set_content("<title>Browser ready</title>")
-                  assert page.title() == "Browser ready"
-                  browser.close()
-          PY
-
-      - name: Pick this shard's files
-        id: files
-        run: |
-          files="$(printf '%s\n' tests/*_browser.py tests/test_guest_browser_e2e.py tests/test_host_geometry.py \
-            tests/test_wp28_geometry.py tests/test_onboarding_wizard_survival.py tests/test_fee_setup_compatibility.py \
-            | grep -v '^tests/test_go_pages_layout_lint_browser.py$' \
-            | grep -v '^tests/test_phase3_guide_layout_browser.py$' | sort -u \
-            | python3 ../scripts/ci_shard.py pick --weights ../.github/ci-weights/browser.json --shards 4 --index ${{ matrix.shard }} | tr '\n' ' ')"
-          if [ -z "${files// /}" ]; then echo "Empty shard: refusing to run the whole suite"; exit 1; fi
-          echo "files=${files}" >> "$GITHUB_OUTPUT"
-          echo "Shard ${{ matrix.shard }}: ${files}"
-
-      - name: Run browser tests
-        env:
-          UBYHOST_UBYPORT_ENV: mock
-          UBYHOST_DEPLOYMENT: staging
-          UBYHOST_ENABLE_SCHEDULER: "0"
-          UBYHOST_REQUIRE_BROWSER: "1"
-          UBYHOST_SHELL_BROWSERS: chromium,webkit
-          UBYHOST_SHOTS_DIR: ${{ runner.temp }}/browser-shots
-          UBYHOST_WIDE_GEOMETRY_DIR: ${{ runner.temp }}/browser-shots/wide
-          UBYHOST_CAPTURE_FILTERS: "1"
-          UBYHOST_PASSKEY_SHOTS: ${{ runner.temp }}/browser-shots/passkey
-        # REQUIRE_BROWSER turns "Chromium is missing" from a skip into a failure.
-        run: python -m pytest ${{ steps.files.outputs.files }} -q -rs --junitxml=/tmp/ubyhost-tests.xml
-
-      - name: Passkey login on WebKit
-        if: matrix.shard == 1
-        env:
-          PASSKEY_BROWSER: webkit
-          UBYHOST_REQUIRE_BROWSER: "1"
-          UBYHOST_UBYPORT_ENV: mock
-          UBYHOST_DEPLOYMENT: staging
-          UBYHOST_ENABLE_SCHEDULER: "0"
-          UBYHOST_PASSKEY_SHOTS: ${{ runner.temp }}/browser-shots/passkey-webkit
-        run: python -m pytest tests/test_passkeys_client_browser.py -q -rs --junitxml=/tmp/passkey-webkit.xml
-
-
-      - name: Test report
-        id: report
-        if: always()
-        run: |
-          status=0
-          python3 ../scripts/ci_junit.py /tmp/ubyhost-tests.xml "Browser shard ${{ matrix.shard }}" --no-skips > /tmp/browser-report.log 2>&1 || status=$?
-          cat /tmp/browser-report.log
-          if [ "$status" -ne 0 ]; then
-            printf 'report_problem=%s\n' "$(tr '\n' ' ' < /tmp/browser-report.log | tail -c 1500)" >> "$GITHUB_OUTPUT"
-          fi
-          exit "$status"
-
-      - name: ${{ steps.report.outputs.summary || steps.report.outputs.report_problem || 'Browser summary' }}
-        if: always()
-        run: 'true'
-
-      - name: ${{ steps.report.outputs.failure_1 || 'Failure detail 1' }}
-        if: failure() && steps.report.outputs.failure_1 != ''
-        run: 'true'
-
-      - name: ${{ steps.report.outputs.failure_2 || 'Failure detail 2' }}
-        if: failure() && steps.report.outputs.failure_2 != ''
-        run: 'true'
-
-      - name: ${{ steps.report.outputs.failure_3 || 'Failure detail 3' }}
-        if: failure() && steps.report.outputs.failure_3 != ''
-        run: 'true'
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-shots-${{ matrix.shard }}
-          path: |
-            ${{ runner.temp }}/browser-shots
-            docs/tasks/0102-evidence/
-          if-no-files-found: warn
-
-      - name: Screenshot links in the job summary
-        if: always()
-        run: |
-          {
-            echo "### Layout screenshots (shard ${{ matrix.shard }})"
-            echo "Download the \`browser-shots-${{ matrix.shard }}\` artifact from this run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "Per host page at 390, 768 and 1280 px: \`layout-lint/<page>-<width>.png\`; findings: \`layout-lint/layout-lint-report.json\`."
-            echo "AGENTS.md UX gate: open them before you merge a UX PR."
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Merge guard shell unit tests
+        run: bash scripts/test_merge_guard_lib.sh
 
   go-layout-lint:
     runs-on: ubuntu-latest
@@ -611,9 +110,6 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-retries 10
-    defaults:
-      run:
-        working-directory: App
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -627,21 +123,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: |
-            App/requirements.txt
-            App/requirements.lock
-            App/requirements-dev.txt
+          cache-dependency-path: tests/requirements.txt
 
-      - name: Install dependencies
-        run: pip install --require-hashes -r requirements.lock && pip install -r requirements-dev.txt
-
-      - name: Install Playwright Chromium
+      - name: Install Playwright test dependencies
         run: |
-          python -m pip install playwright==1.63.0
+          python -m pip install -r tests/requirements.txt
           python -m playwright install --with-deps chromium
 
       - name: Run Go layout lint
         env:
+          PYTHONPATH: .
           UBYHOST_REQUIRE_BROWSER: "1"
           UBYHOST_UBYPORT_ENV: mock
           UBYHOST_DEPLOYMENT: staging
@@ -655,7 +146,7 @@ jobs:
         if: always()
         run: |
           status=0
-          python3 ../scripts/ci_junit.py /tmp/go-layout-lint.xml "Go layout lint" --no-skips > /tmp/go-layout-lint-report.log 2>&1 || status=$?
+          python3 scripts/ci_junit.py /tmp/go-layout-lint.xml "Go layout lint" --no-skips > /tmp/go-layout-lint-report.log 2>&1 || status=$?
           cat /tmp/go-layout-lint-report.log
           if [ "$status" -ne 0 ]; then
             printf 'report_problem=%s\n' "$(tr '\n' ' ' < /tmp/go-layout-lint-report.log | tail -c 1500)" >> "$GITHUB_OUTPUT"
@@ -674,26 +165,6 @@ jobs:
           path: ${{ runner.temp }}/go-shots
           if-no-files-found: warn
 
-
-  browser:
-    # The one name the deploy gate requires.
-    if: always()
-    needs: [changes, browser-shard, go-layout-lint]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: All browser shards passed, or were skipped because only briefs changed
-        env:
-          CODE: ${{ needs.changes.outputs.code }}
-          SHARDS: ${{ needs.browser-shard.result }}
-          LINT: ${{ needs.go-layout-lint.result }}
-        run: |
-          if [ "${SHARDS}" = "success" ] && [ "${LINT}" = "success" ]; then exit 0; fi
-          if [ "${CODE}" = "false" ] && [ "${SHARDS}" = "skipped" ] && [ "${LINT}" = "skipped" ]; then exit 0; fi
-          echo "browser shards: ${SHARDS}, go layout lint: ${LINT} (code=${CODE})" >&2
-          exit 1
-
-
   shellcheck:
     runs-on: ubuntu-latest
     needs: changes
@@ -703,8 +174,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: shellcheck deploy and backup scripts (errors only)
-        run: shellcheck -S error deploy/lightsail/scripts/*.sh App/scripts/*.sh docker-entrypoint.sh App/run.sh App/render_start.sh render_start.sh
+      - name: shellcheck deploy and repo scripts (errors only)
+        run: shellcheck -S error deploy/lightsail/scripts/*.sh scripts/*.sh
 
   docker:
     runs-on: ubuntu-latest
@@ -715,23 +186,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Build image
-        run: docker build -t ubyhost:ci .
       - name: Go image builds and refuses to start without a database URL
         run: |
           docker build --build-arg "GIT_SHA=${{ github.sha }}" -f go/Dockerfile -t ubyhost-go:ci .
           out=$(docker run --rm ubyhost-go:ci 2>&1) && { echo "expected failure"; exit 1; }; echo "$out" | grep -q UBYHOST_DATABASE_URL
-      - name: Start container and wait for healthz
-        run: |
-          docker run -d --name ubyhost-ci -p 18081:8080 \
-            -e UBYHOST_SECRET_KEY=ci-only-not-secret-ci-only-not-secret -e UBYHOST_ENABLE_SCHEDULER=0 \
-            -e UBYHOST_BOOTSTRAP_ADMIN=0 ubyhost:ci
-          for _ in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:18081/healthz && exit 0
-            sleep 2
-          done
-          docker logs ubyhost-ci
-          exit 1
 
   caddy:
     runs-on: ubuntu-latest

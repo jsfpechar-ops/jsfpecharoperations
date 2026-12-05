@@ -172,7 +172,7 @@ func TestApplyWithoutDataDirDeletesNoGuest(t *testing.T) {
 }
 
 // testPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL, applies
-// the goose Up sections of App/migrations_pg and drops the database at the end.
+// the goose Up sections of migrations_pg and drops the database at the end.
 // It skips when the variable is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -212,7 +212,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

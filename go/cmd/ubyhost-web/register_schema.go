@@ -73,7 +73,7 @@ func runMigrate(args []string, getenv func(string) string, stdout, stderr io.Wri
 	dbURL := getenv("UBYHOST_DATABASE_URL")
 	migrations := getenv("UBYHOST_MIGRATIONS_DIR")
 	if migrations == "" {
-		migrations = "App/migrations_pg"
+		migrations = "migrations_pg"
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

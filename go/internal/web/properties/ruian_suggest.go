@@ -3,7 +3,7 @@ package properties
 // GET /apartments/ruian-suggest (brief 1700d): routes/admin.py
 // apartments_ruian_suggest on the local ruian_address table (brief 1700c)
 // instead of the live ČÚZK call of App/app/ruian.py. The answer is the same
-// JSON, [{label, fields}], read by App/app/static/ruian_suggest.js. Nothing
+// JSON, [{label, fields}], read by static/ruian_suggest.js. Nothing
 // the host types leaves the server: no outbound request, and the typed text
 // is never logged. Nothing routes here until the owner adds the exact path to
 // UBYHOST_GO_PATHS. The credit line (ruian.Attribution) is not part of the

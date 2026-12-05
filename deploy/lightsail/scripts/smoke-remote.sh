@@ -100,14 +100,6 @@ if command -v docker >/dev/null 2>&1; then
       echo "FAIL plaintext document numbers remain after the backfill" >&2
       fail=1
     fi
-  elif [ -n "$(docker compose config --services 2>/dev/null | grep -x ubyhost || true)" ] \
-       && [ -n "$(docker compose ps -q --status running ubyhost 2>/dev/null)" ]; then
-    if docker compose exec -T ubyhost python scripts/migrate_encrypt_doc_fields.py --check; then
-      echo "OK   document numbers encrypted (no plaintext remains)"
-    else
-      echo "FAIL plaintext document numbers remain after the backfill" >&2
-      fail=1
-    fi
   fi
 fi
 

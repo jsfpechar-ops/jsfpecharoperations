@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-const goldenDir = "../../../App/tests/golden/ubyport"
+const goldenDir = "testdata/golden"
 
 type goldenCase struct {
 	Name        string      `json:"name"`

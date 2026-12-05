@@ -19,21 +19,21 @@ Read this file, then [status](docs/context/status.md). Open nothing else unless 
 ## Hard rules (full text: [rules](docs/context/rules.md))
 
 1. UbyPort filing correctness beats every other feature ([UBYPORT_CORE](docs/UBYPORT_CORE.md)).
-2. Privacy first: store only what the law or a feature needs. No tracking cookies (`App/tests/test_privacy_first.py`). No third-party scripts except Turnstile, and PostHog on the public pages named in `App/app/analytics.py`. New personal-data field: add a line in `App/app/retention.py`. New outbound request: give the reason in the PR.
+2. Privacy first: store only what the law or a feature needs. No tracking cookies. No third-party scripts except Turnstile, and PostHog on public marketing/legal pages. New personal-data field: add a retention line in `go/internal/retention/`. New outbound request: give the reason in the PR.
 3. Public repo: never commit secrets, `.env`, databases, guest data or operator identity.
 4. No new dependency without an owner decision line in [decisions](docs/context/decisions.md).
-5. SQL only through `App/app/db.py` helpers, Postgres-portable. A schema change is a new `App/migrations_pg/` file.
+5. SQL through `pgxpool` (parameterised `$n` placeholders), PostgreSQL only. A schema change is a new `migrations_pg/` file.
 6. Light mode only. Auth forms work without JavaScript.
 7. Template, CSS or guest-page change: the browser and geometry tests for the changed pages pass with 0 skipped, plus one 390 px screenshot per changed page in the report.
 8. Never push to `main`. Merge only with `scripts/merge-pr-on-green.sh`. Green merges auto-deploy; keep drafts until they may ship.
 9. Copy: one explanation lives in one place; no sentence the button already says; write "no tracking cookies", never "no cookies".
-10. UX gate (owner does not review UX; you do): a PR touching a host page merges only after you ran `test_layout_lint_browser.py` green, opened the 390/768/1280 screenshots of each touched page, and wrote per page in the PR what you saw. Never ask the owner, never silence a finding. Tick the [design-system checklist](docs/design/design-system.md) in the PR. [Steps](docs/context/workflow.md#ux-gate).
+10. UX gate (owner does not review UX; you do): a PR touching a host page merges only after you ran `tests/test_go_pages_layout_lint_browser.py` green, opened the 390/768/1280 screenshots of each touched page, and wrote per page in the PR what you saw. Never ask the owner, never silence a finding. Tick the [design-system checklist](docs/design/design-system.md) in the PR. [Steps](docs/context/workflow.md#ux-gate).
 
-11. Go first: features and fixes in Go, not Python ([go-first](docs/context/go-first.md)).
+11. Go only: Python (`App/`) is retired (2119).
 
 ## Test
 
-From `App/`: `.venv/bin/python -m pytest <files from the test-map> -q --tb=short -x 2>&1 | tail -30` (never set `PYTHONPATH=App`; the bare `pytest tests` is for CI or when the owner asks). From the repo root: `python3 scripts/context_lint.py`.
+From `go/`: `go test <pkg from test-map> -count=1 2>&1 | tail -30` (`UBYHOST_TEST_DATABASE_URL` for DB tests). UX gate: `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 python -m pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs`. Lint: `python3 scripts/context_lint.py`.
 
 ## Routing (open only your row; in long files read one section: `grep -n '^## '`, then that range)
 

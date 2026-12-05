@@ -136,7 +136,7 @@ func TestCheckAuthority(t *testing.T) {
 
 func TestRunRefusesBeforeConnecting(t *testing.T) {
 	base := Config{Action: "check", ExpectDatabase: "ubyhost", DatabaseURL: "postgresql:///ubyhost?host=/nonexistent",
-		DataDir: t.TempDir(), MigrationsDir: filepath.Join("..", "..", "..", "App", "migrations_pg")}
+		DataDir: t.TempDir(), MigrationsDir: filepath.Join("..", "..", "..", "migrations_pg")}
 	cases := map[string]func(*Config){
 		"unknown action": func(c *Config) { c.Action = "drop" },
 		"no expect":      func(c *Config) { c.ExpectDatabase = "" },

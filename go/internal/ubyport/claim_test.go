@@ -60,7 +60,7 @@ func claimTestPool(t *testing.T) *pgxpool.Pool {
 
 func applyClaimMigrations(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

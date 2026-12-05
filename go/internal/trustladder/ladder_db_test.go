@@ -49,7 +49,7 @@ func ladderTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, _ := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, _ := filepath.Glob("../../../migrations_pg/*.sql")
 	sort.Strings(files)
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

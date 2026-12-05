@@ -104,7 +104,7 @@ fi
 RUN_SVC=ubyhost
 RUN_ARGS=()
 INSTALL_ARGS=(run --rm --user 0 --no-deps)
-if compose_has_go_app && ! compose_has_python_app; then
+if compose_has_go_app; then
   RUN_SVC=ubyhost-go
   RUN_ARGS=(--profile go)
   INSTALL_ARGS=(--profile go run --rm --user 0 --no-deps)

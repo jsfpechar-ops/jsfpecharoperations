@@ -1,6 +1,6 @@
 # 1479: SQLite retirement S14 (lane X3): delete the SQLite runtime together with `App/`
 
-Status: todo — scoped (final brief 2026-11-15). Executable only after its exact-diff pass: sidecars in `docs/tasks/1479-files/`, anchors and sha256 table (§2), written to the rules in [workflow](../context/workflow.md#writing-briefs-for-haiku). Until then the executor must not start it.
+Status: replaced — superseded by [2119](2119-retire-python-delete-app.md).
 Depends on: Go brief 1782 (X2: Caddy sends everything to Go, `ubyhost` and `worker` leave compose) merged and one quiet week in production; 1477; 1478 | Base commit: current tip of the working branch | Branch: task/1479-delete-sqlite-runtime
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens (split in two briefs if the exact-diff pass finds more)
 Tier: B (Sonnet writes the exact-diff pass; orchestrator reads the diff of the risk-listed files)

@@ -3,24 +3,15 @@ package admingate
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestAdminsOnlyTextsMatchPython(t *testing.T) {
-	en, err := os.ReadFile("../../../../App/app/host_i18n.py")
-	if err != nil {
-		t.Fatal(err)
-	}
-	vi, err := os.ReadFile("../../../../App/app/host_vi_i18n.py")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for lang, src := range map[string][]byte{"en": en, "cs": en, "vi": vi} {
-		if !strings.Contains(string(src), `"auth.error.admins_only": "`+AdminsOnlyTexts[lang]+`"`) {
-			t.Errorf("%s: auth.error.admins_only differs from the Python file", lang)
+func TestAdminsOnlyTextsPresent(t *testing.T) {
+	for _, lang := range []string{"en", "cs", "vi"} {
+		if strings.TrimSpace(AdminsOnlyTexts[lang]) == "" {
+			t.Errorf("%s: auth.error.admins_only must not be empty", lang)
 		}
 	}
 }

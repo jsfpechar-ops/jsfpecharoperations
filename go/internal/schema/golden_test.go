@@ -97,14 +97,14 @@ func pairs(t *testing.T, raw []json.RawMessage) []struct {
 func TestGooseFilesMatchPython(t *testing.T) {
 	var g gooseGolden
 	loadJSON(t, "goose_statements_golden.json", &g)
-	dir := filepath.Join("..", "..", "..", "App", "migrations_pg")
+	dir := filepath.Join("..", "..", "..", "migrations_pg")
 	versions, err := Files(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	entries, _ := filepath.Glob(filepath.Join(dir, "*.sql"))
 	if len(entries) != len(g.Files) || len(versions) != len(g.Files) {
-		t.Fatalf("golden has %d goose files, App/migrations_pg has %d; %s", len(g.Files), len(entries), regen)
+		t.Fatalf("golden has %d goose files, migrations_pg has %d; %s", len(g.Files), len(entries), regen)
 	}
 	for _, path := range entries {
 		name := filepath.Base(path)

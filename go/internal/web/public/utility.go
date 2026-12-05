@@ -299,9 +299,9 @@ func readServiceWorker(getenv func(string) string) ([]byte, error) {
 		}
 	}
 	for _, rel := range []string{
-		"../../../App/app/static/sw.js",
-		"../../../../App/app/static/sw.js",
-		"App/app/static/sw.js",
+		"../../../static/sw.js",
+		"../../../../static/sw.js",
+		"static/sw.js",
 	} {
 		if b, err := os.ReadFile(rel); err == nil {
 			return b, nil

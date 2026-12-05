@@ -3,17 +3,17 @@
 Updated: 2026-12-05.
 
 ## Done (11-25 to 12-05)
-- Agentic wiring (2119): dashboard exceptions inbox + zero-touch + `stay_event`; `UBYHOST_MORNING_BRIEF_ENABLED` daily brief + `/settings/morning-brief`; Trust Ladder UI + Havel/MCP gate; `POST /intake/booking-email` (`UBYHOST_INTAKE_SECRET`) + Security card.
+- Python retired & `App/` deleted (2120): Go check clear; `migrations_pg/`, `static/`, `tests/` top-level; Python CI/scripts removed.
+- Agentic wiring (2119): exceptions inbox + zero-touch + `stay_event`; `UBYHOST_MORNING_BRIEF_ENABLED` + `/settings/morning-brief`; Trust Ladder UI + gate; `POST /intake/booking-email` (`UBYHOST_INTAKE_SECRET`).
 - Havel UX (2104) & Spine 00031 + Webhooks UI (2118): single launcher, 4-chip drawer, Enter `/havel/stream`; `00031_agentic_spine.sql`, `/settings/webhooks`, outbox delivery, `close_leon_loop` MCP prompt.
 - Observability Phases 1–2 (`go/internal/obs`, 2111–2116): JSON `slog` + W3C `trace_id`, PII-safe `pgx` tracer, Prometheus histograms + DB gauges, opt-in OTel OTLP/HTTP -> Alloy -> Tempo.
 - Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908` Max), `/cenik`, `/signup` → `/welcome` (ARES+RÚIAN), wizard + QR PDF, Launchpad, lifecycle mail, Go `actions`/Havel/MCP.
 - Go cutover PR #1319 (2040–2085, `parity_gate.sh` PASS); email i18n (`00029`), TTLock (`00025`), stay journey (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103) done.
 
 ## Production
-- Magic-link 1–2 done; `/healthz` 1.1.0; Postgres + Billing ON (`COMPOSE_PROFILES=walg,monitoring,go`); SQLite rollback: pg-cutover.
-- Payments retired (`UBYHOST_PAYMENTS_RETIRED`); Stripe off; code/data kept.
-- Go jobs: billing_snapshot, ical, push, submit, posthog, meta_capi, deadlines. Python: mail, door_codes.
-- AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`) done. Backups: daily pg_dump + WAL-G 7-day PITR.
+- Go-only (`ubyhost-go` / `ubyhost-go-b` blue/green, Caddy 100% Go, Postgres goose 31, WAL-G 7-day PITR + encrypted nightly backups, 14/14 job kinds on Go).
+- Payments retired (`UBYHOST_PAYMENTS_RETIRED`); Stripe off (`STRIPE_MODE=off`; disable prod webhook in Stripe Dashboard).
+- AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`) done.
 
 ## Next
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 waits on Python retirement.

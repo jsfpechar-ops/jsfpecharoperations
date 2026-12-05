@@ -158,14 +158,17 @@ func TestWrapRouteHeaderWins(t *testing.T) {
 	}
 }
 
-func TestCSPMatchesPython(t *testing.T) {
-	src, err := os.ReadFile("../../../App/app/main.py")
-	if err != nil {
-		t.Fatalf("read main.py: %v", err)
-	}
+func TestCSPHardenHeadersPrefix(t *testing.T) {
 	const want = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
-	if !strings.Contains(string(src), want) {
-		t.Fatalf("App/app/main.py no longer contains the CSP prefix %q; update hardenHeaders too", want)
+	var got string
+	for _, kv := range hardenHeaders {
+		if kv[0] == "Content-Security-Policy" {
+			got = kv[1]
+			break
+		}
+	}
+	if !strings.HasPrefix(got, want) {
+		t.Fatalf("Content-Security-Policy = %q, want prefix %q", got, want)
 	}
 }
 

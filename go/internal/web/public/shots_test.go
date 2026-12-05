@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestServeForScreenshots serves the five pages and App/app/static on
+// TestServeForScreenshots serves the five pages and static on
 // PUBLIC_LEGAL_SHOTS_ADDR until the process is stopped, for the rule 7/10
 // screenshots (brief 1270 phase 5). Skipped when the variable is unset.
 func TestServeForScreenshots(t *testing.T) {
@@ -24,6 +24,6 @@ func TestServeForScreenshots(t *testing.T) {
 	for _, path := range Paths {
 		mux.Handle("GET "+path, Handler(path, deps))
 	}
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../../../../App/app/static"))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../../../../static"))))
 	t.Fatal(http.ListenAndServe(addr, mux))
 }
