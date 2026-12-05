@@ -82,6 +82,7 @@ def test_computer_panel_topics_handoff_and_answer(origin):
         page.locator("[data-havel-ask-open]").click()
         sync_api.expect(page.locator("#havel-message")).to_be_focused()
         # Desktop Copilot drawer on /: single sidebar launcher, .havel-fab and legacy topics hidden.
+        page.evaluate("sessionStorage.clear()")
         page.goto(origin[0] + "/")
         launcher = page.locator("[data-havel-side-trigger]")
         assert launcher.is_visible()
