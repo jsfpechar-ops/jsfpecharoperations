@@ -140,16 +140,23 @@ body.v2 .env-banner{background:var(--warns);color:var(--warn);border-radius:10px
 body.v2 .ui-tabbar,body.v2 .havel-fab{display:none}
 body.v2 form[action="/demo/reset"] button{background:none;border:0;padding:0;box-shadow:none;font:inherit;font-size:13px;color:var(--ink3);text-decoration:none;cursor:pointer}
 body.v2 form[action="/demo/reset"] button:hover{text-decoration:underline}
-body.v2 .row-menu{position:relative;display:inline-block}
-body.v2 .row-menu-trigger{border:0;background:none;box-shadow:none;color:var(--ink3);letter-spacing:.1em}
-body.v2 .row-menu-panel{position:absolute;right:0;top:100%;z-index:20;min-width:200px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:6px}
+body.v2 .row-menu{position:relative;display:inline-flex;align-items:center}
+body.v2 .row-menu-trigger{border:0;background:transparent;box-shadow:none;color:var(--ink3);letter-spacing:.1em;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+body.v2 .row-menu-trigger:hover,body.v2 .row-menu-trigger[aria-expanded="true"]{background:var(--side2,#f4f3ef);color:var(--ink)}
+body.v2 .row-menu-trigger:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body.v2 .row-menu-panel{position:absolute;right:0;top:100%;z-index:20;width:max-content;min-width:204px;max-width:280px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--card-radius,12px);box-shadow:var(--shadow-2,0 8px 24px rgba(0,0,0,.08));padding:6px;box-sizing:border-box}
 body.v2 .row-menu-panel[hidden]{display:none}
-body.v2 .row-menu-item{display:block;font:inherit;font-size:13px;min-height:36px;box-sizing:border-box;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer;text-decoration:none}
-body.v2 .row-menu-item:hover{background:#f6f6f4}
-body.v2 .row-menu-item svg{width:16px;height:16px;vertical-align:middle}
-body.v2 .row-menu-panel.is-open{position:fixed}
+body.v2 .row-menu-item{display:flex;align-items:center;gap:10px;font:inherit;font-size:13.5px;font-weight:500;min-height:36px;box-sizing:border-box;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap}
+body.v2 .row-menu-item:hover{background:var(--side2,#f6f6f4);color:var(--ink)}
+body.v2 .row-menu-item:focus-visible{background:var(--side2,#f6f6f4);outline:2px solid var(--acc);outline-offset:-2px}
+body.v2 .row-menu-item svg{width:16px;height:16px;flex:none;color:var(--ink3)}
+body.v2 .row-menu-item.danger{color:var(--bad,#b42318)}
+body.v2 .row-menu-item.danger svg{color:currentColor}
+body.v2 .row-menu-item.danger:hover,body.v2 .row-menu-item.danger:focus-visible{background:var(--bad-soft,#fef3f2);color:var(--bad,#b42318)}
+body.v2 .row-menu-sep{height:1px;background:var(--line);margin:4px 6px}
+body.v2 .row-menu-panel.is-open{position:fixed;right:auto;bottom:auto}
 body.v2 .row-menu-item[hidden]{display:none}
-@media (max-width:1023px){body.v2 .ui-menu-panel.is-open,body.v2 .row-menu-panel.is-open{position:fixed;left:8px;right:8px;bottom:8px;top:auto;min-width:0}body.v2 .row-menu-item{min-height:44px}}
+@media (max-width:1023px){body.v2 .ui-menu-panel.is-open,body.v2 .row-menu-panel.is-open{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;max-width:none;min-width:0}body.v2 .row-menu-item{min-height:44px}}
 body.v2 .onboarding-banner-setup-link{display:inline-flex;align-items:center;justify-content:center;background:var(--acc);color:#fff;font-weight:600;font-size:13px;padding:8px 16px;border-radius:999px;text-decoration:none}
 @media (max-width:1023px){body.v2 .onboarding-banner-setup-link{min-height:44px}}
 body.v2 .crow{grid-auto-rows:44px}
@@ -232,7 +239,7 @@ body.v2 .ui-btn-quiet{background:transparent;border:0;box-shadow:none;padding:6p
 body.v2 .ui-btn-quiet:hover{background:var(--side2);color:var(--ink)}
 body.v2 .ui-btn-quiet.ui-btn-icon,body.v2 .row-menu-trigger.ui-btn-quiet{padding:0;background:transparent}
 @media (max-width:1023px){body.v2 .ui-btn-quiet{min-height:44px;padding:10px 16px;font-size:14px}body.v2 .ui-btn-quiet:not(.ui-btn-icon):not(.row-menu-trigger):not(.list-filter-more-toggle){background:var(--side2);color:var(--ink)}body.v2 .search{min-height:44px}}
-@media (min-width:1024px){body.v2 .row-menu-trigger{min-width:24px;min-height:24px}}
+@media (min-width:1024px){body.v2 .row-menu-trigger{min-width:36px;min-height:36px}}
 /* 0716 v2 shell parity: env badge under the logo, quiet support link in the bottom block */
 .side .env-badge{display:inline-block;margin:0 8px;padding:0 8px;border-radius:999px;font-size:12px;line-height:16px;color:var(--ink2);background:var(--side2)}
 .side .support-link{display:block;font-size:12px;margin-bottom:12px}
