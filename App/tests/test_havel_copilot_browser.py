@@ -35,13 +35,13 @@ def test_havel_copilot_drawer_shortcuts_docking_and_geometry(origin, width):
             # Open with global Ctrl+J shortcut
             page.keyboard.press("Control+j")
         else:
+            sync_api.expect(page.locator("[data-havel-fab]")).to_be_visible()
             page.locator("[data-havel-fab]").click()
 
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
-        if width >= 1024:
-            sync_api.expect(dialog.locator("[data-havel-topics]")).to_be_hidden()
-            sync_api.expect(dialog.locator("[data-havel-quick-actions] button")).to_have_count(4)
+        sync_api.expect(dialog.locator("[data-havel-topics]")).to_be_hidden()
+        sync_api.expect(dialog.locator("[data-havel-quick-actions] button")).to_have_count(4)
         sync_api.expect(dialog.locator("#havel-message")).to_be_visible()
         sync_api.expect(dialog.locator("[data-havel-head-tools] button")).to_have_count(2)
         sync_api.expect(dialog.locator("[data-havel-context-bar]")).to_be_visible()
