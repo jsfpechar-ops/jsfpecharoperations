@@ -173,6 +173,33 @@ func TestBuildAlertStackSuppressesCurrentReservation(t *testing.T) {
 	}
 }
 
+func TestFilterTier1AlertRows(t *testing.T) {
+	ridEmpty := int64(101)
+	ridFilled := int64(102)
+	exp := 2
+	progress := map[int64]calendar.AlertProgress{
+		ridEmpty:  {Filled: 0, Expected: &exp, Status: "awaiting_guest"},
+		ridFilled: {Filled: 1, Expected: &exp, Status: "ready"},
+	}
+	rows := []alertRow{
+		{ID: 1, Kind: "headcount_mismatch", ReservationID: &ridEmpty},
+		{ID: 2, Kind: "guest_pin_rotated"},
+		{ID: 3, Kind: "ubyport_auth_failed"},
+		{ID: 4, Kind: "deadline", ReservationID: &ridEmpty, Stay: &alertStay{AlertStay: calendar.AlertStay{ID: ridEmpty}}},
+		{ID: 5, Kind: "deadline", ReservationID: &ridFilled, Stay: &alertStay{AlertStay: calendar.AlertStay{ID: ridFilled}}},
+	}
+	got := filterTier1AlertRows(rows, progress)
+	want := []int64{3, 5} // Tier-2 kinds and empty-stay deadlines drop out; filing auth + filled deadline stay.
+	if len(got) != len(want) {
+		t.Fatalf("got %d rows, want %d: %+v", len(got), len(want), got)
+	}
+	for i, id := range want {
+		if got[i].ID != id {
+			t.Fatalf("idx %d: got id %d want %d", i, got[i].ID, id)
+		}
+	}
+}
+
 func TestTier2AlertsExcludedFromGlobalBanner(t *testing.T) {
 	ridEmpty := int64(101)
 	ridFilled := int64(102)
