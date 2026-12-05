@@ -3610,6 +3610,8 @@ body.v2 .ruian-status{margin:4px 0 12px}
 @media (min-width:1024px){
   body.v2 .host-stay-detail.stay-layout.stay-archived .stay-head-cta .btn{background:#efefeb;color:var(--ink)}
   body.v2 .host-stay-detail.stay-layout .stay-archived-banner{display:none}
+  body.v2 .stay-claim-line .stay-command-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}
+  body.v2 .stay-claim-line .stay-command-actions form.inline{margin:0}
 }
 
 @media (min-width:1024px){
