@@ -1058,7 +1058,7 @@ SHOTS_0908 = Path(__file__).resolve().parents[2] / "docs" / "tasks" / "screensho
 GEOM_0908 = """() => {
     const cell = date => { const b = document.querySelector(`.cal-day[data-date="${date}"]`).getBoundingClientRect(); return {l: b.left, r: b.right, w: b.width}; };
     const pills = [...document.querySelectorAll('.cal-pill')].map(p => { const b = p.getBoundingClientRect(); return {from: p.dataset.calFrom, to: p.dataset.calTo, l: b.left, r: b.right, t: b.top}; });
-    const dates = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-11'];
+    const dates = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-08'];
     return {gap: parseFloat(getComputedStyle(document.querySelector('.cal-pills')).columnGap) || 0, cells: Object.fromEntries(dates.map(d => [d, cell(d)])), pills};
 }"""
 
@@ -1066,49 +1066,49 @@ GEOM_0908 = """() => {
 @pytest.mark.parametrize("width", [390, 1280])
 def test_0908_stay_bars_start_and_end_halfway_through_their_days(calendar_workspace, calendar_origin, width):
     property_id = calendar_workspace["properties"][0]
-    make_stay(property_id, "2026-12-05", "2026-12-08", summary="0908 stay A", expected_guests_override=2)
-    make_stay(property_id, "2026-12-08", "2026-12-11", summary="0908 stay B", expected_guests_override=2)
+    make_stay(property_id, "2027-01-02", "2027-01-05", summary="0908 stay A", expected_guests_override=2)
+    make_stay(property_id, "2027-01-05", "2027-01-08", summary="0908 stay B", expected_guests_override=2)
     with sync_api.sync_playwright() as playwright:
         browser = launch(playwright)
         context, page = open_page(browser, calendar_workspace, calendar_origin, width=width, touch=width < 768)
-        page.goto(f"{calendar_origin}/?lang=en&cal_view=calendar&cal_date=2026-12-01")
+        page.goto(f"{calendar_origin}/?lang=en&cal_view=calendar&cal_date=2027-01-01")
         page.wait_for_selector(".cal-month")
         wait_loaded(page)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
         geo = page.evaluate(GEOM_0908)
         SHOTS_0908.mkdir(parents=True, exist_ok=True)
-        page.locator(".cal-week", has=page.locator('.cal-pill[data-cal-from="2026-12-07"]')).first.screenshot(path=str(SHOTS_0908 / f"week-{width}.png"))
+        page.locator(".cal-week", has=page.locator('.cal-pill[data-cal-from="2027-01-04"]')).first.screenshot(path=str(SHOTS_0908 / f"week-{width}.png"))
         context.close()
         browser.close()
     g, c = geo["gap"], geo["cells"]
     def mid(day):  # middle of a day cell
         return c[day]["l"] + c[day]["w"] / 2
     pills = {(x["from"], x["to"]): x for x in geo["pills"]}
-    a1, a2, b = pills[("2026-12-05", "2026-12-07")], pills[("2026-12-07", "2026-12-08")], pills[("2026-12-08", "2026-12-11")]
-    assert abs(a1["l"] - (mid("2026-12-05") + g / 2)) <= 1, a1  # starts halfway through the 5th: cell middle + g/2
-    assert abs(a1["r"] - c["2026-12-06"]["r"]) <= 1, a1  # runs into the next week: Sunday edge
-    assert abs(a2["l"] - c["2026-12-07"]["l"]) <= 1, a2  # continues from the previous week: Monday edge
-    assert abs(a2["r"] - (mid("2026-12-08") - g / 2)) <= 1, a2  # ends halfway through the 8th: cell middle - g/2
-    assert abs(b["l"] - (mid("2026-12-08") + g / 2)) <= 1, b  # back-to-back stay starts halfway through the same 8th
-    assert abs(b["r"] - (mid("2026-12-11") - g / 2)) <= 1, b
+    a1, a2, b = pills[("2027-01-02", "2027-01-04")], pills[("2027-01-04", "2027-01-05")], pills[("2027-01-05", "2027-01-08")]
+    assert abs(a1["l"] - (mid("2027-01-02") + g / 2)) <= 1, a1  # starts halfway through the 5th: cell middle + g/2
+    assert abs(a1["r"] - c["2027-01-03"]["r"]) <= 1, a1  # runs into the next week: Sunday edge
+    assert abs(a2["l"] - c["2027-01-04"]["l"]) <= 1, a2  # continues from the previous week: Monday edge
+    assert abs(a2["r"] - (mid("2027-01-05") - g / 2)) <= 1, a2  # ends halfway through the 8th: cell middle - g/2
+    assert abs(b["l"] - (mid("2027-01-05") + g / 2)) <= 1, b  # back-to-back stay starts halfway through the same 8th
+    assert abs(b["r"] - (mid("2027-01-08") - g / 2)) <= 1, b
     assert abs((b["l"] - a2["r"]) - g) <= 1 and abs(a2["t"] - b["t"]) <= 1, (a2, b)  # touching stays: gap g, same lane
 
 
 def test_0908_sunday_arrival_bar_is_a_full_tap_target_at_768(calendar_workspace, calendar_origin):
     # 4d: a Sunday arrival is half a cell wide; the bar must still be a 44 px tap target inside its week row
     property_id = calendar_workspace["properties"][0]
-    make_stay(property_id, "2026-12-06", "2026-12-09", summary="0908 sunday stay", expected_guests_override=2)
+    make_stay(property_id, "2027-01-03", "2027-01-06", summary="0908 sunday stay", expected_guests_override=2)
     with sync_api.sync_playwright() as playwright:
         browser = launch(playwright)
         context, page = open_page(browser, calendar_workspace, calendar_origin, width=768, touch=False)
-        page.goto(f"{calendar_origin}/?lang=en&cal_view=calendar&cal_date=2026-12-01")
+        page.goto(f"{calendar_origin}/?lang=en&cal_view=calendar&cal_date=2027-01-01")
         page.wait_for_selector(".cal-month")
         wait_loaded(page)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
-        pill = page.locator('.cal-pill[data-cal-from="2026-12-06"]').first.bounding_box()
-        row = page.locator(".cal-week", has=page.locator('.cal-pill[data-cal-from="2026-12-06"]')).first.bounding_box()
+        pill = page.locator('.cal-pill[data-cal-from="2027-01-03"]').first.bounding_box()
+        row = page.locator(".cal-week", has=page.locator('.cal-pill[data-cal-from="2027-01-03"]')).first.bounding_box()
         context.close()
         browser.close()
     assert pill["width"] >= 44 - 0.5, (pill, row)

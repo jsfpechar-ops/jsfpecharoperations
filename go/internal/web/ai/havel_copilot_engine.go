@@ -106,7 +106,7 @@ func RunCopilotTurn(
 		emit = func(CopilotEvent) error { return nil }
 	}
 	system := BuildCopilotSystem(hc)
-	tools := HavelCopilotTools()
+	tools := append(HavelCopilotTools(), AgenticCopilotTools()...)
 
 	msgs := make([]aigateway.Message, 0, len(history)+2)
 	for _, m := range history {

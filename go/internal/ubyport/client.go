@@ -17,6 +17,8 @@ import (
 	"time"
 
 	ntlmssp "github.com/Azure/go-ntlmssp"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/obs"
 )
 
 // ActionPrefix is the SOAPAction namespace, as soap.ACTION_PREFIX in Python.
@@ -128,7 +130,21 @@ func (c *Client) defaultTransport() *http.Transport {
 // Post sends one envelope for method and returns the response body. Every
 // failure is an *Error: ErrAuth for HTTP 401, ErrOutcomeUnknown when the
 // envelope may have reached UbyPort, and ErrTransport otherwise.
-func (c *Client) Post(ctx context.Context, method, envelope string) (string, error) {
+func (c *Client) Post(ctx context.Context, method, envelope string) (out string, retErr error) {
+	start := time.Now()
+	ctx, endSpan := obs.StartUbyPortSpan(ctx, method)
+	defer func() {
+		endSpan(retErr)
+		result := "ok"
+		if retErr != nil {
+			result = "error"
+			var uerr *Error
+			if errors.As(retErr, &uerr) && uerr.Kind != nil {
+				result = uerr.Kind.Error()
+			}
+		}
+		obs.DefaultMetrics.ObserveUbyPort(method, result, time.Since(start))
+	}()
 	base := c.Transport
 	if base == nil {
 		tr := c.defaultTransport()

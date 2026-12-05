@@ -28,17 +28,45 @@ func QueuePending(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationI
 	return err
 }
 
-// MarkRevoking marks an owned stay's pending or issued door_code row for revocation.
+// MarkRevoking transitions an owned stay's door_code row into the valid
+// door_code.state revocation path:
+//   - issued -> revoke_pending (picked up by the door_codes worker to delete the TTLock PIN)
+//   - pending / retrying -> revoked (no PIN was created on the lock yet)
 func MarkRevoking(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID int64, ts string) error {
-	tag, err := pool.Exec(ctx,
-		`UPDATE door_code SET state = 'revoking', updated_at = $3
+	if pool == nil {
+		return errors.New("database pool is nil")
+	}
+	tagIssued, err := pool.Exec(ctx,
+		`UPDATE door_code SET state = $4, next_attempt_at = $3, updated_at = $3
 		 WHERE reservation_id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)
-		 AND state IN ('issued','pending')`, reservationID, ownerID, ts)
+		 AND state = $5`,
+		reservationID, ownerID, ts, StateRevokePending, StateIssued)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	tagPending, err := pool.Exec(ctx,
+		`UPDATE door_code SET state = $4, revoked_at = $3, updated_at = $3
+		 WHERE reservation_id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)
+		 AND state IN ($5, $6)`,
+		reservationID, ownerID, ts, StateRevoked, StatePending, StateRetrying)
+	if err != nil {
+		return err
+	}
+	if tagIssued.RowsAffected()+tagPending.RowsAffected() == 0 {
 		return errors.New("no active door code found for this stay")
 	}
 	return nil
+}
+
+// RevokeTargetState returns the valid door_code.state transition target for
+// revoking a code in state from, or "" when from cannot be revoked.
+func RevokeTargetState(from string) string {
+	switch from {
+	case StateIssued:
+		return StateRevokePending
+	case StatePending, StateRetrying:
+		return StateRevoked
+	default:
+		return ""
+	}
 }

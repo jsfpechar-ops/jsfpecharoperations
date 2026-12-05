@@ -3,9 +3,12 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 )
@@ -39,9 +42,9 @@ func (f *fakeCopilotGW) StreamTurn(ctx context.Context, req aigateway.TurnReques
 }
 
 func TestCopilotToolsAndTier3HardBlocks(t *testing.T) {
-	tools := HavelCopilotTools()
-	if len(tools) < 10 {
-		t.Fatalf("expected full copilot toolset, got %d", len(tools))
+	tools := append(HavelCopilotTools(), AgenticCopilotTools()...)
+	if len(tools) < 13 {
+		t.Fatalf("expected full copilot + agentic toolset, got %d", len(tools))
 	}
 	for _, td := range tools {
 		var obj map[string]any
@@ -220,5 +223,105 @@ func TestHavelRegeneratePinWritesSixDigits(t *testing.T) {
 		map[string]any{"property_id": int64(12)}, "", "2026-12-01T10:00:00Z")
 	if foreign.OK {
 		t.Fatal("must not rotate another owner's PIN")
+	}
+}
+
+func TestHavelCreateStayStartsClaimWhenMailAndEmail(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '2026-01-01')`,
+	)
+	type call struct {
+		ownerID, rid, pid int64
+		aptName, email    string
+		party             int
+	}
+	var got *call
+	prev := AfterCreateStayClaim
+	t.Cleanup(func() { AfterCreateStayClaim = prev })
+	AfterCreateStayClaim = func(_ context.Context, _ *pgxpool.Pool, ownerID, rid, pid int64, aptName, email string, partySize int, _ time.Time) (bool, error) {
+		got = &call{ownerID, rid, pid, aptName, email, partySize}
+		return true, nil
+	}
+	res := executeOneStep(context.Background(), pool, 1, "prop-1", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-13", "guests": int64(2), "guest_email": " guest@example.test "}, "", "2026-12-01T10:00:00Z")
+	if !res.OK {
+		t.Fatalf("create_stay failed: %+v", res)
+	}
+	rid, _ := res.Data["reservation_id"].(int64)
+	if rid < 1 {
+		t.Fatalf("missing reservation_id: %+v", res.Data)
+	}
+	if got == nil {
+		t.Fatal("claim hook was not called")
+	}
+	if got.ownerID != 1 || got.rid != rid || got.pid != 11 || got.aptName != "Flat A" || got.email != "guest@example.test" || got.party != 2 {
+		t.Fatalf("hook args %+v", got)
+	}
+	var auditN int
+	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit WHERE action = 'guest_link_sent_on_create' AND detail = $1`,
+		fmt.Sprintf("reservation=%d", rid)).Scan(&auditN); err != nil || auditN != 1 {
+		t.Fatalf("audit count=%d err=%v", auditN, err)
+	}
+}
+
+func TestHavelCreateStaySkipsClaimWithoutEmailOrGuests(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '2026-01-01')`,
+	)
+	called := 0
+	prev := AfterCreateStayClaim
+	t.Cleanup(func() { AfterCreateStayClaim = prev })
+	AfterCreateStayClaim = func(context.Context, *pgxpool.Pool, int64, int64, int64, string, string, int, time.Time) (bool, error) {
+		called++
+		return true, nil
+	}
+	noEmail := executeOneStep(context.Background(), pool, 1, "prop-1", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-13", "guests": int64(2)}, "", "2026-12-01T10:00:00Z")
+	if !noEmail.OK {
+		t.Fatalf("create_stay without email failed: %+v", noEmail)
+	}
+	noGuests := executeOneStep(context.Background(), pool, 1, "prop-2", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-20", "date_to": "2026-12-22", "guest_email": "guest@example.test"}, "", "2026-12-01T10:00:00Z")
+	if !noGuests.OK {
+		t.Fatalf("create_stay without guests failed: %+v", noGuests)
+	}
+	if called != 0 {
+		t.Fatalf("claim hook called %d times, want 0", called)
+	}
+}
+
+func TestHavelCreateStaySkipsClaimWhenMailOff(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "disabled")
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '2026-01-01')`,
+	)
+	called := 0
+	prev := AfterCreateStayClaim
+	t.Cleanup(func() { AfterCreateStayClaim = prev })
+	AfterCreateStayClaim = func(context.Context, *pgxpool.Pool, int64, int64, int64, string, string, int, time.Time) (bool, error) {
+		called++
+		return true, nil
+	}
+	res := executeOneStep(context.Background(), pool, 1, "prop-1", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-13", "guests": int64(2), "guest_email": "guest@example.test"}, "", "2026-12-01T10:00:00Z")
+	if !res.OK {
+		t.Fatalf("create_stay failed: %+v", res)
+	}
+	if called != 0 {
+		t.Fatalf("claim hook called with mail off")
 	}
 }
