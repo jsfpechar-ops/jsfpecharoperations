@@ -54,6 +54,9 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
     opacity: 1;
   }
   body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet-handle { display: none; }
+  body.host-workspace:has(.side-havel, [data-havel-side-trigger]) .havel-fab { display: none !important; }
+  body.host-workspace:has([data-havel-side-trigger]) .side-havel { display: none !important; }
+  body.host-workspace .havel-dialog.havel-copilot-drawer [data-havel-topics] { display: none; }
 }
 
 /* Tablet slide-over right drawer (768px - 1023px): clears bottom nav.tabs */
