@@ -46,7 +46,8 @@ func TestRegenerateGuestPINDryRunAndOwnerScoping(t *testing.T) {
 		t.Fatalf("other owner PIN changed to %q", otherPIN)
 	}
 
-	if _, err := RegenerateGuestPIN(ctx, pool, owner, 12, false); err == nil {
+	_, err = RegenerateGuestPIN(ctx, pool, owner, 12, false)
+	if err == nil {
 		t.Fatal("must not regenerate another owner's apartment")
 	}
 	if ae, ok := AsActionError(err); !ok || ae.Code != ErrNotFound {
@@ -87,7 +88,8 @@ func TestCancelStayDryRunAndOwnerScoping(t *testing.T) {
 		t.Fatalf("expected cancelled, got %q", status)
 	}
 
-	if _, err := CancelStay(ctx, pool, owner, 102, false); err == nil {
+	_, err = CancelStay(ctx, pool, owner, 102, false)
+	if err == nil {
 		t.Fatal("must not cancel another owner's stay")
 	}
 	if ae, ok := AsActionError(err); !ok || ae.Code != ErrNotFound {
@@ -138,9 +140,9 @@ func TestResolveAlertOwnerScoping(t *testing.T) {
 	actionsSeedOwnersAndStays(t, pool)
 	ctx := context.Background()
 	_, err := pool.Exec(ctx,
-		`INSERT INTO alert (id, owner_user_id, level, kind, created_at, updated_at, user_dismissed) VALUES
-		 (501, 1, 'warning', 'deadline', '2026-12-01', '2026-12-01', 0),
-		 (502, 2, 'critical', 'deadline', '2026-12-01', '2026-12-01', 0)`)
+		`INSERT INTO alert (id, owner_user_id, level, kind, message, created_at, user_dismissed) VALUES
+		 (501, 1, 'warning', 'deadline', 'Deadline warning', '2026-12-01', 0),
+		 (502, 2, 'critical', 'deadline', 'Deadline critical', '2026-12-01', 0)`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +161,8 @@ func TestResolveAlertOwnerScoping(t *testing.T) {
 		t.Fatal("dry-run dismissed alert")
 	}
 
-	if _, err := ResolveAlert(ctx, pool, ownerA, 502, false); err == nil {
+	_, err = ResolveAlert(ctx, pool, ownerA, 502, false)
+	if err == nil {
 		t.Fatal("owner A must not dismiss owner B alert")
 	}
 	if ae, ok := AsActionError(err); !ok || ae.Code != ErrNotFound {

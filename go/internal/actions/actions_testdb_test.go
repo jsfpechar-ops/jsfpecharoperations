@@ -75,7 +75,7 @@ func actionsTestPool(t *testing.T) *pgxpool.Pool {
 func actionsSeedOwnersAndStays(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	ctx := context.Background()
-	_, err := pool.Exec(ctx,
+	stmts := []string{
 		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
 		 (1, 'host-a', 'x', 'host', '2026-01-01', 'a@example.test', 'Host A'),
 		 (2, 'host-b', 'x', 'host', '2026-01-01', 'b@example.test', 'Host B')`,
@@ -85,8 +85,10 @@ func actionsSeedOwnersAndStays(t *testing.T, pool *pgxpool.Pool) {
 		`INSERT INTO reservation (id, apartment_id, uid, date_from, date_to, status, source, created_at, updated_at) VALUES
 		 (101, 11, 'stay-a', '2026-12-05', '2026-12-08', 'confirmed', 'manual', '2026-01-01', '2026-01-01'),
 		 (102, 12, 'stay-b', '2026-12-10', '2026-12-12', 'confirmed', 'manual', '2026-01-01', '2026-01-01')`,
-	)
-	if err != nil {
-		t.Fatal(err)
+	}
+	for _, stmt := range stmts {
+		if _, err := pool.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
