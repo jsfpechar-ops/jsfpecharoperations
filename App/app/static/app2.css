@@ -3596,7 +3596,7 @@ body.v2 .ruian-status{margin:4px 0 12px}
 
 /* 1862: stay page header, desktop only. Scoped to .stay-layout, which only the Go template sets. */
 @media (min-width:1024px){
-  body.v2 .host-stay-detail.stay-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+  body.v2 .host-stay-detail.stay-layout{display:grid;grid-template-columns:minmax(260px,1fr) auto;column-gap:16px;align-items:center}
   body.v2 .host-stay-detail.stay-layout>*{grid-column:1/-1}
   body.v2 .host-stay-detail.stay-layout>.airbnb-header,body.v2 .host-stay-detail.stay-layout>.head,body.v2 .host-stay-detail.stay-layout>.head>div:first-child{display:contents}
   body.v2 .host-stay-detail.stay-layout .airbnb-header>.page-help-wrap{display:none}
@@ -3608,10 +3608,6 @@ body.v2 .ruian-status{margin:4px 0 12px}
 }
 
 @media (min-width:1024px){
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>form.inline:not(.stay-restore){order:-1}
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>.stay-restore{order:1}
-  body.v2 .host-stay-detail.stay-layout .stay-head-actions>.row-menu{order:2}
-  body.v2 .host-stay-detail.stay-layout .stay-head-cta [data-stay-header-copy]{order:-1}
   body.v2 .host-stay-detail.stay-layout.stay-archived .stay-head-cta .btn{background:#efefeb;color:var(--ink)}
   body.v2 .host-stay-detail.stay-layout .stay-archived-banner{display:none}
 }
