@@ -321,44 +321,6 @@ services:
   # leaves mock_ubyport out (.dockerignore), so the code is mounted from the
   # checkout. Staging .env points the app at it with
   # UBYHOST_MOCK_URL=http://mock-ubyport:8081/ws_uby/ws_uby.svc.
-  mock-ubyport:
-    profiles: ["staging"]
-    image: ubyhost:local
-    pull_policy: never
-    restart: unless-stopped
-    entrypoint: ["python", "-m", "mock_ubyport.server"]
-    # The image's own HEALTHCHECK probes :8080/healthz, the web app's port.
-    # This container runs the mock instead and serves on :8081, so inheriting
-    # that probe marked a perfectly working mock "unhealthy" on every staging
-    # box; the probe below asks the port the mock really answers on.
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=3)",
-        ]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    environment:
-      MOCK_UBYPORT_HOST: 0.0.0.0
-      MOCK_UBYPORT_PORT: "8081"
-      MOCK_UBYPORT_STATE: /tmp/mock_state.json
-    volumes:
-      - ../../App/mock_ubyport:/app/mock_ubyport:ro
-    expose:
-      - "8081"
-    mem_limit: 128m
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-    networks:
-      - web
 
   caddy:
     image: caddy:2-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b

@@ -54,7 +54,6 @@ jobs:
           echo "env_file: $(test -f /opt/ubyhost/deploy/lightsail/.env && echo present || echo MISSING)"
           echo "docker: $(command -v docker >/dev/null 2>&1 && docker --version || echo MISSING)"
           echo "age: $(command -v age >/dev/null 2>&1 && age --version || echo MISSING)"
-          echo "sqlite3: $(command -v sqlite3 >/dev/null 2>&1 && sqlite3 --version || echo MISSING)"
           ENVF=/opt/ubyhost/deploy/lightsail/.env
           if [ -f "$ENVF" ]; then
             value() { grep -E "^$1=" "$ENVF" | head -1 | cut -d= -f2-; }
