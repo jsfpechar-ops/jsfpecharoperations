@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directory: /App
+    directory: /tests
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     groups:
@@ -13,13 +13,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  - package-ecosystem: docker
-    directory: /
-    schedule: { interval: weekly }
-    ignore:
-      # A Python runtime upgrade is its own task, not a weekly bump.
-      - dependency-name: python
-        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: docker
     directory: /go
     schedule: { interval: weekly }
