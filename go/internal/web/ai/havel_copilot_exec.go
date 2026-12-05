@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
 // Tier-3 operations are hard-blocked at the Go execution boundary regardless
@@ -304,6 +305,12 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 // ExecuteActionProposal executes all steps of a claimed Action Plan atomically
 // per step, supporting cross-step chaining (e.g. from_step_1 -> invoice draft).
 func ExecuteActionProposal(ctx context.Context, pool *pgxpool.Pool, ownerID int64, p *HavelActionProposal, overrides map[string]string, publicBase string, now time.Time) ([]HavelStepResult, string, bool) {
+	return ExecuteActionProposalWithConfirm(ctx, pool, ownerID, p, overrides, publicBase, now, true)
+}
+
+// ExecuteActionProposalWithConfirm enforces the Property Trust Ladder gate
+// before executing each step of an Action Plan.
+func ExecuteActionProposalWithConfirm(ctx context.Context, pool *pgxpool.Pool, ownerID int64, p *HavelActionProposal, overrides map[string]string, publicBase string, now time.Time, explicitConfirm bool) ([]HavelStepResult, string, bool) {
 	results := make([]HavelStepResult, 0, len(p.Steps))
 	stepResIDs := map[int]int64{}
 	navigateTo := ""
@@ -319,6 +326,28 @@ func ExecuteActionProposal(ctx context.Context, pool *pgxpool.Pool, ownerID int6
 			}
 		}
 
+		propID, _ := argInt64(params, "property_id")
+		if propID == 0 {
+			propID, _ = argInt64(params, "apartment_id")
+		}
+		resID, _ := argInt64(params, "reservation_id")
+		stepTier := p.Tier
+		if stepTier <= 0 {
+			stepTier = 1
+		}
+		if gate := trustladder.CheckActionGate(ctx, pool, trustladder.GateInput{
+			OwnerID:         ownerID,
+			ApartmentID:     propID,
+			ReservationID:   resID,
+			ActionType:      step.Type,
+			Tier:            stepTier,
+			ExplicitConfirm: explicitConfirm,
+			Now:             now,
+		}); !gate.Allowed {
+			results = append(results, HavelStepResult{Type: step.Type, OK: false, Error: "trust_gate_blocked:" + gate.Reason})
+			allOK = false
+			break
+		}
 		res := executeOneStep(ctx, pool, ownerID, p.ID, step.Type, params, publicBase, ts)
 		results = append(results, res)
 		if !res.OK {

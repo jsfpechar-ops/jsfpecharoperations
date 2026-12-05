@@ -31,7 +31,8 @@ func ListUnified(ctx context.Context, pool *pgxpool.Pool, ownerID int64, limit i
 		rows, err := pool.Query(ctx, `
 			SELECT e.id, COALESCE(e.apartment_id, 0), COALESCE(a.internal_name, ''),
 			       COALESCE(e.reservation_id, 0), e.code, e.severity, e.state,
-			       COALESCE(NULLIF(e.summary_en,''), e.summary_cs, ''), COALESCE(e.created_at, '')
+			       COALESCE(NULLIF(e.summary_en,''), e.summary_cs, ''), COALESCE(e.created_at, ''),
+			       COALESCE(e.deadline_at, '')
 			FROM agent_exception e
 			LEFT JOIN apartment a ON a.id = e.apartment_id
 			WHERE e.owner_user_id = $1 AND e.state = 'open'
@@ -45,7 +46,7 @@ func ListUnified(ctx context.Context, pool *pgxpool.Pool, ownerID int64, limit i
 			ex.OwnerUserID = ownerID
 			if err := rows.Scan(
 				&ex.ID, &ex.ApartmentID, &ex.PropertyName, &ex.ReservationID,
-				&ex.Code, &ex.Severity, &ex.State, &ex.Title, &ex.CreatedAt,
+				&ex.Code, &ex.Severity, &ex.State, &ex.Title, &ex.CreatedAt, &ex.DeadlineAt,
 			); err != nil {
 				rows.Close()
 				return nil, err
@@ -210,7 +211,8 @@ func ListUnified(ctx context.Context, pool *pgxpool.Pool, ownerID int64, limit i
 	return out, nil
 }
 
-// SortByUrgency orders exceptions critical -> warning -> info, newest first within tier.
+// SortByUrgency orders exceptions critical -> warning -> info. Within a tier, items
+// with a deadline come first (earliest deadline first), then newest first.
 func SortByUrgency(items []Exception) {
 	rank := func(sev string) int {
 		switch sev {
@@ -227,8 +229,85 @@ func SortByUrgency(items []Exception) {
 		if ri != rj {
 			return ri < rj
 		}
+		di, dj := items[i].DeadlineAt, items[j].DeadlineAt
+		if (di == "") != (dj == "") {
+			return di != ""
+		}
+		if di != dj {
+			return di < dj
+		}
 		return items[i].CreatedAt > items[j].CreatedAt
 	})
+}
+
+// ListOpenAgentExceptions returns the owner's open agent_exception rows only,
+// localized for lang and sorted by SortByUrgency. Returns an empty slice when
+// the pool is nil or migration 00031 has not been applied yet.
+func ListOpenAgentExceptions(ctx context.Context, pool *pgxpool.Pool, ownerID int64, lang string, limit int) ([]Exception, error) {
+	out := []Exception{}
+	if pool == nil {
+		return out, nil
+	}
+	ok, err := tableExists(ctx, pool, "agent_exception")
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return out, nil
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	rows, err := pool.Query(ctx, `
+		SELECT e.id, COALESCE(e.apartment_id, 0), COALESCE(a.internal_name, ''),
+		       COALESCE(e.reservation_id, 0), e.code, e.severity,
+		       e.summary_cs, e.summary_en, COALESCE(e.deadline_at, ''), COALESCE(e.created_at, '')
+		FROM agent_exception e
+		LEFT JOIN apartment a ON a.id = e.apartment_id
+		WHERE e.owner_user_id = $1 AND e.state = 'open'`, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ex Exception
+		var sumCS, sumEN string
+		if err := rows.Scan(
+			&ex.ID, &ex.ApartmentID, &ex.PropertyName, &ex.ReservationID,
+			&ex.Code, &ex.Severity, &sumCS, &sumEN, &ex.DeadlineAt, &ex.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		def, _ := LookupCode(ex.Code)
+		ex.Source = "agent_exception"
+		ex.OwnerUserID = ownerID
+		ex.State = StateOpen
+		ex.Fixer = def.Fixer
+		ex.OneTapActions = def.OneTapActions
+		cs, en := strings.TrimSpace(sumCS), strings.TrimSpace(sumEN)
+		switch {
+		case lang == "cs" && cs != "":
+			ex.Title = cs
+		case lang == "cs" && en != "":
+			ex.Title = en
+		case lang == "cs":
+			ex.Title = def.TitleCS
+		case en != "":
+			ex.Title = en
+		default:
+			ex.Title = def.TitleEN
+		}
+		ex.URL = exceptionURL(ex)
+		out = append(out, ex)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	SortByUrgency(out)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
 }
 
 func normalizeSeverity(raw, fallback string) string {

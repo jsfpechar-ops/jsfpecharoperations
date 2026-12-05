@@ -191,6 +191,7 @@ type Exception struct {
 	OneTapActions []string `json:"one_tap_actions,omitempty"`
 	URL           string   `json:"url,omitempty"`
 	CreatedAt     string   `json:"created_at"`
+	DeadlineAt    string   `json:"deadline_at,omitempty"`
 }
 
 // RaiseInput holds fields for creating or refreshing an agent_exception row.

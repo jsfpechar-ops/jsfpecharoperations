@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ttlock"
 )
 
@@ -567,6 +568,19 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 			"INSERT INTO audit (at, actor, action, detail, owner_user_id) VALUES ($1, 'system', 'door_code_issued', $2, $3)",
 			iso(s.Clock.Now()), fmt.Sprintf("door_code=%d reservation=%d", doorCodeID, res.ID), apt.OwnerUserID); err != nil {
 			return false, err
+		}
+		{
+			aptRef := apt.ID
+			resRef := res.ID
+			_, _ = telemetry.RecordStayEvent(ctx, s.Pool, telemetry.StayEvent{
+				OwnerUserID:   apt.OwnerUserID,
+				ApartmentID:   &aptRef,
+				ReservationID: &resRef,
+				Stage:         telemetry.StageDoorCodeIssued,
+				ActorType:     "system",
+				Meta:          map[string]any{"door_code_id": doorCodeID, "kind": kind},
+				OccurredAt:    s.Clock.Now(),
+			})
 		}
 		fresh, err := s.loadReservation(ctx, res.ID)
 		if err != nil {

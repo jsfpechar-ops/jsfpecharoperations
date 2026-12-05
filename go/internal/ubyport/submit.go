@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
 // Sender is the part of *Client that SubmitBatch uses.
@@ -146,6 +148,26 @@ func SubmitBatch(ctx context.Context, d BatchDeps, s Sender, apt Apartment, ref 
 		seen[*p.Outcome.ReservationID] = true
 		if err := ClearStuckIfRecovered(ctx, d.Pool, *p.Outcome.ReservationID); err != nil {
 			return BatchResult{}, err
+		}
+	}
+
+	if ref.OwnerUserID != nil && *ref.OwnerUserID > 0 {
+		stage := telemetry.StageRejected
+		if plan.State == "ok" || plan.State == "ok_duplicate" {
+			stage = telemetry.StageAccepted
+		}
+		aptRef := ref.ID
+		for resID := range seen {
+			rRef := resID
+			_, _ = telemetry.RecordStayEvent(ctx, d.Pool, telemetry.StayEvent{
+				OwnerUserID:   *ref.OwnerUserID,
+				ApartmentID:   &aptRef,
+				ReservationID: &rRef,
+				Stage:         stage,
+				ActorType:     "system",
+				Meta:          map[string]any{"submission_id": subID, "state": plan.State},
+				OccurredAt:    batchNow(d),
+			})
 		}
 	}
 

@@ -165,6 +165,12 @@ func TestDeliverRejectsSensitiveKeysBeforeSending(t *testing.T) {
 	}
 }
 
+func TestValidateTargetURLTrailingDot(t *testing.T) {
+	if err := ValidateTargetURL("https://hooks.example.com./ubyhost"); err != nil {
+		t.Errorf("trailing dot on public host should be accepted: %v", err)
+	}
+}
+
 func TestValidateTargetURL(t *testing.T) {
 	rejects := []string{
 		"http://hooks.example.com/ubyhost",
@@ -266,6 +272,13 @@ func TestDeliver(t *testing.T) {
 	}
 	if sig := gotHdr.Get("X-Ubyhost-Signature-256"); !VerifySignature(secret, sig, gotBody, now, 0) {
 		t.Error("received signature does not verify")
+	}
+}
+
+func TestDeliverRejectsPrivateTargetWhenClientNil(t *testing.T) {
+	_, err := Deliver(context.Background(), nil, "https://127.0.0.1/hook", "secret", EventPayload{Data: map[string]any{"ok": true}}, time.Now())
+	if err == nil {
+		t.Fatal("expected SSRF guard to reject private target before HTTP")
 	}
 }
 

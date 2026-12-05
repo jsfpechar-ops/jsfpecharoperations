@@ -325,3 +325,56 @@ func TestHavelCreateStaySkipsClaimWhenMailOff(t *testing.T) {
 		t.Fatalf("claim hook called with mail off")
 	}
 }
+
+func TestHavelCreateStaySkipsClaimWhenGuestsZero(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '2026-01-01')`,
+	)
+	called := 0
+	prev := AfterCreateStayClaim
+	t.Cleanup(func() { AfterCreateStayClaim = prev })
+	AfterCreateStayClaim = func(context.Context, *pgxpool.Pool, int64, int64, int64, string, string, int, time.Time) (bool, error) {
+		called++
+		return true, nil
+	}
+	res := executeOneStep(context.Background(), pool, 1, "prop-1", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-13", "guests": int64(0), "guest_email": "guest@example.test"}, "", "2026-12-01T10:00:00Z")
+	if !res.OK {
+		t.Fatalf("create_stay with zero guests failed: %+v", res)
+	}
+	if called != 0 {
+		t.Fatalf("claim hook called with guests=0")
+	}
+}
+
+func TestHavelCreateStayNoAuditWhenClaimHookFails(t *testing.T) {
+	t.Setenv("UBYHOST_MAIL_BACKEND", "console")
+	pool := havelTestPool(t)
+	havelExec(t, pool,
+		`INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		 (1, 'host', 'x', 'host', '2026-01-01', 'host@example.test', 'Anna')`,
+		`INSERT INTO apartment (id, owner_user_id, internal_name, active, permalink_token, created_at) VALUES
+		 (11, 1, 'Flat A', 1, 'toka', '2026-01-01')`,
+	)
+	prev := AfterCreateStayClaim
+	t.Cleanup(func() { AfterCreateStayClaim = prev })
+	AfterCreateStayClaim = func(context.Context, *pgxpool.Pool, int64, int64, int64, string, string, int, time.Time) (bool, error) {
+		return false, nil
+	}
+	res := executeOneStep(context.Background(), pool, 1, "prop-1", "create_stay",
+		map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-13", "guests": int64(2), "guest_email": "guest@example.test"}, "", "2026-12-01T10:00:00Z")
+	if !res.OK {
+		t.Fatalf("create_stay failed: %+v", res)
+	}
+	rid, _ := res.Data["reservation_id"].(int64)
+	var auditN int
+	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit WHERE action = 'guest_link_sent_on_create' AND detail = $1`,
+		fmt.Sprintf("reservation=%d", rid)).Scan(&auditN); err != nil || auditN != 0 {
+		t.Fatalf("audit count=%d err=%v, want 0 when claim hook returns false", auditN, err)
+	}
+}
