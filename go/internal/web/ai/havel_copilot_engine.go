@@ -129,7 +129,7 @@ func RunCopilotTurn(
 			System:    system,
 			Messages:  msgs,
 			Tools:     tools,
-			MaxTokens: 2048,
+			MaxTokens: 4096,
 			Stream:    true,
 		}
 		resp, err := gw.StreamTurn(ctx, req, func(ev aigateway.StreamEvent) error {

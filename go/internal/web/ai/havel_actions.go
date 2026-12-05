@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
 const havelConfirmCardType = "havel-action-confirm"
@@ -479,6 +480,19 @@ func (d HavelDeps) HavelConfirmActionHandler(w http.ResponseWriter, r *http.Requ
 		Type:          actions.ActorHavel,
 		OwnerUserID:   ownerID,
 		ActorUsername: c.h.Account.Username,
+	}
+	if gate := trustladder.CheckActionGate(ctx, d.Pool, trustladder.GateInput{
+		OwnerID:         ownerID,
+		ApartmentID:     in.ApartmentID,
+		ActionType:      "create_stay",
+		Tier:            1,
+		ExplicitConfirm: c.form("confirm") != "0",
+		Now:             c.at,
+	}); !gate.Allowed {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": gate.Reason})
+		return
 	}
 	res, err := actions.CreateStay(ctx, d.Pool, actor, in, false)
 	if err != nil {

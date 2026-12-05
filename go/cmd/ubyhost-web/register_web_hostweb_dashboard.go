@@ -22,4 +22,6 @@ func registerWebHostwebDashboard(mux *http.ServeMux, m *metrics, pool *pgxpool.P
 	mux.Handle("GET /{$}", m.wrap("/", hostweb.DashboardHandler(pool, os.Getenv, os.LookupEnv, time.Now)))
 	mux.Handle("POST /dashboard/dismiss-guest-link-nudge", m.wrap("/dashboard/dismiss-guest-link-nudge", hostweb.DismissGuestLinkNudgeHandler(pool, os.Getenv, time.Now)))
 	mux.Handle("POST /dashboard/dismiss-stay/{id}", m.wrap("/dashboard/dismiss-stay/{id}", hostweb.DismissStayNotificationHandler(pool, os.Getenv, time.Now)))
+	mux.Handle("POST /dashboard/exceptions/{id}/snooze", m.wrap("/dashboard/exceptions/{id}/snooze", hostweb.SnoozeExceptionHandler(pool, os.Getenv, time.Now)))
+	mux.Handle("POST /dashboard/exceptions/{id}/resolve", m.wrap("/dashboard/exceptions/{id}/resolve", hostweb.ResolveExceptionHandler(pool, os.Getenv, time.Now)))
 }

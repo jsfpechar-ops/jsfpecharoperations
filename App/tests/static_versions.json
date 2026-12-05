@@ -64,12 +64,12 @@
     "v": "20261128-turbo-csrf"
   },
   "dashboard-calendar.css": {
-    "sha256": "2f2ed24389f06cf9d018825ab6cb55b79e3e146276fa8801ca118e7717ea0a97",
-    "v": "20261201-ux-polish4"
+    "sha256": "e5eacd73e6e3f5c78992101130321cf0345f5ff2455ea0e322509045312a6db1",
+    "v": "20261205-2119"
   },
   "dashboard-calendar.js": {
-    "sha256": "0fe100a79e3f30b1cdbdd037ea88fc088aff60c14a1585ac6d6bcd1182695221",
-    "v": "20261201-ux-polish4"
+    "sha256": "55e15e5f301be1b387bebe5d5f21428db47178f3bd64f27b67cdc51d45925b41",
+    "v": "20261205-2119"
   },
   "docs/ubyport-ws-credential-sample.pdf": {
     "sha256": "0c147cf9c5dd5326612bc4668c5bce853cf300171ca62e3a0bab688c09b75fe6",
@@ -100,12 +100,12 @@
     "v": "20261104-0916"
   },
   "havel-copilot.css": {
-    "sha256": "e9cda2991edc620f3971d71007babe45510f6620eb577cae9380ae92491f98b8",
-    "v": "20261203-2104"
+    "sha256": "dcf057c5d0d82e9d93d6a584815ccda6577bbe9054c334fd7e5c01b44fbbd160",
+    "v": "20261205-2119"
   },
   "havel-copilot.js": {
-    "sha256": "e58af9a3bbedd05a492a1a6356d4524fc39e77cf707b0be40ed6c0240b688586",
-    "v": "20261201-ux-polish4"
+    "sha256": "6b2eee11f0a2aac5ce8f17286d7cb839824b671a3d43c722dfc9853cd7eb44cb",
+    "v": "20261205-2119"
   },
   "havel.js": {
     "sha256": "e7e8f2d0fd06be5b578285d9773b98a56e08632474eabd5338edc2f56a500ee6",

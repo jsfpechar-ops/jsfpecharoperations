@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
 const (
@@ -854,6 +855,18 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	if err := tx.Commit(ctx); err != nil {
 		return zero, err
 	}
+	aptRef := aptID
+	resRef := resID
+	_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{
+		OwnerUserID:   actor.OwnerUserID,
+		ApartmentID:   &aptRef,
+		ReservationID: &resRef,
+		Stage:         telemetry.StageCreated,
+		ActorType:     actor.Type,
+		GrantID:       actor.GrantID,
+		Meta:          map[string]any{"source": "action"},
+		OccurredAt:    time.Now().UTC(),
+	})
 
 	data := CreateStayData{
 		ReservationID: resID,

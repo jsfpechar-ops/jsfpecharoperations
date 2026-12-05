@@ -9,7 +9,15 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
+
+// ErrNotFound is returned by Transition when no owned row matches the id.
+var ErrNotFound = errors.New("exceptions: not found")
+
+// ErrTransitionNotAllowed is returned by Transition for a state move the pinned machine forbids.
+var ErrTransitionNotAllowed = errors.New("exceptions: transition not allowed")
 
 // Raise inserts or refreshes an open agent_exception row (requires migration 00031).
 func Raise(ctx context.Context, pool *pgxpool.Pool, in RaiseInput, now time.Time) (int64, error) {
@@ -63,7 +71,19 @@ func Raise(ctx context.Context, pool *pgxpool.Pool, in RaiseInput, now time.Time
 		in.OwnerUserID, in.ApartmentID, in.ReservationID, in.Code, dedupe,
 		sev, sumCS, sumEN, strings.TrimSpace(in.DeadlineAt), ts,
 	).Scan(&id)
-	return id, err
+	if err != nil {
+		return id, err
+	}
+	_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{
+		OwnerUserID:   in.OwnerUserID,
+		ApartmentID:   in.ApartmentID,
+		ReservationID: in.ReservationID,
+		Stage:         telemetry.StageExceptionRaised,
+		ActorType:     "system",
+		Meta:          map[string]any{"code": in.Code, "severity": sev},
+		OccurredAt:    now,
+	})
+	return id, nil
 }
 
 // Transition moves an owned agent_exception row through the pinned state machine.
@@ -79,18 +99,19 @@ func Transition(ctx context.Context, pool *pgxpool.Pool, ownerID, exceptionID in
 		return ErrTableNotReady
 	}
 	var cur string
+	var aptID, resID *int64
 	err = pool.QueryRow(ctx,
-		`SELECT state FROM agent_exception WHERE id = $1 AND owner_user_id = $2`,
+		`SELECT state, apartment_id, reservation_id FROM agent_exception WHERE id = $1 AND owner_user_id = $2`,
 		exceptionID, ownerID,
-	).Scan(&cur)
+	).Scan(&cur, &aptID, &resID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errors.New("exceptions: not found")
+		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
 	if !CanTransition(cur, toState) {
-		return fmt.Errorf("exceptions: transition %s -> %s not allowed", cur, toState)
+		return fmt.Errorf("%w: %s -> %s", ErrTransitionNotAllowed, cur, toState)
 	}
 	ts := now.UTC().Format("2006-01-02T15:04:05+00:00")
 	switch toState {
@@ -110,5 +131,19 @@ func Transition(ctx context.Context, pool *pgxpool.Pool, ownerID, exceptionID in
 			 WHERE id = $1 AND owner_user_id = $2`,
 			exceptionID, ownerID, toState, ts)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if toState == StateResolved {
+		_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{
+			OwnerUserID:   ownerID,
+			ApartmentID:   aptID,
+			ReservationID: resID,
+			Stage:         telemetry.StageExceptionResolved,
+			ActorType:     actor,
+			Meta:          map[string]any{"exception_id": exceptionID},
+			OccurredAt:    now,
+		})
+	}
+	return nil
 }
