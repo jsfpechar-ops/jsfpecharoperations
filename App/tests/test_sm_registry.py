@@ -24,6 +24,7 @@ PINNED = set(PYTHON_TABLES)
 
 # "table.column": why it has no TRANSITIONS table. Keep each reason to one line.
 EXEMPT = {
+    "agent_exception.state": "Agentic spine inbox state (00031), one writer (agentruntime); pinned in Go unit tests.",
     "bank_payment.status": "CHECK of 4 values, one writer (bank_import).",
     "billing_month_snapshot.status": "Copy of billing_account.status taken once a month; never updated.",
     "cleaning_event.state": "CHECK of 3 values, written by the calendar sync only.",
