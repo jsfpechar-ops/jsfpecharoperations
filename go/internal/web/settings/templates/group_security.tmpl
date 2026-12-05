@@ -80,6 +80,16 @@
           <a class="ui-btn ui-btn-secondary ui-btn-compact" href="/settings/webhooks">Webhooks</a>
         </div>
       </div>
+      {{if .IntakeEnabled -}}
+      <div class="settings-action-list" id="settings-email-intake">
+        <div class="settings-action-row">
+          <div>
+            <strong>Booking email intake</strong>
+            <small>Forward booking confirmations to <code>POST /intake/booking-email</code>. Sign the raw body with HMAC-SHA256 in <code>X-UbyHost-Intake-Signature: sha256=&lt;hex&gt;</code>, or send the shared secret in <code>X-UbyHost-Intake-Secret</code>. The secret is set on the server and is never shown here.</small>
+          </div>
+        </div>
+      </div>
+      {{- end}}
     </div>
 </div></section>
 {{end}}{{end}}{{end}}
