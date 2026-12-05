@@ -78,6 +78,34 @@ func TestRouterRoutesEscalationEventsDeterministically(t *testing.T) {
 	}
 }
 
+func TestRouterDeliversWebhookForEveryEvent(t *testing.T) {
+	raised := 0
+	var delivered []string
+	router := Router{
+		RaiseException: func(ctx context.Context, in exceptions.RaiseInput, now time.Time) (int64, error) {
+			raised++
+			return 1, nil
+		},
+		DeliverWebhook: func(ctx context.Context, ev Event, now time.Time) error {
+			delivered = append(delivered, ev.EventType)
+			return nil
+		},
+	}
+	now := time.Unix(1_800_000_000, 0)
+	for _, typ := range []string{EventLeonQuestionEscalated, EventFilingRejected, EventDoorCodeFailed, EventStayUpdated} {
+		ev := Event{OwnerUserID: 7, EventType: typ, AggregateID: 3, Payload: map[string]any{}}
+		if err := router.Route(context.Background(), ev, now); err != nil {
+			t.Fatalf("Route(%s) failed: %v", typ, err)
+		}
+	}
+	if raised != 3 {
+		t.Errorf("exception events raised %d times, want 3", raised)
+	}
+	if len(delivered) != 4 || delivered[3] != EventStayUpdated {
+		t.Errorf("webhook dispatch = %v, want all four events", delivered)
+	}
+}
+
 func TestBackoffDelay(t *testing.T) {
 	if BackoffDelay(1) != time.Minute || BackoffDelay(2) != 5*time.Minute || BackoffDelay(3) != 15*time.Minute || BackoffDelay(9) != 60*time.Minute {
 		t.Fatalf("unexpected backoff curve: %v %v %v %v", BackoffDelay(1), BackoffDelay(2), BackoffDelay(3), BackoffDelay(9))

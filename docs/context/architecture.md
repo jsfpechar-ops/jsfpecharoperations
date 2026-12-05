@@ -19,7 +19,7 @@
 
 | Area | Files |
 |---|---|
-| Go port (G1) | `go/cmd/ubyhost-web/` (healthz, metrics, goose, jobs), `go/internal/secure/` (Fernet, itsdangerous, digests; Python parity), `go/internal/schema/` (goose, pending state), `go/internal/imgproc/` (passport q90 + guide 1600px; `x/image`), `go/internal/passportphotos/` (encrypted save; 1597b), `go/internal/guideimport/` (`guide_import` job) |
+| Go port (G1) | `go/cmd/ubyhost-web/` (healthz, metrics, goose, jobs), `go/internal/secure/` (Fernet, itsdangerous, digests; Python parity), `go/internal/schema/` (goose, pending state), `go/internal/imgproc/` (passport q90 + guide 1600px; `x/image`), `go/internal/passportphotos/` (encrypted save; 1597b), `go/internal/guideimport/` (`guide_import` job), `go/internal/obs/` (JSON slog, trace_id, metrics, opt-in OTel) |
 | App + routes | `App/app/main.py` (routers), `App/app/routes/` (guest, admin, admin_accounts, admin_customers, invoices, stay_fees, exports, signup, legal, privacy_requests, onboarding, onboarding_wizard, api, mail_unsubscribe) |
 | Police filing | `App/app/ubyport/` (SOAP client, errors), `App/app/reporting.py` (batches, sweep, state), `App/app/deadlines.py`, `App/app/filing_watchdog.py` |
 | Stays and guests | `App/app/icalsync.py` (feeds), `App/app/claim.py` (guest claim), `App/app/housebook.py`, `App/app/validation.py`, `App/app/passport_photos.py` |
