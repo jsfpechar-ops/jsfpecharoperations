@@ -1,6 +1,6 @@
 # 2104: Havel Copilot UX unification — single launcher, clean 4-chip drawer, and Enter-key routing
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 48078a18b | Branch: cursor/2104-havel-ux-unification-6ff9
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 

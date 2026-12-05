@@ -101,6 +101,18 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 	}
 }
 
+func TestMCPCloseLeonLoopPrompt(t *testing.T) {
+	srv := &Server{Now: func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }}
+	raw, _ := srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":1,"method":"prompts/list"}`))
+	if !strings.Contains(string(raw), `"name":"close_leon_loop"`) {
+		t.Fatalf("close_leon_loop missing from prompts/list: %s", raw)
+	}
+	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"close_leon_loop","arguments":{"property_id":"12"}}}`))
+	if !strings.Contains(string(raw), "draft_guide_card_from_question") || !strings.Contains(string(raw), `property_id: \"12\"`) {
+		t.Fatalf("close_leon_loop prompt did not resolve with property_id: %s", raw)
+	}
+}
+
 func TestMCPStreamableHTTPAuthAndStdio(t *testing.T) {
 	srv := &Server{PublicBase: "https://app.ubyhost.test"}
 	env := map[string]string{

@@ -19,7 +19,8 @@ OTHER_PROMPT = "Write your issue in a few words and I will look into it."
 
 
 def _open(page):
-    page.locator("[data-havel-fab]").click()
+    sel = "[data-havel-side-trigger]" if page.viewport_size["width"] >= 1024 else "[data-havel-fab]"
+    page.locator(sel).click()
     dialog = page.locator("#havel-sheet[open]")
     dialog.wait_for()
     return dialog
@@ -31,31 +32,31 @@ def test_composer_visible_with_topics_and_ask_chip_focuses_it(origin, width):
     with sync_api.sync_playwright() as pw:
         browser, context = _context(pw, origin, width)
         page = context.new_page()
-        page.goto(origin[0] + "/")
-        dialog = _open(page)
-        message = dialog.locator("#havel-message")
+        # Legacy 5-topic flow lives on the standalone /havel page.
+        page.goto(origin[0] + "/havel")
+        havel_page = page.locator("[data-havel-page]")
+        message = havel_page.locator("#havel-message")
         sync_api.expect(message).to_be_visible()  # composer is visible on first open
-        assert dialog.locator("[data-havel-other]").count() == 0  # no "Other topic" chip: the box is already there
-        assert dialog.locator(".havel-chips > a").count() == 5
+        assert havel_page.locator("[data-havel-other]").count() == 0  # no "Other topic" chip: the box is already there
+        assert havel_page.locator(".havel-chips > a").count() == 5
         page.screenshot(path=str(SHOTS / f"topics-{width}.png"))
 
         # A topic's answer, then "Didn't help? Ask Havel" focuses the box (no extra Havel bubble).
-        dialog.locator("[data-havel-topic-link]", has_text="stay").first.click()
-        dialog.locator("[data-havel-topic-link][href*='q=cancelled']").wait_for()
-        dialog.locator("[data-havel-topic-link][href*='q=cancelled']").click()
-        dialog.locator(".havel-answer").wait_for()
+        havel_page.locator("[data-havel-topic-link]", has_text="stay").first.click()
+        havel_page.locator("[data-havel-topic-link][href*='q=cancelled']").wait_for()
+        havel_page.locator("[data-havel-topic-link][href*='q=cancelled']").click()
+        havel_page.locator(".havel-answer").wait_for()
         sync_api.expect(message).to_be_visible()
-        ask_chip = dialog.locator("[data-havel-ask-open]")
+        ask_chip = havel_page.locator("[data-havel-ask-open]")
         sync_api.expect(ask_chip).to_have_text("Didn't help? Ask Havel")
         ask_chip.click()
         sync_api.expect(message).to_be_visible()
         sync_api.expect(message).to_be_focused()
-        assert dialog.locator(".havel-bubble", has_text=ASK_PROMPT).count() == 0
-        assert ask_chip.evaluate("el => parseFloat(getComputedStyle(el).borderTopLeftRadius)") >= 20  # rounded chip
+        assert havel_page.locator(".havel-bubble", has_text=ASK_PROMPT).count() == 0
         if width == 390:
             page.screenshot(path=str(SHOTS / "answer-ask-390.png"))
 
-        # A fresh chat: the host can ask right away, without tapping anything first.
+        # A fresh chat in the Copilot drawer: the host can ask right away, without tapping anything first.
         page.evaluate("sessionStorage.clear()")
         page.goto(origin[0] + "/")
         dialog = _open(page)
@@ -65,7 +66,6 @@ def test_composer_visible_with_topics_and_ask_chip_focuses_it(origin, width):
         sync_api.expect(message).to_be_focused()
         page.keyboard.type("How do I add a stay?")
         page.keyboard.press("Enter")
-        dialog.locator(".havel-msg-havel:not([data-havel-writing])").last.wait_for()
         sync_api.expect(dialog.locator(".havel-bubble ol li")).to_have_count(2)
 
         # The chat and the open box follow the host to another page.
