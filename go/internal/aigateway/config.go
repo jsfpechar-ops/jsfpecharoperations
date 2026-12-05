@@ -34,16 +34,16 @@ func (p Prices) USD(t Tokens) float64 {
 
 // ProviderConfig is one resolved upstream target (primary or fallback).
 type ProviderConfig struct {
-	Name          string
-	Protocol      Protocol
-	BaseURL       string
-	APIKey        string
-	Model         string
-	AuthHeader    string            // optional override; default depends on protocol
-	AuthPrefix    string            // optional override; default "Bearer " for openai
-	ExtraHeaders  map[string]string // optional static headers (e.g. OpenRouter HTTP-Referer)
-	AllowNoKey    bool              // true for local ollama or explicit custom endpoints
-	Prices        Prices
+	Name            string
+	Protocol        Protocol
+	BaseURL         string
+	APIKey          string
+	Model           string
+	AuthHeader      string            // optional override; default depends on protocol
+	AuthPrefix      string            // optional override; default "Bearer " for openai
+	ExtraHeaders    map[string]string // optional static headers (e.g. OpenRouter HTTP-Referer)
+	AllowNoKey      bool              // true for local ollama or explicit custom endpoints
+	Prices          Prices
 	Timeout         time.Duration
 	AllowInsecure   bool   // true for explicit localhost/ollama endpoints
 	ReasoningEffort string // optional OpenAI/Mistral reasoning_effort ("low", "medium", "high")
@@ -470,16 +470,16 @@ func (c Config) resolveOne(name, feature string, isPrimary bool) (ProviderConfig
 	}
 
 	return ProviderConfig{
-		Name:          name,
-		Protocol:      proto,
-		BaseURL:       strings.TrimRight(baseURL, "/"),
-		APIKey:        apiKey,
-		Model:         model,
-		AuthHeader:    authHeader,
-		AuthPrefix:    authPrefix,
-		ExtraHeaders:  extra,
-		AllowNoKey:    allowNoKey,
-		Prices:        prices,
+		Name:            name,
+		Protocol:        proto,
+		BaseURL:         strings.TrimRight(baseURL, "/"),
+		APIKey:          apiKey,
+		Model:           model,
+		AuthHeader:      authHeader,
+		AuthPrefix:      authPrefix,
+		ExtraHeaders:    extra,
+		AllowNoKey:      allowNoKey,
+		Prices:          prices,
 		Timeout:         timeout,
 		AllowInsecure:   c.AllowLocal || name == "ollama",
 		ReasoningEffort: reasoningEffort,
