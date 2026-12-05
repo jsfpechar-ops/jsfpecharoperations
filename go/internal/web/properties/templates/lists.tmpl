@@ -122,7 +122,7 @@
         {{row_menu_begin}}
           <a class="row-menu-item" href="{{.Base}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
           <a class="row-menu-item" href="{{.Base}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "nav.guest_links"}}</a>
-          {{if .Apt.LegalEntityID}}<a class="row-menu-item" href="/entities?edit={{.Apt.LegalEntityID}}&amp;next=/apartments" role="menuitem">{{icon "landmark" 16}}{{t "host.business"}}</a>{{end}}
+          {{if .Apt.LegalEntityID}}<a class="row-menu-item" href="/entities?edit={{.Apt.LegalEntityID}}&amp;next=/apartments" role="menuitem">{{icon "receipt-text" 16}}{{t "host.business"}}</a>{{end}}
           {{row_menu_sep}}
           <form method="post" action="/apartments/{{.Apt.ID}}/archive" class="row-menu-form" data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
             <input type="hidden" name="return_to" value="/apartments">

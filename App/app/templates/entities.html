@@ -2,7 +2,8 @@
 {% set v2 = true %}
 {% set nav = 'entities' %}
 {% set body_kind = 'list' %}
-{% from "_components.html" import onboarding_banner, row_menu_begin, row_menu_end, row_open, help_tip, tip_label with context %}
+{% from "_components.html" import onboarding_banner, row_menu_begin, row_menu_end, row_menu_sep, row_open, help_tip, tip_label with context %}
+{% from "_icons.html" import icon with context %}
 {% from "_entity_business_fields.html" import business_form_body, ico_field, register_messages, register_lookup_saved with context %}
 {% from "_entity_invoice_fields.html" import invoice_fields with context %}
 {% from "_ui_layout.html" import ui_section_tabs with context %}
@@ -98,11 +99,11 @@
             {% if not entity.apartments %}
             <form method="post" action="/entities/{{ entity.id }}/archive" class="row-menu-form"
                   data-confirm data-confirm-message="{{ t('host.delete_to_archived.confirm') }}">
-              <button class="row-menu-item" type="submit" role="menuitem">{{ t('host.delete') }}</button>
+              <button class="row-menu-item danger" type="submit" role="menuitem">{{ icon('trash-2', 16) }}{{ t('host.delete') }}</button>
             </form>
             {% else %}
               <button class="row-menu-item" type="button" role="menuitem" aria-disabled="true" tabindex="0"
-                      aria-describedby="linked-operator-{{ entity.id }}">{{ t('host.delete') }}</button>
+                      aria-describedby="linked-operator-{{ entity.id }}">{{ icon('trash-2', 16) }}{{ t('host.delete') }}</button>
               <div class="row-menu-explanation" id="linked-operator-{{ entity.id }}" role="note">{{ t('entities.delete_linked_help') }}</div>
             {% endif %}
           {{ row_menu_end() }}
@@ -133,12 +134,13 @@
           {{ row_open('/entities?edit=' ~ entity.id) }}
           {{ row_menu_begin() }}
             <form method="post" action="/entities/{{ entity.id }}/unarchive" class="row-menu-form">
-              <button class="row-menu-item" type="submit" role="menuitem">{{ t('common.restore') }}</button>
+              <button class="row-menu-item" type="submit" role="menuitem">{{ icon('refresh-cw', 16) }}{{ t('common.restore') }}</button>
             </form>
             {% if not entity.apartments %}
+            {{ row_menu_sep() }}
             <form method="post" action="/entities/{{ entity.id }}/delete" class="row-menu-form"
                   data-confirm data-confirm-message="{{ t('confirm.delete_entity') }}">
-              <button class="row-menu-item danger" type="submit" role="menuitem">{{ t('entities.delete') }}</button>
+              <button class="row-menu-item danger" type="submit" role="menuitem">{{ icon('trash-2', 16) }}{{ t('entities.delete') }}</button>
             </form>
             {% endif %}
           {{ row_menu_end() }}
