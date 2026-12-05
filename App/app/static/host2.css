@@ -77,7 +77,7 @@
 /* ---- 7.8 menu ---- */
 .host-workspace .ui-menu { position: relative; display: inline-flex; }
 .host-workspace .ui-menu-panel { position: absolute; right: 0; top: calc(100% + var(--space-1)); min-width: calc(var(--space-12) * 4 + var(--space-6)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); box-shadow: var(--shadow-2); padding: var(--space-2); z-index: var(--z-popover); display: none; flex-direction: column; }
-.host-workspace .ui-menu-panel.is-open, .host-workspace .ui-menu-panel:not([hidden]) { display: flex; }
+.host-workspace .ui-menu-panel.is-open, .host-workspace .ui-menu-panel:not([hidden]) { display: flex; right: auto; bottom: auto; width: max-content; max-width: 280px; }
 .host-workspace .ui-menu-item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-2); color: var(--ink); text-decoration: none; font: inherit; font-size: var(--body-size); background: transparent; border: 0; width: 100%; text-align: left; cursor: pointer; white-space: nowrap; }
 .host-workspace .ui-menu-item:hover { background: var(--surface-2); }
 .host-workspace .ui-menu-danger { color: var(--danger); }
@@ -351,6 +351,9 @@ body.host-workspace.sidebar-collapsed .sidebar-collapse .ui-icon { transform: ro
 .host-workspace .ui-menu-panel .row-menu-item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-2); color: var(--ink); text-decoration: none; font: inherit; font-size: var(--body-size); background: transparent; border: 0; width: 100%; text-align: left; cursor: pointer; white-space: nowrap; }
 .host-workspace .ui-menu-panel .row-menu-item:hover { background: var(--surface-2); }
 .host-workspace .ui-menu-panel .row-menu-form { margin: 0; }
+.host-workspace .ui-menu-panel .row-menu-item.danger { color: var(--danger); }
+.host-workspace .ui-menu-panel .row-menu-item.danger:hover { background: var(--bad-soft, #fef3f2); color: var(--danger); }
+.host-workspace .ui-menu-panel .row-menu-sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .host-workspace .guest-count { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .host-workspace .sync-cta { display: inline-flex; flex-direction: column; gap: var(--space-1); }
 .host-workspace .sync-cta-meta { margin: 0; font-size: var(--size-13); color: var(--ink-3); }

@@ -683,7 +683,7 @@ body.v2 .ui-btn:not(.ui-btn-secondary):not(.ui-btn-quiet)[data-copy].copied { co
 /* 0529: phone guests heading takes the full row; the stay title keeps the mockup line height */
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-guests-h h2.sec{flex:1 1 100%}body.v2 .host-stay-detail .head h1.big{line-height:1.15}}
 /* 0529: the phone action bar is the header CTA placed at the bottom by CSS (one form, one render) */
-@media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta{display:block;position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);padding:12px 20px;z-index:4}body.v2 .host-stay-detail .stay-head-cta form{display:block}body.v2 .host-stay-detail .stay-head-cta .btn{width:100%}}
+@media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta{display:block;position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:12px 16px;z-index:4}body.v2 .host-stay-detail .stay-head-cta form{display:block}body.v2 .host-stay-detail .stay-head-cta .btn{width:100%}}
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-head-cta:not(:has(form, a.btn)){display:none}body.v2 .host-stay-detail:has(.stay-head-cta :is(form, a.btn)){padding-bottom:180px}}
 /* 0529 final: stay page table and phone row rules take the mockup line colour (--line), not ink */
 body.v2 .host-stay-detail table th,body.v2 .host-stay-detail table td,body.v2 .host-stay-detail .list .row{border-bottom-color:var(--line)}
@@ -695,11 +695,12 @@ body.v2 .host-stay-detail h1.big{font-size:30px;line-height:1.15;font-weight:800
 body.v2 .host-stay-detail .sub-phone{text-align:center;color:var(--ink3);font-size:16px;margin:0 0 24px}
 /* The police heading clears the fixed bottom action bar by 12 px or more. */
 @media (max-width:1023px){body.v2 .host-stay-detail .stay-reports>h2.sec{margin-top:40px}}
-body.v2 .host-stay-detail .stay-dates>div{padding:18px 20px}
+body.v2 .host-stay-detail .stay-dates>div{padding:18px 20px;min-width:0}
 body.v2 .host-stay-detail .stay-dates>div+div{border-left:1px solid var(--line)}
 body.v2 .host-stay-detail .stay-dates small{display:block;color:var(--ink3);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 body.v2 .host-stay-detail .stay-dates b{display:block;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.4;margin-top:4px}
 @media (min-width:360px) and (max-width:1023px){body.v2 .host-stay-detail .stay-dates b{white-space:nowrap}}
+@media (min-width:360px) and (max-width:479px){body.v2 .host-stay-detail .stay-dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body.v2 .host-stay-detail .stay-dates>div{padding:14px 12px}body.v2 .host-stay-detail .stay-dates b{font-size:clamp(13px,3.85vw,17px)}}
 /* 0964: at 320 px the two date cells are 119 px wide; "Mon 9. 11." (91 px at 20 px) wraps in a 74 px text column. Equal columns, 12 px cell padding, and the weekday read by screen readers only keep each date on one line. */
 @media (max-width:359px){
 body.v2 .host-stay-detail .stay-dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -1901,11 +1902,11 @@ body.v2:has(.settings-lane,.pr-lane,.entities-page,.archive-type-filters) .archi
 body.v2:has(.settings-lane,.pr-lane,.entities-page,.archive-type-filters) .ui-form-actions{gap:12px}
 
 /* 0789a settings index and group sub-pages (Airbnb pattern, every width) */
-body.v2 .airbnb-header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0 24px}
+body.v2 .airbnb-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:16px 0 24px}
 /* B14: when the H1 has a sibling page-help "?", keep the title and help on one row (avoids help-stranded at 320–390). */
-body.v2 .airbnb-header>.page-help,body.v2 .airbnb-header>.page-help-wrap{margin:0}
+body.v2 .airbnb-header>.page-help,body.v2 .airbnb-header>.page-help-wrap{margin:0;flex:0 0 auto;align-self:flex-start}
 body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-back{margin-right:calc(100% - 44px)}
-body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-title{width:auto;flex:0 1 auto;min-width:0}
+body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-title{width:auto;flex:1 1 0;min-width:0}
 /* B14: host_page ui-ph — page "?" sits beside the H1 (not inside it); meta stays on the next row. */
 body.v2 .ui-ph{display:block;width:100%;min-width:0}
 body.v2 .ui-page:has(> .ui-ph) > .ui-ph{margin:0 0 16px}
