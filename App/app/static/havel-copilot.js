@@ -5,6 +5,17 @@
   "use strict";
   var THREAD_KEY = "ubyhost.havel.copilot.thread";
   var DOCK_KEY = "ubyhost.havel.copilot.dock";
+  var DRAFT_KEY = "ubyhost.havel.copilot.draft";
+
+  function readDraft() {
+    try { return sessionStorage.getItem(DRAFT_KEY) || ""; } catch (e) { return ""; }
+  }
+  function saveDraft(val) {
+    try {
+      if (val) sessionStorage.setItem(DRAFT_KEY, val);
+      else sessionStorage.removeItem(DRAFT_KEY);
+    } catch (e) {}
+  }
   var DESKTOP = window.matchMedia("(min-width: 1024px)");
   var PHONE = window.matchMedia("(max-width: 767px)");
   var state = { threadId: 0, contextDismissed: false, busy: false, streamSupported: true };
@@ -217,6 +228,7 @@
 
   function startNewThread() {
     state.threadId = 0; try { sessionStorage.removeItem(THREAD_KEY); } catch (e) {}
+    saveDraft("");
     var r = rootEl(); if (!r) return;
     var t = r.querySelector("[data-havel-thread]"); if (t) { t.innerHTML = ""; renderQuickActionChips(); }
     var bar = r.querySelector("[data-havel-threads-bar]"); if (bar) bar.hidden = true;
@@ -262,7 +274,9 @@
           }
         });
         t.scrollTop = t.scrollHeight;
-      }).catch(function () {});
+      }).catch(function () {
+        if (state.threadId === 0) { try { sessionStorage.removeItem(THREAD_KEY); } catch (e) {} }
+      });
   }
 
   function appendHostMsg(t, text) {
@@ -369,6 +383,7 @@
     var r = rootEl(); var t = r && r.querySelector("[data-havel-thread]"); var ta = r && r.querySelector("#havel-message");
     if (!t) return;
     if (ta) { ta.value = ""; ta.style.height = ""; }
+    saveDraft("");
     state.busy = true;
     var hostMsgEl = appendHostMsg(t, text.trim());
     var shell = appendHavelShell(t);
@@ -433,9 +448,30 @@
     }, true);
   }
 
+  function bindDraftPersistence() {
+    var r = rootEl();
+    var ta = r && r.querySelector("#havel-message");
+    if (!ta) return;
+    if (!ta.value) {
+      var saved = readDraft();
+      if (saved) { ta.value = saved; ta.dispatchEvent(new Event("input", { bubbles: true })); }
+    }
+    if (ta.hasAttribute("data-havel-draft-bound")) return;
+    ta.setAttribute("data-havel-draft-bound", "1");
+    ta.addEventListener("input", function () { saveDraft(ta.value); });
+  }
+
+  function restoreActiveThread() {
+    var savedId = 0;
+    try { savedId = Number(sessionStorage.getItem(THREAD_KEY) || "0"); } catch (e) {}
+    if (savedId > 0 && state.threadId !== savedId) {
+      loadSavedThread(savedId);
+    }
+  }
+
   function init() {
     state.contextDismissed = false;
-    injectSidebarLauncher(); enhanceDrawerChrome(); unlockComposer(); bindCopilotSubmit();
+    injectSidebarLauncher(); enhanceDrawerChrome(); unlockComposer(); bindCopilotSubmit(); bindDraftPersistence();
     var p = panelEl();
     if (p && !p.hasAttribute("data-havel-dock-bound")) {
       p.setAttribute("data-havel-dock-bound", "1");
@@ -444,6 +480,7 @@
       try { if (DESKTOP.matches && sessionStorage.getItem(DOCK_KEY) === "1" && !p.open && typeof p.show === "function") p.show(); } catch (e) {}
       syncDockClass();
     }
+    restoreActiveThread();
     var prevOpen = window.UbyHavel && window.UbyHavel.open;
     window.UbyHavel = {
       open: function (text, opts) { if (panelEl()) openDrawer(text || "", !!(opts && opts.send)); else if (prevOpen) prevOpen(text); },
