@@ -304,3 +304,93 @@ func TestAllThreeProtocolsToolCallAndStreamAndFailover(t *testing.T) {
 		t.Fatalf("failover failed: resp=%+v err=%v", resp, err)
 	}
 }
+
+func TestMistralLarge4HavelDefaultsAndThinkingChunks(t *testing.T) {
+	// Havel on Mistral defaults to mistral-large-4 with medium reasoning_effort;
+	// other features (like leon) keep mistral-small-latest without reasoning_effort.
+	cfg := ConfigFromEnv(mapLookup(map[string]string{
+		"UBYHOST_AI_FEATURES":     "havel,leon",
+		"UBYHOST_AI_PROVIDER":     "mistral",
+		"UBYHOST_MISTRAL_API_KEY": "mis-key",
+	}))
+	havelChain := cfg.ResolveChain("havel")
+	if len(havelChain) != 1 {
+		t.Fatalf("expected 1 target for havel, got %d", len(havelChain))
+	}
+	if havelChain[0].Model != "mistral-large-4" {
+		t.Fatalf("havel mistral default model = %q, want mistral-large-4", havelChain[0].Model)
+	}
+	if havelChain[0].ReasoningEffort != "medium" {
+		t.Fatalf("havel mistral default reasoning_effort = %q, want medium", havelChain[0].ReasoningEffort)
+	}
+	leonChain := cfg.ResolveChain("leon")
+	if len(leonChain) != 1 || leonChain[0].Model != "mistral-small-latest" || leonChain[0].ReasoningEffort != "" {
+		t.Fatalf("unexpected leon mistral target: %+v", leonChain)
+	}
+
+	// Override to low reasoning effort and verify wire payload + thinking chunk filtering (JSON & SSE).
+	var gotEffort string
+	var gotModel string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gotEffort, _ = body["reasoning_effort"].(string)
+		gotModel, _ = body["model"].(string)
+		if stream, _ := body["stream"].(bool); stream {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\",\"text\":\"internal thought\"}]}]}}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"Ahoj \"}]}}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":[{\"type\":\"text\",\"text\":\"hostiteli!\"}]},\"finish_reason\":\"stop\"}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"secret reasoning"}]},{"type":"text","text":"Dobrý den!"}]}}],"usage":{"prompt_tokens":12,"completion_tokens":8}}`))
+	}))
+	defer srv.Close()
+
+	cfgLow := ConfigFromEnv(mapLookup(map[string]string{
+		"UBYHOST_AI_FEATURES":               "havel",
+		"UBYHOST_AI_ALLOW_LOCAL":            "1",
+		"UBYHOST_AI_PROVIDER":               "mistral",
+		"UBYHOST_MISTRAL_API_KEY":           "mis-key",
+		"UBYHOST_MISTRAL_BASE_URL":          srv.URL,
+		"UBYHOST_AI_REASONING_EFFORT_HAVEL": "low",
+	}))
+	gw := New(nil, cfgLow)
+	gw.Adapters[ProtocolOpenAI] = &OpenAIAdapter{Sleep: func(time.Duration) {}}
+
+	// Non-streaming JSON response with thinking chunk
+	resp, err := gw.RunTurn(context.Background(), TurnRequest{
+		Feature:  "havel",
+		Messages: []Message{{Role: "user", Content: "Ahoj"}},
+	})
+	if err != nil {
+		t.Fatalf("RunTurn failed: %v", err)
+	}
+	if gotModel != "mistral-large-4" || gotEffort != "low" {
+		t.Fatalf("wire payload model=%q effort=%q, want mistral-large-4 / low", gotModel, gotEffort)
+	}
+	if resp.Text != "Dobrý den!" {
+		t.Fatalf("decoded text = %q, want %q (thinking chunk must be excluded)", resp.Text, "Dobrý den!")
+	}
+
+	// Streaming SSE response with thinking chunk
+	var streamed strings.Builder
+	resp, err = gw.StreamTurn(context.Background(), TurnRequest{
+		Feature:  "havel",
+		Messages: []Message{{Role: "user", Content: "Ahoj"}},
+		Stream:   true,
+	}, func(ev StreamEvent) error {
+		if ev.Type == "delta" {
+			streamed.WriteString(ev.Delta)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("StreamTurn failed: %v", err)
+	}
+	if streamed.String() != "Ahoj hostiteli!" || resp.Text != "Ahoj hostiteli!" {
+		t.Fatalf("streamed=%q resp.Text=%q, want %q", streamed.String(), resp.Text, "Ahoj hostiteli!")
+	}
+}

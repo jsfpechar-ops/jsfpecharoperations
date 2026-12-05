@@ -56,6 +56,7 @@ html[data-mac] .host-workspace .havel-side-trigger .kbd-mac { display: inline; }
   body.host-workspace .havel-dialog.havel-copilot-drawer .ui-sheet-handle { display: none; }
   body.host-workspace:has(.side-havel, [data-havel-side-trigger]) .havel-fab { display: none !important; }
   body.host-workspace:has([data-havel-side-trigger]) .side-havel { display: none !important; }
+  body.host-workspace:has([data-havel-side-trigger]) .side .side-havel + .me-menu { margin-top: auto; }
 }
 
 body.host-workspace .havel-dialog.havel-copilot-drawer [data-havel-topics]:not(:has(.havel-chip-back, .havel-answer, [data-havel-support])) { display: none; }

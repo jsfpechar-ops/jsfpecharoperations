@@ -1013,3 +1013,124 @@ body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-toolbar h3[data
   .dashboard-calendar[data-readonly="false"] [data-cal-day-dialog] .cal-day-empty,
   .dashboard-calendar[data-readonly="false"] [data-cal-day-dialog] .cal-day-add-alt { display:none !important; }
 }
+
+/* Unify Week, Year, and Gantt views with the v2 Month calendar visual language
+   (solid property-colored pills, rounded white/grey-past day tiles, coral today disc,
+   and lowercase weekday headers) while preserving Week view's exact hour geometry. */
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day:not(.is-outside) {
+  background:#fff;
+  border:1px solid #dddddd;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day.is-past {
+  background:#ebebeb;
+  border-color:#ebebeb;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day.is-past .cal-num {
+  color:#6a6a6a;
+  text-decoration:line-through;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day.is-today {
+  background:#fff;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day.is-selected {
+  background:#222;
+  border-color:#222;
+  box-shadow:none;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day.is-selected .cal-num {
+  color:#fff;
+  text-decoration:none;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week-events .cal-event:not(.is-cleaning-marker)[data-cal-color],
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-gantt-events .cal-event:not(.is-cleaning-marker)[data-cal-color] {
+  border-color:transparent;
+  background:var(--cal-ink);
+  color:#fff;
+  font-weight:600;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week-events .cal-event:not(.is-cleaning-marker)[data-cal-color]:hover,
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-gantt-events .cal-event:not(.is-cleaning-marker)[data-cal-color]:hover {
+  background:var(--cal-ink);
+  color:#fff;
+  filter:brightness(.88);
+}
+@media (min-width:768px) {
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-body > .cal-weekdays {
+    gap:12px;
+    padding:4px 0 8px;
+    border-bottom:1px solid #dddddd;
+    background:transparent;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-body > .cal-weekdays span {
+    padding:0;
+    font-size:12px;
+    line-height:16px;
+    font-weight:400;
+    text-transform:none;
+    color:#6a6a6a;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-week-days {
+    gap:12px;
+    margin-top:12px;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week:not(.is-dots) .cal-day {
+    border-radius:14px;
+  }
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-year {
+  gap:12px;
+  padding:4px 0;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini {
+  padding:14px;
+  border:1px solid #dddddd;
+  border-radius:14px;
+  background:#fff;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-title {
+  padding:0 0 8px;
+  font-size:15px;
+  line-height:20px;
+  font-weight:700;
+  color:#222;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-title::first-letter {
+  text-transform:uppercase;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-grid > span {
+  font-size:11px;
+  color:#6a6a6a;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day {
+  min-height:28px;
+  border-radius:8px;
+  font-size:12px;
+  font-weight:500;
+  color:#222;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.is-past {
+  color:#8a8a86;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.has-stays[data-cal-color] {
+  background:var(--cal-ink);
+  color:#fff;
+  font-weight:600;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.has-stays.is-past[data-cal-color] {
+  opacity:.72;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.has-stays::after {
+  display:none;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.has-action::after {
+  display:block;
+  background:var(--coral, #d0452d);
+  box-shadow:0 0 0 1.5px #fff;
+}
+body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.is-today {
+  background:var(--coral, #d0452d);
+  color:#fff;
+  font-weight:700;
+  border-radius:999px;
+  opacity:1;
+}

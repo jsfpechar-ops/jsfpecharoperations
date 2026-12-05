@@ -97,15 +97,16 @@ type Usage struct {
 
 // TurnRequest is one model turn sent through the gateway.
 type TurnRequest struct {
-	Feature        string
-	Key            *string // optional per-key budget bucket (e.g. apartment id)
-	System         []string
-	Messages       []Message
-	Tools          []ToolDef
-	ResponseSchema json.RawMessage // optional strict JSON schema (non-tool structured mode)
-	MaxTokens      int
-	Temperature    *float64
-	Stream         bool
+	Feature         string
+	Key             *string // optional per-key budget bucket (e.g. apartment id)
+	System          []string
+	Messages        []Message
+	Tools           []ToolDef
+	ResponseSchema  json.RawMessage // optional strict JSON schema (non-tool structured mode)
+	MaxTokens       int
+	Temperature     *float64
+	ReasoningEffort string // optional override ("low", "medium", "high"); falls back to ProviderConfig.ReasoningEffort
+	Stream          bool
 }
 
 // TurnResponse is one normalized model response.

@@ -496,6 +496,21 @@
 {{template "apartmentdetail.fee" .}}
 
 </form>
+<details class="prop-sec" id="trust-ladder" data-prop-tier="optional">
+  <summary><span class="dot {{if eq .TrustLevel "autopilot"}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{if eq .Lang "cs"}}Úroveň autopilota{{else}}Autopilot trust level{{end}}</b></div><span class="sec-state">{{if eq .TrustLevel "autopilot"}}Autopilot{{else if eq .TrustLevel "manual"}}{{if eq .Lang "cs"}}Manuální{{else}}Manual{{end}}{{else}}{{if eq .Lang "cs"}}Asistovaný{{else}}Assisted{{end}}{{end}}</span></summary>
+  <div class="fields-wrap">
+    <form method="post" action="/apartments/{{$a.ID}}/trust-level">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <p class="ui-sub">{{if eq .Lang "cs"}}Určuje, kdy mohou Havel a MCP provést akci bez dodatečného potvrzení.{{else}}Controls when Havel and MCP can execute actions without extra confirmation.{{end}}</p>
+      <div class="trust-ladder-choices" id="trust_level_choices" style="display:grid;gap:8px;margin:12px 0">
+        <label class="trust-ladder-card" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line,#e2e0db);border-radius:10px;background:#fff;cursor:pointer"><input type="radio" name="trust_level" value="manual"{{if eq .TrustLevel "manual"}} checked{{end}} style="margin-top:3px"> <span style="display:grid;gap:2px"><strong>{{if eq .Lang "cs"}}Manuální{{else}}Manual{{end}}</strong><small class="ui-sub">{{if eq .Lang "cs"}}Každá změna vyžaduje potvrzení.{{else}}Every mutation requires confirmation.{{end}}</small></span></label>
+        <label class="trust-ladder-card" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line,#e2e0db);border-radius:10px;background:#fff;cursor:pointer"><input type="radio" name="trust_level" value="assisted"{{if eq .TrustLevel "assisted"}} checked{{end}} style="margin-top:3px"> <span style="display:grid;gap:2px"><strong>{{if eq .Lang "cs"}}Asistovaný{{else}}Assisted{{end}}</strong><small class="ui-sub">{{if eq .Lang "cs"}}Návrhy a přípravy se schválením hostitele.{{else}}Drafts and proposals with host approval.{{end}}</small></span></label>
+        <label class="trust-ladder-card" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line,#e2e0db);border-radius:10px;background:#fff;cursor:pointer"><input type="radio" name="trust_level" value="autopilot"{{if eq .TrustLevel "autopilot"}} checked{{end}} style="margin-top:3px"> <span style="display:grid;gap:2px"><strong>Autopilot</strong><small class="ui-sub">{{if eq .Lang "cs"}}Rutinní akce běží automaticky; nevratné akce jen při čistém pobytu.{{else}}Routine actions run automatically; irreversible actions only when clean.{{end}}</small></span></label>
+      </div>
+      <div class="actions"><button class="ui-btn ui-btn-secondary" type="submit">{{t "common.save"}}</button></div>
+    </form>
+  </div>
+</details>
 <details class="prop-sec" id="sec-calendars"{{if index .Open "sec-calendars"}} open{{end}} data-prop-tier="core"><summary><span class="dot {{if .CalendarErrors}}r{{else if .FeedsCount}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.calendars.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "calendars" "root" $ "text" .CalendarsState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "calendars")}}

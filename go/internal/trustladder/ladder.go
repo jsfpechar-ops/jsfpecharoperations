@@ -129,6 +129,9 @@ ORDER BY id ASC LIMIT 100`, ownerID)
 			return PortfolioLadderReport{}, err
 		}
 		lvl := LevelFromAutomationMode(mode)
+		if stored, err := LoadPropertyLevel(ctx, pool, id); err == nil {
+			lvl = stored
+		}
 		canGrad, reason := SuggestUpgrade(lvl, sum.TotalStays, sum.RejectedFilings, sum.ZeroTouchRatePct)
 		report.Properties = append(report.Properties, PropertyLadderStatus{
 			ApartmentID:    id,

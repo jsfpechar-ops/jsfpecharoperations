@@ -1,42 +1,30 @@
-# 2119 report: Retire Python and delete `App/`
+# 2119 Report: Agentic Spine Wiring (Exceptions Inbox, Morning Brief, Trust Ladder, Booking-Email Intake)
 
-Status: done
-Branch: `cursor/retire-python-app-9645`
+## Summary
+Wired the tested Go libraries (`exceptions`, `telemetry`, `briefing`, `trustladder`, `intake`) into live Go routes, background jobs, and host UI in one branch (`cursor/2119-agentic-wiring-ac46`). Zero new SQL migrations (`00031` + `settings` + `audit` + `email_outbox` used); zero Python backend feature changes.
 
-## What changed
-
-1. **Relocated Go runtime assets, goldens, and Go browser/JS tests out of `App/`:**
-   - `App/migrations_pg/` -> `migrations_pg/` (all 31 goose files preserved byte-for-byte, verified by `scripts/migration_guard.py`)
-   - `App/app/static/` -> `static/`
-   - `App/tests/golden/ubyport/` -> `go/internal/ubyport/testdata/golden/`
-   - `App/tests/golden/mail/` -> `go/internal/mail/testdata/submission_problem/`
-   - `App/app/site_urls.py` -> `deploy/lightsail/scripts/site_urls.py`
-   - Go Playwright layout-lint suites + `test_passkeys_client.cjs` -> `tests/` with minimal `tests/requirements.txt` and psycopg-based `apply_migrations()` replacing `pg_schema.py`
-   - Updated `go/Dockerfile`, 80 Go source/test files, and froze the 7 Go parity tests that previously read Python source files
-2. **Cleaned up `deploy/lightsail/` and preflight:**
-   - Removed Python `mock-ubyport` service from `deploy/lightsail/docker-compose.yml`
-   - Deleted `deploy/lightsail/scripts/pg-cutover.sh` and `deploy/lightsail/scripts/ttlock-check.sh`
-   - Removed Python/SQLite branches from `lib-docker.sh`, `status.sh`, `smoke-remote.sh`, `pg-restore.sh`, `restore.sh`, `setup-server.sh`, and `.github/workflows/deploy-preflight.yml`; defaulted `UBYHOST_SCHEMA_APPLY=go` in `deploy.sh`
-3. **Deleted `App/` and Python packaging, trimmed CI to Go + Postgres + Playwright layout-lint:**
-   - Deleted `App/`, `Dockerfile`, `docker-entrypoint.sh`, `render.yaml`, `render_start.sh`, `requirements.txt`, `scripts/design_lint.py`, `scripts/go_jobs_parity.py`, `scripts/go_switch_preflight.sh`, `scripts/e2e/`, `scripts/ci_shard.py`, `.github/ci-weights/`
-   - Rewrote `.github/workflows/ci.yml` to 8 jobs (`changes`, `go`, `go-layout-lint`, `shellcheck`, `docker`, `caddy`, `context`, `secrets`)
-   - Updated `.github/workflows/deploy-lightsail.yml` required checks and `scripts/merge-pr-on-green.sh` (`MERGE_GUARD_MIN_CHECKS=8`)
-   - Updated `scripts/migration_guard.py`, `scripts/context_lint.py`, `AGENTS.md`, and `docs/context/`
+## Files changed
+- **Exceptions Inbox & Zero-Touch Telemetry**:
+  - `go/internal/exceptions/{catalog,list_unified,write,exceptions_test}.go`: added `DeadlineAt`, severity+deadline urgency sorting, `ListOpenAgentExceptions`, and `stay_event` emission on `Raise` / `Resolve`.
+  - `go/internal/web/hostweb/{exceptions,exceptions_test,dashboard_data}.go`, `templates/dashboard.tmpl`, `go/cmd/ubyhost-web/register_web_hostweb_dashboard.go`: CSRF-protected `POST /dashboard/exceptions/{id}/{snooze,resolve}`, conditional `#agent-exceptions` inbox and 30-day zero-touch stat on host dashboard (hidden when empty).
+  - `go/internal/web/stays/post.go`, `go/internal/actions/actions.go`, `go/internal/ubyport/submit.go`, `go/internal/doorcodes/issue.go`: best-effort zero-PII `stay_event` emission on stay created, filing accepted/rejected, and door code issued.
+- **Proactive Morning Brief**:
+  - `go/internal/briefing/{scheduler,settings_page,scheduler_test}.go`, `i18n.json`, `templates/morning_brief.tmpl`, `go/cmd/ubyhost-web/register_morning_brief.go`: `UBYHOST_MORNING_BRIEF_ENABLED` background worker (idempotent once/owner/Prague day via `email_outbox`, zero guest PII in logs), `GET/POST /settings/morning-brief` (`cs`+`en`, no JS, `_csrf`, `audit` row).
+  - `go/internal/web/settings/{data.go,templates/settings.tmpl}`: Morning brief status row + link in Settings -> Account.
+- **Property Trust Ladder**:
+  - `go/internal/trustladder/{store,gate,store_test,ladder}.go`: `trust_level_apt_<id>` persistence in `settings` + `audit` (`apartment=<id> level=<x>`), `CheckActionGate` enforcing Manual/Assisted/Autopilot & irreversible confirmation rules.
+  - `go/internal/web/properties/{trust_level,trust_level_test,apartment_detail}.go`, `apartmentdetail/apartment_detail.tmpl`, `go/cmd/ubyhost-web/register_web_properties.go`: `#trust-ladder` card + `POST /apartments/{id}/trust-level` (`cs`+`en`, no JS, `_csrf`).
+  - `go/internal/web/ai/{havel_copilot_exec,havel_actions}.go`, `go/internal/mcp/server.go`: enforce `trustladder.CheckActionGate` on Havel Copilot, Havel quick actions, and MCP `confirm_action_plan`.
+- **Booking-Confirmation Email Intake**:
+  - `go/internal/intake/{handler,handler_test}.go`, `go/cmd/ubyhost-web/register_intake.go`: `POST /intake/booking-email` (dormant 404 when `UBYHOST_INTAKE_SECRET` unset; constant-time HMAC-SHA256 / shared-secret auth; 413 >256 KiB; 422 on unparseable email; idempotent draft stay via `action_key` + `stay_event`; zero PII in logs).
+  - `go/internal/web/settings/{security.go,templates/group_security.tmpl}`: read-only setup card in Settings -> Security when configured.
+- **Compose env parity**: `deploy/lightsail/docker-compose.yml` forwards bare keys `UBYHOST_INTAKE_SECRET:` and `UBYHOST_MORNING_BRIEF_ENABLED:`.
 
 ## Verification
+- All 19 Go packages (`briefing`, `trustladder`, `intake`, `exceptions`, `telemetry`, `actions`, `web/ai`, `web/hostweb`, `web/properties`, `web/settings`, `hostweb/layout`, `schema`, `cmd/ubyhost-web`, `mcp`, `ubyport`, `doorcodes/...`, `web/stays`) pass against PostgreSQL 16.
+- Python parity tests (`test_sm_registry.py`, `test_go_compose_env_parity.py`, `test_go_schema_golden.py`, `test_static_versions.py`, `test_db_postgres.py -k "status or apply"`) pass.
+- `python3 scripts/context_lint.py` passes.
 
-- `cd go && test -z "$(gofmt -l .)" && go vet ./... && go build ./cmd/ubyhost-web`: **PASS**
-- `cd go && UBYHOST_TEST_DATABASE_URL=... go test ./... -count=1`: **PASS — 96/96 packages, 0 failures** (against live PostgreSQL)
-- `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 ... pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs` + `ci_junit.py --no-skips`: **PASS — 17/17 passed, 0 failed, 0 skipped**
-- `shellcheck -S error deploy/lightsail/scripts/*.sh scripts/*.sh`: **PASS**
-- `node --test tests/test_passkeys_client.cjs`: **PASS (19/19)**
-- `bash scripts/test_merge_guard_lib.sh`: **PASS**
-- `python3 scripts/migration_guard.py origin/main`: **`migration guard: OK`**
-- `python3 scripts/context_lint.py`: **`context lint: OK`**
-
-## Remaining owner reminders (server/external)
-
-- Complete the 4 backup/restore proofs in `docs/OPERATIONS.md` (decrypt `.age`, scratch restore, S3/Drive verify, offline SQLite copy) before deleting old SQLite snapshots on the server.
-- Day-7 decision on `UBYHOST_RETENTION_AUTOPURGE` (currently 0/dry-run).
-- Disable the production Stripe webhook in the Stripe Dashboard (`STRIPE_MODE=off`), add `UBYHOST_DATA_KEYS` if using `/settings/webhooks`, and rotate the leaked Cloudflare + Grafana tokens.
-- Keep the archived Python Docker image tag (`ubyhost:python-final-*`) for 30 days before pruning if desired.
+## Owner steps
+1. Review and merge PR.
+2. Optionally set `UBYHOST_MORNING_BRIEF_ENABLED=1` and/or `UBYHOST_INTAKE_SECRET=<random-secret>` in Lightsail `.env` when ready to enable those features.

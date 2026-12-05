@@ -34,6 +34,14 @@ type SecurityData struct {
 	PasskeysAvailable bool // passkeys.available()
 	Passkeys          []Passkey
 	MCPEnabled        bool // UBYHOST_MCP_ENABLED truthy
+	IntakeEnabled     bool // UBYHOST_INTAKE_SECRET configured
+}
+
+func intakeFeatureEnabled(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	return strings.TrimSpace(getenv("UBYHOST_INTAKE_SECRET")) != ""
 }
 
 func mcpFeatureEnabled(getenv func(string) string) bool {
@@ -61,6 +69,7 @@ func loadSecurity(ctx context.Context, d deps, h *session.Host, _ *http.Request,
 	v := &SecurityData{
 		PasskeysAvailable: authpage.PasskeysAvailable(d.getenv),
 		MCPEnabled:        mcpFeatureEnabled(d.getenv),
+		IntakeEnabled:     intakeFeatureEnabled(d.getenv),
 	}
 	if err := d.pool.QueryRow(ctx, totpSQL, h.Account.ID).Scan(&v.TOTPEnabled); err != nil {
 		return err

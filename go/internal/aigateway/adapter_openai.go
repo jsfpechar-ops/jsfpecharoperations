@@ -128,6 +128,13 @@ func marshalOpenAIBody(target ProviderConfig, req TurnRequest) ([]byte, error) {
 	} else {
 		payload["temperature"] = 0.2
 	}
+	effort := strings.ToLower(strings.TrimSpace(req.ReasoningEffort))
+	if effort == "" {
+		effort = strings.ToLower(strings.TrimSpace(target.ReasoningEffort))
+	}
+	if effort != "" {
+		payload["reasoning_effort"] = effort
+	}
 	if req.Stream {
 		payload["stream"] = true
 		if target.Name == "openai" || target.Name == "openrouter" || target.Name == "groq" {
@@ -260,9 +267,7 @@ func decodeOpenAIJSON(raw []byte, target ProviderConfig, reqID string) (TurnResp
 	if len(w.Choices) > 0 {
 		ch := w.Choices[0]
 		out.StopReason = ch.FinishReason
-		if s, ok := ch.Message.Content.(string); ok {
-			out.Text = s
-		}
+		out.Text = extractOpenAIText(ch.Message.Content)
 		for i, tc := range ch.Message.ToolCalls {
 			id := tc.ID
 			if id == "" {
@@ -309,7 +314,7 @@ func decodeOpenAIStream(r io.Reader, target ProviderConfig, reqID string, onEven
 			Choices []struct {
 				FinishReason string `json:"finish_reason"`
 				Delta        struct {
-					Content   string `json:"content"`
+					Content   any `json:"content"`
 					ToolCalls []struct {
 						Index    int    `json:"index"`
 						ID       string `json:"id"`
@@ -336,9 +341,9 @@ func decodeOpenAIStream(r io.Reader, target ProviderConfig, reqID string, onEven
 			if ch.FinishReason != "" {
 				stopReason = ch.FinishReason
 			}
-			if ch.Delta.Content != "" {
-				text.WriteString(ch.Delta.Content)
-				if err := onEvent(StreamEvent{Type: "delta", Delta: ch.Delta.Content}); err != nil {
+			if deltaText := extractOpenAIText(ch.Delta.Content); deltaText != "" {
+				text.WriteString(deltaText)
+				if err := onEvent(StreamEvent{Type: "delta", Delta: deltaText}); err != nil {
 					return TurnResponse{}, err
 				}
 			}
@@ -395,4 +400,32 @@ func decodeOpenAIStream(r io.Reader, target ProviderConfig, reqID string, onEven
 		Model:      target.Model,
 		RequestID:  reqID,
 	}, nil
+}
+
+// extractOpenAIText extracts plain reply text from either a string content value
+// or a structured content chunk array (such as Mistral Large 4 reasoning models,
+// which return {"type":"thinking",...} alongside {"type":"text","text":"..."}).
+func extractOpenAIText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case []any:
+		var b strings.Builder
+		for _, item := range x {
+			m, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			typ, _ := m["type"].(string)
+			if typ != "" && typ != "text" && typ != "output_text" {
+				continue
+			}
+			if s, ok := m["text"].(string); ok {
+				b.WriteString(s)
+			}
+		}
+		return b.String()
+	default:
+		return ""
+	}
 }
