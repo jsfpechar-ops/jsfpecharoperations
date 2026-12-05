@@ -1,6 +1,6 @@
 # 2119: Retire Python and delete `App/` (Go-only repository, CI and deploy)
 
-Status: in-progress
+Status: done
 Depends on: #1319 (Go cutover deployed and soaked 7+ days in production) | Base commit: 9ab2860b9 | Branch: cursor/retire-python-app-9645
 Executor: Cloud Agent (owner requested "write the briefs and implement all of it in one big pr")
 Tier: A (migrations move, deploy scripts, CI, deletion of `App/`)
