@@ -109,9 +109,9 @@ def test_list_rows_show_setup_calendars_and_open_inside_the_menu(host):
     table = page[page.index("<table"):page.index("</table>")]
     for apartment_id in (first, second):
         assert f'<a class="btn small" href="/apartments/{apartment_id}">Open</a>' not in table
-        assert f'<a class="row-menu-item" href="/apartments/{apartment_id}" role="menuitem">Open</a>' in table
+        assert re.search(rf'<a class="row-menu-item" href="/apartments/{apartment_id}" role="menuitem">(?:<svg[^>]*>.*?</svg>)?Open</a>', table)
         assert f'href="/apartments/{apartment_id}?view=settings&amp;section=guests#communication"' in table
-        assert f'href="/apartments/{apartment_id}?view=settings&amp;section=automation#automation"' in table
+        assert f'action="/apartments/{apartment_id}/archive"' in table
     # 0098 (owner): no police/UbyPort value under the name (address, facility
     # name, IDUB, mark, login); the row shows the avatar and the name only.
     # The address is its own column now; the old under-name location line is gone.
