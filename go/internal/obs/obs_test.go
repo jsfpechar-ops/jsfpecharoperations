@@ -73,6 +73,35 @@ func TestJSONHandlerTraceID(t *testing.T) {
 	}
 }
 
+func TestSummarizeSQL(t *testing.T) {
+	cases := []struct {
+		sql  string
+		want string
+	}{
+		{"", "SQL"},
+		{"SELECT id FROM guests WHERE email = $1", "SELECT guests"},
+		{"delete from stay_guests where id=$2", "DELETE stay_guests"},
+		{"INSERT INTO reservations (id) VALUES ($1)", "INSERT reservations"},
+		{"UPDATE apartments SET name=$1 WHERE id=$2", "UPDATE apartments"},
+		{"WITH x AS (SELECT 1) SELECT * FROM x", "WITH"},
+		{"BEGIN", "BEGIN"},
+		{"COMMIT", "COMMIT"},
+		{"ROLLBACK", "ROLLBACK"},
+		{"EXECUTE stmt", "EXECUTE"},
+	}
+	for _, tc := range cases {
+		if got := SummarizeSQL(tc.sql); got != tc.want {
+			t.Errorf("SummarizeSQL(%q) = %q, want %q", tc.sql, got, tc.want)
+		}
+	}
+	for _, secret := range []string{"guest@example.com", "$1", "P99887766", "secret-value"} {
+		out := SummarizeSQL("SELECT passport_no FROM guests WHERE email = '" + secret + "'")
+		if strings.Contains(out, secret) {
+			t.Errorf("summary must not contain literal %q: %s", secret, out)
+		}
+	}
+}
+
 func TestSlowQueryTracerPIISafe(t *testing.T) {
 	var buf bytes.Buffer
 	tracer := &SlowQueryTracer{
