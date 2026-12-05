@@ -27,11 +27,12 @@ def test_help_entry_opens_havel_with_composer(origin):
 
 @pytest.mark.parametrize("width", [390, 1280])
 def test_panel_has_no_border_and_composer_on_first_open(origin, width):
+    sel = "[data-havel-side-trigger]" if width >= 1024 else "[data-havel-fab]"
     with sync_api.sync_playwright() as pw:
         browser, context = _context(pw, origin, width)
         page = context.new_page()
         page.goto(origin[0] + "/")
-        page.locator("[data-havel-fab]").click()
+        page.locator(sel).click()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
         sync_api.expect(dialog.locator("#havel-message")).to_be_visible()
@@ -74,7 +75,7 @@ def test_sheet_grows_after_a_real_conversation(origin):
         browser, context = _context(pw, origin, 1280)
         page = context.new_page()
         page.goto(origin[0] + "/")
-        page.locator("[data-havel-fab]").click()
+        page.locator("[data-havel-side-trigger]").click()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
         sheet = dialog.locator(".ui-sheet")
@@ -82,7 +83,7 @@ def test_sheet_grows_after_a_real_conversation(origin):
         message = dialog.locator("#havel-message")
         message.fill("How do I add a stay?")
         message.press("Enter")
-        dialog.locator(".havel-msg-havel:not([data-havel-writing])").last.wait_for()
+        sync_api.expect(dialog.locator(".havel-bubble ol li")).to_have_count(2)
         after = sheet.bounding_box()["height"]
         assert before >= 680 and after >= 680, (before, after)
         browser.close()
@@ -135,7 +136,7 @@ def test_guide_ask_box_and_link_sizes(origin, width):
         assert abs(field["height"] - button["height"]) <= 1
         if width == 390:
             assert page.locator("#guide-ask-q").evaluate("el => getComputedStyle(el).fontSize") == "16px"
-        page.locator("[data-havel-fab]").click()
+        page.locator("[data-havel-side-trigger]" if width >= 1024 else "[data-havel-fab]").click()
         link = page.locator("#havel-sheet .havel-guide-link")
         link.wait_for()
         assert link.bounding_box()["height"] >= 44

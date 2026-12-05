@@ -95,3 +95,35 @@ prometheus.remote_write "grafanacloud" {
     }
   }
 }
+
+// Phase 2 OpenTelemetry tracing (brief 2106/2107): compose-internal OTLP/HTTP
+// receiver (no host port) -> batch -> Grafana Cloud Tempo.
+// Opt-in: ubyhost-go only sends spans when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+otelcol.receiver.otlp "ubyhost" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.processor.batch.ubyhost.input]
+  }
+}
+
+otelcol.processor.batch "ubyhost" {
+  timeout          = "5s"
+  send_batch_size  = 256
+  output {
+    traces = [otelcol.exporter.otlphttp.grafanacloud.input]
+  }
+}
+
+otelcol.auth.basic "tempo" {
+  username = env("GRAFANA_TEMPO_USER")
+  password = env("GRAFANA_TEMPO_TOKEN")
+}
+
+otelcol.exporter.otlphttp "grafanacloud" {
+  client {
+    endpoint = env("GRAFANA_TEMPO_URL")
+    auth     = otelcol.auth.basic.tempo.handler
+  }
+}

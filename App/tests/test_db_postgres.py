@@ -257,8 +257,8 @@ def test_full_schema_apply_and_validate_on_postgres(pg_runtime):
     status = db.postgres_schema_status()
     assert status["current"] is True
     assert status["actual_version"] == db.expected_schema_version() == 45
-    assert status["expected_tables"] == 70 and status["actual_tables"] == 80  # + job (goose 00003), guest_form_snapshot and guest_inbox (goose 00020), ruian_address and ruian_import (goose 00021), apartment_entry_code (goose 00023), export_artifact (goose 00026), havel_thread, havel_message and havel_action_proposal (goose 00030), PostgreSQL only
-    assert status["missing_tables"] == 0 and status["extra_tables"] == 10  # job, guest_form_snapshot, guest_inbox, ruian_address, ruian_import, apartment_entry_code, export_artifact, havel_thread, havel_message, havel_action_proposal
+    assert status["expected_tables"] == 70 and status["actual_tables"] == 84  # + job (goose 00003), guest_form_snapshot and guest_inbox (goose 00020), ruian_address and ruian_import (goose 00021), apartment_entry_code (goose 00023), export_artifact (goose 00026), havel_thread, havel_message and havel_action_proposal (goose 00030), stay_event, action_key, domain_outbox and agent_exception (goose 00031), PostgreSQL only
+    assert status["missing_tables"] == 0 and status["extra_tables"] == 14  # job, guest_form_snapshot, guest_inbox, ruian_address, ruian_import, apartment_entry_code, export_artifact, havel_thread, havel_message, havel_action_proposal, stay_event, action_key, domain_outbox, agent_exception
     assert status["column_mismatches"] == 0
     assert status["missing_indexes"] == 0
     assert status["missing_triggers"] == status["extra_triggers"] == 0
@@ -351,7 +351,7 @@ def test_pg_schema_cli_reports_and_applies_the_current_schema(pg_runtime, tmp_pa
         timeout=180,
     )
     assert apply.returncode == 0, apply.stderr[-1000:]
-    assert "version=45" in apply.stdout and "tables=80" in apply.stdout  # + ruian_address, ruian_import (goose 00021), apartment_entry_code (goose 00023), export_artifact (goose 00026), havel_thread, havel_message, havel_action_proposal (goose 00030)
+    assert "version=45" in apply.stdout and "tables=84" in apply.stdout  # + ruian_address, ruian_import (goose 00021), apartment_entry_code (goose 00023), export_artifact (goose 00026), havel_thread, havel_message, havel_action_proposal (goose 00030), stay_event, action_key, domain_outbox, agent_exception (goose 00031)
 
     wrong = subprocess.run(
         [*base, "check", "--expect-database", "definitely-not-this-database"],

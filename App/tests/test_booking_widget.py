@@ -5,6 +5,8 @@ no network.
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -89,8 +91,10 @@ def test_widget_shown_when_ready(owner, monkeypatch):
 def test_check_computes_total(owner, monkeypatch):
     _complete_account(owner, monkeypatch)
     client = _client()
+    start = date.today() + timedelta(days=14)
+    end = start + timedelta(days=3)
     response = client.post(f"/p/{_slug(owner)}/book",
-                           data={"date_from": "2026-12-01", "date_to": "2026-12-04", "guests": "2"})
+                           data={"date_from": start.isoformat(), "date_to": end.isoformat(), "guests": "2"})
     assert response.status_code == 200
     assert "3 nights" in response.text
     assert "1200" in response.text
@@ -99,27 +103,38 @@ def test_check_computes_total(owner, monkeypatch):
 
 def test_taken_dates_refused(owner, monkeypatch):
     _complete_account(owner, monkeypatch)
+    base = date.today() + timedelta(days=30)
     db.execute(
-        "UPDATE reservation SET status = 'active' WHERE id = ?" if False else
         "INSERT INTO reservation (apartment_id, uid, date_from, date_to, status, created_at, updated_at)"
-        " VALUES (?, 'uid-book-1', '2026-12-01', '2026-12-10', 'active', ?, ?)",
-        (owner, db.utcnow(), db.utcnow()),
+        " VALUES (?, 'uid-book-1', ?, ?, 'active', ?, ?)",
+        (owner, base.isoformat(), (base + timedelta(days=9)).isoformat(), db.utcnow(), db.utcnow()),
     )
     client = _client()
-    response = client.post(f"/p/{_slug(owner)}/book",
-                           data={"date_from": "2026-12-02", "date_to": "2026-12-05", "guests": "2"},
-                           follow_redirects=False)
+    response = client.post(
+        f"/p/{_slug(owner)}/book",
+        data={
+            "date_from": (base + timedelta(days=1)).isoformat(),
+            "date_to": (base + timedelta(days=4)).isoformat(),
+            "guests": "2",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     assert "book=taken" in response.headers["location"]
 
 
 def test_hold_blocks_and_sweeps(owner):
-    assert property_page.dates_available(owner, "2026-12-01", "2026-12-05")
-    property_page.create_hold(owner, "2026-12-01", "2026-12-05", minutes=15)
-    assert not property_page.dates_available(owner, "2026-12-02", "2026-12-03")
+    base = date.today() + timedelta(days=30)
+    d0 = base.isoformat()
+    d1 = (base + timedelta(days=1)).isoformat()
+    d2 = (base + timedelta(days=2)).isoformat()
+    d4 = (base + timedelta(days=4)).isoformat()
+    assert property_page.dates_available(owner, d0, d4)
+    property_page.create_hold(owner, d0, d4, minutes=15)
+    assert not property_page.dates_available(owner, d1, d2)
     db.execute("UPDATE booking_hold SET expires_at = '2000-01-01T00:00:00Z' WHERE apartment_id = ?", (owner,))
     assert property_page.release_expired_holds() >= 1
-    assert property_page.dates_available(owner, "2026-12-02", "2026-12-03")
+    assert property_page.dates_available(owner, d1, d2)
 
 
 def test_request_route_is_gone(owner, monkeypatch):
