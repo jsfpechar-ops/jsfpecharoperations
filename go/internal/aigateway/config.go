@@ -44,8 +44,9 @@ type ProviderConfig struct {
 	ExtraHeaders  map[string]string // optional static headers (e.g. OpenRouter HTTP-Referer)
 	AllowNoKey    bool              // true for local ollama or explicit custom endpoints
 	Prices        Prices
-	Timeout       time.Duration
-	AllowInsecure bool // true for explicit localhost/ollama endpoints
+	Timeout         time.Duration
+	AllowInsecure   bool   // true for explicit localhost/ollama endpoints
+	ReasoningEffort string // optional OpenAI/Mistral reasoning_effort ("low", "medium", "high")
 }
 
 type providerPreset struct {
@@ -408,7 +409,23 @@ func (c Config) resolveOne(name, feature string, isPrimary bool) (ProviderConfig
 		model = c.env("UBYHOST_AI_MODEL")
 	}
 	if model == "" {
-		model = preset.DefModel
+		if name == "mistral" && strings.EqualFold(feature, "havel") {
+			model = "mistral-large-4"
+		} else {
+			model = preset.DefModel
+		}
+	}
+
+	reasoningEffort := ""
+	if isPrimary {
+		reasoningEffort = c.featureEnv("UBYHOST_AI_REASONING_EFFORT", feature)
+	}
+	if reasoningEffort == "" {
+		reasoningEffort = c.env("UBYHOST_" + upperName + "_REASONING_EFFORT")
+	}
+	reasoningEffort = strings.ToLower(strings.TrimSpace(reasoningEffort))
+	if reasoningEffort == "" && strings.EqualFold(feature, "havel") && strings.Contains(strings.ToLower(model), "mistral-large-4") {
+		reasoningEffort = "medium"
 	}
 
 	authHeader := ""
@@ -463,8 +480,9 @@ func (c Config) resolveOne(name, feature string, isPrimary bool) (ProviderConfig
 		ExtraHeaders:  extra,
 		AllowNoKey:    allowNoKey,
 		Prices:        prices,
-		Timeout:       timeout,
-		AllowInsecure: c.AllowLocal || name == "ollama",
+		Timeout:         timeout,
+		AllowInsecure:   c.AllowLocal || name == "ollama",
+		ReasoningEffort: reasoningEffort,
 	}, true
 }
 
