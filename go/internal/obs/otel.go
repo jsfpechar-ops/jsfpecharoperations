@@ -78,7 +78,7 @@ func InitTracer(ctx context.Context, serviceVersion string) (shutdown func(conte
 	return tp.Shutdown, true, nil
 }
 
-// NewUbyHostSampler always samples UbyPort and submit spans and head-samples the rest.
+// NewUbyHostSampler always samples UbyPort and background job spans and head-samples the rest.
 func NewUbyHostSampler(httpRatio float64) sdktrace.Sampler {
 	return ubyHostSampler{ratio: sdktrace.TraceIDRatioBased(httpRatio)}
 }
@@ -88,7 +88,7 @@ type ubyHostSampler struct {
 }
 
 func (s ubyHostSampler) ShouldSample(p sdktrace.SamplingParameters) sdktrace.SamplingResult {
-	if strings.HasPrefix(p.Name, "ubyport.") || p.Name == "job.submit" {
+	if strings.HasPrefix(p.Name, "ubyport.") || strings.HasPrefix(p.Name, "job.") {
 		return sdktrace.AlwaysSample().ShouldSample(p)
 	}
 	return s.ratio.ShouldSample(p)
