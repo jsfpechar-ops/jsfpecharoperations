@@ -66,7 +66,7 @@ func TestCancelStayDryRunAndOwnerScoping(t *testing.T) {
 	owner := Actor{Type: ActorMCP, OwnerUserID: 1, GrantID: "grant-test"}
 
 	preview, err := CancelStay(ctx, pool, owner, 101, true)
-	if err != nil || !preview.DryRun || preview.Data.Status != "confirmed" {
+	if err != nil || !preview.DryRun || preview.Data.Status != "cancelled" {
 		t.Fatalf("dry-run cancel: %+v err=%v", preview, err)
 	}
 	var status string
@@ -116,7 +116,7 @@ func TestUpdateStayDryRunLeavesRowUnchanged(t *testing.T) {
 	}
 	var dateFrom string
 	var guests int
-	if err := pool.QueryRow(ctx, `SELECT date_from, COALESCE(declared_guests, 0) FROM reservation WHERE id = 101`).Scan(&dateFrom, &guests); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT date_from, COALESCE(expected_guests_override, 0) FROM reservation WHERE id = 101`).Scan(&dateFrom, &guests); err != nil {
 		t.Fatal(err)
 	}
 	if dateFrom != "2026-12-05" || guests != 0 {
@@ -127,7 +127,7 @@ func TestUpdateStayDryRunLeavesRowUnchanged(t *testing.T) {
 	if err != nil || live.DryRun {
 		t.Fatalf("live update: %+v err=%v", live, err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT date_from, declared_guests FROM reservation WHERE id = 101`).Scan(&dateFrom, &guests); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT date_from, expected_guests_override FROM reservation WHERE id = 101`).Scan(&dateFrom, &guests); err != nil {
 		t.Fatal(err)
 	}
 	if dateFrom != "2026-12-06" || guests != 3 {
