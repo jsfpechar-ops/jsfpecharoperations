@@ -147,7 +147,7 @@ Access lines are logfmt (`method=GET route=/dashboard status=200 ms=12 db_ms=4 h
 ## Distributed tracing (OpenTelemetry -> Alloy -> Grafana Cloud Tempo)
 
 - **Opt-in.** Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` and fill `GRAFANA_TEMPO_{URL,USER,TOKEN}` in `deploy/lightsail/.env`. While the endpoint is blank, nothing is exported. Alloy listens on the compose-internal `web` network only; port 4318 is never published on the host.
-- **Sampling.** `ubyport.*` and `job.submit` spans are always sampled. Routine HTTP requests are head-sampled at `OTEL_TRACES_SAMPLER_ARG` (default `0.10`).
+- **Sampling.** `ubyport.*` and all background `job.*` spans are always sampled. Routine HTTP requests are head-sampled at `OTEL_TRACES_SAMPLER_ARG` (default `0.10`).
 - **Privacy boundary.** `NewPIIScrubbingExporter` enforces an attribute allowlist and drops any value containing `@`, `/s/`, `Bearer `, or `token=`. SQL bind args and raw URL paths are never recorded. Grafana Labs is already a listed ROPA subprocessor; set Tempo retention to 7-14 days.
 - **Resources.** When you enable OTel, bump `UBYHOST_GO_MEM=256m` and `UBYHOST_GO_MEMLIMIT=200MiB`.
 - **Check.** In Grafana, Explore -> Tempo, confirm traces arrive for `service.name="ubyhost-go"`. Click a `trace_id` in Loki to jump to its trace.
