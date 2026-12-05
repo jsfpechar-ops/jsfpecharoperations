@@ -378,6 +378,7 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 			return fail("could not save stay")
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_create_stay", fmt.Sprintf("reservation=%d property=%d", rid, pid), ts)
+		maybeStartClaimAfterCreateStay(ctx, pool, ownerID, rid, pid, aptName, argStr(params, "guest_email"), guests, ts)
 		u := fmt.Sprintf("/reservations/%d", rid)
 		return HavelStepResult{
 			Type: typ, OK: true, Label: fmt.Sprintf("Stay #%d created at %s", rid, aptName),
