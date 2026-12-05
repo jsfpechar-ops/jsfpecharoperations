@@ -542,13 +542,16 @@ func (c *reqCtx) copyInline(in ...any) (template.HTML, error) {
 	if !a.b("label", false) {
 		label = escText(c.t("common.copy_link"))
 	}
-	cls, role := "btn small", ""
+	cls, role, ic := "btn small", "", ""
 	if a.b("role", false) {
 		cls = "row-menu-item"
 		role = ` role="` + a.e("role", "") + `"`
+		if a.s("role", "") == "menuitem" {
+			ic = mustIcon("copy", 16)
+		}
 	}
 	target := a.e("target_id", "")
-	return html(`<input class="sr-only" type="text" id="` + target + `" readonly value="` + a.e("value", "") + `" tabindex="-1" aria-hidden="true"> <button class="` + cls + `" type="button" data-copy="` + target + `" data-copy-label="` + label + `" data-copied-label="` + escText(c.t("common.copied")) + `"` + role + ` title="` + escText(c.t("common.copy_guest_link")) + `">` + label + `</button>`), nil
+	return html(`<input class="sr-only" type="text" id="` + target + `" readonly value="` + a.e("value", "") + `" tabindex="-1" aria-hidden="true"> <button class="` + cls + `" type="button" data-copy="` + target + `" data-copy-label="` + label + `" data-copied-label="` + escText(c.t("common.copied")) + `"` + role + ` title="` + escText(c.t("common.copy_guest_link")) + `">` + ic + label + `</button>`), nil
 }
 
 func (c *reqCtx) rowMenuBegin(in ...any) (template.HTML, error) {
@@ -560,10 +563,12 @@ func (c *reqCtx) rowMenuBegin(in ...any) (template.HTML, error) {
 	if !a.b("label", false) {
 		label = escText(c.t("common.more_actions"))
 	}
-	return html(`<div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="` + label + `" aria-expanded="false" aria-haspopup="true">` + mustIcon("ellipsis-vertical", 16) + `</button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>`), nil
+	return html(`<div class="row-menu ui-menu"><button class="ui-btn ui-btn-quiet ui-btn-icon ui-btn-compact row-menu-trigger" type="button" aria-label="` + label + `" aria-expanded="false" aria-haspopup="menu">` + mustIcon("ellipsis-vertical", 16) + `</button><div class="row-menu-panel ui-menu-panel" role="menu" hidden>`), nil
 }
 
 func rowMenuEnd() template.HTML { return html(`</div></div>`) }
+
+func rowMenuSep() template.HTML { return html(`<div class="row-menu-sep" role="separator"></div>`) }
 
 func (c *reqCtx) rowOpen(href any) template.HTML {
 	return html(`<a class="row-open" href="` + safeHref(href) + `" tabindex="-1" aria-hidden="true"><span class="row-open-text">` + escText(c.t("common.open")) + `</span></a>`)

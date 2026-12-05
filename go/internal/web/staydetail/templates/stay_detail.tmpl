@@ -40,7 +40,9 @@
 <div class="host-stay-detail stay-layout{{if .Reservation.ArchivedAt}} stay-archived{{end}}">
 {{- $inactive := or (ne .Reservation.Status "active") (ne .Reservation.ArchivedAt "")}}
 {{- $cell := deadline_cell .Progress .CheckIn}}
-{{- $hasCta := or .SendControls.SendEnabled (eq .Progress.Status "failed") (and (eq .Progress.Status "reported") .Submissions)}}
+{{- $isReported := and (eq .Progress.Status "reported") .Submissions}}
+{{- $hasCta := or .SendControls.SendEnabled (eq .Progress.Status "failed") $isReported}}
+{{- $copyInHeader := and .Reservation.PermalinkToken (not $inactive) (not $isReported)}}
 {{- $title := or (leadName .GuestRows) .Reservation.InternalName}}
 {{- $id := .Reservation.ID}}
 {{- $selfRet := self_return $id .ReturnTo}}
@@ -65,6 +67,8 @@
   <p class="sub">{{template "staydetail.state_pill" .}}<span class="stay-sep"><a href="/apartments/{{.Reservation.ApartmentID}}?return_to={{$selfRet}}">{{.Reservation.InternalName}}</a> · {{date_cz .Reservation.DateFrom}} – {{date_cz .Reservation.DateTo}}</span></p>
 </div>
 <div class="stay-head-actions">
+  {{if and $copyInHeader $hasCta}}<button class="btn ghost ph-hide" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>{{end}}
+  {{if .StayInvoice}}<a class="btn ghost ph-hide" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="btn ghost ph-hide" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}">{{t "invoice.new"}}</a>{{end}}
   <div class="stay-head-cta">
   {{if .SendControls.SendEnabled}}
     {{if eq .Progress.Status "failed"}}
@@ -78,53 +82,55 @@
     {{end}}
   {{else if eq .Progress.Status "failed"}}
     <a class="btn" href="{{$fixHref}}" data-fix-rejection>{{t "stay.detail.cta.fix"}}</a>
-  {{else if and (eq .Progress.Status "reported") .Submissions}}
+  {{else if $isReported}}
     {{if any_receipt .Submissions}}
       <a data-turbo="false" class="btn" href="/reservations/{{$id}}/dorucenka.zip">{{t "reports.detail.download_receipt"}}</a>
-      <a class="btn ghost" href="#reports">{{t "stay.detail.cta.view_reports"}}</a>
     {{else}}
       <a class="btn" href="#reports">{{t "stay.detail.cta.view_reports"}}</a>
     {{end}}
+  {{else if $copyInHeader}}
+    <button class="btn ph-hide" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>
   {{end}}
-  {{if and .Reservation.PermalinkToken (not $inactive)}}<button class="btn ph-hide{{if $hasCta}} ghost{{end}}" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>{{end}}</div>
-  {{if .StayInvoice}}<a class="btn ghost ph-hide" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="btn ghost ph-hide" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}">{{t "invoice.new"}}</a>{{end}}
+  </div>
   {{if .Reservation.ArchivedAt}}<form method="post" action="/reservations/{{$id}}/unarchive" class="inline ph-hide stay-restore"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="btn" type="submit">{{t "stay.detail.menu.restore"}}</button></form>{{end}}
-  {{if .ClaimResend}}<form method="post" action="/reservations/{{$id}}/resend-claim" class="inline ph-hide"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="btn ghost" type="submit" data-resend-claim title="{{t "stay.claim.resend_help"}}">{{t "stay.claim.resend"}}</button></form>{{end}}
       {{row_menu_begin}}
-        {{if and .Reservation.PermalinkToken (not $inactive)}}<button class="row-menu-item ph-only" type="button" role="menuitem" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}">{{t "host.copy_guest_form_link"}}</button>{{end}}
-        {{if .ClaimResend}}<form method="post" action="/reservations/{{$id}}/resend-claim" class="row-menu-form ph-only"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="row-menu-item" type="submit" role="menuitem">{{t "stay.claim.resend"}}</button></form>{{end}}
-        {{if and (not $inactive) (not $.PaymentsHidden)}}<a class="row-menu-item ph-only" href="/payments?reservation_id={{$id}}#new-request" role="menuitem">{{t "stays.row.request_payment"}}</a>{{end}}
-        <a class="row-menu-item" href="/reservations/{{$id}}/guests/new" role="menuitem">{{t "stay.detail.cta.add_guest"}}</a>
-        {{if .StayInvoice}}<a class="row-menu-item ph-only" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}" role="menuitem">{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="row-menu-item ph-only" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}" role="menuitem">{{t "invoice.new"}}</a>{{end}}
+        {{if and .Reservation.PermalinkToken (not $inactive)}}<button class="row-menu-item{{if $copyInHeader}} ph-only{{end}}" type="button" role="menuitem" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}">{{icon "copy" 16}}{{t "host.copy_guest_form_link"}}</button>{{end}}
+        {{if .ClaimResend}}<form method="post" action="/reservations/{{$id}}/resend-claim" class="row-menu-form"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="row-menu-item" type="submit" role="menuitem">{{icon "mail" 16}}{{t "stay.claim.resend"}}</button></form>{{end}}
+        {{if and (not $inactive) (not $.PaymentsHidden)}}<a class="row-menu-item ph-only" href="/payments?reservation_id={{$id}}#new-request" role="menuitem">{{icon "credit-card" 16}}{{t "stays.row.request_payment"}}</a>{{end}}
+        <a class="row-menu-item ph-only" href="/reservations/{{$id}}/guests/new" role="menuitem">{{icon "plus" 16}}{{t "stay.detail.cta.add_guest"}}</a>
+        {{if .StayInvoice}}<a class="row-menu-item ph-only" href="/invoices/{{.StayInvoice.ID}}?return_to={{$selfRet}}" role="menuitem">{{icon "receipt" 16}}{{t "invoice.stay.open" "number" .StayInvoice.Number}}</a>{{else}}<a class="row-menu-item ph-only" href="/invoices/new?reservation_id={{$id}}&amp;return_to={{$selfRet}}" role="menuitem">{{icon "receipt" 16}}{{t "invoice.new"}}</a>{{end}}
         {{if .Reservation.PermalinkToken}}
-        <a class="row-menu-item" href="{{.GuestLink}}" target="_blank" rel="noopener" role="menuitem">{{t "stay.detail.menu.open_guest_form"}}</a>
+        <a class="row-menu-item" href="{{.GuestLink}}" target="_blank" rel="noopener" role="menuitem">{{icon "external-link" 16}}{{t "stay.detail.menu.open_guest_form"}}</a>
         {{end}}
+        {{if and $isReported (any_receipt .Submissions)}}
+        <a class="row-menu-item" href="#reports" role="menuitem">{{icon "receipt-text" 16}}{{t "stay.detail.cta.view_reports"}}</a>
+        {{end}}
+        <a class="row-menu-item" href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "stay.detail.menu.guest_links"}}</a>
+        {{if and .SendControls.SendEnabled (eq .Progress.Status "failed")}}
+          <form method="post" action="/reservations/{{$id}}/submit" class="row-menu-form">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="return_to" value="{{$selfRet}}">
+            <button class="row-menu-item" type="submit" role="menuitem">{{icon "send" 16}}{{t "stay.detail.cta.send_again"}}</button>
+          </form>
+        {{end}}
+        {{if .StayClaim.GuestAccessLockedAt}}
+          <form method="post" action="/reservations/{{$id}}/reopen-guest" class="row-menu-form">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <button class="row-menu-item" type="submit" role="menuitem">{{icon "key-round" 16}}{{t "stay.claim.reopen"}}</button>
+          </form>
+        {{end}}
+        {{row_menu_sep}}
         {{if .Reservation.ArchivedAt}}
           <form method="post" action="/reservations/{{$id}}/unarchive" class="row-menu-form">
             <input type="hidden" name="_csrf" value="{{csrf}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "stay.detail.menu.restore"}}</button>
+            <button class="row-menu-item" type="submit" role="menuitem">{{icon "refresh-cw" 16}}{{t "stay.detail.menu.restore"}}</button>
           </form>
         {{else}}
           <form method="post" action="/reservations/{{$id}}/archive" class="row-menu-form"
                 data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <input type="hidden" name="return_to" value="/reservations/{{$id}}?return_to={{urlencode .ReturnTo}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
-          </form>
-        {{end}}
-        <a class="row-menu-item ph-hide" href="/guide#guests" role="menuitem">{{t "how.toggle"}}</a>
-        <a class="row-menu-item" href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication" role="menuitem">{{t "stay.detail.menu.guest_links"}}</a>
-        {{if and .SendControls.SendEnabled (eq .Progress.Status "failed")}}
-          <form method="post" action="/reservations/{{$id}}/submit" class="row-menu-form">
-            <input type="hidden" name="_csrf" value="{{csrf}}">
-            <input type="hidden" name="return_to" value="{{$selfRet}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "stay.detail.cta.send_again"}}</button>
-          </form>
-        {{end}}
-        {{if .StayClaim.GuestAccessLockedAt}}
-          <form method="post" action="/reservations/{{$id}}/reopen-guest" class="row-menu-form">
-            <input type="hidden" name="_csrf" value="{{csrf}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "stay.claim.reopen"}}</button>
+            <button class="row-menu-item danger" type="submit" role="menuitem">{{icon "trash-2" 16}}{{t "host.delete"}}</button>
           </form>
         {{end}}
       {{row_menu_end}}
@@ -175,6 +181,12 @@
   </p>
   {{if ne .StayClaim.State "unclaimed"}}
   <div class="stay-command-actions">
+    {{if .ClaimResend}}
+    <form method="post" action="/reservations/{{$id}}/resend-claim" class="inline">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <button class="btn ghost" type="submit" data-resend-claim title="{{t "stay.claim.resend_help"}}">{{t "stay.claim.resend"}}</button>
+    </form>
+    {{end}}
     <form method="post" action="/reservations/{{$id}}/release-claim" class="inline"
           data-confirm data-confirm-message="{{t "stay.claim.release_confirm"}}">
       <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -207,12 +219,13 @@
       <td>{{template "staydetail.guest_state" .}}</td>
       <td>
         {{row_menu_begin}}
-          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}" role="menuitem">{{t "stay.detail.guests.edit"}}</a>
-          <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{t "stay.detail.guests.pdf"}}</a>
+          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}" role="menuitem">{{icon "pencil" 16}}{{t "stay.detail.guests.edit"}}</a>
+          <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{icon "download" 16}}{{t "stay.detail.guests.pdf"}}</a>
+          {{row_menu_sep}}
           <form method="post" action="/guests/{{.Guest.ID}}/archive" class="row-menu-form"
                 data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
             <input type="hidden" name="return_to" value="{{$selfRet}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
+            <button class="row-menu-item danger" type="submit" role="menuitem">{{icon "trash-2" 16}}{{t "host.delete"}}</button>
           </form>
         {{row_menu_end}}
       </td>
@@ -305,12 +318,12 @@
           <td data-card="badge">{{submission_pill .State}}</td>
           <td class="ui-mono ui-sub" data-card="meta">{{or .PseudoStamp "—"}}</td>
           <td class="ui-cell-acts row-actions" data-card="actions">{{row_open (printf "/submissions/%d" .ID)}}
+            {{if .HasReceipt}}
             {{row_menu_begin}}
-              <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{t "stay.detail.reports.open"}}</a>
-              {{if .HasReceipt}}
-                <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{t "reports.receipt"}}</a>
-              {{end}}
+              <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "stay.detail.reports.open"}}</a>
+              <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{icon "download" 16}}{{t "reports.receipt"}}</a>
             {{row_menu_end}}
+            {{end}}
           </td>
         </tr>
       {{end}}

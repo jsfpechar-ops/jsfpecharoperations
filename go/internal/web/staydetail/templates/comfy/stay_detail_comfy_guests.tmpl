@@ -23,6 +23,12 @@
   </p>
   {{if ne .StayClaim.State "unclaimed"}}
   <div class="stay-command-actions">
+    {{if .ClaimResend}}
+    <form method="post" action="/reservations/{{$id}}/resend-claim" class="inline">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <button class="btn ghost" type="submit" data-resend-claim title="{{t "stay.claim.resend_help"}}">{{t "stay.claim.resend"}}</button>
+    </form>
+    {{end}}
     <form method="post" action="/reservations/{{$id}}/release-claim" class="inline"
           data-confirm data-confirm-message="{{t "stay.claim.release_confirm"}}">
       <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -60,13 +66,14 @@
       <td>{{template "staydetail.guest_state" .}}</td>
       <td>
         {{row_menu_begin}}
-          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}" role="menuitem">{{t "stay.detail.guests.edit"}}</a>
-          <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{t "stay.detail.guests.pdf"}}</a>
+          <a class="row-menu-item" href="/guests/{{.Guest.ID}}?return_to={{$selfRet}}" role="menuitem">{{icon "pencil" 16}}{{t "stay.detail.guests.edit"}}</a>
+          <a data-turbo="false" class="row-menu-item" href="/guests/{{.Guest.ID}}/form.pdf" role="menuitem">{{icon "download" 16}}{{t "stay.detail.guests.pdf"}}</a>
+          {{row_menu_sep}}
           <form method="post" action="/guests/{{.Guest.ID}}/archive" class="row-menu-form"
                 data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <input type="hidden" name="return_to" value="{{$selfRet}}">
-            <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
+            <button class="row-menu-item danger" type="submit" role="menuitem">{{icon "trash-2" 16}}{{t "host.delete"}}</button>
           </form>
         {{row_menu_end}}
       </td>

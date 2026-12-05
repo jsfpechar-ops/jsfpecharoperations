@@ -43,12 +43,14 @@
       <td><span class="pill {{outcome_tone .State}}">{{outcome_label $.Lang .State}}</span></td>
       <td class="ui-mono stamp-cell" title="{{.PseudoStamp}}">{{stamp_or_dash .PseudoStamp}}</td>
       <td class="row-actions">{{row_open (printf "/submissions/%d" .ID)}}
+        {{if .HasReceipt}}
         {{row_menu_begin}}
-          <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{t "reports.details"}}</a>
-          {{if .HasReceipt}}
-            <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{t "reports.receipt"}}</a>
-          {{end}}
+          <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "reports.details"}}</a>
+          <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{icon "download" 16}}{{t "reports.receipt"}}</a>
         {{row_menu_end}}
+        {{else}}
+          <a class="ui-btn ui-btn-open ui-btn-compact" href="/submissions/{{.ID}}">{{t "reports.details"}}</a>
+        {{end}}
       </td>
     </tr>
   {{end}}

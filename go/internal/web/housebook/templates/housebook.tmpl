@@ -146,13 +146,14 @@
         </td>
         <td class="nowrap row-actions" data-label="">{{row_open (printf "/guests/%d?return_to=/housebook" .GuestID)}}
           {{row_menu_begin}}
-            <a class="row-menu-item" href="/guests/{{.GuestID}}?return_to=/housebook" role="menuitem">{{t "common.edit"}}</a>
-            <a data-turbo="false" class="row-menu-item" href="/guests/{{.GuestID}}/form.pdf" role="menuitem">{{t "housebook.pdf"}}</a>
+            <a class="row-menu-item" href="/guests/{{.GuestID}}?return_to=/housebook" role="menuitem">{{icon "pencil" 16}}{{t "common.edit"}}</a>
+            <a data-turbo="false" class="row-menu-item" href="/guests/{{.GuestID}}/form.pdf" role="menuitem">{{icon "download" 16}}{{t "housebook.pdf"}}</a>
+            {{row_menu_sep}}
             <form method="post" action="/guests/{{.GuestID}}/archive" class="row-menu-form"
                   data-confirm data-confirm-message="{{t "host.delete_to_archived.confirm"}}">
               <input type="hidden" name="_csrf" value="{{csrf}}">
               <input type="hidden" name="return_to" value="/housebook">
-              <button class="row-menu-item" type="submit" role="menuitem">{{t "host.delete"}}</button>
+              <button class="row-menu-item danger" type="submit" role="menuitem">{{icon "trash-2" 16}}{{t "host.delete"}}</button>
             </form>
           {{row_menu_end}}
         </td>

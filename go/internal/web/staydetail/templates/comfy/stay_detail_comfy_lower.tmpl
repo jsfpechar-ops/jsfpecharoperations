@@ -56,12 +56,12 @@
           <td data-card="badge">{{submission_pill .State}}</td>
           <td class="ui-mono ui-sub" data-card="meta">{{or .PseudoStamp "—"}}</td>
           <td class="ui-cell-acts row-actions" data-card="actions">{{row_open (printf "/submissions/%d" .ID)}}
+            {{if .HasReceipt}}
             {{row_menu_begin}}
-              <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{t "stay.detail.reports.open"}}</a>
-              {{if .HasReceipt}}
-                <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{t "reports.receipt"}}</a>
-              {{end}}
+              <a class="row-menu-item" href="/submissions/{{.ID}}" role="menuitem">{{icon "arrow-right" 16}}{{t "stay.detail.reports.open"}}</a>
+              <a data-turbo="false" class="row-menu-item" href="/submissions/{{.ID}}/receipt.pdf" role="menuitem">{{icon "download" 16}}{{t "reports.receipt"}}</a>
             {{row_menu_end}}
+            {{end}}
           </td>
         </tr>
       {{end}}

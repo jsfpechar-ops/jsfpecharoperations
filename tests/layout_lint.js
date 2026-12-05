@@ -401,6 +401,16 @@
     }
   }
 
+  // 10h. Open overflow menus on desktop stay compact (never stretched to viewport right) and inside viewport.
+  if (vw >= 1024) {
+    for (const panel of document.querySelectorAll('.row-menu-panel.is-open')) {
+      if (!vis(panel)) continue;
+      const r = rectOf(panel);
+      if (r.width > 320) add('menu-oversized', panel, 'open menu is ' + Math.round(r.width) + ' px wide (> 320 px)');
+      if (r.left < 0 || r.right > vw + 1) add('menu-offscreen', panel, 'open menu overflows viewport horizontally');
+    }
+  }
+
   // 11. Action rows at every width: buttons that overlap, wrap, or sit closer than 12 px.
   const actSel = 'button,a.btn,a.ui-btn,.btn,.ui-btn,input[type=submit]';
   const acts = all.filter((el) => el.matches(actSel) && !el.matches('.help-tip-btn') && !el.closest('.help-tip,[class*=stepper],[class*=segmented],[role=tablist],[role=group],.tabbar,nav,.tab-bar,.seg,.pills,.chips,.row-menu-panel,summary,.dashboard-calendar,[class*=cal-grid],[class*=cal-day]') && getComputedStyle(el).position !== 'fixed' && vis(el) && !skipZone(el));
