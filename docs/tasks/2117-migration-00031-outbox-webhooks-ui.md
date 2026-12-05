@@ -1,6 +1,6 @@
 # 2117: Promote Migration 00031, Persistent Outbox Webhook Delivery, Host Webhooks UI, and `close_leon_loop` MCP Prompt
 
-Status: blocked
+Status: review
 Depends on: none | Base commit: 95b7962bc | Branch: cursor/2117-migration-00031-outbox-webhooks-ui-9332
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
