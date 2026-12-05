@@ -32,12 +32,12 @@ type Config struct {
 }
 
 // errLegacy is returned when goose has nothing to build on.
-var errLegacy = errors.New("legacy schema not set up; run App/scripts/pg_schema.py apply once")
+var errLegacy = errors.New("legacy schema not set up; apply migrations_pg baseline first")
 
 // errPythonDDL is returned when the functions or triggers Python's apply
 // re-creates differ from the app's; Go applies goose files only.
 var errPythonDDL = errors.New("PostgreSQL functions or triggers differ from the app's (Python-owned DDL); " +
-	"run App/scripts/pg_schema.py apply once (deploy with UBYHOST_SCHEMA_APPLY=python), then switch back")
+	"re-apply migrations_pg DDL before retrying")
 
 // Run executes one action and prints the same OK line as pg_schema.py.
 func Run(ctx context.Context, cfg Config, stdout io.Writer) error {

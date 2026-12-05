@@ -26,26 +26,29 @@ func formTemplateFieldNames(path string) ([]string, error) {
 	return out, nil
 }
 
-func TestGuestFormFieldNamesMatchPythonTemplate(t *testing.T) {
+func TestGuestFormFieldNamesPresent(t *testing.T) {
 	goNames, err := formTemplateFieldNames("templates/form_content.tmpl")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pyNames, err := formTemplateFieldNames("../../../../App/app/templates/guest/form.html")
-	if err != nil {
-		t.Fatal(err)
+	wantNames := []string{
+		"_csrf", "_step", "birth_date", "child_sign_role", "doc_number",
+		"first_name", "guest_id", "nationality", "party_size", "passport_photo",
+		"purpose", "res_city", "res_country", "res_street", "sign_for_ids",
+		"sign_for_role", "signature", "signed_by", "stay_from", "stay_to",
+		"surname", "visa_number",
 	}
 	goSet := make(map[string]bool, len(goNames))
 	for _, n := range goNames {
 		goSet[n] = true
 	}
 	var missing []string
-	for _, n := range pyNames {
+	for _, n := range wantNames {
 		if !goSet[n] {
 			missing = append(missing, n)
 		}
 	}
 	if len(missing) > 0 {
-		t.Fatalf("Go form missing Python field names: %v", missing)
+		t.Fatalf("Go form missing required field names: %v", missing)
 	}
 }

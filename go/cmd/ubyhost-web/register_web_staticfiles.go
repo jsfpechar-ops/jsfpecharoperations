@@ -1,6 +1,6 @@
 package main
 
-// Serve /static/* from App/app/static in the Go image (brief 1782; until 1804 Caddy disk).
+// Serve /static/* from static in the Go image (brief 1782; until 1804 Caddy disk).
 
 import (
 	"net/http"

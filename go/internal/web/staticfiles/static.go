@@ -1,4 +1,4 @@
-// Package staticfiles serves App/app/static under /static/ when Caddy does not
+// Package staticfiles serves static under /static/ when Caddy does not
 // (Go-only stack, brief 1782). Mirrors Python StaticFiles + cache rules.
 package staticfiles
 
@@ -28,9 +28,9 @@ func Root(getenv func(string) string) string {
 	}
 	for _, p := range []string{
 		"/app/static",
-		"App/app/static",
-		"../../../App/app/static",
-		"../../../../App/app/static",
+		"static",
+		"../../../static",
+		"../../../../static",
 	} {
 		if ok, _ := dirOK(p); ok {
 			return p

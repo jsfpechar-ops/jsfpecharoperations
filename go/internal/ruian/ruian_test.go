@@ -176,7 +176,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	// Only the 00021 migration: the ruian tables need no other table.
-	raw, err := os.ReadFile("../../../App/migrations_pg/00021_ruian_address.sql")
+	raw, err := os.ReadFile("../../../migrations_pg/00021_ruian_address.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

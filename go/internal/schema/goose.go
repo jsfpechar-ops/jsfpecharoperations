@@ -1,4 +1,4 @@
-// Package schema reports which goose migrations of App/migrations_pg are pending.
+// Package schema reports which goose migrations of migrations_pg are pending.
 // It mirrors App/app/db.py goose_files and goose_applied.
 package schema
 

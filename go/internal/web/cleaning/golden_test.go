@@ -81,7 +81,7 @@ func goldenEnv(g goldenFile) func(string) string {
 }
 
 // testPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL, applies
-// the goose Up sections of App/migrations_pg and drops it at the end.
+// the goose Up sections of migrations_pg and drops it at the end.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
@@ -120,9 +120,9 @@ func testPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, _ := filepath.Glob("../../../../App/migrations_pg/*.sql")
+	files, _ := filepath.Glob("../../../../migrations_pg/*.sql")
 	if len(files) == 0 {
-		t.Fatal("no App/migrations_pg files found")
+		t.Fatal("no migrations_pg files found")
 	}
 	sort.Strings(files)
 	for _, f := range files {

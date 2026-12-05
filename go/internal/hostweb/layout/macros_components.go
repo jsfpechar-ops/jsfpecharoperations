@@ -570,7 +570,7 @@ func (c *reqCtx) rowOpen(href any) template.HTML {
 }
 
 // platformLogos is templating._PLATFORM_LOGO_KEYS for the files in
-// App/app/static/platforms/ today. Add a line when a logo file is added there.
+// static/platforms/ today. Add a line when a logo file is added there.
 var platformLogos = map[string]string{"airbnb": "airbnb.svg", "booking": "booking.svg", "echalupy": "echalupy.svg"}
 
 // sourceMark is templating.source_mark.

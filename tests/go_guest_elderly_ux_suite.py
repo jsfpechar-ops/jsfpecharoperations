@@ -27,7 +27,7 @@ else:
 
 from tests.browser_support import chromium_launch_kwargs, settle_motion
 from tests.go_web_harness import (
-    APP_DIR,
+    apply_migrations,
     FIXTURE_SECRET,
     GO_DIR,
     MIGRATIONS_DIR,
@@ -35,7 +35,7 @@ from tests.go_web_harness import (
     register_static_routes,
 )
 
-LINT_JS = (APP_DIR / "tests" / "layout_lint.js").read_text(encoding="utf-8")
+LINT_JS = (Path(__file__).parent / "layout_lint.js").read_text(encoding="utf-8")
 
 AUDIT_JS = """() => {
   const overflow = Math.round(document.documentElement.scrollWidth - window.innerWidth);
@@ -133,12 +133,7 @@ def test_go_guest_elderly_ux_flow_geometry_and_a11y():
             cwd=GO_DIR,
             check=True,
         )
-        subprocess.run(
-            [sys.executable, "scripts/pg_schema.py", "apply", "--expect-database", db_name],
-            cwd=APP_DIR,
-            env={**os.environ, "UBYHOST_DATABASE_URL": test_db},
-            check=True,
-        )
+        apply_migrations(test_db)
         res_id = _seed_guest_property(test_db, token)
         port = _pick_port()
         base_http = f"http://127.0.0.1:{port}"

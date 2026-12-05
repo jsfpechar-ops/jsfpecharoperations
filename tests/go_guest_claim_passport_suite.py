@@ -21,7 +21,7 @@ from PIL import Image
 
 from tests.browser_support import chromium_launch_kwargs
 from tests.go_web_harness import (
-    APP_DIR,
+    apply_migrations,
     FIXTURE_SECRET,
     GO_DIR,
     MIGRATIONS_DIR,
@@ -143,17 +143,7 @@ def go_guest_web(tmp_path_factory):
     if build.returncode != 0:
         pytest.fail("go build failed:\n" + _tail(build.stdout + build.stderr))
 
-    schema = subprocess.run(
-        [sys.executable, "scripts/pg_schema.py", "apply", "--expect-database", db_name],
-        cwd=APP_DIR,
-        env={**os.environ, "UBYHOST_DATABASE_URL": test_db_url},
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
-    if schema.returncode != 0:
-        pytest.fail("pg_schema.py apply failed:\n" + _tail(schema.stdout + schema.stderr))
+    apply_migrations(test_db_url)
 
     today = datetime.date.today()
     date_from = today.isoformat()

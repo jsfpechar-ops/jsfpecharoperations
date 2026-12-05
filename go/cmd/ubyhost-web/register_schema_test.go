@@ -63,7 +63,7 @@ func TestRunMigrateFailsWithoutURL(t *testing.T) {
 func TestRunMigrateRedactsURL(t *testing.T) {
 	url := "postgresql://u:secret@db.example.com/x"
 	env := map[string]string{"UBYHOST_DATABASE_URL": url, "UBYHOST_DATA_DIR": t.TempDir(),
-		"UBYHOST_MIGRATIONS_DIR": "../../../App/migrations_pg"}
+		"UBYHOST_MIGRATIONS_DIR": "../../../migrations_pg"}
 	var out, errOut bytes.Buffer
 	code := runMigrate([]string{"plan", "--expect-database=x"}, func(k string) string { return env[k] }, &out, &errOut)
 	if code != 1 || strings.Contains(errOut.String(), "secret") || !strings.Contains(errOut.String(), "sslmode") {

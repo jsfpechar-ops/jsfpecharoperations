@@ -10,8 +10,8 @@ import (
 // The golden outcome cases are shared with the Python oracle, which wrote
 // expected.json from reporting.plan_outcome.
 const (
-	outcomeCasesPath    = "../../../App/tests/golden/ubyport/outcome/cases.json"
-	outcomeExpectedPath = "../../../App/tests/golden/ubyport/outcome/expected.json"
+	outcomeCasesPath    = "testdata/golden/outcome/cases.json"
+	outcomeExpectedPath = "testdata/golden/outcome/expected.json"
 	outcomeSubmissionID = 900
 	outcomeNow          = "2026-11-01T10:00:00+00:00"
 )

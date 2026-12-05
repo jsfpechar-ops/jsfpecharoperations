@@ -49,7 +49,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	must(t, err)
 	t.Cleanup(pool.Close)
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	must(t, err)
 	if len(files) == 0 {
 		t.Fatal("no migrations found")

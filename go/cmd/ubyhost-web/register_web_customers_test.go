@@ -14,34 +14,26 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
 
-// pythonCustomerRoutes reads the route decorators of App/app/routes/admin_customers.py
-// and returns "METHOD /path" for each, with {user_id} replaced by 2.
-func pythonCustomerRoutes(t *testing.T) []string {
-	t.Helper()
-	src, err := os.ReadFile("../../../App/app/routes/admin_customers.py")
-	if err != nil {
-		t.Fatal(err)
+// customerRoutes lists the canonical admin customer routes served by Go.
+func customerRoutes() []string {
+	return []string{
+		"GET /admin",
+		"GET /admin/customers",
+		"GET /admin/customers/2",
+		"POST /admin/customers/2/sleva",
+		"POST /admin/customers/2/plan",
+		"POST /admin/customers/2/priradit",
+		"POST /admin/customers/2/prodlouzit",
+		"POST /admin/customers/2/aktivovat",
+		"POST /admin/customers/2/overit-znovu",
+		"POST /admin/customers/2/stav",
 	}
-	re := regexp.MustCompile(`@router\.(get|post)\((?:(PAGE)(?: \+ )?)?(?:"([^"]*)")?\)`)
-	var out []string
-	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
-		path := m[3]
-		if m[2] != "" {
-			path = "/admin/customers" + path
-		}
-		out = append(out, strings.ToUpper(m[1])+" "+strings.ReplaceAll(path, "{user_id}", "2"))
-	}
-	return out
 }
 
-// TestCustomerRoutesAllServedByGo: Caddy routes by path only, so a path can go to
-// Go only if Go answers every method Python answers on it. Every route of
-// admin_customers.py must have a Go pattern of its own (not the catch-all).
+// TestCustomerRoutesAllServedByGo checks every canonical admin customer route
+// has a Go pattern of its own (not the catch-all).
 func TestCustomerRoutesAllServedByGo(t *testing.T) {
-	routes := pythonCustomerRoutes(t)
-	if len(routes) != 10 {
-		t.Fatalf("admin_customers.py has %d routes, the brief counted 10: %v", len(routes), routes)
-	}
+	routes := customerRoutes()
 	mux := newMux(&metrics{counts: map[key]int64{}}, nil)
 	for _, route := range append(routes, "GET /admin/funnel") {
 		method, path, _ := strings.Cut(route, " ")
@@ -66,7 +58,7 @@ func TestCustomerRoutesNeedLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := newMux(&metrics{counts: map[key]int64{}}, nil)
-	for _, route := range append(pythonCustomerRoutes(t), "GET /admin/funnel") {
+	for _, route := range append(customerRoutes(), "GET /admin/funnel") {
 		method, path, _ := strings.Cut(route, " ")
 		req := httptest.NewRequest(method, path, strings.NewReader("percent=1"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

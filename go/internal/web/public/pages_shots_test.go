@@ -7,7 +7,7 @@ import (
 )
 
 // TestServePagesForScreenshots serves all public marketing pages, guides,
-// commercial landing pages, calculator, and App/app/static on PUBLIC_PAGES_SHOTS_ADDR
+// commercial landing pages, calculator, and static on PUBLIC_PAGES_SHOTS_ADDR
 // until the process is stopped, for visual review screenshots. Skipped when unset.
 func TestServePagesForScreenshots(t *testing.T) {
 	addr := os.Getenv("PUBLIC_PAGES_SHOTS_ADDR")
@@ -20,6 +20,6 @@ func TestServePagesForScreenshots(t *testing.T) {
 		"UBYHOST_SIGNUP_ENABLED":  "1",
 	}
 	mux := pagesMux(Deps{Getenv: func(k string) string { return env[k] }})
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../../../../App/app/static"))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../../../../static"))))
 	t.Fatal(http.ListenAndServe(addr, mux))
 }

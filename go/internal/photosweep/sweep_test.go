@@ -75,7 +75,7 @@ func loadGolden(t *testing.T) golden {
 	return g
 }
 
-// dbPool creates a throwaway database with every App/migrations_pg file, as
+// dbPool creates a throwaway database with every migrations_pg file, as
 // go/internal/calendar/handler_test.go does.
 func dbPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -115,7 +115,7 @@ func dbPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, _ := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, _ := filepath.Glob("../../../migrations_pg/*.sql")
 	sort.Strings(files)
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

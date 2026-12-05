@@ -296,7 +296,7 @@ func webhookTestGetenv() func(string) string {
 	return func(k string) string { return env[k] }
 }
 
-// webhookTestPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL and applies App/migrations_pg to it.
+// webhookTestPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL and applies migrations_pg to it.
 func webhookTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
@@ -341,7 +341,7 @@ func webhookTestPool(t *testing.T) *pgxpool.Pool {
 
 func webhookTestMigrate(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

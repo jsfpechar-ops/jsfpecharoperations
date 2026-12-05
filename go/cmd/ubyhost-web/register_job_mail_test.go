@@ -103,7 +103,7 @@ func TestMailJobRunsAgainstDatabase(t *testing.T) {
 	}
 }
 
-// mailJobTestPool creates a temporary database, applies App/migrations_pg in
+// mailJobTestPool creates a temporary database, applies migrations_pg in
 // order and drops the database at the end.
 func mailJobTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -154,7 +154,7 @@ func mailJobTestPool(t *testing.T) *pgxpool.Pool {
 
 func mailJobMigrate(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

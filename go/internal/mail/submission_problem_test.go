@@ -8,7 +8,7 @@ import (
 )
 
 // goldenDir is the Python oracle, relative to this package.
-const goldenDir = "../../../App/tests/golden/mail"
+const goldenDir = "testdata/submission_problem"
 
 // The same two origins scripts/mail_golden.py sets before it imports app.
 const (
