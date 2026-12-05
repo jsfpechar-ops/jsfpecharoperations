@@ -20,7 +20,8 @@ KEY = "ubyhost.havel.chat"
 
 
 def _open(page):
-    page.locator("[data-havel-fab]").click()
+    sel = "[data-havel-side-trigger]" if page.viewport_size["width"] >= 1024 else "[data-havel-fab]"
+    page.locator(sel).click()
     dialog = page.locator("#havel-sheet[open]")
     dialog.wait_for()
     return dialog
@@ -102,7 +103,7 @@ def test_stale_start_screen_not_restored(origin):
         page.reload()
         dialog = page.locator("#havel-sheet[open]")
         dialog.wait_for()
-        sync_api.expect(dialog.locator("[data-havel-topics] .havel-chip").first).to_be_visible()
+        sync_api.expect(dialog.locator("[data-havel-quick-actions] button")).to_have_count(4)
         assert "STALE" not in dialog.inner_text()
 
         _set_saved(
