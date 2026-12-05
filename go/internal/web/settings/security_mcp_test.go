@@ -52,5 +52,5 @@ func TestSettingsSecurityMCPSection(t *testing.T) {
 		`<small>Claude, Cursor, ChatGPT</small>`,
 		`<a class="ui-btn ui-btn-secondary ui-btn-compact" href="/settings/mcp">MCP</a>`,
 	)
-	inOrder(t, "mcp placement", on, `id="settings-passkeys"`, `id="settings-mcp"`, `Two-factor`)
+	inOrder(t, "mcp placement", on, `id="settings-passkeys"`, `Two-factor`, `id="settings-mcp"`)
 }
