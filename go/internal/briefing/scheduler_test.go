@@ -52,7 +52,7 @@ func TestFormatEmailCS(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Žádné kritické problémy", "Byt Vinohrady", "2026-12-05", "Hlášení odmítnuto",
-		"kritické", "87 %", "https://app.example.test/dashboard",
+		"kritické", "87 %", "https://app.example.test/",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("cs text missing %q:\n%s", want, text)

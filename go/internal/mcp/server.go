@@ -186,7 +186,7 @@ func (s *Server) callTool(ctx context.Context, ownerID int64, rawParams json.Raw
 		if proposal == nil {
 			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal not found, expired, or already executed"}`}}}, nil
 		}
-		results, navTo, allOK := ai.ExecuteActionProposal(ctx, s.Pool, ownerID, proposal, args.Overrides, s.PublicBase, at)
+		results, navTo, allOK := ai.ExecuteActionProposalWithConfirm(ctx, s.Pool, ownerID, proposal, args.Overrides, s.PublicBase, at, args.Confirm)
 		status := "confirmed"
 		if !allOK {
 			status = "failed"

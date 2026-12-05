@@ -1,9 +1,9 @@
 package intake
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"context"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
@@ -91,9 +91,13 @@ func BookingEmailHandler(deps HandlerDeps) http.HandlerFunc {
 			return
 		}
 
-		rawBody, err := io.ReadAll(io.LimitReader(r.Body, intakeMaxBodyBytes))
+		rawBody, err := io.ReadAll(io.LimitReader(r.Body, intakeMaxBodyBytes+1))
 		if err != nil {
 			writeIntakeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request"})
+			return
+		}
+		if len(rawBody) > intakeMaxBodyBytes {
+			writeIntakeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"error": "payload_too_large"})
 			return
 		}
 		if !VerifyAuth(secret, rawBody, r.Header.Get(intakeSigHeader), r.Header.Get(intakeSecretHeader)) {

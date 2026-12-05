@@ -100,7 +100,7 @@ func SavePropertyLevel(ctx context.Context, pool *pgxpool.Pool, ownerID, apartme
 
 	if _, err := tx.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id, impersonator_user_id)
 		VALUES ($1, $2, 'trust_level_changed', $3, $4, NULL, NULL)`,
-		now.UTC().Format("2006-01-02T15:04:05+00:00"), actor, fmt.Sprintf("level=%s", value), ownerID,
+		now.UTC().Format("2006-01-02T15:04:05+00:00"), actor, fmt.Sprintf("apartment=%d level=%s", apartmentID, value), ownerID,
 	); err != nil {
 		return err
 	}

@@ -135,7 +135,7 @@ func FormatEmail(b DailyBriefing, lang, appBaseURL string) (subject, textBody, h
 			"cta":      "Open your dashboard",
 		}
 	}
-	dashboardURL := strings.TrimRight(appBaseURL, "/") + "/dashboard"
+	dashboardURL := strings.TrimRight(appBaseURL, "/") + "/"
 	zt := fmt.Sprintf(labels["zt_line"], b.ZeroTouchRatePct, b.TotalStays30d)
 
 	var tb strings.Builder
