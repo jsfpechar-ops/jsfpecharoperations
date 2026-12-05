@@ -43,9 +43,9 @@ assert_docs_only 1 "only sidecar dir" \
 assert_docs_only 1 "brief update under docs/tasks" \
   docs/tasks/1722-go-guest-party-count.md
 
-# Anything under go/ or App/ (or outside docs/tasks) => not docs-only
+# Anything under go/ or outside docs/tasks => not docs-only
 assert_docs_only 0 "go code" go/internal/web/guest/party.go
-assert_docs_only 0 "app code" App/app/routes/guest.py
+assert_docs_only 0 "migrations" migrations_pg/00031_agentic_spine.sql
 assert_docs_only 0 "mixed sidecar + go" \
   docs/tasks/1722-files/foo.txt \
   go/cmd/ubyhost-web/register.go

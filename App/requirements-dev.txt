@@ -1,9 +1,0 @@
-# Development-only dependencies (test runner and the HTTP client the FastAPI
-# TestClient needs). Runtime dependencies live in requirements.txt.
-pytest==9.2.0
-httpx==0.28.1
-pdfplumber>=0.11.11
-pypdf>=7.1.1
-pytest-cov==7.1.0
-ruff==0.17.6
-mypy==2.4.1
