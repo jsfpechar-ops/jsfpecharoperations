@@ -352,8 +352,8 @@ body.host-workspace.sidebar-collapsed .sidebar-collapse .ui-icon { transform: ro
 .host-workspace .ui-menu-panel .row-menu-item:hover { background: var(--surface-2); }
 .host-workspace .ui-menu-panel .row-menu-form { margin: 0; }
 .host-workspace .ui-menu-panel .row-menu-item.danger { color: var(--danger); }
-.host-workspace .ui-menu-panel .row-menu-item.danger:hover { background: var(--bad-soft, #fef3f2); color: var(--danger); }
-.host-workspace .ui-menu-panel .row-menu-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+.host-workspace .ui-menu-panel .row-menu-item.danger:hover { background: var(--bad-soft); color: var(--danger); }
+.host-workspace .ui-menu-panel .row-menu-sep { height: 1px; background: var(--line); margin: var(--space-1) var(--space-2); }
 .host-workspace .guest-count { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .host-workspace .sync-cta { display: inline-flex; flex-direction: column; gap: var(--space-1); }
 .host-workspace .sync-cta-meta { margin: 0; font-size: var(--size-13); color: var(--ink-3); }
