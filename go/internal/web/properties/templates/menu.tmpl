@@ -1,7 +1,7 @@
 {{/* Port of App/app/templates/menu.html (phone v2 Menu), brief 1520. */}}
 {{define "menu.title"}}{{end}}
 {{define "menu"}}
-<div class="mh"><h1 class="big">{{t "nav.menu"}}</h1><a class="me-av" href="/settings" aria-label="{{t "nav.account"}}">{{.Initial}}</a></div>
+<div class="mh"><div class="mh-brand" style="display:flex;align-items:center;gap:10px"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="24" height="24"><h1 class="big">{{t "nav.menu"}}</h1></div><a class="me-av" href="/settings" aria-label="{{t "nav.account"}}">{{.Initial}}</a></div>
 <div class="tiles">
   <a class="tile" href="/reservations"><b>{{t "menu.tile.guests"}}</b><small>{{t "menu.tile.when"}}</small><span class="v">{{.Guests}}</span></a>
   <a class="tile" href="/submissions"><b>{{t "menu.tile.police"}}</b><small>{{t "menu.tile.when"}}</small><span class="v">{{.Police}}</span></a>
