@@ -5,6 +5,11 @@
 <div class="head cleaning-head"><div><h1 class="big">{{ct $.Lang "title"}}</h1><p class="sub cleaning-phone">{{if .ShowBackToAll}}{{.PropertyName}}{{else}}{{ct $.Lang "subtitle_short"}}{{end}}</p></div><div class="cleaning-actions"><a class="btn soft" href="/cleaning/new{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}" data-calendar-add data-cal-create-type="cleaning">+ {{ct $.Lang "add"}}</a><a class="btn soft" href="/cleaning/properties{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "settings"}}</a></div><a class="btn" href="/cleaning/shares{{if .ShowBackToAll}}?cal_property={{.PropertyID}}{{end}}">{{ct $.Lang "share_cleaner"}}</a></div>
 <div class="cleaning-page">
 {{if .Notice}}<p class="cleaning-notice" role="status">{{ct $.Lang .Notice}}</p>{{end}}
+<section id="cleaning-list" class="cleaning-list" aria-labelledby="cleaning-list-title" tabindex="-1">
+  <h2 id="cleaning-list-title" class="visually-hidden">{{ct $.Lang "list"}}</h2>
+  <p class="cleaning-list-error" data-cleaning-error role="alert" hidden></p>
+  <div data-cleaning-list>{{.ListHTML}}</div>
+</section>
 {{if .ShowPicker}}
 <div class="cal-mobile-only">
   <div class="head ov-head cal-index-head">
@@ -42,11 +47,6 @@
 {{end}}
 {{template "host_calendar" .}}
 {{end}}
-<section id="cleaning-list" class="cleaning-list" aria-labelledby="cleaning-list-title" tabindex="-1">
-  <h2 id="cleaning-list-title" class="visually-hidden">{{ct $.Lang "list"}}</h2>
-  <p class="cleaning-list-error" data-cleaning-error role="alert" hidden></p>
-  <div data-cleaning-list>{{.ListHTML}}</div>
-</section>
 {{.LabelsScript}}
 <script src="/static/cleaning.js?v=20261201-nav-speed2" defer></script>
 </div>
