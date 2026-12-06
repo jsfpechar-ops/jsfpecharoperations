@@ -52,7 +52,7 @@
   <div class="field entity-register-lookup">
     {{if .ICO}}
     <input type="hidden" name="ico" value="{{.ICO}}">
-    <button class="btn" type="submit" name="fill_from_register" value="1" formnovalidate>{{t "ares.fill"}}</button>
+    <button class="btn soft" type="submit" name="fill_from_register" value="1" formnovalidate>{{t "ares.fill"}}</button>
     {{else}}
     <p class="small muted">{{t "entities.register_lookup.needs_ico"}} <a href="#entity-business">{{t "entities.section.business"}} </a></p>
     {{end}}
