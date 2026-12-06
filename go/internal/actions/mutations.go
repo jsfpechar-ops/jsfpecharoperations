@@ -15,6 +15,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/agentruntime"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -210,6 +211,9 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 		return Result[StayMutationData]{DryRun: true, Summary: fmt.Sprintf("Dry run: cancel stay #%d (%s)", reservationID, aptName), Data: data}, nil
 	}
 	now := time.Now().UTC()
+	if err := ical.ExpireOnCancel(ctx, pool, reservationID); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	if _, err := pool.Exec(ctx,
 		`UPDATE reservation SET status = 'cancelled', updated_at = $3
 		 WHERE id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)`,
