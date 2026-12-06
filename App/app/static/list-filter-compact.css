@@ -103,3 +103,29 @@ body.v2 .invoice-form .item-row { display: grid; grid-template-columns: 90px 100
   body.v2 .invoice-form .item-row { grid-template-columns: 1fr; }
 }
 body.v2 .invoice-form .invoice-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* 2126: Filters pill, calm in-progress blockers, collapsed exemption and adjustment disclosures (light mode) */
+body form.list-filter.list-filter--compact .list-filter-more-toggle{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+body form.list-filter.list-filter--compact .list-filter-more-toggle:hover{background:var(--surface-2)}
+body form.list-filter.list-filter--compact .list-filter-more-toggle>svg{flex:0 0 auto;color:var(--ink-secondary)}
+body form.list-filter.list-filter--compact .list-filter-more[open]>.list-filter-more-toggle>svg:last-child{transform:rotate(180deg)}
+.fee-blockers.is-info{border-color:var(--line);background:var(--surface-2)}
+.fee-blockers.is-info h2{color:var(--ink)}
+.fee-blockers.is-info .warn-text{color:var(--ink-secondary)}
+.fee-decision-toggle{margin:0}
+.fee-decision-toggle>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}
+.fee-decision-toggle>summary::-webkit-details-marker{display:none}
+.fee-decision-toggle[open]>summary{margin-bottom:var(--space-2)}
+.fee-decision-toggle .fee-decision{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.fee-adjust-details{margin:0}
+.fee-adjust-details>summary{display:inline-flex;align-items:center;list-style:none;margin-bottom:var(--space-3);cursor:pointer}
+.fee-adjust-details>summary::-webkit-details-marker{display:none}
+.fee-adjust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:end}
+.fee-adjust-grid [hidden]{display:none}
+.fee-adjust-grid .fee-adjust-reason{grid-column:1/-1}
+@media (min-width:768px){.fee-adjust-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.v2 textarea{resize:vertical;max-width:100%;box-sizing:border-box}
+body.v2 .cleaning-form textarea{min-height:120px;height:auto;padding:12px 14px;line-height:1.5}
+.cleaning-code-divider{border:0;border-top:1px solid var(--border);margin:18px 0}
+.cleaning-code-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.cleaning-timing-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}

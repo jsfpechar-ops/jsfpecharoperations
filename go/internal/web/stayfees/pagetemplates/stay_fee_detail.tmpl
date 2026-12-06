@@ -3,6 +3,8 @@
 {{define "stay_fee_detail.back_label"}}{{t "stay_fees.back"}}{{end}}
 {{define "stay_fee_detail.toolbar"}}{{template "stayfees.filter" .Filter}}{{end}}
 {{define "stayfees.decision"}}{{$line := .Line}}{{$root := .Root}}
+  <details class="fee-decision-toggle"{{if $line.Review}} open{{end}}>
+  <summary class="ui-btn ui-btn-quiet ui-btn-compact fee-decision-summary">{{if $line.HasDecision}}{{t "stay_fees.pay.edit"}}{{else}}{{t "stay_fees.decision.exempt"}}{{end}}</summary>
   <form method="post" action="/stay-fees/guest-decision" class="fee-decision">
     <input type="hidden" name="_csrf" value="{{csrf}}">
     <input type="hidden" name="guest_id" value="{{$line.GuestID}}">
@@ -21,6 +23,7 @@
     <button class="ui-btn ui-btn-secondary ui-btn-compact" type="submit" name="decision" value="charge">{{t "stay_fees.decision.charge"}}</button>
     {{if $line.HasDecision}}<button class="ui-btn ui-btn-secondary ui-btn-compact" type="submit" name="decision" value="">{{t "stay_fees.decision.auto"}}</button>{{end}}
   </form>
+  </details>
 {{end}}
 {{define "stay_fee_detail.primary"}}
   {{if .Frozen}}
@@ -68,8 +71,9 @@
 </div>
 
 {{if .Issues}}
-<section class="ui-section fee-blockers" id="fee-blockers" aria-labelledby="fee-blockers-title">
-  <h2 id="fee-blockers-title">{{t "stay_fees.blockers.title"}}</h2>
+{{$periodOnly := and (eq (len .Issues) 1) (eq (index .Issues 0) "stay_fees.issue.period_running")}}
+<section class="ui-section fee-blockers{{if $periodOnly}} is-info{{end}}" id="fee-blockers" aria-labelledby="fee-blockers-title">
+  <h2 id="fee-blockers-title">{{if $periodOnly}}{{t "stay_fees.status.in_progress"}}{{else}}{{t "stay_fees.blockers.title"}}{{end}}</h2>
 <ul class="fee-issues">
 {{range .Issues}}
   <li class="ui-sub warn-text">
@@ -192,6 +196,9 @@
     {{end}}
   </div>
   <p class="ui-sub">{{t "stay_fees.payment.footnote"}}</p>
+  {{if not .Pay}}
+  <div class="action-group"><a class="ui-btn ui-btn-secondary ui-btn-compact" href="{{.SettingsURL}}">{{t "stay_fees.pay.add_account"}}</a></div>
+  {{end}}
 </section>
 {{if and .Frozen .FilingID}}
 <section class="ui-section" id="fee-records" aria-labelledby="fee-records-title">
@@ -255,7 +262,8 @@
 </section>
 {{if not .Frozen}}
 <section class="ui-section" id="fee-adjust">
-  <h2>{{t "stay_fees.adjust.title"}}</h2>
+  <details class="fee-adjust-details">
+  <summary class="ui-btn ui-btn-secondary ui-btn-compact fee-adjust-summary">{{t "stay_fees.adjust.title"}}</summary>
   <p class="ui-sub">{{t "stay_fees.adjust.warning"}}</p>
   <form method="post" action="/stay-fees/{{.ApartmentID}}/adjustment" class="fee-adjust-form">
     <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -295,6 +303,7 @@
     </div>
     <div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "stay_fees.adjust.save"}}</button></div>
   </form>
+  </details>
   {{if .Adjustments}}
   <ul class="fee-adjust-list">
     {{range .Adjustments}}
