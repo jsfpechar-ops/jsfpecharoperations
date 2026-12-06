@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
@@ -276,7 +277,7 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 			return step, fmt.Errorf("stay %d not found", rid)
 		}
 		step.Title = fmt.Sprintf("Cancel stay #%d (%s)", rid, aptName)
-		step.Warning = "Cancelling marks this stay inactive and affects linked cleaning or registration."
+		step.Warning = "Cancelling marks this stay inactive, locks the guest form, and stops queued claim mail."
 	case "regenerate_pin":
 		_, name, err := loadOwnedProp()
 		if err != nil {
@@ -571,6 +572,19 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		rid, ok := argInt64(params, "reservation_id")
 		if !ok {
 			return fail("missing reservation_id")
+		}
+		var owned int64
+		if err := pool.QueryRow(ctx,
+			`SELECT r.id FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+			 WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID,
+		).Scan(&owned); err != nil {
+			return fail("stay not found")
+		}
+		// Lock the guest form before flipping status, matching POST /reservations/{id}
+		// (ical.ExpireOnCancel). Otherwise a cancelled stay keeps a live claim link
+		// and queued claim mail, and auto-file skips the stay.
+		if err := ical.ExpireOnCancel(ctx, pool, rid); err != nil {
+			return fail("could not lock guest access")
 		}
 		tag, err := pool.Exec(ctx,
 			`UPDATE reservation SET status = 'cancelled', updated_at = $3
