@@ -35,7 +35,7 @@
     </div>
     {{if or (gt (len .Properties) 1) .Statuses}}
     <details class="list-filter-more"{{if .SecondaryActive}} open{{end}}>
-      <summary class="ui-btn ui-btn-quiet list-filter-more-toggle">{{t "host.filter.filters"}}</summary>
+      <summary class="ui-btn ui-btn-secondary ui-btn-compact list-filter-more-toggle">{{icon "sliders-horizontal" 14}}<span>{{t "host.filter.filters"}}</span>{{icon "chevron-down" 14}}</summary>
       <div class="list-filter-more-fields">
     {{end}}
     {{if gt (len .Properties) 1}}

@@ -13,7 +13,7 @@
     <a class="ui-how-more" href="/guide#stay_fee">{{t "how.more"}}</a>
   </div>
 </details>
-</div><div class="stays-head-actions">{{range .Tabs}}<a class="btn ghost" href="{{.Href}}">{{t .Key}}</a>{{end}}<a class="btn ghost" href="/settings/account#settings-stay-fee-emails">{{t "stay_fees.list.email_change"}}</a></div></div>
+</div><div class="stays-head-actions">{{range .Tabs}}<a class="btn ghost" href="{{.Href}}">{{t .Key}}</a>{{end}}{{if eq (len .Rows) 1}}<a class="btn ghost" href="{{(index .Rows 0).SetURL}}">{{t "stay_fees.pay.edit"}}</a>{{else}}<a class="btn ghost" href="/settings/account#settings-stay-fee-emails">{{t "stay_fees.list.email_change"}}</a>{{end}}</div></div>
 <div class="stay-fees-toolbar">{{template "stayfees.filter" .Filter}}</div>
 {{if .Rows}}
 {{if or (gt (len .BulkReady) 1) (gt .BulkSaved 1)}}

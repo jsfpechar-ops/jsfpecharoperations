@@ -452,6 +452,6 @@ func TestPayloadMatchesPython(t *testing.T) {
 	f.queue(sub, "filing_problem", `{"property": "Vinohrady"}`, "filing_problem:x:8", 0, testNow)
 	f.expect("filing sent", f.drain()["sent"], 1)
 	plain = string(decryptBody(t, f.got, f.ua.Bytes(), f.auth))
-	want = `{"title": "Hlášení policii nepřijato", "body": "Vinohrady: UbyPort hlášení nepřijal.", "url": "/", "tag": "filing_problem:x", "lang": "cs"}`
+	want = `{"title": "Hlášení policii nepřijato", "body": "Vinohrady: UbyPort hlášení nepřijal. Otevřete pro kontrolu a opakování.", "url": "/", "tag": "filing_problem:x", "lang": "cs"}`
 	f.expect("cs payload", plain, want)
 }

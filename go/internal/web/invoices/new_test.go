@@ -117,9 +117,9 @@ func TestFormPage(t *testing.T) {
 			t.Errorf("form lacks %q", want)
 		}
 	}
-	// the operator picker holds only the property's operator, hidden
-	if strings.Count(body, `<option value="1"`)+strings.Count(body, `<option value="2"`) < 1 || strings.Contains(body, "Provoz Dva") {
-		t.Error("the property names its operator: no other choice")
+	// all saved workspace operators are selectable, with the property's operator pre-selected
+	if !strings.Contains(body, `<option value="1"`) || !strings.Contains(body, "Provoz Dva") {
+		t.Error("expected workspace operator picker with both saved operators")
 	}
 	// a property without an operator lets the host pick between both
 	if _, err := app.pool.Exec(context.Background(), `UPDATE apartment SET legal_entity_id = NULL WHERE id = 1`); err != nil {

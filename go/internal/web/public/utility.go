@@ -287,7 +287,7 @@ func faviconHandler(d DepsUtility) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", privateCache)
-		http.Redirect(w, r, "/static/favicon.png", http.StatusTemporaryRedirect)
+		http.Redirect(w, r, "/static/favicon.png?v="+pwaIconKey, http.StatusTemporaryRedirect)
 	}
 }
 

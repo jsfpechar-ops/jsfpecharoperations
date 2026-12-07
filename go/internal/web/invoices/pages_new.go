@@ -103,9 +103,6 @@ func (c *call) newPage() error {
 		redirectSeeOther(c.w, loc)
 		return nil
 	}
-	if e != nil && st.EntityID != nil && *st.EntityID == e.ID {
-		list = []entity{*e} // the property names its operator: no other choice
-	}
 	var prefill map[string]string
 	if hd := strings.TrimSpace(queryLast(q, "havel_draft")); hd != "" {
 		prefill = ai.ExtractDraftPrefill(ctx, c.pool, c.owner, hd)
