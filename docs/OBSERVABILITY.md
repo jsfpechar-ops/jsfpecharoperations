@@ -8,10 +8,9 @@ profile "monitoring"): alloy, node-exporter, cadvisor.
 | alloy | every compose container's log lines | Grafana Cloud Loki |
 | node-exporter | host CPU, memory, disk | Grafana Cloud Prometheus |
 | cadvisor | per-container CPU, memory | Grafana Cloud Prometheus |
-| ubyhost (app) | request counters + duration histogram per route *template* (`/metrics`, compose-internal only; caddy answers 404 to the world) | Grafana Cloud Prometheus, job `ubyhost` |
-| ubyhost-go (Go app, profile `go`) | `ubyhost_go_up`, request counter and latency histogram per route template and status code, UbyPort, job, AI and DB-pool metrics (`/metrics` on :8081) | Grafana Cloud Prometheus, job `ubyhost-go` |
+| ubyhost-go / ubyhost-go-b (active + idle slots) | `ubyhost_go_up`, HTTP counter and latency histogram per route template and status code, UbyPort, job, AI and DB-pool metrics (`/metrics` on :8081; Caddy answers 404 to the world) | Grafana Cloud Prometheus, job `ubyhost-go` |
 
-Both Go slots (`ubyhost-go`, `ubyhost-go-b`) are scraped under job `ubyhost-go`; the idle slot is stopped, so `up == 0` for it is normal. While `COMPOSE_PROFILES` has no `go`, both Go targets are down and caddy logs a failed active health check for `ubyhost-go:8081` every 2 s — expected noise, all traffic still goes to `ubyhost` (Python).
+Both Go slots are scraped under job `ubyhost-go`; the idle slot is stopped during blue/green deploy, so `up == 0` for that target is normal.
 
 ## Privacy boundary
 
@@ -29,9 +28,9 @@ subprocessor.
 3. deploy/lightsail/.env: fill the GRAFANA_* values, keep
    COMPOSE_PROFILES=monitoring.
 4. Run ./scripts/deploy.sh.
-5. Grafana → Explore → Loki: {container="ubyhost"} must show lines;
-   Prometheus: up must be 1 for the node, cadvisor and ubyhost jobs
-   (and for the live ubyhost-go slot when the `go` profile is on).
+5. Grafana → Explore → Loki: `{container=~"ubyhost-ubyhost-go.*"}` must show JSON
+   `slog` lines; Prometheus: `up` must be 1 for the `node`, `cadvisor` and
+   `ubyhost-go` jobs (at least one live Go slot).
 
 ## Watchdog (who watches the watchman?)
 
@@ -40,9 +39,8 @@ that checks the monitoring stack itself every 15 minutes:
 
 1. alloy, node-exporter and cadvisor containers are running;
 2. Grafana Cloud Prometheus answers the `up` query with the `node`, `cadvisor`
-   and `ubyhost` series (i.e. remote-write is actually arriving, not just
-   containers being up); when the `go` profile is on, at least one
-   `ubyhost-go` slot must be up;
+   and `ubyhost-go` series (remote-write is arriving, not just containers being
+   up), and at least one `ubyhost-go` slot is up;
 3. no `level=error` lines in alloy's log over the last 15 minutes
    (catches 401/404 auth or URL regressions early).
 
@@ -66,8 +64,7 @@ only, never a path, token or query string.
 |---|---|---|
 | host CPU, memory, disk | node-exporter | Prometheus job `node` |
 | per-container CPU, memory, restarts | cAdvisor | Prometheus job `cadvisor` |
-| Python app: requests, latency, db time | `/metrics` on `ubyhost:8080` | Prometheus job `ubyhost` |
-| Go app: up + requests | `/metrics` on `ubyhost-go:8081` | Prometheus job `ubyhost-go` |
+| Go app: HTTP, UbyPort, jobs, AI, DB pool | `/metrics` on `ubyhost-go:8081` | Prometheus job `ubyhost-go` |
 | every container's logs | alloy | Loki, label `container` |
 
 ### Host (job `node`)
@@ -88,24 +85,6 @@ only, never a path, token or query string.
     # restarts in the last hour
     sum by (name) (increase(container_start_time_seconds{name!=""}[1h]))
 
-### Python app (job `ubyhost`)
-
-Metric families: `ubyhost_requests_total{method,route,status}`,
-`ubyhost_request_duration_seconds` (histogram),
-`ubyhost_request_db_queries_total{method,route}`,
-`ubyhost_request_db_seconds_total{method,route}`.
-
-    # requests/s per route template
-    sum by (route) (rate(ubyhost_requests_total[15m]))
-    # 5xx ratio per route, last hour
-    sum by (route) (rate(ubyhost_requests_total{status=~"5.."}[1h]))
-      / sum by (route) (rate(ubyhost_requests_total[1h]))
-    # p95 latency per route
-    histogram_quantile(0.95, sum by (route, le) (rate(ubyhost_request_duration_seconds_bucket[15m])))
-    # db seconds per request, per route
-    sum by (route) (rate(ubyhost_request_db_seconds_total[15m]))
-      / sum by (route) (rate(ubyhost_request_duration_seconds_count[15m]))
-
 ### Go app (job `ubyhost-go`)
 
 Metric families: `ubyhost_go_up`, `ubyhost_go_http_requests_total{route,code}`,
@@ -123,26 +102,32 @@ Both slots are scraped; the idle slot is stopped, so `up == 0` for it is normal.
 
 ### Logs (Loki)
 
-Access lines are logfmt (`method=GET route=/dashboard status=200 ms=12 db_ms=4 host=42`):
+The live app emits JSON `slog` (`UBYHOST_LOG_FORMAT=json`, default in
+`deploy/lightsail/.env.example`). HTTP access lines use `msg="http_request"` with
+`method`, `route` (template only — never raw paths or tokens), `status`, `ms`, and
+W3C `trace_id`. Slow PostgreSQL queries log as `slow_query` (verb + table only;
+never bind args). Filter on the running slot:
+
+    {container=~"ubyhost-ubyhost-go.*"} | json | msg="http_request"
+
+Examples:
 
     # 5xx by route template, last hour
-    sum by (route) (count_over_time({container="ubyhost"} |= "method=" | logfmt | status >= 500 [1h]))
-    # requests per host, last 24 h
-    sum by (host) (count_over_time({container="ubyhost"} |= "method=" | logfmt | host != "0" [24h]))
-    # worker alive (no /metrics; it logs when it runs jobs)
-    count_over_time({container="worker"}[1h]) > 0
-
-`ubyhost-go` emits JSON `slog` by default (`UBYHOST_LOG_FORMAT=json`) with the W3C `trace_id`, route templates only (never raw paths or tokens), and `slow_query` warnings (at least 200 ms) with the SQL verb and table only (never bind args).
+    sum by (route) (count_over_time({container=~"ubyhost-ubyhost-go.*"} | json | msg="http_request" | status >= 500 [1h]))
+    # scheduler alive (jobs run inside ubyhost-go)
+    sum(increase(ubyhost_go_job_runs_total[1h])) > 0
 
 ### Deliberate gaps (do not "fix" without an owner decision)
 
 - Caddy request metrics are not collected: brief 1808 is a planned win, OPS-3
-  keeps caddy access logs off, and the admin endpoint stays container-local.
-  Traffic by status is measured at the app (`ubyhost_requests_total`,
-  `ubyhost_go_http_requests_total`).
+  keeps caddy access logs off, and `/metrics` stays container-local. Traffic by
+  status is measured at the app (`ubyhost_go_http_requests_total`).
 - Postgres has no exporter (new dependency, owner decision): per-container
-  CPU/RAM comes from cAdvisor, db time from `ubyhost_request_db_seconds_total`
-  and the `db_ms` log field.
+  CPU/RAM comes from cAdvisor; slow queries appear in Loki via `slow_query`
+  (200 ms+ threshold in `go/internal/obs/pgx_tracer.go`).
+- Per-owner request volume in Loki (`host=` on access lines) was a Python-era
+  field; Go access logs do not include `host` yet — use Prometheus route
+  counters or admin audit until a PII-safe host id is added to `http_request`.
 
 ## Distributed tracing (OpenTelemetry -> Alloy -> Grafana Cloud Tempo)
 
@@ -170,9 +155,8 @@ curl -s http://$IP:12345/metrics | grep -E '^loki_(source_docker|relabel|write)'
 ```
 
 Then in Grafana, Explore → Loki: `{container=~".+"}` (last 15m) must show
-lines, and Explore → Prometheus: `up` must be 1 for job="node",
-job="cadvisor" and job="ubyhost" (plus the live slot of job="ubyhost-go"
-when the `go` profile is on).
+lines, and Explore → Prometheus: `up` must be 1 for `job="node"`,
+`job="cadvisor"` and at least one target of `job="ubyhost-go"`.
 
 Gotcha: Grafana Cloud Loki rejects any push containing an entry older than
 its 7-day ingestion window, discarding the whole batch. The config drops
