@@ -97,6 +97,49 @@ func TestCancelStayDryRunAndOwnerScoping(t *testing.T) {
 	}
 }
 
+func TestCancelStayLocksGuestClaim(t *testing.T) {
+	pool := actionsTestPool(t)
+	actionsSeedOwnersAndStays(t, pool)
+	ctx := context.Background()
+	owner := Actor{Type: ActorMCP, OwnerUserID: 1, GrantID: "grant-test"}
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO reservation_claim (reservation_id, state, token_hash, token_version, created_at, updated_at)
+		 VALUES (101, 'provisional', 'live-token-hash', 1, '2026-01-01', '2026-01-01')`); err != nil {
+		t.Fatal(err)
+	}
+
+	preview, err := CancelStay(ctx, pool, owner, 101, true)
+	if err != nil || !preview.DryRun {
+		t.Fatalf("dry-run cancel: %+v err=%v", preview, err)
+	}
+	var tokenHash, lockedAt string
+	if err := pool.QueryRow(ctx,
+		`SELECT COALESCE(token_hash, ''), COALESCE(guest_access_locked_at, '')
+		 FROM reservation_claim WHERE reservation_id = 101`).Scan(&tokenHash, &lockedAt); err != nil {
+		t.Fatal(err)
+	}
+	if tokenHash != "live-token-hash" || lockedAt != "" {
+		t.Fatalf("dry-run locked claim: hash=%q locked=%q", tokenHash, lockedAt)
+	}
+
+	done, err := CancelStay(ctx, pool, owner, 101, false)
+	if err != nil || done.DryRun {
+		t.Fatalf("live cancel: %+v err=%v", done, err)
+	}
+	if err := pool.QueryRow(ctx,
+		`SELECT COALESCE(token_hash, ''), COALESCE(guest_access_locked_at, '')
+		 FROM reservation_claim WHERE reservation_id = 101`).Scan(&tokenHash, &lockedAt); err != nil {
+		t.Fatal(err)
+	}
+	if tokenHash != "" {
+		t.Fatalf("token_hash still %q after cancel", tokenHash)
+	}
+	if lockedAt == "" {
+		t.Fatal("guest_access_locked_at empty after cancel")
+	}
+}
+
 func TestUpdateStayDryRunLeavesRowUnchanged(t *testing.T) {
 	pool := actionsTestPool(t)
 	actionsSeedOwnersAndStays(t, pool)
