@@ -66,3 +66,31 @@ func TestGuestPath(t *testing.T) {
 		}
 	}
 }
+
+func TestErrorHTMLStatusesAndLanguages(t *testing.T) {
+	cases := []struct {
+		status int
+		lang   string
+		want   string
+	}{
+		{http.StatusBadRequest, "en", "Bad request"},
+		{http.StatusBadRequest, "cs", "Neplatný požadavek"},
+		{http.StatusForbidden, "en", "Access denied"},
+		{http.StatusForbidden, "cs", "Přístup odepřen"},
+		{http.StatusTooManyRequests, "en", "Too many requests"},
+		{http.StatusTooManyRequests, "vi", "Quá nhiều yêu cầu"},
+		{http.StatusInternalServerError, "en", "Something went wrong"},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/test", nil)
+		req.AddCookie(&http.Cookie{Name: "ubyhost_lang", Value: tc.lang})
+		ErrorHTML(rec, req, tc.status)
+		if rec.Code != tc.status {
+			t.Fatalf("status=%d lang=%s: got code %d", tc.status, tc.lang, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), tc.want) {
+			t.Fatalf("status=%d lang=%s: body missing %q: %q", tc.status, tc.lang, tc.want, rec.Body.String())
+		}
+	}
+}
