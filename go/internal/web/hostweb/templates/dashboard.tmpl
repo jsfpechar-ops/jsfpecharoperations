@@ -20,7 +20,7 @@
   {{- end}}
 </div>
 <div class="cal-desk-shell cal-tablet-up">
-  <div class="head ov-head"><div><div class="ov-title-row"><h1 class="hl"><span>{{t "nav.calendar"}}</span></h1></div></div><div class="head-actions"><a class="btn soft" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
+  <div class="head ov-head"><div><div class="ov-title-row"><h1 class="hl"><span>{{t "nav.calendar"}}</span></h1></div></div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
   {{template "dash.calendar_widget" $d}}
 </div>
 {{- else}}
@@ -34,7 +34,7 @@
     {{- if $d.Cal.PropertyName}}<h1 class="hl"><span>{{property_identity $d.Cal.PropertyID $d.Cal.PropertyName false}}</span></h1>
     {{- else}}<h1 class="hl"><span>{{t "nav.calendar"}}</span></h1>{{end}}
   </div>
-</div><div class="head-actions"><a class="btn soft" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
+</div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
 {{template "dash.calendar_widget" $d}}
 {{- end}}
 {{- else}}
