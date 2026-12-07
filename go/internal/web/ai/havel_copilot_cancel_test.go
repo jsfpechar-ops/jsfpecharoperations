@@ -21,6 +21,8 @@ func TestHavelCancelStayLocksGuestClaim(t *testing.T) {
 		`INSERT INTO reservation_claim (reservation_id, state, token_hash, token_version, created_at, updated_at) VALUES
 		 (101, 'provisional', 'live-token-hash', 1, '2026-01-01', '2026-01-01'),
 		 (102, 'provisional', 'other-token-hash', 1, '2026-01-01', '2026-01-01')`,
+		`INSERT INTO email_outbox (idempotency_key, kind, reservation_id, state, created_at, updated_at) VALUES
+		 ('claim:havel-cancel-1', 'claim', 101, 'queued', '2026-01-01', '2026-01-01')`,
 	)
 
 	res := executeOneStep(context.Background(), pool, 1, "prop-1", "cancel_stay",
@@ -45,6 +47,22 @@ func TestHavelCancelStayLocksGuestClaim(t *testing.T) {
 	}
 	if lockedAt == "" {
 		t.Fatal("guest_access_locked_at empty after cancel")
+	}
+	var outboxState string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT state FROM email_outbox WHERE reservation_id = 101`).Scan(&outboxState); err != nil {
+		t.Fatal(err)
+	}
+	if outboxState != "failed" {
+		t.Fatalf("queued claim mail state = %q, want failed", outboxState)
+	}
+	var audits int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT COUNT(*) FROM audit WHERE action = 'havel_cancel_stay' AND detail = 'reservation=101'`).Scan(&audits); err != nil {
+		t.Fatal(err)
+	}
+	if audits != 1 {
+		t.Fatalf("havel_cancel_stay audit rows = %d, want 1", audits)
 	}
 
 	noClaim := executeOneStep(context.Background(), pool, 1, "prop-1", "cancel_stay",
