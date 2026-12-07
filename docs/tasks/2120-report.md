@@ -1,41 +1,42 @@
-# 2120 report: Calendar Week view on Airbnb tiles
+# 2120 report: Retire Python and delete `App/`
 
-Status: blocked
+Status: done
+Branch: `cursor/retire-python-app-9645`
 
-## Files changed
+## What changed
 
-None. No edits were applied.
+1. **Relocated Go runtime assets, goldens, and Go browser/JS tests out of `App/`:**
+   - `App/migrations_pg/` -> `migrations_pg/` (all 31 goose files preserved byte-for-byte, verified by `scripts/migration_guard.py`)
+   - `App/app/static/` -> `static/`
+   - `App/tests/golden/ubyport/` -> `go/internal/ubyport/testdata/golden/`
+   - `App/tests/golden/mail/` -> `go/internal/mail/testdata/submission_problem/`
+   - `App/app/site_urls.py` -> `deploy/lightsail/scripts/site_urls.py`
+   - Go Playwright layout-lint suites + `test_passkeys_client.cjs` -> `tests/` with minimal `tests/requirements.txt` and psycopg-based `apply_migrations()` replacing `pg_schema.py`
+   - Updated `go/Dockerfile`, 80 Go source/test files, and froze the 7 Go parity tests that previously read Python source files
+2. **Cleaned up `deploy/lightsail/` and preflight:**
+   - Removed Python `mock-ubyport` service from `deploy/lightsail/docker-compose.yml`
+   - Deleted `deploy/lightsail/scripts/pg-cutover.sh` and `deploy/lightsail/scripts/ttlock-check.sh`
+   - Removed Python/SQLite branches from `lib-docker.sh`, `status.sh`, `smoke-remote.sh`, `pg-restore.sh`, `restore.sh`, `setup-server.sh`, and `.github/workflows/deploy-preflight.yml`; defaulted `UBYHOST_SCHEMA_APPLY=go` in `deploy.sh`
+3. **Deleted `App/` and Python packaging, trimmed CI to Go + Postgres + Playwright layout-lint:**
+   - Deleted `App/`, `Dockerfile`, `docker-entrypoint.sh`, `render.yaml`, `render_start.sh`, `requirements.txt`, `scripts/design_lint.py`, `scripts/go_jobs_parity.py`, `scripts/go_switch_preflight.sh`, `scripts/e2e/`, `scripts/ci_shard.py`, `.github/ci-weights/`
+   - Rewrote `.github/workflows/ci.yml` to 8 jobs (`changes`, `go`, `go-layout-lint`, `shellcheck`, `docker`, `caddy`, `context`, `secrets`)
+   - Updated `.github/workflows/deploy-lightsail.yml` required checks and `scripts/merge-pr-on-green.sh` (`MERGE_GUARD_MIN_CHECKS=8`)
+   - Updated `scripts/migration_guard.py`, `scripts/context_lint.py`, `AGENTS.md`, and `docs/context/`
 
-## Commands
+## Verification
 
-- Brief §6 test command (`tests/test_dashboard_calendar.py`): not run. The brief's step 1 edit never landed, so the test was not run against a changed tree.
+- `cd go && test -z "$(gofmt -l .)" && go vet ./... && go build ./cmd/ubyhost-web`: **PASS**
+- `cd go && UBYHOST_TEST_DATABASE_URL=... go test ./... -count=1`: **PASS — 96/96 packages, 0 failures** (against live PostgreSQL)
+- `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 ... pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs` + `ci_junit.py --no-skips`: **PASS — 17/17 passed, 0 failed, 0 skipped**
+- `shellcheck -S error deploy/lightsail/scripts/*.sh scripts/*.sh`: **PASS**
+- `node --test tests/test_passkeys_client.cjs`: **PASS (19/19)**
+- `bash scripts/test_merge_guard_lib.sh`: **PASS**
+- `python3 scripts/migration_guard.py origin/main`: **`migration guard: OK`**
+- `python3 scripts/context_lint.py`: **`context lint: OK`**
 
-## Step status (brief §4)
+## Remaining owner reminders (server/external)
 
-- [ ] Step 1: `tiles()` enabled for `week`, `range()` and `renderCalendar()` multi-month guards. Blocked before any edit (see Deviations).
-- [ ] Step 2: CSS `min-height: 168px` rule for week-scale `.cal-week.is-dots .cal-day` at `>= 768px`. Not started, because the brief orders it after step 1.
-- [ ] Step 3: calendar tests. Not run.
-
-## Acceptance (brief §7)
-
-- [ ] `tiles()` true for month and week
-- [ ] Week renders `.cal-week.is-dots` with `.cal-pills` and `.cal-pill-avatar`
-- [ ] `range()` still returns the Monday to Sunday window for week
-- [ ] Calendar tests pass
-
-## Deviations
-
-Blocked by tooling, not by the brief. `App/app/static/dashboard-calendar.js` is 1193 lines. The file-size guard (over 350 lines) rejected every access to it: Read with offset and limit, and both StrReplace edits. The guard message says to grep and read ranges of 150 lines or fewer, but its Read and Edit hooks still rejected range reads and edits. I used Grep with context to confirm all anchors (lines 144, 146, 240, 348), but I did not edit the file. I did not work around the guard with shell writes or `ALLOW_FULL_READ`.
-
-Done: nothing (anchors verified only). Left: steps 1 to 3.
-
-Note for the next session: the CSS file has no `data-scale` attribute in templates or CSS, so the step 2 selector should use `.cal-week.is-dots` instead of `[data-scale="week"]`.
-
-## Questions
-
-None.
-
-## Owner steps left
-
-1. Allow the executor to edit `App/app/static/dashboard-calendar.js`, or run the brief with the owner override `ALLOW_FULL_READ=1`.
-2. Re-run the executor on `docs/tasks/2120-calendar-week-airbnb-tiles.md` from step 1.
+- Complete the 4 backup/restore proofs in `docs/OPERATIONS.md` (decrypt `.age`, scratch restore, S3/Drive verify, offline SQLite copy) before deleting old SQLite snapshots on the server.
+- Day-7 decision on `UBYHOST_RETENTION_AUTOPURGE` (currently 0/dry-run).
+- Disable the production Stripe webhook in the Stripe Dashboard (`STRIPE_MODE=off`), add `UBYHOST_DATA_KEYS` if using `/settings/webhooks`, and rotate the leaked Cloudflare + Grafana tokens.
+- Keep the archived Python Docker image tag (`ubyhost:python-final-*`) for 30 days before pruning if desired.

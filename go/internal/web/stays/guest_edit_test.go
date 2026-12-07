@@ -275,7 +275,7 @@ func guestWriteTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal("open isolated test database failed")
 	}
 	t.Cleanup(pool.Close)
-	files, err := filepath.Glob("../../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("load test migrations failed")
 	}

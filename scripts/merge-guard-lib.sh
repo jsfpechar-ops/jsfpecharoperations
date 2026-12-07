@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared helpers for scripts/merge-pr-on-green.sh (source, do not execute).
 #
-# Tests: scripts/test_merge_guard_lib.sh and App/tests/test_merge_guard_lib.py
+# Tests: scripts/test_merge_guard_lib.sh
 
 # Return 0 when every path is under docs/tasks/ (exact-diff sidecar PRs).
 merge_guard_docs_tasks_only() {

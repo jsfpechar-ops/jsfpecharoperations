@@ -15,7 +15,7 @@ import (
 )
 
 // testPool is the jobs/queue_test.go pattern: a fresh database per test, created on the
-// server named by UBYHOST_TEST_DATABASE_URL, migrated from App/migrations_pg, dropped after.
+// server named by UBYHOST_TEST_DATABASE_URL, migrated from migrations_pg, dropped after.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
@@ -60,7 +60,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 func applyMigrations(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

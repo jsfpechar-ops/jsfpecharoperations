@@ -25,7 +25,7 @@ import (
 )
 
 // testPool creates a fresh database on the server UBYHOST_TEST_DATABASE_URL points at,
-// applies App/migrations_pg and drops it at the end. Like the other DB tests it skips when
+// applies migrations_pg and drops it at the end. Like the other DB tests it skips when
 // the variable is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -76,7 +76,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 func applyMigrations(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	files, err := filepath.Glob("../../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

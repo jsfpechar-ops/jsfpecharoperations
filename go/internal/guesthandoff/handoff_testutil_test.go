@@ -49,7 +49,7 @@ func handoffTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, err := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("migrations")
 	}

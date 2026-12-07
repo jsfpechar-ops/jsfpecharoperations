@@ -55,7 +55,7 @@ func dbEncrypt(t *testing.T, plain string) string {
 }
 
 // dbPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL, applies
-// the goose Up sections of App/migrations_pg and drops it at the end.
+// the goose Up sections of migrations_pg and drops it at the end.
 func dbPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
@@ -94,7 +94,7 @@ func dbPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, _ := filepath.Glob("../../../App/migrations_pg/*.sql")
+	files, _ := filepath.Glob("../../../migrations_pg/*.sql")
 	sort.Strings(files)
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

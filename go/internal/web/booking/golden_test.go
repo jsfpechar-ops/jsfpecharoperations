@@ -128,7 +128,7 @@ func loadGolden(t *testing.T) golden {
 }
 
 // testPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL with
-// the goose Up sections of App/migrations_pg; it skips when the variable is unset.
+// the goose Up sections of migrations_pg; it skips when the variable is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
@@ -167,7 +167,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	files, err := filepath.Glob("../../../../App/migrations_pg/*.sql")
+	files, err := filepath.Glob("../../../../migrations_pg/*.sql")
 	if err != nil || len(files) == 0 {
 		t.Fatal("no migrations found")
 	}

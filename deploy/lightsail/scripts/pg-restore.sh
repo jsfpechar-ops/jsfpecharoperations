@@ -87,7 +87,7 @@ CONTAINER="$(ubyhost_container_ref "${ROOT}" || true)"
 [ -n "${CONTAINER}" ] || die "could not find a running app container (ubyhost-go or ubyhost); start the stack first"
 
 STACK_GO_ONLY=0
-if compose_has_go_app && ! compose_has_python_app; then
+if compose_has_go_app; then
   STACK_GO_ONLY=1
 fi
 

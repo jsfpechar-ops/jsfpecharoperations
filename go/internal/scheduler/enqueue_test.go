@@ -14,7 +14,7 @@ import (
 )
 
 // testPool makes a throwaway database from UBYHOST_TEST_DATABASE_URL with the
-// job table of App/migrations_pg/00003_job.sql and drops it at the end. It
+// job table of migrations_pg/00003_job.sql and drops it at the end. It
 // skips when the variable is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -54,7 +54,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	raw, err := os.ReadFile("../../../App/migrations_pg/00003_job.sql")
+	raw, err := os.ReadFile("../../../migrations_pg/00003_job.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

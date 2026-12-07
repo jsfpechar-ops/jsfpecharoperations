@@ -1,7 +1,7 @@
 # 2121: Differentiate Calendar and Cleaning cleanly (Cleaning toggle on Calendar + list-first Cleaning page)
 
 Status: review
-Depends on: 2120 | Base commit: 534170464 | Branch: cursor/havel-calendar-phone-fixes-e45d
+Depends on: 2130 | Base commit: 534170464 | Branch: cursor/havel-calendar-phone-fixes-e45d
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective

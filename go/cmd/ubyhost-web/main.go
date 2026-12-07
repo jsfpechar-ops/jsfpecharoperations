@@ -405,7 +405,7 @@ func run() int {
 		return 1
 	}
 	addr := getenv("UBYHOST_GO_ADDR", "127.0.0.1:8081")
-	migrations := getenv("UBYHOST_MIGRATIONS_DIR", "App/migrations_pg")
+	migrations := getenv("UBYHOST_MIGRATIONS_DIR", "migrations_pg")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

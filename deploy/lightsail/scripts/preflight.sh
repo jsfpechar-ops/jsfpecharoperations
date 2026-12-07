@@ -27,7 +27,7 @@ for var in UBYHOST_DOMAIN ACME_EMAIL UBYHOST_PUBLIC_BASE_URL; do
 done
 
 # Stdlib-only shared validation, before any image build or container restart.
-if ! python3 "${ROOT}/../../App/app/site_urls.py"; then
+if ! python3 "${ROOT}/scripts/site_urls.py"; then
   die "invalid public/app URL configuration"
 fi
 

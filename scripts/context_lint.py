@@ -49,7 +49,7 @@ BRIEF_SECTIONS = ["## 1. Objective", "## 2. Context", "## 3. Files", "## 4. Step
                   "## 5. Do not touch", "## 6. Commands", "## 7. Acceptance",
                   "## 8. Stop and ask", "## 9. Report"]
 STATUSES = {"todo", "in-progress", "review", "done", "blocked", "replaced"}
-PATH_PREFIXES = ("App/", "docs/", "scripts/", "deploy/", ".github/", ".cursor/")
+PATH_PREFIXES = ("go/", "migrations_pg/", "static/", "tests/", "docs/", "scripts/", "deploy/", ".github/", ".cursor/")
 PLACEHOLDER = re.compile(r"[<>*{}]|NNNN|YYYY|\.\.\.")
 
 errors: list[str] = []
@@ -205,17 +205,17 @@ def check_staleness() -> None:
     last_status = git("log", "-1", "--format=%ct", "--", "docs/context/status.md")
     if not last_status:
         return
-    newer = git("rev-list", "--count", f"--since={int(last_status) + 1}", "HEAD", "--", "App/")
+    newer = git("rev-list", "--count", f"--since={int(last_status) + 1}", "HEAD", "--", "go/")
     if newer.isdigit() and int(newer) > 0:
-        warnings.append(f"{newer} commit(s) touched App/ after the last status.md update. "
+        warnings.append(f"{newer} commit(s) touched go/ after the last status.md update. "
                         "Orchestrator: update docs/context/status.md at review.")
 
 
 def next_numbers() -> str:
     tasks = [int(p.name[:4]) for p in (ROOT / "docs/tasks").glob("[0-9][0-9][0-9][0-9]-*.md")]
-    goose = [int(p.name[:5]) for p in (ROOT / "App/migrations_pg").glob("[0-9][0-9][0-9][0-9][0-9]_*.sql")]
+    goose = [int(p.name[:5]) for p in (ROOT / "migrations_pg").glob("[0-9][0-9][0-9][0-9][0-9]_*.sql")]
     return (f"next free: task {max(tasks, default=0) + 1:04d} | "
-            f"goose migration {max(goose, default=0) + 1:05d} (App/app/migrations/ is frozen)")
+            f"goose migration {max(goose, default=0) + 1:05d}")
 
 
 def check_pointers() -> None:
