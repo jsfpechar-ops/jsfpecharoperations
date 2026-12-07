@@ -106,26 +106,98 @@ body.v2 .invoice-form .item-row { display: grid; grid-template-columns: 90px 100
 }
 body.v2 .invoice-form .invoice-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
-/* 2126: Filters pill, calm in-progress blockers, collapsed exemption and adjustment disclosures (light mode) */
+/* 2126 + stay-fee detail v2: Filters pill, calm in-progress blockers, v2 select chevron, Comfy UX stay-fee detail */
 body form.list-filter.list-filter--compact .list-filter-more-toggle{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
 body form.list-filter.list-filter--compact .list-filter-more-toggle:hover{background:var(--surface-2)}
 body form.list-filter.list-filter--compact .list-filter-more-toggle>svg{flex:0 0 auto;color:var(--ink-secondary)}
 body form.list-filter.list-filter--compact .list-filter-more[open]>.list-filter-more-toggle>svg:last-child{transform:rotate(180deg)}
-.fee-blockers.is-info{border-color:var(--line);background:var(--surface-2)}
-.fee-blockers.is-info h2{color:var(--ink)}
-.fee-blockers.is-info .warn-text{color:var(--ink-secondary)}
-.fee-decision-toggle{margin:0}
-.fee-decision-toggle>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer}
-.fee-decision-toggle>summary::-webkit-details-marker{display:none}
-.fee-decision-toggle[open]>summary{margin-bottom:var(--space-2)}
-.fee-decision-toggle .fee-decision{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-.fee-adjust-details{margin:0}
-.fee-adjust-details>summary{display:inline-flex;align-items:center;list-style:none;margin-bottom:var(--space-3);cursor:pointer}
-.fee-adjust-details>summary::-webkit-details-marker{display:none}
-.fee-adjust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:end}
-.fee-adjust-grid [hidden]{display:none}
-.fee-adjust-grid .fee-adjust-reason{grid-column:1/-1}
-@media (min-width:768px){.fee-adjust-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.v2 .ui-field select:not([multiple]):not([size]),body.v2 .stay-fee-detail-page select:not([multiple]):not([size]){appearance:none;padding-right:34px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23625f5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+body.v2 .ui-page:has(.stay-fee-detail-page)>.ui-ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px;margin:0 0 16px}
+body.v2 .ui-page:has(.stay-fee-detail-page)>.ui-ph>.ui-ph-main{flex:1 1 320px;min-width:0}
+body.v2 .ui-page:has(.stay-fee-detail-page)>.ui-ph>.ui-ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0}
+body.v2 .ui-page:has(.stay-fee-detail-page)>.ui-ph>.ui-ph-actions form.inline-form{margin:0;display:inline-flex}
+body.v2 .ui-page:has(.stay-fee-detail-page) .ui-badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
+body.v2 .ui-page:has(.stay-fee-detail-page) .ui-badge-done{background:var(--oks,#e6f4ec);color:var(--ok,#147a4a)}
+body.v2 .ui-page:has(.stay-fee-detail-page) .ui-badge-action{background:var(--warns,#fef3c7);color:var(--warn,#92400e)}
+body.v2 .ui-page:has(.stay-fee-detail-page) .ui-badge-neutral{background:var(--side2,#f3f1ec);color:var(--ink2)}
+body.v2 .stay-fee-detail-page>.ui-section:has(>.stay-metrics){margin:0 0 16px;padding:0;border:0;background:transparent}
+body.v2 .stay-fee-detail-page .stay-metrics{margin:0}
+body.v2 .stay-fee-detail-page .detail-metric{background:var(--s,#fff);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+body.v2 .stay-fee-detail-page .detail-metric .metric-label{font-size:13px;font-weight:500;color:var(--ink3);margin-bottom:6px}
+body.v2 .stay-fee-detail-page .detail-metric .metric-value{font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
+body.v2 .stay-fee-detail-page .detail-metric .metric-value.small-value{font-size:18px}
+body.v2 .stay-fee-detail-page .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+body.v2 .stay-fee-detail-page>section.ui-section{background:var(--s,#fff);border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;box-sizing:border-box}
+body.v2 .stay-fee-detail-page>section.ui-section h2{margin:0 0 8px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+body.v2 .stay-fee-detail-page>section.ui-section .ui-section-h h2{margin:0}
+body.v2 .stay-fee-detail-page .ui-sub{margin:0;font-size:14px;color:var(--ink3);line-height:1.45}
+body.v2 .stay-fee-detail-page .warn-text{color:var(--warn,#92400e)}
+body.v2 .stay-fee-detail-page .fee-blockers.is-info{border-color:var(--line);background:var(--surface-2,#faf9f7)}
+body.v2 .stay-fee-detail-page .fee-blockers.is-info h2{color:var(--ink)}
+body.v2 .stay-fee-detail-page .fee-blockers.is-info .warn-text{color:var(--ink2)}
+body.v2 .stay-fee-detail-page .fee-issues{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}
+body.v2 .stay-fee-detail-page .fee-issues a{color:var(--acc-text);font-weight:600}
+body.v2 .stay-fee-detail-page .fee-scope-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:14px}
+body.v2 .stay-fee-detail-page .fee-scope-form .ui-field{flex:1 1 200px;min-width:0}
+body.v2 .stay-fee-detail-page #payment>.ui-section,body.v2 .stay-fee-detail-page #guests>.ui-section{margin:0;padding:0;border:0;background:transparent}
+body.v2 .stay-fee-detail-page #payment .ui-field,body.v2 .stay-fee-detail-page #fee-send .ui-field{margin:0 0 12px}
+body.v2 .stay-fee-detail-page .copyrow{display:flex;align-items:center;gap:8px;min-width:0}
+body.v2 .stay-fee-detail-page .copyrow>input,body.v2 .stay-fee-detail-page .copyrow>textarea{flex:1 1 auto;min-width:0;margin:0}
+body.v2 .stay-fee-detail-page .copyrow>textarea{height:auto;padding:10px 12px;line-height:1.45}
+body.v2 .stay-fee-detail-page .copyrow>button{flex:0 0 auto}
+body.v2 .stay-fee-detail-page .fee-qr{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,#faf9f7)}
+body.v2 .stay-fee-detail-page .fee-qr img{display:block;width:176px;height:176px;max-width:100%;border-radius:10px;background:#fff}
+body.v2 .stay-fee-detail-page .fee-qr>div{flex:1 1 220px;min-width:0;display:grid;gap:6px}
+body.v2 .stay-fee-detail-page .fee-qr .mono{font-size:12px}
+body.v2 .stay-fee-detail-page .action-group{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
+body.v2 .stay-fee-detail-page .action-group form{margin:0}
+body.v2 .stay-fee-detail-page .fee-lines{list-style:none;margin:0;padding:0}
+body.v2 .stay-fee-detail-page .fee-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 0;border-top:1px solid var(--line)}
+body.v2 .stay-fee-detail-page .fee-line:first-child{border-top:0;padding-top:4px}
+body.v2 .stay-fee-detail-page .fee-line>div:first-child{flex:1 1 240px;min-width:0}
+body.v2 .stay-fee-detail-page .fee-line>div:first-child>a{color:var(--ink);font-weight:650;font-size:15px;text-decoration:none;overflow-wrap:anywhere}
+body.v2 .stay-fee-detail-page .fee-line>div:first-child>a:hover{color:var(--acc-text);text-decoration:underline}
+body.v2 .stay-fee-detail-page .fee-line .fee-amount{margin-left:auto;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+body.v2 .stay-fee-detail-page .fee-line .fee-hint,body.v2 .stay-fee-detail-page .fee-line .fee-decision-toggle{flex:1 1 100%}
+body.v2 .stay-fee-detail-page .fee-decision-toggle,body.v2 .stay-fee-detail-page .fee-adjust-details{margin:4px 0 0;padding:0;border:0;background:transparent;box-shadow:none}
+body.v2 .stay-fee-detail-page .fee-adjust-details{margin:0}
+body.v2 .stay-fee-detail-page .fee-decision-toggle>summary,body.v2 .stay-fee-detail-page .fee-adjust-details>summary{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:36px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:#efefeb;color:var(--ink);font-size:13px;font-weight:600;list-style:none;cursor:pointer}
+body.v2 .stay-fee-detail-page .fee-decision-toggle>summary::after,body.v2 .stay-fee-detail-page .fee-adjust-details>summary::after{content:none}
+body.v2 .stay-fee-detail-page .fee-decision-toggle>summary::-webkit-details-marker,body.v2 .stay-fee-detail-page .fee-adjust-details>summary::-webkit-details-marker{display:none}
+body.v2 .stay-fee-detail-page .fee-decision-toggle>summary:hover,body.v2 .stay-fee-detail-page .fee-adjust-details>summary:hover{background:#e6e5e0}
+body.v2 .stay-fee-detail-page .fee-decision-toggle[open]>summary{margin-bottom:8px}
+body.v2 .stay-fee-detail-page .fee-adjust-details[open]>summary{margin-bottom:12px}
+.fee-decision-toggle .fee-decision{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,#faf9f7)}
+body.v2 .stay-fee-detail-page .fee-decision-toggle .fee-decision select{flex:1 1 240px;min-width:0;margin:0;height:40px;padding:0 34px 0 12px;border:1px solid #d9d9d4;border-radius:10px;font:inherit;color:var(--ink)}
+body.v2 .stay-fee-detail-page .fee-decision-toggle .fee-decision input[type="text"]{flex:1 1 200px;min-width:0;margin:0;height:40px;padding:0 12px;border:1px solid #d9d9d4;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+body.v2 .stay-fee-detail-page .fee-adjust-form{margin-top:12px}
+body .fee-adjust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:end}
+body .fee-adjust-grid [hidden]{display:none}
+body .fee-adjust-grid .fee-adjust-reason{grid-column:1/-1}
+@media (min-width:768px){body .fee-adjust-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.v2 .stay-fee-detail-page .fee-adjust-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+body.v2 .stay-fee-detail-page .fee-adjust-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+body.v2 .stay-fee-detail-page .fee-adjust-list li form{margin:0}
+@media (max-width:767px){body.v2 .stay-fee-detail-page>section.ui-section{padding:16px}}
+@media (max-width:1023px){body.v2 .stay-fee-detail-page .ui-btn,body.v2 .stay-fee-detail-page .ui-btn-compact,body.v2 .ui-page:has(.stay-fee-detail-page)>.ui-ph .ui-btn{min-height:44px}body.v2 .stay-fee-detail-page .fee-decision-toggle .fee-decision :is(select,input[type="text"]){height:44px;min-height:44px}}
+body.v2 #entry-codes.entry-codes-panel{padding:20px;background:#fff;border:1px solid var(--line);border-radius:16px;margin:0 0 18px}
+body.v2 #entry-codes .entry-codes-head{display:grid;gap:4px}
+body.v2 #entry-codes .entry-codes-head h2{margin:0;font-size:18px;font-weight:700;color:var(--ink)}
+body.v2 #entry-codes .entry-codes-lede{margin:0;font-size:14px;line-height:1.45;color:var(--ink3)}
+body.v2 #entry-codes .entry-codes-form{display:grid;gap:12px}
+body.v2 #entry-codes .entry-codes-form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 16px}
+@media (min-width:640px){body.v2 #entry-codes .entry-codes-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body.v2 #entry-codes .entry-codes-form .field{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
+body.v2 #entry-codes .entry-codes-form .field label{font-size:13px;font-weight:600;color:var(--ink2);margin:0}
+body.v2 #entry-codes .entry-codes-form .field :is(input,select){margin:0;height:40px}
+body.v2 #entry-codes .entry-codes-form .field select{padding-right:34px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23625f5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+body.v2 #entry-codes .entry-codes-form .action-group{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0}
+body.v2 #entry-codes .entry-codes-add-details{margin:0;border:0;padding:0;background:transparent}
+body.v2 #entry-codes .entry-codes-add-details>summary{display:inline-flex;align-items:center;list-style:none;cursor:pointer;width:auto}
+body.v2 #entry-codes .entry-codes-add-details>summary::after{content:none}
+body.v2 #entry-codes .entry-codes-add-details>summary::-webkit-details-marker{display:none}
+body.v2 #entry-codes .entry-codes-add-details[open]>summary{margin-bottom:14px}
+@media (max-width:1023px){body.v2 #entry-codes .entry-codes-form .field :is(input,select),body.v2 #entry-codes .ui-btn{min-height:44px;height:auto}}
 body.v2 textarea{resize:vertical;max-width:100%;box-sizing:border-box}
 body.v2 .cleaning-form textarea{min-height:120px;height:auto;padding:12px 14px;line-height:1.5}
 .cleaning-code-divider{border:0;border-top:1px solid var(--border);margin:18px 0}

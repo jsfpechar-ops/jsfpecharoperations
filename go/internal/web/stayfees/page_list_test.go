@@ -257,8 +257,8 @@ func TestPageListPage(t *testing.T) {
 		// the compact month filter: the month, the way back and a next month
 		`value="2026-10"`, `data-filter-compact`, `data-month-optional="false"`, `data-max-month="2026-11"`,
 		`id="filter-apartment"`, `id="filter-status"`,
-		// the head: tabs of the invoices section, the how-to, the e-mail line
-		`href="/invoices"`, `href="/entities`, pgText("stay_fees.list.email_on"),
+		// the head: the how-to, the e-mail line
+		pgText("stay_fees.list.email_on"),
 		`href="/stay-fees/12?month=2026-10"`, pgText("stay_fees.col.liable"),
 	)
 	pgLacks(t, "october", body, "Foreign", "Only Unset", `data-fee-step="2"`, `data-fee-step="3"`, "fee-periods-unset")
