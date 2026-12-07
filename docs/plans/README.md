@@ -4,6 +4,7 @@ Deep designs, one per feature. Open a plan only when you're working on that feat
 
 | Plan | State |
 |---|---|
+| [pms-whitelabel-nextpax-20261207.md](pms-whitelabel-nextpax-20261207.md) | Technical plan 2026-12-07: Plan B white-label PMS (Hostivio model), NextPax Supply/Bookings/Messaging/NAPI behind a provider-agnostic PMS adapter, own Leon Inbox AI + 5 Guide upgrades; paused awaiting NextPax reply & sandbox |
 | [autopilot-agentic.md](autopilot-agentic.md) | Detailed plan 2026-11-17: zero-touch filing, exception list, trust ladder, action layer, API, channel managers, MCP; [legal positions](autopilot-legal-positions.md); hide Payments and Booking sites first; no briefs yet |
 | [design-v2.md](design-v2.md) | Host app design reset: 23 Haiku briefs 0124–0146 (tokens, lint, controls, host_page, shell, page migrations, legacy removals, cleanup); all todo |
 | [production-host-ux-corrections.md](production-host-ux-corrections.md) | Current owner requirements, source audit, 0087–0094 correction/property-navigation briefs, [Cursor prompt](production-host-ux-cursor-prompt.md), staging first |
