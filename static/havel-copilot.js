@@ -105,7 +105,7 @@
     else if (parts[0] === "cleaning") { info.page = "cleaning"; info.label = l === "cs" ? "Úklid" : l === "vi" ? "Dọn dẹp" : "Cleaning"; }
     else if (path === "/") {
       var calView = new URLSearchParams(window.location.search || "").get("cal_view");
-      if (calView === "calendar") {
+      if (calView || /^\?cal_/.test(window.location.search || "")) {
         info.page = "calendar";
         info.label = l === "cs" ? "Kalendář" : l === "vi" ? "Lịch" : "Calendar";
       } else {

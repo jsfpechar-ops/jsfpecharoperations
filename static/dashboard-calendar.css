@@ -1134,3 +1134,42 @@ body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.is-tod
   border-radius:999px;
   opacity:1;
 }
+.cal-gantt-timeline.is-gantt-week {
+  min-width:100%;
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-header {
+  grid-template-columns:180px repeat(var(--days),minmax(0,1fr));
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-row {
+  grid-template-columns:180px minmax(0,1fr);
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-days {
+  min-height:calc(16px + var(--lanes,1) * 34px);
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-slot {
+  min-height:52px;
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-events {
+  inset:8px 0;
+  grid-auto-rows:28px;
+  gap:6px 0;
+}
+.cal-gantt-timeline.is-gantt-week .cal-gantt-events .cal-event {
+  height:28px;
+  line-height:26px;
+  font-size:12px;
+  padding:0 8px;
+}
+@media (min-width:768px) {
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week.is-week-scale .cal-day {
+    min-height:max(168px, calc(52px + var(--lanes,1) * 30px));
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week.is-week-scale .cal-week-events {
+    row-gap:4px;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-week.is-week-scale .cal-week-events .cal-event {
+    height:26px;
+    line-height:24px;
+    font-size:12px;
+  }
+}

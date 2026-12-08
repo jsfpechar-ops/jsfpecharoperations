@@ -231,4 +231,40 @@ def test_comfy_ux_rigorous_geometry_and_design_invariants(comfy_world):
         assert ec_desk["hasInlineForm"] and ec_desk["defaultType"] == "building_entrance", ec_desk
         assert not ec_desk["fullPageLink"], "Must not push host to a separate codes subpage"
 
+        # 8. Desktop Calendar (3 properties): auto-Gantt, Gantt Week, and cached navigation.
+        cal_requests = []
+        page.on("request", lambda req: cal_requests.append(req.url) if "/dashboard/calendar" in req.url else None)
+        page.goto(f"{base}/?cal_view=auto", wait_until="networkidle")
+        page.wait_for_selector(".cal-gantt-timeline", timeout=5000)
+        initial_fetches = len(cal_requests)
+        assert initial_fetches >= 1, cal_requests
+        gantt_month = page.evaluate(
+            """() => ({
+            docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            rows: document.querySelectorAll('.cal-gantt-row').length,
+            scalesHidden: document.querySelector('[data-cal-scales]')?.hidden,
+            ganttPressed: document.querySelector('[data-cal-view="gantt"]')?.getAttribute('aria-pressed'),
+        })"""
+        )
+        assert gantt_month["docOverflow"] <= 0, gantt_month
+        assert gantt_month["rows"] == 3, gantt_month
+        assert gantt_month["scalesHidden"] is False, gantt_month
+        assert gantt_month["ganttPressed"] == "true", gantt_month
+
+        page.locator('[data-cal-scale="week"]').click()
+        page.wait_for_selector(".cal-gantt-timeline.is-gantt-week", timeout=5000)
+        gantt_week = page.evaluate(
+            """() => ({
+            docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            rows: document.querySelectorAll('.cal-gantt-row').length,
+            dayCols: document.querySelectorAll('.cal-gantt-header > span:not(.cal-gantt-name)').length,
+        })"""
+        )
+        assert gantt_week["docOverflow"] <= 0 and gantt_week["rows"] == 3 and gantt_week["dayCols"] == 7, gantt_week
+        assert len(cal_requests) == initial_fetches, f"Week switch should hit cache, got {cal_requests}"
+
+        page.locator('[data-cal-view="calendar"]').click()
+        page.wait_for_selector(".cal-week.is-week-scale", timeout=5000)
+        assert len(cal_requests) == initial_fetches, f"Calendar view switch should hit cache, got {cal_requests}"
+
         browser.close()
