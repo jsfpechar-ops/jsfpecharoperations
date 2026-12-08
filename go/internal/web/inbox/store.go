@@ -70,7 +70,7 @@ var (
 	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false`
 	sqlListThreadsSuffix = ` ORDER BY last_message_at DESC, id DESC LIMIT 200`
 	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND id = $2`
-	sqlListMessages = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
+	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
 FROM (
 	SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, created_at
 	FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2
