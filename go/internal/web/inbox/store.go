@@ -73,7 +73,8 @@ var (
 	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
 FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2 ORDER BY created_at ASC, id ASC LIMIT 500`
 	sqlLinkThread = `UPDATE inbox_thread SET reservation_id = $3, is_inquiry = false, updated_at = $4
-WHERE owner_user_id = $1 AND id = $2 AND reservation_id IS NULL`
+WHERE owner_user_id = $1 AND id = $2 AND reservation_id IS NULL
+AND EXISTS (SELECT 1 FROM public.reservation r JOIN public.apartment a ON a.id = r.apartment_id WHERE r.id = $3 AND a.owner_user_id = $1)`
 	sqlTransition = `UPDATE inbox_message SET state = $4::text,
 sent_at = CASE WHEN $4::text = 'sent' THEN $5::text ELSE sent_at END
 WHERE owner_user_id = $1 AND id = $2 AND state = $3`
