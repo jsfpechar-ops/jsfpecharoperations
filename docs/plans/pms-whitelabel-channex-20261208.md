@@ -10,8 +10,9 @@
 1. **Two products outside, one adaptive app inside:**
    - **Outside (marketing & pricing):** `ubyhost.com` + `/cenik` stays clean Czech compliance (`Standard` / `Max`); **`ubyhost.com/ultra`** is the dedicated landing page & SKU for the full PMS (`UbyHost Ultra`).
    - **Inside (`app.ubyhost.com`):** One Go binary, one shell (`go/internal/hostweb/layout/shell.html`), same login/passkeys/DB/guest links. One capability resolver (`billing.Capabilities{HasPMS, HasInbox, HasARI, HasReviews}`) gates navigation and routes — `Standard`/`Max` users see **zero** PMS clutter; `Ultra` users get a full Hostivio-class PMS workspace with zero-migration upgrades.
-2. **Engine — Channex WhiteLabel API v1 behind `go/internal/pms/`:**
+2. **Engine — Channex WhiteLabel API v1 behind `go/internal/pms/` (NextPax optional at 50+ units):**
    - **One UbyHost Channex account**, isolated customer `group_id` + `property_id` UUIDs created via API, single consolidated monthly USD invoice (`$130/mo` + `$0.50/unit` ARI + `$0.50/unit` Chat & Reviews = `$1/unit/mo`, zero unit minimum, EU-hosted DBs on AWS/DO EU, built-in Section 21 EU GDPR DPA).
+   - **Clean scale path:** Because every UI, sync job, and AI workflow talks only to `go/internal/pms/`, **NextPax** can plug in as a second adapter once we cross 50+ units (for full OTA listing creation / content push / Vrbo messaging) with zero UI or Leon rewrite.
    - **Self-serve white-label onboarding:** Embed Channex's headless Channel iFrame (`app_mode=headless&redirect_to=/channels&property_id=...&channels=BDC,ABB,VRB`) inside UbyHost so hosts connect their existing Airbnb / Booking.com / Vrbo listings directly without manual account creation or mandatory setup calls.
    - **Optional `Max` BYO:** Hostex can stay as a lightweight future BYO Access-Token connector on `Max` (host pays Hostex directly; zero reseller billing or DPA liability).
 3. **Own AI engine — Leon Inbox (`go/internal/aigateway/` + `go/internal/web/ai/`):** Full cost control, prompt caching, model routing, deterministic `LeonValidate`, and native UbyPort/check-in/door-code awareness.
