@@ -22,7 +22,7 @@
       {{range .Apartments}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
     </select>
     <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.property.submit"}}</button>
-    <a class="ui-btn ui-btn-quiet" href="/?cal_view=calendar">{{t "pmscal.form.stays_view"}}</a>
+    <a class="ui-btn ui-btn-quiet" href="/?cal_view=auto">{{t "pmscal.form.stays_view"}}</a>
   </form>
   <div class="pmscal-layout">
     <div class="pmscal-main">

@@ -65,7 +65,7 @@ func TestShrinkingFeedDoesNotSkipRevisionsWhenPage1HasFailureAndLimit10(t *testi
 }
 
 func TestParseProviderTimeNormalizesOffsetsAndChannexMicros(t *testing.T) {
-	t1, ok1 := parseProviderTime("2026-12-08T10:00:00+02:00") // 08:00 UTC
+	t1, ok1 := parseProviderTime("2026-12-08T10:00:00+02:00")  // 08:00 UTC
 	t2, ok2 := parseProviderTime("2026-12-08T09:00:00.123456") // 09:00 UTC
 	if !ok1 || !ok2 || !t1.Before(t2) {
 		t.Fatalf("want t1 (%v) < t2 (%v)", t1, t2)

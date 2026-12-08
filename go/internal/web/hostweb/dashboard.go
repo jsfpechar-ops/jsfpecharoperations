@@ -195,7 +195,7 @@ func calPropHref(apts []apartmentRow, name string) string {
 			return "/?cal_view=calendar&cal_property=" + fmtInt64(a.ID)
 		}
 	}
-	return "/?cal_view=calendar"
+	return "/?cal_view=auto"
 }
 
 func fmtInt64(v int64) string {

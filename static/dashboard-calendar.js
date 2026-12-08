@@ -118,7 +118,42 @@
   let requestNumber = 0, controller = null, selection = null, suppressClickUntil = 0, dayListEnd = null, touchPress = null;
   let keyboardAnchor = null, dayListDate = null, saving = false, createKind = cleaningMode ? "cleaning" : "stay";
   const focusReturn = new WeakMap();
-  let lastLoadedRange = null, visibleMonth = "";
+  let lastLoadedRange = null, visibleMonth = "", loadingTimer = null;
+  const CACHE_TTL = 60000;
+  const cacheSourceKey = (root.dataset.source || "/dashboard/calendar") + (cleaningMode ? ":cleaning" : ":stays");
+  if (!window._ubyCalendarCache) window._ubyCalendarCache = new Map();
+  if (!window._ubyCalendarCache.has(cacheSourceKey)) window._ubyCalendarCache.set(cacheSourceKey, []);
+  const rangeCache = window._ubyCalendarCache.get(cacheSourceKey);
+  function clearLoadingTimer() { if (loadingTimer) { clearTimeout(loadingTimer); loadingTimer = null; } }
+  function clampDate(value) { return value < "1900-01-01" ? "1900-01-01" : value > "2100-12-31" ? "2100-12-31" : value; }
+  function cacheLookup(from, to, property) {
+    const now = Date.now();
+    for (let i = rangeCache.length - 1; i >= 0; i--) {
+      if (now - rangeCache[i].fetchedAt > CACHE_TTL) rangeCache.splice(i, 1);
+    }
+    const entry = rangeCache.find(item => cleaningMode
+      ? (item.from === from && item.to === to && item.property === property)
+      : (item.from <= from && item.to >= to && (item.property === "" || item.property === property)));
+    if (!entry) return null;
+    if (cleaningMode) return entry.raw;
+    const events = entry.property === "" && property
+      ? entry.events.filter(ev => String(ev.propertyId) === String(property))
+      : entry.events;
+    return { properties: entry.properties, events };
+  }
+  function cacheStore(from, to, property, data) {
+    const existing = rangeCache.findIndex(item => item.from === from && item.to === to && item.property === property);
+    if (existing !== -1) rangeCache.splice(existing, 1);
+    rangeCache.push({ from, to, property, properties: data.properties, events: data.events, raw: data, fetchedAt: Date.now() });
+    if (rangeCache.length > 12) rangeCache.shift();
+  }
+  function fetchWindow(from, to) {
+    if (cleaningMode || distance(from, to) >= 300) return [from, to];
+    const wf = clampDate(moveMonth(monthStart(from), -1));
+    let wt = clampDate(moveMonth(monthStart(to), 5));
+    if (distance(wf, wt) > 365) wt = clampDate(addDays(wf, 365));
+    return [wf < from ? wf : from, wt > to ? wt : to];
+  }
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -138,19 +173,20 @@
   function ganttAllowed() { return !state.property && state.properties.length >= ganttMinProps(); }
   function view() { return phoneDots() || !ganttAllowed() ? "calendar" : autoView(state.mode, state.properties.length, ganttMinProps()); }
   function range() {
+    if (state.scale === "year") return [state.date.slice(0, 4) + "-01-01", String(Number(state.date.slice(0, 4)) + 1) + "-01-01"];
+    if (state.scale === "week") { const start = monday(state.date); return [start, addDays(start, 7)]; }
     if (view() === "gantt" && cleaningMode) return [state.date,
       state.date === root.dataset.rangeFrom && root.dataset.rangeTo ? root.dataset.rangeTo : addDays(state.date, 30)];
     if (view() === "gantt") return [monthStart(state.date), moveMonth(state.date, 1)];
-    if (state.scale === "week") { const start = monday(state.date); return [start, addDays(start, 7)]; }
-    if (state.scale === "year") return [state.date.slice(0, 4) + "-01-01", String(Number(state.date.slice(0, 4)) + 1) + "-01-01"];
     if (tiles()) return [monthRange(state.date)[0], monthRange(moveMonth(state.date, MONTHS - 1))[1]];
     return monthRange(state.date);
   }
   function rememberURL() {
     const params = new URLSearchParams(location.search);
     // Defaults need no query string. Explicit choices remain shareable.
+    // On "/", keep cal_view=auto so reloading stays on the Calendar page instead of Overview.
     const overridesSavedMode = validMode(preferences.mode) && preferences.mode !== "auto";
-    if (state.mode === "auto" && !overridesSavedMode) params.delete("cal_view");
+    if (state.mode === "auto" && !overridesSavedMode && location.pathname !== "/") params.delete("cal_view");
     else params.set("cal_view", state.mode);
     const defaultDate = root.dataset.calendarDate || root.dataset.today;
     if (state.date === defaultDate) params.delete("cal_date"); else params.set("cal_date", state.date);
@@ -198,19 +234,19 @@
     const currentView = view(), [start, end] = range();
     $$("[data-cal-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.calView === currentView)));
     $$("[data-cal-scale]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.calScale === state.scale)));
-    $("[data-cal-scales]").hidden = currentView === "gantt";
+    $("[data-cal-scales]").hidden = cleaningMode && readOnly && currentView === "gantt";
     $(".cal-view-segment").hidden = !ganttAllowed();
     $("[data-cal-auto]").closest(".cal-setting").hidden = !ganttAllowed();
     $("[data-cal-month]").value = state.date.slice(5, 7);
-    $("[data-cal-month]").hidden = currentView === "calendar" && state.scale === "year";
+    $("[data-cal-month]").hidden = state.scale === "year";
     $("[data-cal-year]").value = state.date.slice(0, 4);
-    $("[data-cal-period]").textContent = currentView === "calendar" && state.scale === "year" ? state.date.slice(0, 4) :
-      currentView === "calendar" && state.scale === "week" ? shortDate(start) + " – " + fullDate(addDays(end, -1)) : monthName(state.date);
+    $("[data-cal-period]").textContent = state.scale === "year" ? state.date.slice(0, 4) :
+      state.scale === "week" ? shortDate(start) + " – " + fullDate(addDays(end, -1)) : monthName(state.date);
     $("[data-cal-prev]").disabled = state.date <= "1900-01-01";
     $("[data-cal-next]").disabled = state.date >= "2100-12-01";
     $("[data-cal-auto]").checked = state.mode === "auto";
     $$("[data-cal-display]").forEach(input => { input.checked = state.display[input.dataset.calDisplay]; });
-    if (cleaningMode && currentView === "gantt") $("[data-cal-period]").textContent = shortDate(start) + " – " + fullDate(addDays(end, -1));
+    if (cleaningMode && currentView === "gantt" && state.scale === "month") $("[data-cal-period]").textContent = shortDate(start) + " – " + fullDate(addDays(end, -1));
     fillProperties($("[data-cal-property]"), true);
     $$("[data-calendar-add]").forEach(link => { link.setAttribute("aria-haspopup", "dialog"); });
   }
@@ -359,7 +395,8 @@
       const until = addDays(week, 7);
       const bookings = lanes(state.events.filter(event => event.kind !== "cleaning"), week, until);
       const cleanings = lanes(state.events.filter(event => event.kind === "cleaning"), week, until);
-      const bookingBudget = cleanings.count ? 1 : bookingBudgetDefault;
+      const isWeek = state.scale === "week";
+      const bookingBudget = isWeek ? Infinity : (cleanings.count ? 1 : bookingBudgetDefault);
       const visibleBookings = bookings.segments.filter(segment => segment.lane < bookingBudget);
       const hiddenBookings = bookings.segments.filter(segment => segment.lane >= bookingBudget);
       const visibleCleanings = cleanings.segments.filter(segment => segment.lane === 0);
@@ -476,7 +513,7 @@
       const lanesShown = Math.max(1, lastEventRow + (summaryCount ? 1 : 0));
       const desktopRows = [
         ...Array.from({ length: cleaningRows }, () => "28px"),
-        ...Array.from({ length: bookingRowCount }, () => "22px"),
+        ...Array.from({ length: bookingRowCount }, () => isWeek ? "26px" : "22px"),
         ...(summaryCount ? ["18px"] : [])
       ];
       const mobileRows = [
@@ -488,7 +525,7 @@
         overlay.style.setProperty("--desktop-event-rows", desktopRows.join(" "));
         overlay.style.setProperty("--mobile-event-rows", mobileRows.join(" "));
       }
-      const row = el("div", "cal-week"); row.style.setProperty("--lanes", String(lanesShown));
+      const row = el("div", "cal-week" + (isWeek ? " is-week-scale" : "")); row.style.setProperty("--lanes", String(lanesShown));
       row.append(days, overlay); target.append(row);
     }
     }
@@ -523,15 +560,15 @@
     body.append(grid);
   }
   function renderGantt() {
-    const [start, end] = cleaningMode ? range() : [monthStart(state.date), moveMonth(state.date, 1)];
+    const [start, end] = range();
     const number = distance(start, end);
-    const scroll = el("div", "cal-gantt-scroll"), timeline = el("div", "cal-gantt-timeline");
+    const scroll = el("div", "cal-gantt-scroll"), timeline = el("div", "cal-gantt-timeline" + (state.scale === "week" ? " is-gantt-week" : ""));
     timeline.style.setProperty("--days", String(number));
     const heading = el("div", "cal-gantt-header");
     heading.append(el("span", "cal-gantt-name", labels.property));
     for (let index = 0; index < number; index++) {
       const day = addDays(start, index), cell = el("span", day === root.dataset.today ? "is-today" : "");
-      cell.append(el("span", "", weekday(day)), el("br"), el("span", "", String(cleaningMode ? dateValue(day).getUTCDate() : index + 1)));
+      cell.append(el("span", "", weekday(day)), el("br"), el("span", "", String(dateValue(day).getUTCDate())));
       heading.append(cell);
     }
     timeline.append(heading);
@@ -572,17 +609,44 @@
     const toTop = $("[data-cal-top]"); if (toTop) toTop.hidden = true;
     if (!state.properties.length) { body.append(el("p", "cal-empty", labels.empty_properties)); return; }
     markConflicts();
-    if (view() === "gantt") renderGantt(); else if (state.scale === "year") renderYear(); else renderCalendar();
+    if (state.scale === "year") renderYear(); else if (view() === "gantt") renderGantt(); else renderCalendar();
     if (!state.events.length) body.append(el("p", "cal-empty", labels.empty));
   }
-  async function load(background) {
+  async function load(background, force = false) {
     const number = ++requestNumber;
     if (phoneDots() && state.scale === "year") state.scale = "month";
+    if (force) rangeCache.length = 0;
+    const [from, to] = range();
+    if (!background && !force) {
+      const cached = cacheLookup(from, to, state.property);
+      if (cached) {
+        if (controller) { controller.abort(); controller = null; }
+        clearLoadingTimer();
+        state.properties = cached.properties; state.events = cached.events; state.loading = false;
+        const actualRange = range();
+        if (actualRange[0] === from && actualRange[1] === to) {
+          lastLoadedRange = [from, to]; render(); body.setAttribute("aria-busy", "false"); setMessage("");
+          if (cleaningMode) {
+            root.cleaningSnapshot = cached;
+            root.dispatchEvent(new CustomEvent("calendar:loaded", { detail: cached }));
+          }
+          rememberURL();
+          return;
+        }
+      }
+    }
     if (controller) controller.abort();
-    controller = new AbortController(); state.loading = true; body.setAttribute("aria-busy", "true");
-    syncControls(); setMessage(labels.loading);
-    const [from, to] = range(), params = new URLSearchParams({ from, to, lang: root.dataset.lang });
-    if (state.property) params.set("property", state.property);
+    clearLoadingTimer();
+    controller = new AbortController(); state.loading = true;
+    if (!background) {
+      body.setAttribute("aria-busy", "true");
+      syncControls();
+      loadingTimer = setTimeout(() => { if (state.loading && number === requestNumber) setMessage(labels.loading); }, 250);
+    }
+    const [fetchFrom, fetchTo] = fetchWindow(from, to);
+    const fetchProp = cleaningMode ? state.property : "";
+    const params = new URLSearchParams({ from: fetchFrom, to: fetchTo, lang: root.dataset.lang });
+    if (fetchProp) params.set("property", fetchProp);
     try {
       const response = await fetch((root.dataset.source || "/dashboard/calendar") + "?" + params.toString(), { signal: controller.signal, headers: background === true ? { Accept: "application/json", "X-Uby-Background": "1" } : { Accept: "application/json" }, cache: "no-store" });
       if (number !== requestNumber) return;
@@ -592,7 +656,13 @@
       }
       const data = await response.json();
       if (number !== requestNumber) return;
-      state.properties = data.properties; state.events = data.events; state.loading = false;
+      clearLoadingTimer();
+      cacheStore(fetchFrom, fetchTo, fetchProp, data);
+      state.properties = data.properties;
+      state.events = fetchProp === "" && state.property
+        ? data.events.filter(ev => String(ev.propertyId) === String(state.property))
+        : data.events;
+      state.loading = false;
       const actualRange = range();
       if (actualRange[0] !== from || actualRange[1] !== to) { await load(); return; }
       lastLoadedRange = [from, to]; render(); body.setAttribute("aria-busy", "false"); setMessage("");
@@ -603,6 +673,7 @@
       rememberURL();
     } catch (error) {
       if (error.name === "AbortError" || number !== requestNumber) return;
+      clearLoadingTimer();
       console.error("Calendar load failed:", error.name, error.message);
       state.loading = false; body.setAttribute("aria-busy", "false");
       setMessage(error.message === "session" ? labels.session_error : labels.load_error, true);
@@ -975,7 +1046,7 @@
     const more = target.closest("[data-cal-more]");
     if (more) { openDay(more.dataset.calMore); return; }
     const month = target.closest("[data-cal-month-open]");
-    if (month) { state.date = month.dataset.calMonthOpen; state.mode = "calendar"; state.scale = "month"; savePreferences(); load(); return; }
+    if (month) { state.date = month.dataset.calMonthOpen; state.scale = "month"; savePreferences(); load(); return; }
     if (target.closest("[data-cal-settings]")) { show(settingsDialog); return; }
     if (target.closest("[data-cal-top]")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (target.closest("[data-cal-today]")) { if (tiles()) window.scrollTo(0, 0); state.date = root.dataset.today; load(); return; }
@@ -986,8 +1057,8 @@
       const base = tiles() && visibleMonth ? visibleMonth : state.date;
       visibleMonth = "";
       if (tiles()) window.scrollTo(0, 0);
-      const next = view() === "calendar" && state.scale === "week" ? addDays(state.date, sign * 7) :
-        moveMonth(base, sign * (view() === "calendar" && state.scale === "year" ? 12 : 1));
+      const next = state.scale === "week" ? addDays(state.date, sign * 7) :
+        moveMonth(base, sign * (state.scale === "year" ? 12 : 1));
       state.date = next < "1900-01-01" ? "1900-01-01" : next > "2100-12-01" ? "2100-12-01" : next;
       load(); return;
     }
@@ -1017,7 +1088,7 @@
     savePreferences(); load();
   }));
   $$("[data-cal-scale]").forEach(button => button.addEventListener("click", () => {
-    state.mode = "calendar"; state.scale = button.dataset.calScale;
+    state.scale = button.dataset.calScale;
     savePreferences(); load();
   }));
   $("[data-cal-auto]").addEventListener("change", event => {
@@ -1095,7 +1166,7 @@
       const refreshCommitted = async () => {
         let refreshed = false;
         try {
-          await load();
+          await load(false, true);
           refreshed = !!lastLoadedRange;
           if (refreshed && savedKind === "stay" && !cleaningMode) await refreshDashboardRegions();
         } catch (_) {
@@ -1152,7 +1223,7 @@
   $("[data-cal-fallback]").hidden = true;
   fillProperties(form.elements.apartment_id, false);
   setCreateKind(cleaningMode ? "cleaning" : "stay");
-  root.addEventListener("calendar:refresh", event => load(Boolean(event.detail && event.detail.background)));
+  root.addEventListener("calendar:refresh", event => load(Boolean(event.detail && event.detail.background), true));
   if (cleaningMode) {
     $("[data-cal-day-add]").hidden = readOnly;
     if (!readOnly) $("[data-cal-day-add]").textContent = labels.add_cleaning;
@@ -1176,6 +1247,7 @@
     state.properties = initProps;
     state.events = initEvents;
     state.loading = false;
+    cacheStore(from, to, initialProp, initial);
     const actualRange = range();
     if (actualRange[0] !== from || actualRange[1] !== to) return false;
     lastLoadedRange = [from, to];
