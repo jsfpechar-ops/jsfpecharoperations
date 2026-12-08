@@ -208,3 +208,34 @@ func TestErrorPageForwardsFlushForSSE(t *testing.T) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
+
+func TestErrorPagePanicAfterFlushSkipsSecond500(t *testing.T) {
+	now := func() time.Time { return time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC) }
+	getenv := func(k string) string {
+		if k == "UBYHOST_GLOBAL_RATE_LIMIT_RPS" {
+			return "0"
+		}
+		return ""
+	}
+
+	h := ErrorPage(getenv, now, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		_, _ = w.Write([]byte("data: chunk\n\n"))
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		panic("after stream chunk")
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/havel/stream", nil)
+	req.Header.Set("Accept", "text/event-stream")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code == http.StatusInternalServerError {
+		t.Fatalf("status = 500 after panic post-flush; must not emit a second error response")
+	}
+	if !strings.Contains(rec.Body.String(), "data: chunk") {
+		t.Fatalf("body = %q, want streamed chunk preserved", rec.Body.String())
+	}
+}
