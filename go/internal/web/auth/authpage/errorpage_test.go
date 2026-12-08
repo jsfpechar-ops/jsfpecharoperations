@@ -139,3 +139,72 @@ func TestErrorPageRecoversPanic(t *testing.T) {
 		abortH.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	})
 }
+
+// flushCountWriter counts Flush calls the way the real net/http
+// ResponseWriter must receive them for SSE chunks to leave the origin.
+type flushCountWriter struct {
+	http.ResponseWriter
+	flushes int
+}
+
+func (w *flushCountWriter) Flush() {
+	w.flushes++
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// metricsWrapFlush is the Flush path used by cmd/ubyhost-web's
+// statusRecorder: the handler type-asserts Flusher on this wrapper,
+// which then type-asserts the outer ErrorPage writer.
+type metricsWrapFlush struct {
+	http.ResponseWriter
+}
+
+func (r *metricsWrapFlush) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func TestErrorPageForwardsFlushForSSE(t *testing.T) {
+	now := func() time.Time { return time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC) }
+	getenv := func(k string) string {
+		if k == "UBYHOST_GLOBAL_RATE_LIMIT_RPS" {
+			return "0"
+		}
+		return ""
+	}
+
+	h := ErrorPage(getenv, now, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Production: metrics wrap sits inside ErrorPage, so the handler
+		// sees a Flusher whose underlying writer is panicWriter.
+		rec := &metricsWrapFlush{ResponseWriter: w}
+		flusher, ok := any(rec).(http.Flusher)
+		if !ok {
+			t.Fatal("metrics wrapper is not http.Flusher")
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		if _, err := w.Write([]byte("data: {\"type\":\"delta\",\"delta\":\"hi\"}\n\n")); err != nil {
+			t.Fatal(err)
+		}
+		flusher.Flush()
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/havel/stream", nil)
+	req.Header.Set("Accept", "text/event-stream")
+	rec := httptest.NewRecorder()
+	fc := &flushCountWriter{ResponseWriter: rec}
+	h.ServeHTTP(fc, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if fc.flushes == 0 {
+		t.Fatal("Flush did not reach the origin writer; SSE events would stay buffered until the handler returns")
+	}
+	if !strings.Contains(rec.Body.String(), `"type":"delta"`) {
+		t.Fatalf("body = %q", rec.Body.String())
+	}
+}
