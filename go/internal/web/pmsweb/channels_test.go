@@ -1,0 +1,123 @@
+package pmsweb
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestChannelsCrossTenantIs404(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	cases := []struct {
+		name, method string
+		h            http.HandlerFunc
+	}{
+		{"page", http.MethodGet, ChannelsPageHandler(fx.deps)},
+		{"connect", http.MethodPost, ChannelsConnectHandler(fx.deps)},
+		{"sync", http.MethodPost, ChannelsSyncHandler(fx.deps)},
+	}
+	for _, c := range cases {
+		if rec := chDo(c.h, c.method, "9"); rec.Code != http.StatusNotFound {
+			t.Fatalf("%s cross-tenant: got %d, want 404", c.name, rec.Code)
+		}
+	}
+	if fx.prov.groups != 0 || fx.feed.calls != 0 {
+		t.Fatalf("cross-tenant request reached provider or feed: groups=%d feed=%d", fx.prov.groups, fx.feed.calls)
+	}
+}
+
+func TestChannelsNonUltraIs404(t *testing.T) {
+	for _, plan := range []string{"standard", "max"} {
+		fx := newChFixture(plan, "active")
+		if rec := chDo(ChannelsPageHandler(fx.deps), http.MethodGet, "7"); rec.Code != http.StatusNotFound {
+			t.Fatalf("plan %s: got %d, want 404", plan, rec.Code)
+		}
+		if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusNotFound {
+			t.Fatalf("plan %s connect: got %d, want 404", plan, rec.Code)
+		}
+		if fx.prov.groups != 0 {
+			t.Fatalf("plan %s provisioned a group", plan)
+		}
+	}
+}
+
+func TestChannelsCSRFRejected(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	fx.csrfOK = false
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusForbidden {
+		t.Fatalf("connect without CSRF: got %d, want 403", rec.Code)
+	}
+	if rec := chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusForbidden {
+		t.Fatalf("sync without CSRF: got %d, want 403", rec.Code)
+	}
+	if fx.prov.groups != 0 || fx.feed.calls != 0 {
+		t.Fatalf("CSRF-rejected request ran: groups=%d feed=%d", fx.prov.groups, fx.feed.calls)
+	}
+}
+
+func TestChannelsConnectProvisionsAndEmbedsFrame(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("connect: got %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); got != "frame-src https://staging.channex.io" {
+		t.Fatalf("CSP = %q", got)
+	}
+	data := fx.renders[len(fx.renders)-1]
+	if data.StatusKey != "channels.status.connected" || data.Notice != "channels.notice.connected" {
+		t.Fatalf("status=%q notice=%q", data.StatusKey, data.Notice)
+	}
+	if strings.Contains(data.FrameURL, "tok&x") {
+		t.Fatal("raw token leaked unencoded into iFrame URL")
+	}
+	u, err := url.Parse(data.FrameURL)
+	if err != nil {
+		t.Fatalf("frame URL does not parse: %v", err)
+	}
+	if origin := u.Scheme + "://" + u.Host; origin != "https://staging.channex.io" {
+		t.Fatalf("frame origin = %q", origin)
+	}
+	q := u.Query()
+	if q.Get("oauth_session_key") != "tok&x=1 y" || q.Get("app_mode") != "headless" ||
+		q.Get("channels") != "BDC,ABB,VRB" || q.Get("property_id") != "p-1" || q.Get("group_id") != "g-1" {
+		t.Fatalf("iFrame query wrong: %v", q)
+	}
+	if fx.prov.groups != 1 || fx.prov.props != 1 || fx.prov.rooms != 1 || fx.prov.plans != 1 {
+		t.Fatalf("provisioning counts: groups=%d props=%d rooms=%d plans=%d", fx.prov.groups, fx.prov.props, fx.prov.rooms, fx.prov.plans)
+	}
+}
+
+func TestChannelsConnectIsIdempotent(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	for i := 0; i < 2; i++ {
+		if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+			t.Fatalf("connect %d: got %d", i, rec.Code)
+		}
+	}
+	if fx.prov.groups != 1 || fx.prov.props != 1 || fx.prov.rooms != 1 || fx.prov.plans != 1 {
+		t.Fatalf("re-connect re-provisioned: groups=%d props=%d rooms=%d plans=%d", fx.prov.groups, fx.prov.props, fx.prov.rooms, fx.prov.plans)
+	}
+	if fx.prov.tokens != 2 {
+		t.Fatalf("tokens = %d, want one per connect", fx.prov.tokens)
+	}
+}
+
+func TestChannelsSyncTriggersFeed(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	if rec := chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("sync: got %d", rec.Code)
+	}
+	if fx.feed.calls != 1 {
+		t.Fatalf("feed calls = %d, want 1", fx.feed.calls)
+	}
+	if n := fx.renders[len(fx.renders)-1].Notice; n != "channels.notice.synced" {
+		t.Fatalf("notice = %q", n)
+	}
+	fx.feed.failed = 1
+	chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7")
+	if n := fx.renders[len(fx.renders)-1].Notice; n != "channels.notice.failed" {
+		t.Fatalf("failed sync notice = %q", n)
+	}
+}
