@@ -1,6 +1,6 @@
 # 2133: Event-Driven Batched ARI Outbox (`20 ARI/min`), Global HMAC Webhook & PII-Before-ACK Booking Ingestion
 
-Status: todo
+Status: blocked
 Depends on: 2132 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
