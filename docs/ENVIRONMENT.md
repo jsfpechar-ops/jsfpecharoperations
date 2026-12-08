@@ -366,3 +366,8 @@ containers start only when "monitoring" is in COMPOSE_PROFILES.
 | `GRAFANA_LOKI_URL` / `GRAFANA_LOKI_USER` / `GRAFANA_LOKI_TOKEN` | empty or wrong: alloy cannot push logs; same restart-and-auth-error symptom, app untouched |
 | `UBYHOST_ALLOY_MEM` | too low: the OOM killer restarts alloy; default 512m |
 | `UBYHOST_HEARTBEAT_MONITORING_URL` | unset: `scripts/monitoring-watchdog.sh` still prints its checks but nobody is alerted when the monitoring stack silently dies (containers down, remote-write broken, alloy erroring). Set it to a healthchecks.io-style URL: pinged every 15 min when healthy, `<url>/fail` on any failed check. |
+| `UBYHOST_LOG_FORMAT` | `json` (production default) or `text`. JSON adds structured `http_request` and `slow_query` lines for Loki; wrong value falls back to text on stderr at startup. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | blank (default): no trace export, zero overhead. Set to `http://alloy:4318` with `GRAFANA_TEMPO_*` filled to ship sampled spans Alloy → Grafana Cloud Tempo (see [OBSERVABILITY](OBSERVABILITY.md)). |
+| `OTEL_TRACES_SAMPLER_ARG` | head-sample ratio for routine HTTP when OTel is on; default `0.10`. UbyPort and `job.*` spans are always sampled (`go/internal/obs/otel.go`). |
+| `OTEL_SERVICE_NAME` | Tempo `service.name`; default `ubyhost-go`. |
+| `GRAFANA_TEMPO_URL` / `GRAFANA_TEMPO_USER` / `GRAFANA_TEMPO_TOKEN` | empty with OTel enabled: alloy cannot forward traces; tracing stays off until all three are set. |

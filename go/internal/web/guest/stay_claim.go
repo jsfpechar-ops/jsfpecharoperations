@@ -392,6 +392,10 @@ func (d stayClaimDeps) renderClaimPage(w http.ResponseWriter, r *http.Request, t
 		scError(w, err)
 		return
 	}
+	claimToken := token
+	if apt != nil && apt.PermalinkToken != "" {
+		claimToken = apt.PermalinkToken
+	}
 	view := claimView{
 		Page:             page,
 		StayFrom:         stay.dateFrom,
@@ -402,7 +406,7 @@ func (d stayClaimDeps) renderClaimPage(w http.ResponseWriter, r *http.Request, t
 		ClaimErrorText:   claimErrorText(page.Lang, r.URL.Query().Get("claim_error")),
 		ClaimEmailMasked: row.emailMasked,
 		DeclaredGuests:   declared,
-		RequireTurnstile: turnstile.Required(d.getenv),
+		RequireTurnstile: claimTurnstileRequired(r.Context(), d.pool, d.getenv, r, claimToken, d.now()),
 		TurnstileSiteKey: turnstile.PageSiteKey(d.getenv),
 		CSRFToken:        csrf,
 		ActionURL:        guestPath(token, stay.id) + "/party" + langQuery(page.Lang),

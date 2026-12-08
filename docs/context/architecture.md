@@ -31,4 +31,6 @@
 
 **Tests:** `go/.../*_test.go` (Go unit + Postgres integration tests) and `tests/` (Playwright layout-lint UX gate + `test_passkeys_client.cjs`).
 
+**Runbooks:** production logs, metrics and tracing — [OBSERVABILITY](../OBSERVABILITY.md); Havel Copilot and MCP actions — [MCP](../MCP.md).
+
 **Numbering:** Tasks `docs/tasks/NNNN-*.md`; goose migrations `migrations_pg/NNNNN_*.sql`. Run `python3 scripts/context_lint.py` for next free numbers. Historic WP01–WP33 / patches 0001–0034 live in `docs/archive/UbyHost_workplan/`.

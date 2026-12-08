@@ -283,8 +283,24 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
             _unlock_pin(page_unclaimed, pin)
 
             widget = page_unclaimed.locator('.cf-turnstile[data-sitekey="0x4AAAAAAAtestSiteKey"][data-action="guest_claim"]')
-            assert widget.count() == 1
             ts_script = page_unclaimed.locator('script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]')
+            # First claim attempt from a fresh IP skips Turnstile (3-attempt threshold, matching guest PIN).
+            assert widget.count() == 0
+            assert ts_script.count() == 0
+
+            # After 3 claim_start attempts from the same IP, Turnstile activates on claim & assigned pages.
+            now_epoch = datetime.datetime.now(datetime.timezone.utc).timestamp()
+            with psycopg.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    for _ in range(3):
+                        cur.execute(
+                            "INSERT INTO rate_limit_event (scope, key, at) VALUES (%s, %s, %s)",
+                            ("claim_start", f"127.0.0.1:claim:{tok}", now_epoch),
+                        )
+                conn.commit()
+            page_unclaimed.reload()
+            page_unclaimed.wait_for_load_state("networkidle")
+            assert widget.count() == 1
             assert ts_script.count() == 1
             ctx_unclaimed.close()
 

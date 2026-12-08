@@ -2,11 +2,10 @@
 
 Updated: 2026-12-08.
 
-## Done (11-25 to 12-05)
-- Python retired & `App/` deleted (2120): Go-only; `migrations_pg/`, `static/`, `tests/` top-level.
-- Agentic wiring (2119): exceptions inbox, zero-touch, `stay_event`, Morning Brief, Trust Ladder, `POST /intake/booking-email`.
-- Havel UX (2104), Spine `00031`, Webhooks UI (2118), OTel/obs (`go/internal/obs`, 2111–2116).
-- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908`), `/cenik`, `/signup` → `/welcome` (ARES+RÚIAN), wizard, QR PDF, Launchpad, Go `actions`/Havel/MCP.
+## Done (11-25 to 12-08)
+- Havel Copilot (2131–2132): `propose_action_plan`, real `sync_calendars`/`update_property_notes`, `update_stay`, loop fallback, JS stream fixes; `read_guard.py` off by default.
+- Python retired (`App/` deleted, 2120); agentic wiring (2119); Havel UX (2104) + Spine 00031/webhooks (2118); Observability Phases 1–2 (`go/internal/obs`, 2111–2116).
+- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908`), `/cenik`, `/signup`→`/welcome`, wizard+QR PDF, Launchpad, Go `actions`/Havel/MCP.
 - Go cutover PR #1319 (2040–2085); email i18n (`00029`), TTLock (`00025`), stay journey (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103).
 
 ## Production
@@ -15,8 +14,8 @@ Updated: 2026-12-08.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
-- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Tracks A–C (`2131`–`2141`, migrations `00032`–`00035`) built & in review (Channex v1, Leon Inbox AI, Inbox/Calendar/Reviews/Admin/`/ultra`, UX mockups); final shell/dashboard wiring + browser UX gate next.
-- Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 next.
+- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Tracks A–C (`2133`–`2143`, migrations `00032`–`00035`) built & in review (Channex v1, Leon Inbox AI, Inbox/Calendar/Reviews/Admin/`/ultra`, UX mockups); shell/dashboard wiring + UX gate next.
+- Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 cleared with 2120.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.
 - Entry code + guide ([plan](../plans/entry-code-external-guide.md)): runnable 2032, 2035, 1668, 1664. CI 1413-1415, README 1416.
 - Go move ([remaining](../plans/go-full-move-remaining.md), [SQLite](../plans/sqlite-retirement.md)): #1010 merged; #1021 open; 1703, 1705 next. Photo volume `/data`: 1640-1641, 1447, 1603, 1650-1652; 1630 drop `guest_details_host`.

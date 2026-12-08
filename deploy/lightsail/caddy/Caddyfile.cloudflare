@@ -102,4 +102,17 @@
 			header_up CF-Connecting-IP {client_ip}
 		}
 	}
+	handle_errors {
+		@too_large expression `{err.status_code} == 413`
+		handle @too_large {
+			header Content-Type "text/html; charset=utf-8"
+			respond "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>File too large · UbyHost</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:2rem 1rem}main{max-width:560px;margin:2rem auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1.5rem}h1{margin:0 0 .5rem;font-size:1.5rem}p{line-height:1.5;color:#334155}a{display:inline-block;margin-top:.75rem;padding:.5rem 1rem;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px}</style></head><body><main><h1>File too large</h1><p>The uploaded file exceeds the 20 MB limit. Please upload a smaller file and try again.</p><p><a href=\"/\">Home</a></p></main></body></html>" 413
+		}
+		@upstream expression `{err.status_code} in [502, 503, 504]`
+		handle @upstream {
+			header Content-Type "text/html; charset=utf-8"
+			header Retry-After "5"
+			respond "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Temporarily unavailable · UbyHost</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:2rem 1rem}main{max-width:560px;margin:2rem auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1.5rem}h1{margin:0 0 .5rem;font-size:1.5rem}p{line-height:1.5;color:#334155}a{display:inline-block;margin-top:.75rem;padding:.5rem 1rem;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px}</style></head><body><main><h1>Temporarily unavailable</h1><p>UbyHost is briefly restarting or busy. Please refresh in a few seconds.</p><p><a href=\"/\">Retry</a></p></main></body></html>" {err.status_code}
+		}
+	}
 }

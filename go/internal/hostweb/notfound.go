@@ -41,8 +41,14 @@ func NotFoundPage(w http.ResponseWriter, r *http.Request) {
 // status (404 or 405). The copy is the same for both: the page says the link is
 // wrong, and the Allow header is set by the caller.
 func NotFoundHTML(w http.ResponseWriter, r *http.Request, status int) {
+	ErrorHTML(w, r, status)
+}
+
+// ErrorHTML writes a localized, light-mode branded error page for the host lane
+// (400, 403, 404, 405, 429, 500).
+func ErrorHTML(w http.ResponseWriter, r *http.Request, status int) {
 	lang := Lang(r)
-	title, body, home := notFoundCopy(lang)
+	title, body, home := errorCopy(lang, status)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s · UbyHost</title><link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/app.css"></head><body class="layout-host"><main class="ui-body ui-body-detail" style="max-width:560px;margin:2rem auto;padding:0 1rem"><h1 class="big">%s</h1><p>%s</p><p><a class="ui-btn ui-btn-primary" href="/">%s</a></p></main></body></html>`,
@@ -52,6 +58,49 @@ func NotFoundHTML(w http.ResponseWriter, r *http.Request, status int) {
 // BlockedPage is the payments-hidden middleware's 404; NotFoundPage serves
 // every other host-page 404. One implementation, two names.
 func BlockedPage(w http.ResponseWriter, r *http.Request) { NotFoundPage(w, r) }
+
+func errorCopy(lang string, status int) (title, body, home string) {
+	switch status {
+	case http.StatusBadRequest:
+		switch lang {
+		case "cs":
+			return "Neplatný požadavek", "Požadavek se nepodařilo zpracovat. Zkuste to prosím znovu.", "Na úvod"
+		case "vi":
+			return "Yêu cầu không hợp lệ", "Không thể xử lý yêu cầu này. Vui lòng thử lại.", "Về trang chủ"
+		default:
+			return "Bad request", "The request could not be processed. Please try again.", "Home"
+		}
+	case http.StatusForbidden:
+		switch lang {
+		case "cs":
+			return "Přístup odepřen", "K této stránce nebo akci nemáte oprávnění.", "Na úvod"
+		case "vi":
+			return "Truy cập bị từ chối", "Bạn không có quyền truy cập trang hoặc thao tác này.", "Về trang chủ"
+		default:
+			return "Access denied", "You do not have permission to view this page or perform this action.", "Home"
+		}
+	case http.StatusTooManyRequests:
+		switch lang {
+		case "cs":
+			return "Příliš mnoho požadavků", "Počkejte prosím chvilku a zkuste to znovu.", "Na úvod"
+		case "vi":
+			return "Quá nhiều yêu cầu", "Vui lòng đợi một lát rồi thử lại.", "Về trang chủ"
+		default:
+			return "Too many requests", "Please wait a moment and try again.", "Home"
+		}
+	case http.StatusInternalServerError:
+		switch lang {
+		case "cs":
+			return "Něco se pokazilo", "Došlo k neočekávané chybě. Zkuste to prosím za chvíli znovu.", "Na úvod"
+		case "vi":
+			return "Đã xảy ra sự cố", "Đã xảy ra lỗi ngoài ý muốn. Vui lòng thử lại sau ít phút.", "Về trang chủ"
+		default:
+			return "Something went wrong", "An unexpected error occurred. Please try again shortly.", "Home"
+		}
+	default:
+		return notFoundCopy(lang)
+	}
+}
 
 func notFoundCopy(lang string) (title, body, home string) {
 	switch lang {

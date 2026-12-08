@@ -199,7 +199,7 @@ func (h copilotHandlers) streamHandler(w http.ResponseWriter, r *http.Request) {
 	_ = c.store.RecordMessage(ctx, uid, c.at)
 	_ = c.store.RecordStat(ctx, "answer", c.today())
 
-	if store.Available(ctx) && threadID > 0 {
+	if store.Available(ctx) && threadID > 0 && (strings.TrimSpace(replyText) != "" || proposal != nil) {
 		meta := map[string]any{"provider": prov, "model": model}
 		if proposal != nil {
 			meta["proposal_id"] = proposal.ID

@@ -234,7 +234,7 @@ func (c *call) pgDetail(p pathInt) error {
 	}
 	// The toolbar filter has no month required message; the page state is the month.
 	title := ap.InternalName + " (" + pgPeriodLabel(c.lang, group.Cadence, month) + ")"
-	page := layout.Page{Title: title, Nav: "stay_fees", BodyKind: "detail", BackURL: "/stay-fees?month=" + monthQ, TurboCache: "cache"}
+	page := layout.Page{Title: title, Nav: "stay_fees", BodyKind: "detail", V2: true, BackURL: "/stay-fees?month=" + monthQ, TurboCache: "cache"}
 	return c.pgRender(page, "stay_fee_detail", data)
 }
 

@@ -34,6 +34,9 @@ def test_comfy_ux_all_pages_pass_layout_lint_and_capture_shots(go_web, comfy_wor
         "comfy-calendar-prop": f"/?cal_view=calendar&cal_property={comfy_world['apt1']}",
         "comfy-stays": "/reservations",
         "comfy-stay-detail": f"/reservations/{comfy_world['stay_urgent']}",
+        "comfy-stay-fees": "/stay-fees",
+        "comfy-stay-fee-detail": f"/stay-fees/{comfy_world['apt1']}",
+        "comfy-prop-lock": f"/apartments/{comfy_world['apt1']}?view=settings&section=lock",
     }
     findings = lint_go_paths(go_web, paths, comfy_world["cookie"])
     findings += lint_go_paths(go_web, {"comfy-dashboard-single": "/"}, comfy_world["solo_cookie"])
@@ -164,4 +167,68 @@ def test_comfy_ux_rigorous_geometry_and_design_invariants(comfy_world):
 
         # 5. Desktop Stays & Stay Detail.
         assert_stays_and_detail_desktop(page, base, stay_red)
+
+        # 6. Stay Fee Detail uses v2 shell, clean select chevrons, 4-col adjust grid, and updated placeholder.
+        page.goto(f"{base}/stay-fees/{prop_vin}", wait_until="networkidle")
+        fee_desk = page.evaluate(
+            """() => {
+            const adjustDetails = document.querySelector('#fee-adjust .fee-adjust-details');
+            const wasClosed = adjustDetails ? !adjustDetails.open : null;
+            if (adjustDetails) adjustDetails.open = true;
+            const adjustFields = [...document.querySelectorAll('#fee-adjust .fee-adjust-grid > .ui-field:not([hidden]):not(.fee-adjust-reason)')];
+            const tops = adjustFields.map(el => Math.round(el.getBoundingClientRect().top));
+            const dirSel = document.querySelector('#adjust-direction');
+            const dirBg = dirSel ? getComputedStyle(dirSel).backgroundImage : '';
+            const reasonOpt = document.querySelector('.fee-decision select[name="reason"] option[value=""]');
+            const havelLinks = [...document.querySelectorAll('#app-sidebar a, .ui-sidebar a')].filter(
+                a => /ask havel/i.test(a.innerText || '')
+            ).length;
+            return {
+                isV2: document.body.classList.contains('v2'),
+                docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+                havelLinks,
+                wasClosed,
+                adjustFieldCount: adjustFields.length,
+                adjustTopsSpread: tops.length ? Math.max(...tops) - Math.min(...tops) : 0,
+                dirHasChevron: dirBg.includes('data:image/svg+xml'),
+                reasonPlaceholder: reasonOpt ? reasonOpt.textContent.trim() : null,
+            };
+        }"""
+        )
+        assert fee_desk["isV2"], fee_desk
+        assert fee_desk["docOverflow"] <= 0, fee_desk
+        assert fee_desk["havelLinks"] <= 1, fee_desk
+        if fee_desk["wasClosed"] is not None:
+            assert fee_desk["wasClosed"], "Adjust calculation should start collapsed"
+            assert fee_desk["adjustFieldCount"] == 4 and fee_desk["adjustTopsSpread"] <= 4, fee_desk
+            assert fee_desk["dirHasChevron"], fee_desk
+        if fee_desk["reasonPlaceholder"] is not None:
+            assert "ZTP/P" not in fee_desk["reasonPlaceholder"], fee_desk
+
+        # 7. Permanent entry codes sit above TTLock, have no subpage link, and open inline when empty.
+        page.goto(f"{base}/apartments/{prop_vin}?view=settings&section=lock", wait_until="networkidle")
+        ec_desk = page.evaluate(
+            """() => {
+            const ec = document.querySelector('#entry-codes');
+            const lock = document.querySelector('#lock-connected-off, #smart-locks, #door-code, #sec-lock .lock-state');
+            const sel = document.querySelector('#entry-code-type');
+            const fullPageLink = [...document.querySelectorAll('#entry-codes a')].some(
+                a => (a.getAttribute('href') || '').includes('/access')
+            );
+            return {
+                docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+                hasEntryCodes: !!ec,
+                hasLockEl: !!lock,
+                aboveLock: !lock || (!!ec && ec.getBoundingClientRect().top < lock.getBoundingClientRect().top),
+                hasInlineForm: !!document.querySelector('#entry-codes form.entry-codes-form'),
+                defaultType: sel ? sel.value : null,
+                fullPageLink,
+            };
+        }"""
+        )
+        assert ec_desk["docOverflow"] <= 0 and ec_desk["hasEntryCodes"], ec_desk
+        assert ec_desk["aboveLock"], f"Permanent entry codes must sit above TTLock: {ec_desk}"
+        assert ec_desk["hasInlineForm"] and ec_desk["defaultType"] == "building_entrance", ec_desk
+        assert not ec_desk["fullPageLink"], "Must not push host to a separate codes subpage"
+
         browser.close()

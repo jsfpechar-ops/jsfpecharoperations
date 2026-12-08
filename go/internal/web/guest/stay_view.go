@@ -290,6 +290,10 @@ func (d stayClaimDeps) renderAssignedPage(w http.ResponseWriter, r *http.Request
 	if row.declaredGuests != nil && *row.declaredGuests > 0 {
 		declared = *row.declaredGuests
 	}
+	claimToken := token
+	if apt != nil && apt.PermalinkToken != "" {
+		claimToken = apt.PermalinkToken
+	}
 	view := assignedView{
 		ClaimLastSent:    d.claimLastSent(ctx, stay.id),
 		Page:             page,
@@ -303,7 +307,7 @@ func (d stayClaimDeps) renderAssignedPage(w http.ResponseWriter, r *http.Request
 		EmailMasked:      row.emailMasked,
 		DeclaredGuests:   declared,
 		ActionURL:        guestPath(token, stay.id) + "/party" + langQuery(lang),
-		RequireTurnstile: turnstile.Required(d.getenv),
+		RequireTurnstile: claimTurnstileRequired(ctx, d.pool, d.getenv, r, claimToken, d.now()),
 		TurnstileSiteKey: turnstile.PageSiteKey(d.getenv),
 	}
 	if apt != nil {
