@@ -97,6 +97,20 @@ var Tables = map[string]map[string][]string{
 		"paid":             {},
 		"sent":             {"awaiting_payment", "cancelled", "expired", "paid"},
 	},
+	"pms_ari_outbox.state": {
+		"<none>":  {"pending"},
+		"failed":  {"pending"},
+		"pending": {"pushing"},
+		"pushing": {"failed", "synced"},
+		"synced":  {},
+	},
+	"pms_property_map.status": {
+		"<none>":  {"pending"},
+		"active":  {"error", "paused"},
+		"error":   {"active", "paused"},
+		"paused":  {"active", "error"},
+		"pending": {"active", "error"},
+	},
 	"push_outbox.state": {
 		"failed": {},
 		"queued": {"failed", "sent"},
