@@ -70,8 +70,14 @@ var (
 	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false`
 	sqlListThreadsSuffix = ` ORDER BY last_message_at DESC, id DESC LIMIT 200`
 	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND id = $2`
-	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
-FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2 ORDER BY created_at ASC, id ASC LIMIT 500`
+	sqlListMessages = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
+FROM (
+	SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, created_at
+	FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2
+	ORDER BY created_at DESC, id DESC LIMIT 200
+) recent ORDER BY created_at ASC, id ASC`
+	sqlGetMessage = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
+FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3`
 	sqlLinkThread = `UPDATE inbox_thread SET reservation_id = $3, is_inquiry = false, updated_at = $4
 WHERE owner_user_id = $1 AND id = $2 AND reservation_id IS NULL
 AND EXISTS (SELECT 1 FROM public.reservation r JOIN public.apartment a ON a.id = r.apartment_id WHERE r.id = $3 AND a.owner_user_id = $1)`
@@ -90,6 +96,25 @@ SELECT $1::bigint, $2::bigint, $3::text, 'custom', $4::text, $5::text, $6::text,
 WHERE $1::bigint IS NULL OR EXISTS (SELECT 1 FROM public.apartment a WHERE a.id = $1::bigint AND a.owner_user_id = $2::bigint)
 RETURNING id`
 )
+
+// MessageGetter looks up a single message directly without capping at the displayed page.
+type MessageGetter interface {
+	GetMessage(ctx context.Context, ownerID, threadID, messageID int64) (Message, bool, error)
+}
+
+func (s *PGStore) GetMessage(ctx context.Context, ownerID, threadID, messageID int64) (Message, bool, error) {
+	var m Message
+	err := s.Pool.QueryRow(ctx, sqlGetMessage, ownerID, threadID, messageID).Scan(
+		&m.ID, &m.ThreadID, &m.Sender, &m.Body, &m.State, &m.LeonKind, &m.SourcesJSON, &m.Upset, &m.HostSummary,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Message{}, false, nil
+	}
+	if err != nil {
+		return Message{}, false, err
+	}
+	return m, true, nil
+}
 
 // PGStore is the Postgres implementation of InboxStore.
 type PGStore struct {

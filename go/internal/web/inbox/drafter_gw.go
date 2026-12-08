@@ -14,19 +14,23 @@ import (
 )
 
 // GatewayDrafter implements Drafter via the in-process Go AI Gateway + Leon
-// Inbox prompt/validator pipeline.
+// Inbox prompt/validator pipeline, enforcing Guide publication and audience
+// visibility rules and never leaking internal escalation summaries into guest
+// reply bodies.
 type GatewayDrafter struct {
 	GW   *aigateway.Gateway
 	Pool *pgxpool.Pool
 }
 
-// Draft generates a grounded Leon reply draft for thread t from the owner's
-// workspace-default and property guide cards, validated through ai.LeonValidate.
+// Draft generates a grounded Leon reply draft for thread t. Booked-only cards
+// are exposed ONLY when t is linked to a confirmed reservation; unpublished
+// apartment guides are excluded; non-answer escalations never populate Body.
 func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs []Message) (Draft, error) {
 	if d.GW == nil || !d.GW.Enabled(ai.LeonFeature) {
 		return Draft{}, fmt.Errorf("inbox: leon gateway disabled")
 	}
-	wsCards, propCards, tone := d.loadContext(ctx, ownerID, t.ApartmentID)
+	hasBooking := t.ReservationID != nil && *t.ReservationID > 0 && !t.IsInquiry
+	wsCards, propCards, tone := d.loadContext(ctx, ownerID, t.ApartmentID, hasBooking)
 	merged := ai.MergeWorkspaceAndPropertyCards(wsCards, propCards)
 	stay := ai.InboxStayContext{Channel: t.Channel}
 	system := ai.LeonInboxSystemBlocks(wsCards, propCards, t.Channel, stay, tone)
@@ -59,14 +63,17 @@ func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs
 	for _, id := range v.Sources {
 		sources = append(sources, "c"+strconv.FormatInt(id, 10))
 	}
-	body := strings.TrimSpace(v.Text)
-	if body == "" && v.Summary != "" {
-		body = v.Summary
+	// Never copy internal host_summary escalations into a guest-sendable draft body!
+	if v.Kind != "answer" || v.Reason != "" {
+		return Draft{Body: "", Kind: v.Kind, Sources: sources}, nil
 	}
-	return Draft{Body: body, Kind: v.Kind, Sources: sources}, nil
+	return Draft{Body: strings.TrimSpace(v.Text), Kind: v.Kind, Sources: sources}, nil
 }
 
-func (d GatewayDrafter) loadContext(ctx context.Context, ownerID int64, aptID *int64) (ws, prop []ai.LeonCard, tone ai.WorkspaceLeonTone) {
+// loadContext enforces Guide publication (a.guide_published = 1) and audience
+// visibility ('all' for inquiries; 'all' + 'booked' only when linked to a
+// confirmed reservation).
+func (d GatewayDrafter) loadContext(ctx context.Context, ownerID int64, aptID *int64, hasBooking bool) (ws, prop []ai.LeonCard, tone ai.WorkspaceLeonTone) {
 	tone = ai.WorkspaceLeonTone{Tone: "friendly", CzechAddressing: "vykani", AutoReplyLevel: 1}
 	if d.Pool == nil {
 		return nil, nil, tone
@@ -76,12 +83,16 @@ func (d GatewayDrafter) loadContext(ctx context.Context, ownerID int64, aptID *i
 		ownerID,
 	).Scan(&tone.Tone, &tone.CzechAddressing, &tone.AutoReplyLevel)
 
+	visFilter := `visibility = 'all'`
+	if hasBooking {
+		visFilter = `visibility IN ('all', 'booked')`
+	}
 	ws = d.queryCards(ctx, `SELECT id, kind, title, location, steps, watch_out, video_url
-FROM guide_item WHERE owner_user_id = $1 AND apartment_id IS NULL AND state = 'done' ORDER BY sort_order, id`, ownerID)
+FROM guide_item WHERE owner_user_id = $1 AND apartment_id IS NULL AND state = 'done' AND `+visFilter+` ORDER BY sort_order, id`, ownerID)
 	if aptID != nil && *aptID > 0 {
 		prop = d.queryCards(ctx, `SELECT i.id, i.kind, i.title, i.location, i.steps, i.watch_out, i.video_url
 FROM guide_item i JOIN apartment a ON a.id = i.apartment_id
-WHERE a.owner_user_id = $1 AND i.apartment_id = $2 AND i.state = 'done' ORDER BY i.sort_order, i.id`, ownerID, *aptID)
+WHERE a.owner_user_id = $1 AND i.apartment_id = $2 AND a.guide_published = 1 AND i.state = 'done' AND i.`+visFilter+` ORDER BY i.sort_order, i.id`, ownerID, *aptID)
 	}
 	return ws, prop, tone
 }

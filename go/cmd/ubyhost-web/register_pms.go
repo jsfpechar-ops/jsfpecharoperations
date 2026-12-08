@@ -1,11 +1,12 @@
 package main
 
-// Channex PMS wiring: signed webhook route + background worker draining ARI
-// pushes, polling the booking feed, and ingesting message & review webhooks.
-// Dormant unless UBYHOST_PMS_ENABLED=1.
+// Channex PMS wiring: signed durable webhook intake + background worker
+// draining ARI pushes, durable pms_webhook_inbox events, booking feed polls,
+// and periodic message/review reconciliation. Dormant unless UBYHOST_PMS_ENABLED=1.
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
@@ -23,14 +24,15 @@ import (
 )
 
 const (
-	pmsProviderName   = "channex"
-	pmsDefaultBaseURL = "https://staging.channex.io"
-	pmsARIInterval    = 5 * time.Second
-	pmsFeedInterval   = 15 * time.Minute
-	pmsARIPerMinute   = 20
+	pmsProviderName      = "channex"
+	pmsDefaultBaseURL    = "https://staging.channex.io"
+	pmsARIInterval       = 5 * time.Second
+	pmsFeedInterval      = 15 * time.Minute
+	pmsReconcileInterval = 30 * time.Minute
+	pmsARIPerMinute      = 20
 )
 
-// pmsEvents queues verified webhook events for async processing without blocking HTTP 200 acks.
+// pmsEvents signals the worker immediately after durable DB persistence (or in pool-less tests).
 var pmsEvents = make(chan pms.WebhookEvent, 64)
 
 func init() {
@@ -38,7 +40,11 @@ func init() {
 	registerBackground("pms_worker", pmsWorkerTask)
 }
 
-func registerPMSRoutes(mux *http.ServeMux, m *metrics, _ *pgxpool.Pool) {
+func registerPMSRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
+	var store *pms.PGStore
+	if pool != nil {
+		store = &pms.PGStore{Pool: pool}
+	}
 	h := &pms.WebhookHandler{
 		Secret:          os.Getenv("CHANNEX_WEBHOOK_SECRET"),
 		OwnUserID:       os.Getenv("CHANNEX_USER_ID"),
@@ -48,11 +54,17 @@ func registerPMSRoutes(mux *http.ServeMux, m *metrics, _ *pgxpool.Pool) {
 		Now:             time.Now,
 		Verify:          channex.VerifyChannexHMAC,
 		Parse:           channex.ParseWebhookEvent,
-		Enqueue: func(_ context.Context, ev pms.WebhookEvent) error {
+		Enqueue: func(ctx context.Context, ev pms.WebhookEvent) error {
+			// Persist durably BEFORE returning HTTP 200 so restarts or full
+			// channels never silently lose booking/message/review webhooks.
+			if store != nil {
+				if err := store.EnqueueWebhookEvent(ctx, pmsProviderName, ev, time.Now()); err != nil {
+					return err
+				}
+			}
 			select {
 			case pmsEvents <- ev:
 			default:
-				slog.Warn("pms webhook queue full, falling back to next poll", "event", ev.Event)
 			}
 			return nil
 		},
@@ -90,14 +102,19 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		Resolver:     store,
 		Writer:       store,
 		Exceptions:   store,
+		Unmapped:     store,
 		ProviderName: pmsProviderName,
 		Now:          time.Now,
 	}
 	return func(ctx context.Context) {
 		ariTick := time.NewTicker(pmsARIInterval)
 		feedTick := time.NewTicker(pmsFeedInterval)
+		recTick := time.NewTicker(pmsReconcileInterval)
 		defer ariTick.Stop()
 		defer feedTick.Stop()
+		defer recTick.Stop()
+		// Immediately drain any persisted webhooks left over across a restart.
+		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
 		for {
 			select {
 			case <-ctx.Done():
@@ -106,13 +123,43 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				if err := ari.Drain(ctx); err != nil {
 					slog.Error("pms ari drain failed", "error", err)
 				}
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
 			case <-feedTick.C:
 				pollPMSFeed(ctx, ingest)
-			case ev := <-pmsEvents:
-				handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, reviewSvc)
+			case <-recTick.C:
+				reconcilePMSMessagesAndReviews(ctx, store, client, inboxStore, reviewSvc)
+			case <-pmsEvents:
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
 			}
 		}
 	}, nil
+}
+
+func drainPMSWebhooks(
+	ctx context.Context,
+	store *pms.PGStore,
+	client *channex.Client,
+	ingest *pms.BookingIngestor,
+	inboxStore inbox.PGStore,
+	reviewSvc reviews.Service,
+) {
+	items, err := store.ClaimPendingWebhooks(ctx, time.Now(), 25)
+	if err != nil {
+		slog.Warn("pms webhook inbox claim failed", "error", err)
+		return
+	}
+	for _, it := range items {
+		var ev pms.WebhookEvent
+		if err := json.Unmarshal([]byte(it.PayloadJSON), &ev); err != nil {
+			_ = store.RetryOrFailWebhook(ctx, it.ID, 8, "malformed_payload", time.Now())
+			continue
+		}
+		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, reviewSvc); err != nil {
+			_ = store.RetryOrFailWebhook(ctx, it.ID, it.Attempts+1, "processing_error", time.Now())
+			continue
+		}
+		_ = store.MarkWebhookDone(ctx, it.ID, time.Now())
+	}
 }
 
 func handlePMSWebhookEvent(
@@ -123,24 +170,42 @@ func handlePMSWebhookEvent(
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
 	reviewSvc reviews.Service,
-) {
+) error {
 	switch ev.Event {
 	case "message", "message_thread_booking_assigned":
-		syncPMSMessages(ctx, ev, store, client, inboxStore)
+		return syncPMSMessages(ctx, ev, store, client, inboxStore)
 	case "review", "updated_review":
-		syncPMSReviews(ctx, ev, store, client, reviewSvc)
+		return syncPMSReviews(ctx, ev, store, client, reviewSvc)
+	case "ari":
+		return nil
 	default:
 		pollPMSFeed(ctx, ingest)
+		return nil
 	}
 }
 
-func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore) {
-	if ev.PropertyID == "" {
+func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, reviewSvc reviews.Service) {
+	rows, err := store.Pool.Query(ctx, `SELECT external_property_id FROM pms_property_map WHERE provider = $1 AND status = 'active' AND chat_enabled = true`, pmsProviderName)
+	if err != nil {
 		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var propID string
+		if rows.Scan(&propID) == nil && propID != "" {
+			_ = syncPMSMessages(ctx, pms.WebhookEvent{Event: "message", PropertyID: propID}, store, client, inboxStore)
+			_ = syncPMSReviews(ctx, pms.WebhookEvent{Event: "review", PropertyID: propID}, store, client, reviewSvc)
+		}
+	}
+}
+
+func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore) error {
+	if ev.PropertyID == "" {
+		return nil
 	}
 	pm, err := store.GetPropertyMapByExternal(ctx, pmsProviderName, ev.PropertyID)
 	if err != nil || pm.ApartmentID == 0 {
-		return
+		return nil
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	aptID := pm.ApartmentID
@@ -150,7 +215,7 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 	threads, err := client.ListMessageThreads(ctx, ev.PropertyID)
 	if err != nil {
 		slog.Warn("pms message sync list failed", "property_id", ev.PropertyID, "error", err)
-		return
+		return err
 	}
 	for _, t := range threads {
 		if ev.MessageThreadID != "" && t.ID != ev.MessageThreadID {
@@ -158,26 +223,28 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 		}
 		msgs, err := client.ListThreadMessages(ctx, t.ID)
 		if err != nil {
-			continue
+			return err
 		}
 		if _, err := inboxStore.UpsertFromProvider(ctx, pm.OwnerUserID, &aptID, pmsProviderName, t, msgs, now); err != nil {
 			slog.Warn("pms message upsert failed", "thread_id", t.ID, "error", err)
+			return err
 		}
 	}
+	return nil
 }
 
-func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, reviewSvc reviews.Service) {
+func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, reviewSvc reviews.Service) error {
 	if ev.PropertyID == "" {
-		return
+		return nil
 	}
 	pm, err := store.GetPropertyMapByExternal(ctx, pmsProviderName, ev.PropertyID)
 	if err != nil || pm.ApartmentID == 0 {
-		return
+		return nil
 	}
 	revs, err := client.ListReviews(ctx, ev.PropertyID)
 	if err != nil {
 		slog.Warn("pms review sync list failed", "property_id", ev.PropertyID, "error", err)
-		return
+		return err
 	}
 	aptID := pm.ApartmentID
 	at := time.Now().UTC()
@@ -187,21 +254,32 @@ func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore
 		if strings.EqualFold(r.OTAName, "airbnb") {
 			scale = 5.0
 		}
+		score := r.OverallScore
+		if score == 0 && r.Score > 0 {
+			score = float64(r.Score)
+		}
+		receivedAt := r.ReceivedAt
+		if receivedAt == "" {
+			receivedAt = now
+		}
 		_, err := reviewSvc.UpsertReview(ctx, reviews.ReviewInput{
 			OwnerUserID:  pm.OwnerUserID,
 			ApartmentID:  &aptID,
 			Provider:     pmsProviderName,
 			ExternalID:   r.ID,
 			OTAName:      r.OTAName,
-			OverallScore: float64(r.Score),
+			OverallScore: score,
 			ScoreScale:   scale,
+			ReviewerName: r.ReviewerName,
 			Content:      r.Comment,
-			ReceivedAt:   now,
+			ReceivedAt:   receivedAt,
 		}, at)
 		if err != nil {
 			slog.Warn("pms review upsert failed", "review_id", r.ID, "error", err)
+			return err
 		}
 	}
+	return nil
 }
 
 func pollPMSFeed(ctx context.Context, ingest *pms.BookingIngestor) {

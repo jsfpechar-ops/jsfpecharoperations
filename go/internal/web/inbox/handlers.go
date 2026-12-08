@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
@@ -122,12 +123,24 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		msgs, err := deps.store().ListMessages(r.Context(), owner, t.ID)
-		if err != nil {
-			serverError(w, "send messages", err)
-			return
+		var (
+			m     Message
+			found bool
+		)
+		if getter, ok := deps.store().(MessageGetter); ok {
+			m, found, err = getter.GetMessage(r.Context(), owner, t.ID, msgID)
+			if err != nil {
+				serverError(w, "send message lookup", err)
+				return
+			}
+		} else {
+			msgs, err := deps.store().ListMessages(r.Context(), owner, t.ID)
+			if err != nil {
+				serverError(w, "send messages", err)
+				return
+			}
+			m, found = findMessage(msgs, msgID)
 		}
-		m, found := findMessage(msgs, msgID)
 		if !found {
 			http.NotFound(w, r)
 			return
@@ -137,6 +150,10 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			return
 		}
 		if m.State != "draft" && m.State != "approved" {
+			redirectNotice(w, r, t.ID, "conflict")
+			return
+		}
+		if (m.LeonKind != "" && m.LeonKind != "answer") || strings.TrimSpace(m.Body) == "" {
 			redirectNotice(w, r, t.ID, "conflict")
 			return
 		}
@@ -151,15 +168,20 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 		}
 		if err := deps.Sender.SendThreadMessage(r.Context(), t.ExternalID, m.Body); err != nil {
 			log.Printf("inbox send: provider error on thread %d", t.ID)
-			if _, terr := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", "failed", stamp(at)); terr != nil {
-				serverError(w, "send mark failed", terr)
+			nextState := "unknown_outcome"
+			if errors.Is(err, pms.ErrForbidden) || errors.Is(err, pms.ErrNotFound) {
+				nextState = "failed"
+			}
+			if _, terr := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", nextState, stamp(at)); terr != nil {
+				serverError(w, "send mark outcome", terr)
 				return
 			}
 			redirectNotice(w, r, t.ID, "failed")
 			return
 		}
 		if _, err := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", "sent", stamp(at)); err != nil {
-			log.Printf("inbox send: could not mark thread %d sent: %v", t.ID, err)
+			serverError(w, "send mark sent", err)
+			return
 		}
 		redirectNotice(w, r, t.ID, "sent")
 	}

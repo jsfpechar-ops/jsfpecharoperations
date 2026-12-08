@@ -141,7 +141,7 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 	}
 	for _, m := range msgs {
 		v.Messages = append(v.Messages, msgViewOf(m))
-		if m.Sender == "leon" && (m.State == "draft" || m.State == "approved") {
+		if isSendableDraft(m) {
 			v.Draft = &draftView{
 				ID:       m.ID,
 				Body:     m.Body,
@@ -151,6 +151,18 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 		}
 	}
 	return v
+}
+
+// isSendableDraft ensures only grounded Leon answers (never internal ask_host,
+// emergency, refuse, or empty escalation rows) are offered for guest sending.
+func isSendableDraft(m Message) bool {
+	if m.Sender != "leon" || (m.State != "draft" && m.State != "approved") {
+		return false
+	}
+	if m.LeonKind != "" && m.LeonKind != "answer" {
+		return false
+	}
+	return len(m.Body) > 0
 }
 
 func msgViewOf(m Message) msgView {

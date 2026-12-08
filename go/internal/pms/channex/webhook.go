@@ -1,6 +1,7 @@
 package channex
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -58,18 +59,14 @@ func VerifyChannexHMAC(secret, timestampHeader, sigHeader string, body []byte, n
 	return false
 }
 
+// ParseWebhookEvent parses both object-payload events (booking, message, review)
+// and array-payload events (Channex's documented ARI webhook sends payload: [...]).
 func ParseWebhookEvent(body []byte) (pms.WebhookEvent, error) {
 	var raw struct {
-		Event      string `json:"event"`
-		UserID     string `json:"user_id"`
-		PropertyID string `json:"property_id"`
-		Payload    struct {
-			ID              string `json:"id"`
-			PropertyID      string `json:"property_id"`
-			BookingID       string `json:"booking_id"`
-			MessageThreadID string `json:"message_thread_id"`
-			RevisionID      string `json:"revision_id"`
-		} `json:"payload"`
+		Event      string          `json:"event"`
+		UserID     string          `json:"user_id"`
+		PropertyID string          `json:"property_id"`
+		Payload    json.RawMessage `json:"payload"`
 	}
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return pms.WebhookEvent{}, errors.New("channex: malformed webhook body")
@@ -77,19 +74,37 @@ func ParseWebhookEvent(body []byte) (pms.WebhookEvent, error) {
 	if !knownWebhookEvents[raw.Event] {
 		return pms.WebhookEvent{}, errors.New("channex: unsupported webhook event")
 	}
-	p := raw.Payload
-	propertyID := raw.PropertyID
-	if propertyID == "" {
-		propertyID = p.PropertyID
+	ev := pms.WebhookEvent{
+		Event:      raw.Event,
+		UserID:     raw.UserID,
+		PropertyID: raw.PropertyID,
 	}
-	return pms.WebhookEvent{
-		Event:           raw.Event,
-		UserID:          raw.UserID,
-		ObjectID:        firstNonEmpty(p.RevisionID, p.ID, p.BookingID, p.MessageThreadID),
-		PropertyID:      propertyID,
-		BookingID:       p.BookingID,
-		MessageThreadID: p.MessageThreadID,
-	}, nil
+	trimmed := bytes.TrimSpace(raw.Payload)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		var p struct {
+			ID              string `json:"id"`
+			PropertyID      string `json:"property_id"`
+			BookingID       string `json:"booking_id"`
+			MessageThreadID string `json:"message_thread_id"`
+			RevisionID      string `json:"revision_id"`
+		}
+		if err := json.Unmarshal(trimmed, &p); err != nil {
+			return pms.WebhookEvent{}, errors.New("channex: malformed webhook payload")
+		}
+		if ev.PropertyID == "" {
+			ev.PropertyID = p.PropertyID
+		}
+		ev.ObjectID = firstNonEmpty(p.RevisionID, p.ID, p.BookingID, p.MessageThreadID)
+		ev.BookingID = p.BookingID
+		ev.MessageThreadID = p.MessageThreadID
+	} else if len(trimmed) > 0 && trimmed[0] == '[' {
+		// Array payloads (e.g. ARI updates) are valid JSON arrays; ensure valid JSON.
+		var items []json.RawMessage
+		if err := json.Unmarshal(trimmed, &items); err != nil {
+			return pms.WebhookEvent{}, errors.New("channex: malformed webhook array payload")
+		}
+	}
+	return ev, nil
 }
 
 func firstNonEmpty(values ...string) string {

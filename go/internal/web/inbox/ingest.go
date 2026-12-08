@@ -8,35 +8,58 @@ import (
 )
 
 // UpsertFromProvider persists a provider thread and its messages idempotently,
-// marking needs_host=true whenever new guest messages arrive.
+// determining needs_host from the chronologically latest message regardless of
+// API iteration order (newest-first vs oldest-first), and linking reservation_id
+// immediately when the thread already carries a booking relationship.
 func (s PGStore) UpsertFromProvider(ctx context.Context, ownerID int64, aptID *int64, provider string, t pms.MessageThread, msgs []pms.Message, now string) (int64, error) {
-	lastAt := now
-	needsHost := false
+	latestAt := t.LastMessageReceivedAt
+	latestSender := ""
 	for _, m := range msgs {
-		if m.CreatedAt != "" && m.CreatedAt > lastAt {
-			lastAt = m.CreatedAt
+		ts := m.CreatedAt
+		if ts == "" {
+			ts = now
 		}
-		if strings.EqualFold(m.Sender, "guest") {
-			needsHost = true
-		} else {
-			needsHost = false
+		if latestSender == "" || ts >= latestAt {
+			latestAt = ts
+			latestSender = m.Sender
 		}
 	}
+	if latestAt == "" {
+		latestAt = now
+	}
+	needsHost := strings.EqualFold(latestSender, "guest")
 	isInquiry := strings.TrimSpace(t.BookingID) == ""
+
+	var resID *int64
+	if !isInquiry {
+		var foundID int64
+		if err := s.Pool.QueryRow(ctx,
+			`SELECT reservation_id FROM reservation_external_source
+			 WHERE owner_user_id = $1 AND provider = $2 AND external_booking_id = $3`,
+			ownerID, provider, t.BookingID,
+		).Scan(&foundID); err == nil && foundID > 0 {
+			resID = &foundID
+		}
+	}
+
 	var threadID int64
 	err := s.Pool.QueryRow(ctx, `INSERT INTO inbox_thread (
 	owner_user_id, apartment_id, reservation_id, provider, external_thread_id,
 	channel_name, guest_display_name, is_inquiry, is_closed, needs_host,
 	last_message_at, created_at, updated_at
-) VALUES ($1, $2, NULL, $3, $4, $5, '', $6, false, $7, $8, $9, $9)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 ON CONFLICT (owner_user_id, provider, external_thread_id) DO UPDATE SET
 	apartment_id = COALESCE(inbox_thread.apartment_id, excluded.apartment_id),
+	reservation_id = COALESCE(inbox_thread.reservation_id, excluded.reservation_id),
 	channel_name = CASE WHEN excluded.channel_name <> '' THEN excluded.channel_name ELSE inbox_thread.channel_name END,
-	needs_host = excluded.needs_host,
+	guest_display_name = CASE WHEN excluded.guest_display_name <> '' THEN excluded.guest_display_name ELSE inbox_thread.guest_display_name END,
+	is_inquiry = CASE WHEN COALESCE(inbox_thread.reservation_id, excluded.reservation_id) IS NOT NULL THEN false ELSE excluded.is_inquiry END,
+	is_closed = excluded.is_closed,
+	needs_host = CASE WHEN excluded.last_message_at >= inbox_thread.last_message_at THEN excluded.needs_host ELSE inbox_thread.needs_host END,
 	last_message_at = GREATEST(inbox_thread.last_message_at, excluded.last_message_at),
 	updated_at = excluded.updated_at
 RETURNING id`,
-		ownerID, aptID, provider, t.ID, t.OTAName, isInquiry, needsHost, lastAt, now,
+		ownerID, aptID, resID, provider, t.ID, t.OTAName, t.Title, isInquiry, t.IsClosed, needsHost, latestAt, now,
 	).Scan(&threadID)
 	if err != nil {
 		return 0, err

@@ -101,6 +101,16 @@ func decodeAll[T any](rs []resource, setID func(*T, string)) ([]T, error) {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, in, out any) error {
+	return c.doWithRetries(ctx, method, path, query, in, out, c.retries())
+}
+
+// doNoRetry executes a single HTTP attempt with zero retries for non-idempotent
+// outbound operations (guest messages, review replies).
+func (c *Client) doNoRetry(ctx context.Context, method, path string, query url.Values, in, out any) error {
+	return c.doWithRetries(ctx, method, path, query, in, out, 0)
+}
+
+func (c *Client) doWithRetries(ctx context.Context, method, path string, query url.Values, in, out any, maxRetries int) error {
 	var payload []byte
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -116,7 +126,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 
 	var retryAfter time.Duration
 	var lastErr error
-	for attempt := 0; attempt <= c.retries(); attempt++ {
+	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
 			if err := c.sleep(ctx, backoff(attempt, retryAfter)); err != nil {
 				return err

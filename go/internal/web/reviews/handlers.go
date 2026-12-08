@@ -10,6 +10,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
@@ -150,8 +151,28 @@ func ReplyHandler(d Deps) http.HandlerFunc {
 			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		claimer, hasClaim := d.store().(ReplyClaimer)
+		if hasClaim {
+			won, err := claimer.ClaimReply(r.Context(), h.Workspace.ID, rv.ID, at)
+			if err != nil {
+				log.Printf("reviews claim reply: %v", err)
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+			if !won {
+				http.Error(w, "Conflict", http.StatusConflict)
+				return
+			}
+		}
 		if err := d.Provider.ReplyReview(r.Context(), rv.ExternalID, body); err != nil {
 			log.Printf("reviews provider reply: %v", err)
+			if hasClaim {
+				outcome := "unknown_outcome"
+				if errors.Is(err, pms.ErrForbidden) || errors.Is(err, pms.ErrNotFound) {
+					outcome = "failed"
+				}
+				_ = claimer.MarkReplyOutcome(r.Context(), h.Workspace.ID, rv.ID, outcome, "provider_error", at)
+			}
 			http.Error(w, "Bad Gateway", http.StatusBadGateway)
 			return
 		}

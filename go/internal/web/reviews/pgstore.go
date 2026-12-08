@@ -85,8 +85,31 @@ func (s PGStore) SaveDraft(ctx context.Context, ownerID, id int64, draft string,
 WHERE id = $1 AND owner_user_id = $2`, id, ownerID, draft, stamp(at))
 }
 
+// ReplyClaimer atomically claims a review before calling the provider so two
+// concurrent reply submissions never double-post to an OTA.
+type ReplyClaimer interface {
+	ClaimReply(ctx context.Context, ownerID, id int64, at time.Time) (bool, error)
+	MarkReplyOutcome(ctx context.Context, ownerID, id int64, state, errMsg string, at time.Time) error
+}
+
+func (s PGStore) ClaimReply(ctx context.Context, ownerID, id int64, at time.Time) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_review SET reply_state = 'replying', updated_at = $3
+WHERE id = $1 AND owner_user_id = $2 AND is_replied = false AND reply_state IN ('pending', 'failed')`,
+		id, ownerID, stamp(at))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (s PGStore) MarkReplyOutcome(ctx context.Context, ownerID, id int64, state, errMsg string, at time.Time) error {
+	return s.exec(ctx, `UPDATE pms_review SET reply_state = $3, reply_error = $4, updated_at = $5
+WHERE id = $1 AND owner_user_id = $2 AND reply_state = 'replying'`,
+		id, ownerID, state, errMsg, stamp(at))
+}
+
 func (s PGStore) MarkReplied(ctx context.Context, ownerID, id int64, reply string, at time.Time) error {
-	return s.exec(ctx, `UPDATE pms_review SET is_replied = true, reply_text = $3, replied_at = $4, updated_at = $4
+	return s.exec(ctx, `UPDATE pms_review SET is_replied = true, reply_state = 'replied', reply_error = '', reply_text = $3, replied_at = $4, updated_at = $4
 WHERE id = $1 AND owner_user_id = $2`, id, ownerID, reply, stamp(at))
 }
 
