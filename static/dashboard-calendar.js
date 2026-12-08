@@ -119,7 +119,11 @@
   let keyboardAnchor = null, dayListDate = null, saving = false, createKind = cleaningMode ? "cleaning" : "stay";
   const focusReturn = new WeakMap();
   let lastLoadedRange = null, visibleMonth = "", loadingTimer = null;
-  const CACHE_TTL = 60000, rangeCache = [];
+  const CACHE_TTL = 60000;
+  const cacheSourceKey = (root.dataset.source || "/dashboard/calendar") + (cleaningMode ? ":cleaning" : ":stays");
+  if (!window._ubyCalendarCache) window._ubyCalendarCache = new Map();
+  if (!window._ubyCalendarCache.has(cacheSourceKey)) window._ubyCalendarCache.set(cacheSourceKey, []);
+  const rangeCache = window._ubyCalendarCache.get(cacheSourceKey);
   function clearLoadingTimer() { if (loadingTimer) { clearTimeout(loadingTimer); loadingTimer = null; } }
   function clampDate(value) { return value < "1900-01-01" ? "1900-01-01" : value > "2100-12-31" ? "2100-12-31" : value; }
   function cacheLookup(from, to, property) {
@@ -127,8 +131,11 @@
     for (let i = rangeCache.length - 1; i >= 0; i--) {
       if (now - rangeCache[i].fetchedAt > CACHE_TTL) rangeCache.splice(i, 1);
     }
-    const entry = rangeCache.find(item => item.from <= from && item.to >= to && (item.property === "" || item.property === property));
+    const entry = rangeCache.find(item => cleaningMode
+      ? (item.from === from && item.to === to && item.property === property)
+      : (item.from <= from && item.to >= to && (item.property === "" || item.property === property)));
     if (!entry) return null;
+    if (cleaningMode) return entry.raw;
     const events = entry.property === "" && property
       ? entry.events.filter(ev => String(ev.propertyId) === String(property))
       : entry.events;
@@ -137,7 +144,7 @@
   function cacheStore(from, to, property, data) {
     const existing = rangeCache.findIndex(item => item.from === from && item.to === to && item.property === property);
     if (existing !== -1) rangeCache.splice(existing, 1);
-    rangeCache.push({ from, to, property, properties: data.properties, events: data.events, fetchedAt: Date.now() });
+    rangeCache.push({ from, to, property, properties: data.properties, events: data.events, raw: data, fetchedAt: Date.now() });
     if (rangeCache.length > 12) rangeCache.shift();
   }
   function fetchWindow(from, to) {
@@ -167,9 +174,9 @@
   function view() { return phoneDots() || !ganttAllowed() ? "calendar" : autoView(state.mode, state.properties.length, ganttMinProps()); }
   function range() {
     if (state.scale === "year") return [state.date.slice(0, 4) + "-01-01", String(Number(state.date.slice(0, 4)) + 1) + "-01-01"];
+    if (state.scale === "week") { const start = monday(state.date); return [start, addDays(start, 7)]; }
     if (view() === "gantt" && cleaningMode) return [state.date,
       state.date === root.dataset.rangeFrom && root.dataset.rangeTo ? root.dataset.rangeTo : addDays(state.date, 30)];
-    if (state.scale === "week") { const start = monday(state.date); return [start, addDays(start, 7)]; }
     if (view() === "gantt") return [monthStart(state.date), moveMonth(state.date, 1)];
     if (tiles()) return [monthRange(state.date)[0], monthRange(moveMonth(state.date, MONTHS - 1))[1]];
     return monthRange(state.date);
@@ -227,7 +234,7 @@
     const currentView = view(), [start, end] = range();
     $$("[data-cal-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.calView === currentView)));
     $$("[data-cal-scale]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.calScale === state.scale)));
-    $("[data-cal-scales]").hidden = cleaningMode && currentView === "gantt";
+    $("[data-cal-scales]").hidden = cleaningMode && readOnly && currentView === "gantt";
     $(".cal-view-segment").hidden = !ganttAllowed();
     $("[data-cal-auto]").closest(".cal-setting").hidden = !ganttAllowed();
     $("[data-cal-month]").value = state.date.slice(5, 7);
@@ -239,7 +246,7 @@
     $("[data-cal-next]").disabled = state.date >= "2100-12-01";
     $("[data-cal-auto]").checked = state.mode === "auto";
     $$("[data-cal-display]").forEach(input => { input.checked = state.display[input.dataset.calDisplay]; });
-    if (cleaningMode && currentView === "gantt") $("[data-cal-period]").textContent = shortDate(start) + " – " + fullDate(addDays(end, -1));
+    if (cleaningMode && currentView === "gantt" && state.scale === "month") $("[data-cal-period]").textContent = shortDate(start) + " – " + fullDate(addDays(end, -1));
     fillProperties($("[data-cal-property]"), true);
     $$("[data-calendar-add]").forEach(link => { link.setAttribute("aria-haspopup", "dialog"); });
   }
@@ -555,7 +562,7 @@
   function renderGantt() {
     const [start, end] = range();
     const number = distance(start, end);
-    const scroll = el("div", "cal-gantt-scroll"), timeline = el("div", "cal-gantt-timeline" + (!cleaningMode && state.scale === "week" ? " is-gantt-week" : ""));
+    const scroll = el("div", "cal-gantt-scroll"), timeline = el("div", "cal-gantt-timeline" + (state.scale === "week" ? " is-gantt-week" : ""));
     timeline.style.setProperty("--days", String(number));
     const heading = el("div", "cal-gantt-header");
     heading.append(el("span", "cal-gantt-name", labels.property));
@@ -630,9 +637,12 @@
     }
     if (controller) controller.abort();
     clearLoadingTimer();
-    controller = new AbortController(); state.loading = true; body.setAttribute("aria-busy", "true");
-    syncControls();
-    loadingTimer = setTimeout(() => { if (state.loading && number === requestNumber) setMessage(labels.loading); }, 250);
+    controller = new AbortController(); state.loading = true;
+    if (!background) {
+      body.setAttribute("aria-busy", "true");
+      syncControls();
+      loadingTimer = setTimeout(() => { if (state.loading && number === requestNumber) setMessage(labels.loading); }, 250);
+    }
     const [fetchFrom, fetchTo] = fetchWindow(from, to);
     const fetchProp = cleaningMode ? state.property : "";
     const params = new URLSearchParams({ from: fetchFrom, to: fetchTo, lang: root.dataset.lang });
@@ -1237,7 +1247,7 @@
     state.properties = initProps;
     state.events = initEvents;
     state.loading = false;
-    cacheStore(from, to, initialProp, { properties: initProps, events: initEvents });
+    cacheStore(from, to, initialProp, initial);
     const actualRange = range();
     if (actualRange[0] !== from || actualRange[1] !== to) return false;
     lastLoadedRange = [from, to];
