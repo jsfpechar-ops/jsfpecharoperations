@@ -24,7 +24,7 @@ func TestResolveCapabilities(t *testing.T) {
 		{"standard stays off with flag on", "standard", "active", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
 		{"max stays off with flag on", "max", "active", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
 		{"ultra paused fails closed", "ultra", "paused", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
-		{"ultra canceling fails closed", "ultra", "canceling", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
+		{"ultra canceling keeps access to period end", "ultra", "canceling", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, on},
 		{"ultra overdue fails closed", "ultra", "overdue", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
 		{"ultra trial_pending fails closed", "ultra", "trial_pending", "host@example.com", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, off},
 		{"pilot email on standard with empty flag", "standard", "active", "Pilot@Example.com", map[string]string{"UBYHOST_PMS_EMAILS": "other@example.com, pilot@example.com"}, on},

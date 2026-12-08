@@ -21,7 +21,7 @@ func ResolveCapabilities(plan, status, email string, getenv func(string) string)
 	if flag == "0" {
 		return Capabilities{}
 	}
-	if status != "active" && status != "trialing" {
+	if status != "active" && status != "trialing" && status != "canceling" {
 		return Capabilities{}
 	}
 	if plan != "ultra" && !inPilotList(email, getenv("UBYHOST_PMS_EMAILS")) {

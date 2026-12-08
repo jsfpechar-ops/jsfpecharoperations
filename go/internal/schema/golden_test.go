@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +18,8 @@ type outcome struct {
 }
 
 const regen = "regenerate with: cd App && .venv/bin/python scripts/pg_schema_golden.py"
+
+var updateGolden = flag.Bool("update-golden", false, "add hashes of migrations missing from the golden file")
 
 func loadJSON(t *testing.T, name string, into any) {
 	t.Helper()
@@ -95,9 +98,14 @@ func pairs(t *testing.T, raw []json.RawMessage) []struct {
 }
 
 func TestGooseFilesMatchPython(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "migrations_pg")
+	if *updateGolden {
+		if err := updateGoldenFiles(filepath.Join("testdata", "goose_statements_golden.json"), dir); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var g gooseGolden
 	loadJSON(t, "goose_statements_golden.json", &g)
-	dir := filepath.Join("..", "..", "..", "migrations_pg")
 	versions, err := Files(dir)
 	if err != nil {
 		t.Fatal(err)

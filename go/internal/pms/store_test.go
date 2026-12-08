@@ -1,0 +1,216 @@
+package pms
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
+)
+
+var testNow = time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+
+type fakeStore struct {
+	workspaces map[string]WorkspaceRecord
+	maps       map[string]PropertyMapRecord
+	rateCalls  int
+}
+
+func newFakeStore() *fakeStore {
+	return &fakeStore{workspaces: map[string]WorkspaceRecord{}, maps: map[string]PropertyMapRecord{}}
+}
+
+func (f *fakeStore) GetWorkspace(_ context.Context, ownerID int64, provider string) (WorkspaceRecord, error) {
+	rec, ok := f.workspaces[fmt.Sprintf("%d|%s", ownerID, provider)]
+	if !ok {
+		return WorkspaceRecord{}, ErrNotFound
+	}
+	return rec, nil
+}
+
+func (f *fakeStore) UpsertWorkspace(_ context.Context, rec WorkspaceRecord) error {
+	f.workspaces[fmt.Sprintf("%d|%s", rec.OwnerUserID, rec.Provider)] = rec
+	return nil
+}
+
+func (f *fakeStore) GetPropertyMap(_ context.Context, ownerID, apartmentID int64, provider string) (PropertyMapRecord, error) {
+	rec, ok := f.maps[fmt.Sprintf("%d|%d|%s", ownerID, apartmentID, provider)]
+	if !ok {
+		return PropertyMapRecord{}, ErrNotFound
+	}
+	return rec, nil
+}
+
+func (f *fakeStore) UpsertPropertyMap(_ context.Context, rec PropertyMapRecord) error {
+	f.maps[fmt.Sprintf("%d|%d|%s", rec.OwnerUserID, rec.ApartmentID, rec.Provider)] = rec
+	return nil
+}
+
+func (f *fakeStore) UpsertDefaultRatePlan(_ context.Context, _ RatePlanRecord) (int64, error) {
+	f.rateCalls++
+	return int64(f.rateCalls), nil
+}
+
+// fakeProvider records every create call in order. The embedded nil Provider
+// makes any call it does not override panic, which fails the test loudly.
+type fakeProvider struct {
+	Provider
+	calls []string
+}
+
+func (p *fakeProvider) CreateGroup(_ context.Context, title string) (Group, error) {
+	p.calls = append(p.calls, "CreateGroup")
+	return Group{ID: fmt.Sprintf("g-%d", len(p.calls)), Title: title}, nil
+}
+
+func (p *fakeProvider) CreateProperty(_ context.Context, pr Property) (Property, error) {
+	p.calls = append(p.calls, "CreateProperty")
+	pr.ID = fmt.Sprintf("p-%d", len(p.calls))
+	return pr, nil
+}
+
+func (p *fakeProvider) CreateRoomType(_ context.Context, rt RoomType) (RoomType, error) {
+	p.calls = append(p.calls, "CreateRoomType")
+	rt.ID = fmt.Sprintf("rt-%d", len(p.calls))
+	return rt, nil
+}
+
+func (p *fakeProvider) CreateRatePlan(_ context.Context, rp RatePlan) (RatePlan, error) {
+	p.calls = append(p.calls, "CreateRatePlan")
+	rp.ID = fmt.Sprintf("rp-%d", len(p.calls))
+	return rp, nil
+}
+
+func TestProvisionWorkspaceIsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	store, prov := newFakeStore(), &fakeProvider{}
+	first, err := ProvisionWorkspace(ctx, store, prov, 1, "channex", "Host A", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ProvisionWorkspace(ctx, store, prov, 1, "channex", "Host A", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prov.calls) != 1 {
+		t.Fatalf("want 1 provider call, got %v", prov.calls)
+	}
+	if first != second {
+		t.Fatalf("second call changed the mapping: %+v vs %+v", first, second)
+	}
+}
+
+func TestProvisionApartmentOrderAndIdempotence(t *testing.T) {
+	ctx := context.Background()
+	store, prov := newFakeStore(), &fakeProvider{}
+	rec, err := ProvisionApartment(ctx, store, prov, 1, 10, "channex", "Byt 1", "CZK", "Europe/Prague", 2, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"CreateGroup", "CreateProperty", "CreateRoomType", "CreateRatePlan"}
+	if !reflect.DeepEqual(prov.calls, want) {
+		t.Fatalf("call order: want %v, got %v", want, prov.calls)
+	}
+	if rec.Status != "active" || rec.ExternalPropertyID != "p-2" || rec.ExternalRoomTypeID != "rt-3" || rec.ExternalRatePlanID != "rp-4" {
+		t.Fatalf("unexpected mapping %+v", rec)
+	}
+	again, err := ProvisionApartment(ctx, store, prov, 1, 10, "channex", "Byt 1", "CZK", "Europe/Prague", 2, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prov.calls) != 4 {
+		t.Fatalf("second call must not reach the provider: %v", prov.calls)
+	}
+	if again != rec {
+		t.Fatalf("second call changed the mapping: %+v vs %+v", again, rec)
+	}
+}
+
+func TestCrossTenantIsolation(t *testing.T) {
+	ctx := context.Background()
+	store, prov := newFakeStore(), &fakeProvider{}
+	if _, err := ProvisionApartment(ctx, store, prov, 1, 10, "channex", "Byt 1", "CZK", "Europe/Prague", 2, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetWorkspace(ctx, 2, "channex"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("owner 2 read owner 1 workspace: %v", err)
+	}
+	if _, err := store.GetPropertyMap(ctx, 2, 10, "channex"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("owner 2 read owner 1 property map: %v", err)
+	}
+	before := len(prov.calls)
+	if _, err := ProvisionWorkspace(ctx, store, prov, 2, "channex", "Host B", testNow); err != nil {
+		t.Fatal(err)
+	}
+	if len(prov.calls) != before+1 {
+		t.Fatalf("owner 2 must get its own group, calls %v", prov.calls)
+	}
+}
+
+func TestStateMachineTransitions(t *testing.T) {
+	cases := []struct {
+		machine, from, to string
+		want              bool
+	}{
+		{"pms_ari_outbox.state", "pending", "pushing", true},
+		{"pms_ari_outbox.state", "pushing", "pending", true},
+		{"pms_ari_outbox.state", "pushing", "synced", true},
+		{"pms_ari_outbox.state", "failed", "pending", true},
+		{"pms_ari_outbox.state", "synced", "pending", false},
+		{"pms_property_map.status", "pending", "active", true},
+		{"pms_property_map.status", "active", "error", true},
+		{"pms_property_map.status", "active", "pending", false},
+	}
+	for _, c := range cases {
+		if got := statemachine.Allowed(c.machine, c.from, c.to); got != c.want {
+			t.Errorf("Allowed(%s, %s, %s) = %v, want %v", c.machine, c.from, c.to, got, c.want)
+		}
+	}
+}
+
+// TestPGStoreTenantRoundTrip needs a disposable database that already has the
+// migrations applied and two user_account rows.
+func TestPGStoreTenantRoundTrip(t *testing.T) {
+	url := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("UBYHOST_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	rows, err := pool.Query(ctx, `SELECT id FROM user_account ORDER BY id LIMIT 2`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) < 2 {
+		t.Skip("needs two user_account rows")
+	}
+	ownerA, ownerB := ids[0], ids[1]
+	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM pms_workspace WHERE owner_user_id = ANY($1)`, ids) }()
+	stamp := testNow.Format(time.RFC3339)
+	store := &PGStore{Pool: pool}
+	if err := store.UpsertWorkspace(ctx, WorkspaceRecord{OwnerUserID: ownerA, Provider: "channex",
+		ExternalGroupID: "pg-g-1", CreatedAt: stamp, UpdatedAt: stamp}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetWorkspace(ctx, ownerA, "channex")
+	if err != nil || got.ExternalGroupID != "pg-g-1" {
+		t.Fatalf("owner A round trip: %+v, %v", got, err)
+	}
+	if _, err := store.GetWorkspace(ctx, ownerB, "channex"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("owner B read owner A workspace: %v", err)
+	}
+}

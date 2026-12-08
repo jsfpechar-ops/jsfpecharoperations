@@ -101,7 +101,7 @@ var Tables = map[string]map[string][]string{
 		"<none>":  {"pending"},
 		"failed":  {"pending"},
 		"pending": {"pushing"},
-		"pushing": {"failed", "synced"},
+		"pushing": {"failed", "pending", "synced"},
 		"synced":  {},
 	},
 	"pms_property_map.status": {

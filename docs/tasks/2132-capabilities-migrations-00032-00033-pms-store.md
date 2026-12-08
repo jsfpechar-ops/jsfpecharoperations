@@ -1,6 +1,6 @@
 # 2132: `billing.Capabilities` Gate, Migrations `00032` + `00033`, State Machines & Channex Provisioning Store
 
-Status: blocked
+Status: review
 Depends on: 2131 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
