@@ -34,14 +34,26 @@ func retentionHandler(pool *pgxpool.Pool) jobs.Handler {
 			var sum retention.Summary
 			sum, err = retention.Run(ctx, pool, cfg, now.Local(), now, nil)
 			if err == nil {
-				if sum.Total() > 0 {
-					args := []any{"dry_run", sum.DryRun}
-					for _, c := range sum.Counts {
-						args = append(args, c.Name, c.Count)
+				total := sum.Total()
+				// Always run PMS retention even when PMS access is disabled so
+				// previously collected PMS data still ages out on schedule.
+				pmsSum, pmsErr := retention.PurgePMSData(ctx, pool, now.Local(), sum.DryRun, nil)
+				if pmsErr != nil {
+					err = pmsErr
+				} else {
+					if pmsTotal := pmsSum.RevisionLogs + pmsSum.ARIOutbox + pmsSum.ClosedInquiries + pmsSum.WebhookInbox + pmsSum.ResolvedUnmapped; pmsTotal > 0 {
+						slog.Info("pms retention run", "dry_run", sum.DryRun, "revision_logs", pmsSum.RevisionLogs, "ari_outbox", pmsSum.ARIOutbox, "closed_inquiries", pmsSum.ClosedInquiries, "webhook_inbox", pmsSum.WebhookInbox, "resolved_unmapped", pmsSum.ResolvedUnmapped)
+						total += pmsTotal
 					}
-					slog.Info("retention run", args...)
+					if sum.Total() > 0 {
+						args := []any{"dry_run", sum.DryRun}
+						for _, c := range sum.Counts {
+							args = append(args, c.Name, c.Count)
+						}
+						slog.Info("retention run", args...)
+					}
+					return total, nil
 				}
-				return sum.Total(), nil
 			}
 		}
 		if raiseErr := jobs.RaiseFailed(ctx, pool, "retention"); raiseErr != nil {

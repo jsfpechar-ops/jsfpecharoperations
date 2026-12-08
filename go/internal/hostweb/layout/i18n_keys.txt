@@ -122,6 +122,7 @@ nav.booking_sites
 nav.calendar
 nav.cleaning
 nav.guide
+nav.inbox
 nav.logout
 nav.menu
 nav.more

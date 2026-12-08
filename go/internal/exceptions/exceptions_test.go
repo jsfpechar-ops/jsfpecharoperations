@@ -27,8 +27,8 @@ func TestExceptionStateMachinePinned(t *testing.T) {
 }
 
 func TestCatalogueCompleteAndAlertMapping(t *testing.T) {
-	if len(Catalogue) != 12 {
-		t.Fatalf("expected 12 canonical exception codes, got %d", len(Catalogue))
+	if len(Catalogue) != 13 {
+		t.Fatalf("expected 13 canonical exception codes, got %d", len(Catalogue))
 	}
 	for code, def := range Catalogue {
 		if def.Code != code || def.TitleCS == "" || def.TitleEN == "" || def.Fixer == "" || len(def.OneTapActions) == 0 {

@@ -12,6 +12,7 @@ import (
 type Price struct {
 	Base       int `json:"base"`
 	Max        int `json:"max"`
+	Ultra      int `json:"ultra,omitempty"`
 	TTLock     int `json:"ttlock"`
 	Whitelabel int `json:"whitelabel"`
 	Discount   int `json:"discount"`
@@ -19,11 +20,14 @@ type Price struct {
 	Total      int `json:"total"`
 }
 
-var plans = map[string]bool{"standard": true, "max": true}
+var plans = map[string]bool{"standard": true, "max": true, "ultra": true}
 var intervals = map[string]bool{"month": true, "year": true}
 
 var base = map[string][3]int{"month": {149, 119, 99}, "year": {1190, 950, 790}}
 var maxExtra = map[string][3]int{"month": {80, 59, 39}, "year": {718, 570, 370}}
+
+// Indicative owner-review rates (300/260/230 Kc/mo)
+var ultraExtra = map[string][3]int{"month": {151, 141, 131}, "year": {1690, 1550, 1410}}
 var ttlock = map[string]int{"month": 49, "year": 470}
 var whitelabel = map[string]int{"month": 590, "year": 5660}
 
@@ -59,22 +63,25 @@ func Quote(apartments int, plan, interval string, ttlockOn, whitelabelOn bool, d
 		n = 0
 	}
 	b := graduated(n, base[interval])
-	extra := 0
-	if plan == "max" {
+	extra, ultra := 0, 0
+	switch plan {
+	case "max":
 		extra = graduated(n, maxExtra[interval])
+	case "ultra":
+		ultra = graduated(n, ultraExtra[interval])
 	}
 	lock := 0
-	if ttlockOn && plan != "max" {
+	if ttlockOn && plan == "standard" {
 		lock = ttlock[interval] * n
 	}
 	brand := 0
 	if whitelabelOn {
 		brand = whitelabel[interval]
 	}
-	list := b + extra + lock + brand
+	list := b + extra + ultra + lock + brand
 	discount := int(math.RoundToEven(float64(list*discountPercent) / 100))
 	return Price{
-		Base: b, Max: extra, TTLock: lock, Whitelabel: brand,
+		Base: b, Max: extra, Ultra: ultra, TTLock: lock, Whitelabel: brand,
 		Discount: discount, List: list, Total: list - discount,
 	}, nil
 }

@@ -1,0 +1,193 @@
+package pmsweb
+
+// Admin-only PMS health view (GET /admin/pms). It shows counts and ages per
+// workspace, never names, e-mails, guest data or provider IDs.
+
+import (
+	"context"
+	"embed"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session/admingate"
+)
+
+//go:embed admin_pms_i18n.json
+var adminI18nJSON []byte
+
+var adminCatalog = hostweb.Load(adminI18nJSON)
+
+//go:embed templates/admin_pms.tmpl
+var adminTemplateFS embed.FS
+
+var adminTemplates = layout.MustParse(adminCatalog, adminTemplateFS, "templates/admin_pms.tmpl")
+
+const (
+	adminPMSProvider   = "channex"
+	adminStaleHours    = 24
+	adminDetailPageNav = "admin"
+)
+
+// AdminHealthRow holds counts and ages only. Every field is a number, or OldestUnacked,
+// which is a formatted age. TestAdminHealthRowsCarryNoPII enforces this.
+type AdminHealthRow struct {
+	OwnerUserID        int64
+	MappedProperties   int
+	UnmappedApartments int
+	PendingOutbox      int
+	FailedOutbox       int
+	OldestUnacked      string
+	Healthy            bool
+}
+
+type AdminHealthData struct {
+	Rows []AdminHealthRow
+}
+
+// AdminHealthSource reads one row per connected workspace. The Pool implementation is the default.
+type AdminHealthSource interface {
+	Rows(ctx context.Context, at time.Time) ([]AdminHealthRow, error)
+}
+
+// RenderAdminFunc renders the health page. Tests replace it to inspect the data.
+type RenderAdminFunc func(w http.ResponseWriter, r *http.Request, h *session.Host, data AdminHealthData) error
+
+// AdminHealthDeps wires GET /admin/pms. Nil optional fields fall back to production code.
+type AdminHealthDeps struct {
+	Pool   *pgxpool.Pool
+	Getenv func(string) string
+	Now    func() time.Time
+	Login  LoginFunc
+	Source AdminHealthSource
+	Render RenderAdminFunc
+}
+
+// AdminHealthHandler serves the page after the login check and a strict role check.
+func AdminHealthHandler(deps AdminHealthDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, err := deps.login(w, r, at)
+		if err != nil {
+			log.Printf("admin pms login: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		if h == nil {
+			return
+		}
+		if h.Account.Role != "admin" {
+			text, ok := admingate.AdminsOnlyTexts[hostweb.Lang(r)]
+			if !ok {
+				text = admingate.AdminsOnlyTexts["en"]
+			}
+			http.Error(w, text, http.StatusForbidden)
+			return
+		}
+		rows, err := deps.source().Rows(r.Context(), at)
+		if err != nil {
+			log.Printf("admin pms health: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		data := AdminHealthData{Rows: rows}
+		if deps.Render != nil {
+			err = deps.Render(w, r, h, data)
+		} else {
+			page := layout.Page{
+				Title:    adminCatalog.T(hostweb.Lang(r), "admin.pms.title", nil),
+				Nav:      adminDetailPageNav,
+				BodyKind: "detail",
+				V2:       true,
+			}
+			err = layout.Render(w, r, layout.Env{Pool: deps.Pool, Getenv: deps.getenv, Now: at}, h, page, adminTemplates, "admin_pms", data)
+		}
+		if err != nil {
+			log.Printf("admin pms render: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		}
+	}
+}
+
+func (d AdminHealthDeps) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+func (d AdminHealthDeps) getenv(key string) string {
+	if d.Getenv != nil {
+		return d.Getenv(key)
+	}
+	return os.Getenv(key)
+}
+
+func (d AdminHealthDeps) login(w http.ResponseWriter, r *http.Request, at time.Time) (*session.Host, error) {
+	if d.Login != nil {
+		return d.Login(w, r, at)
+	}
+	return hostweb.Login(w, r, d.Pool, d.getenv, at)
+}
+
+func (d AdminHealthDeps) source() AdminHealthSource {
+	if d.Source != nil {
+		return d.Source
+	}
+	return pgAdminHealthSource{Pool: d.Pool}
+}
+
+type pgAdminHealthSource struct{ Pool *pgxpool.Pool }
+
+const adminHealthSQL = `SELECT w.owner_user_id,
+	(SELECT count(*) FROM pms_property_map m WHERE m.owner_user_id = w.owner_user_id AND m.status = 'active'),
+	(SELECT count(*) FROM public.apartment a WHERE a.owner_user_id = w.owner_user_id),
+	(SELECT count(*) FROM pms_ari_outbox o WHERE o.owner_user_id = w.owner_user_id AND o.state = 'pending'),
+	(SELECT count(*) FROM pms_ari_outbox o WHERE o.owner_user_id = w.owner_user_id AND o.state = 'failed'),
+	(SELECT min(r.received_at) FROM pms_revision_log r WHERE r.owner_user_id = w.owner_user_id AND r.acked_at IS NULL)
+	FROM pms_workspace w WHERE w.provider = $1 ORDER BY w.owner_user_id`
+
+func (p pgAdminHealthSource) Rows(ctx context.Context, at time.Time) ([]AdminHealthRow, error) {
+	rows, err := p.Pool.Query(ctx, adminHealthSQL, adminPMSProvider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdminHealthRow{}
+	for rows.Next() {
+		var row AdminHealthRow
+		var apartments, mapped, pending, failed int64
+		var oldest *string
+		if err := rows.Scan(&row.OwnerUserID, &mapped, &apartments, &pending, &failed, &oldest); err != nil {
+			return nil, err
+		}
+		row.MappedProperties = int(mapped)
+		row.UnmappedApartments = max(0, int(apartments-mapped))
+		row.PendingOutbox = int(pending)
+		row.FailedOutbox = int(failed)
+		row.OldestUnacked, row.Healthy = oldestRevisionAge(oldest, at, row.FailedOutbox)
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// oldestRevisionAge formats the age of the oldest unacknowledged revision in whole hours.
+// A workspace is healthy with no failed rows and no unacked revision older than a day.
+func oldestRevisionAge(received *string, at time.Time, failed int) (string, bool) {
+	if received == nil {
+		return "-", failed == 0
+	}
+	t, err := time.Parse(time.RFC3339Nano, *received)
+	if err != nil {
+		return "-", false
+	}
+	hours := max(0, int(at.Sub(t).Hours()))
+	return strconv.Itoa(hours) + " h", failed == 0 && hours < adminStaleHours
+}

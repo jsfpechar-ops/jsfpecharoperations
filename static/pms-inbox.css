@@ -1,0 +1,94 @@
+/* Unified Inbox (Ultra). Tokens only, light mode, no raw colours. */
+.inbox { display: grid; gap: var(--space-3); grid-template-columns: 1fr; color: var(--ink); background: var(--bg); }
+.inbox-list, .inbox-main, .inbox-rail { min-width: 0; border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
+.inbox-list ul, .inbox-msgs, .inbox-pills, .inbox-sources, .inbox-filters { margin: 0; padding: 0; list-style: none; }
+.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4) 0; }
+
+.inbox-chip, .inbox-source, .inbox-pill {
+  display: inline-block; border: 1px solid var(--line-1); border-radius: var(--radius-pill); color: var(--ink); text-decoration: none;
+}
+.inbox-chip { min-height: var(--control-h-phone); padding: var(--space-3) var(--space-4); background: var(--surface); }
+.inbox-chip[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+
+.inbox-thread {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: var(--control-h-phone);
+  padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-1); color: var(--ink); text-decoration: none;
+}
+.inbox-thread[aria-current="true"] { background: var(--surface-2); font-weight: 600; }
+.inbox-thread-meta { display: block; color: var(--muted); font-size: var(--text-sm); }
+.inbox-badge {
+  flex: 0 0 auto; min-width: var(--space-6); height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--on-accent); font-size: var(--text-xs); line-height: var(--space-6); text-align: center;
+}
+
+.inbox-main { padding: var(--space-4); }
+.inbox-main h2 { margin: var(--space-4) 0 var(--space-3); }
+.inbox-msg {
+  max-width: 80%; margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface);
+}
+.inbox-msg--host { margin-left: auto; background: var(--surface-2); }
+.inbox-msg--leon { border-style: dashed; }
+.inbox-msg-meta { display: block; margin-bottom: var(--space-1); color: var(--muted); font-size: var(--text-sm); }
+.inbox-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.inbox-pill {
+  padding: var(--space-1) var(--space-3); font-size: var(--text-sm);
+  background: var(--st-neutral-bg); color: var(--st-neutral-ink);
+}
+.inbox-pill--upset { border-color: var(--accent); background: var(--st-action-bg); color: var(--st-action-ink); }
+
+.inbox-draft {
+  margin: var(--space-4) 0; padding: var(--space-4);
+  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface-2);
+}
+.inbox-draft-body { white-space: pre-wrap; margin: var(--space-2) 0; }
+.inbox-sources { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inbox-source {
+  min-width: var(--control-h-phone); min-height: var(--control-h-phone); line-height: var(--control-h-phone);
+  padding: 0 var(--space-3); text-align: center; background: var(--surface);
+}
+.inbox-source:focus-visible, .inbox-thread:focus-visible, .inbox-chip:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: var(--focus-ring-2);
+}
+
+.inbox-teach-wrap { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line-1); }
+.inbox-teach-wrap > summary { cursor: pointer; }
+.inbox-savebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.inbox-savebar label { display: grid; gap: var(--space-1); flex: 1 1 200px; color: var(--ink); }
+.inbox-savebar select, .inbox-savebar input, .inbox-savebar textarea {
+  min-height: var(--control-h-phone); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-1); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.inbox-savebar textarea { min-height: calc(var(--control-h-phone) * 2); }
+
+.inbox-rail-body { padding: 0 var(--space-4) var(--space-4); }
+.inbox-rail-step {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); align-items: center;
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--line-1); color: var(--ink);
+}
+.inbox-rail-step .inbox-pill { max-width: 100%; overflow-wrap: anywhere; }
+.inbox-rail-step[data-state="done"] { color: var(--muted); }
+.inbox-rail-step[data-state="done"] .inbox-pill { background: var(--st-done-bg); color: var(--st-done-ink); border-color: transparent; }
+.inbox-rail-step[data-state="attention"] .inbox-pill { background: var(--st-attention-bg); color: var(--st-attention-ink); border-color: transparent; }
+.inbox-rail-step[data-state="action"] .inbox-pill { background: var(--st-action-bg); color: var(--st-action-ink); border-color: transparent; }
+.inbox-empty { padding: var(--space-4); color: var(--muted); }
+
+/* Mobile first: stacked cards, and a full-screen chat once a thread is open. */
+@media (max-width: 767px) {
+  .inbox--detail .inbox-list { display: none; }
+  .inbox--detail .inbox-main { border: 0; border-radius: 0; padding: var(--space-3); }
+  .inbox-msg { max-width: 100%; }
+}
+
+/* Tablet: two panes, with the compliance rail below as a drawer. */
+@media (min-width: 768px) {
+  .inbox { grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); }
+  .inbox-rail { grid-column: 1 / -1; }
+}
+
+/* Desktop: three panes, with the compliance rail beside the chat. */
+@media (min-width: 1280px) {
+  .inbox { grid-template-columns: minmax(220px, 1fr) minmax(0, 1.75fr) minmax(200px, 0.95fr); align-items: start; }
+  .inbox-rail { grid-column: auto; }
+}

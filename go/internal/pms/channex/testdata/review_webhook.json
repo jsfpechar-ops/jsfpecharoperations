@@ -1,0 +1,12 @@
+{
+  "event": "review",
+  "property_id": "5f1c2a00-0000-4000-8000-0000000000a1",
+  "payload": {
+    "id": "5f1c2a00-0000-4000-8000-0000000000e1",
+    "property_id": "5f1c2a00-0000-4000-8000-0000000000a1",
+    "booking_id": "5f1c2a00-0000-4000-8000-000000000001",
+    "ota_name": "Airbnb",
+    "score": 9,
+    "comment": "Synthetic review text for tests."
+  }
+}

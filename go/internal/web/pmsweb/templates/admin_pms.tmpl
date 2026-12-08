@@ -1,0 +1,35 @@
+{{define "admin_pms"}}
+<section class="ui-section">
+  <div class="ui-card" data-admin-pms-card>
+    <h2>{{t "admin.pms.heading"}}</h2>
+    {{if .Rows}}
+    <table class="ui-table" data-admin-pms-table>
+      <thead>
+        <tr>
+          <th scope="col">{{t "admin.pms.col.workspace"}}</th>
+          <th scope="col">{{t "admin.pms.col.mapped"}}</th>
+          <th scope="col">{{t "admin.pms.col.unmapped"}}</th>
+          <th scope="col">{{t "admin.pms.col.outbox"}}</th>
+          <th scope="col">{{t "admin.pms.col.oldest"}}</th>
+          <th scope="col">{{t "admin.pms.col.status"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td>#{{.OwnerUserID}}</td>
+          <td>{{.MappedProperties}}</td>
+          <td>{{.UnmappedApartments}}</td>
+          <td>{{.PendingOutbox}} / {{.FailedOutbox}}</td>
+          <td>{{.OldestUnacked}}</td>
+          <td>{{if .Healthy}}<span class="ui-badge">{{t "admin.pms.status.healthy"}}</span>{{else}}<span class="ui-badge">{{t "admin.pms.status.look"}}</span>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p>{{t "admin.pms.empty"}}</p>
+    {{end}}
+  </div>
+</section>
+{{end}}

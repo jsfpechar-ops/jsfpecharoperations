@@ -1,0 +1,55 @@
+{
+  "data": {
+    "id": "5f1c2a00-0000-4000-8000-000000000001",
+    "type": "booking_revision",
+    "attributes": {
+      "booking_id": "bk-syn-001",
+      "property_id": "5f1c2a00-0000-4000-8000-0000000000a1",
+      "status": "new",
+      "ota_name": "BookingCom",
+      "ota_reservation_code": "SYN-RES-1001",
+      "arrival_date": "2027-03-10",
+      "departure_date": "2027-03-13",
+      "arrival_hour": "15:00",
+      "currency": "EUR",
+      "amount": "330.00",
+      "acknowledge_status": "not_acknowledged",
+      "customer": {
+        "name": "Test",
+        "surname": "Guest",
+        "mail": "test.guest@example.com",
+        "phone": "+1 555 0100",
+        "country": "CZ",
+        "language": "en",
+        "address": "1 Example Street",
+        "city": "Prague",
+        "zip": "11000"
+      },
+      "rooms": [
+        {
+          "room_type_id": "5f1c2a00-0000-4000-8000-0000000000b1",
+          "rate_plan_id": "5f1c2a00-0000-4000-8000-0000000000c1",
+          "booking_room_id": "5f1c2a00-0000-4000-8000-0000000000d1",
+          "checkin_date": "2027-03-10",
+          "checkout_date": "2027-03-13",
+          "is_cancelled": false,
+          "amount": "230.00",
+          "days": {"2026-12-09": "95.00", "2026-12-10": "95.00"},
+          "occupancy": {"adults": 2, "children": 0, "infants": 0}
+        },
+        {
+          "room_type_id": "5f1c2a00-0000-4000-8000-0000000000b2",
+          "rate_plan_id": "5f1c2a00-0000-4000-8000-0000000000c2",
+          "booking_room_id": "5f1c2a00-0000-4000-8000-0000000000d2",
+          "checkin_date": "2027-03-10",
+          "checkout_date": "2027-03-13",
+          "is_cancelled": true,
+          "amount": "100.00",
+          "days": {"2026-12-09": "50.00"},
+          "occupancy": {"adults": 1, "children": 1, "infants": 0}
+        }
+      ]
+    },
+    "relationships": {}
+  }
+}

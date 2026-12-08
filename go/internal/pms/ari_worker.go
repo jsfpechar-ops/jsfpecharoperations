@@ -1,0 +1,229 @@
+package pms
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"time"
+)
+
+const (
+	ariMaxAttempts = 8
+	ariFetchLimit  = 200
+	ariMaxPasses   = 50
+	ariKindAvail   = "availability"
+	ariKindRestr   = "restrictions"
+)
+
+var ariBackoff = []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Minute, 30 * time.Minute}
+
+// ARIQueue is the narrow store the worker needs. MarkPushing must claim only rows
+// still in state pending, in one atomic UPDATE, so a row is never pushed twice.
+type ARIQueue interface {
+	Pending(ctx context.Context, now time.Time, limit int) ([]ARIOutboxItem, error)
+	MarkPushing(ctx context.Context, ids []int64) ([]int64, error)
+	MarkSynced(ctx context.Context, ids []int64, at time.Time) error
+	Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error
+	Fail(ctx context.Context, id int64, attempts int, lastError string) error
+}
+
+// ExceptionSink records an agent_exception for the owner.
+type ExceptionSink interface {
+	RaiseException(ctx context.Context, ownerUserID int64, code, severity, detail string) error
+}
+
+type ARIPusher interface {
+	PushAvailability(ctx context.Context, updates []AvailabilityUpdate) error
+	PushRestrictions(ctx context.Context, updates []RestrictionUpdate) error
+}
+
+type ARIWorker struct {
+	Queue      ARIQueue
+	Pusher     ARIPusher
+	Exceptions ExceptionSink
+	Limiter    *RateLimiter
+	Now        func() time.Time
+}
+
+// Drain pushes pending ARI rows in FIFO order until nothing more can be sent now.
+// A property that hits a retryable error is skipped for the rest of the call, so
+// its later rows cannot overtake the row that is backing off.
+func (w *ARIWorker) Drain(ctx context.Context) error {
+	blocked := map[int64]bool{}
+	for pass := 0; pass < ariMaxPasses; pass++ {
+		items, err := w.Queue.Pending(ctx, w.Now(), ariFetchLimit)
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return nil
+		}
+		progressed := false
+		for _, batch := range ariBatches(items) {
+			apt := batch[0].ApartmentID
+			if blocked[apt] {
+				continue
+			}
+			retry, err := w.pushBatch(ctx, batch)
+			if err != nil {
+				return err
+			}
+			if retry {
+				blocked[apt] = true
+				continue
+			}
+			progressed = true
+		}
+		if !progressed {
+			return nil
+		}
+	}
+	return nil
+}
+
+// ariBatches groups consecutive rows with the same apartment and kind. Availability
+// and restrictions never share a batch.
+func ariBatches(items []ARIOutboxItem) [][]ARIOutboxItem {
+	var out [][]ARIOutboxItem
+	for i, it := range items {
+		if i == 0 || it.ApartmentID != items[i-1].ApartmentID || it.Kind != items[i-1].Kind {
+			out = append(out, nil)
+		}
+		out[len(out)-1] = append(out[len(out)-1], it)
+	}
+	return out
+}
+
+// pushBatch returns retry=true when the batch was requeued with backoff.
+func (w *ARIWorker) pushBatch(ctx context.Context, batch []ARIOutboxItem) (bool, error) {
+	ids := make([]int64, 0, len(batch))
+	for _, it := range batch {
+		ids = append(ids, it.ID)
+	}
+	claimed, err := w.Queue.MarkPushing(ctx, ids)
+	if err != nil {
+		return false, err
+	}
+	mine := filterClaimed(batch, claimed)
+	if len(mine) == 0 {
+		return true, nil
+	}
+	now := w.Now()
+	if err := w.send(ctx, mine); err != nil {
+		return w.requeue(ctx, mine, now, err)
+	}
+	return false, w.Queue.MarkSynced(ctx, idsOf(mine), now)
+}
+
+func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
+	if err := w.Limiter.Wait(ctx, strconv.FormatInt(batch[0].ApartmentID, 10)); err != nil {
+		return err
+	}
+	today := w.Now().UTC().Format(time.DateOnly)
+	switch batch[0].Kind {
+	case ariKindAvail:
+		var in []AvailabilityUpdate
+		for _, it := range batch {
+			var part []AvailabilityUpdate
+			if err := json.Unmarshal([]byte(it.PayloadJSON), &part); err != nil {
+				return err
+			}
+			in = append(in, part...)
+		}
+		for i := range in {
+			if in[i].Availability < 0 {
+				in[i].Availability = 0
+			}
+		}
+		if out := CompressAvailability(in, today); len(out) > 0 {
+			return w.Pusher.PushAvailability(ctx, out)
+		}
+		return nil
+	case ariKindRestr:
+		var in []RestrictionUpdate
+		for _, it := range batch {
+			var part []RestrictionUpdate
+			if err := json.Unmarshal([]byte(it.PayloadJSON), &part); err != nil {
+				return err
+			}
+			in = append(in, part...)
+		}
+		if out := CompressRestrictions(in, today); len(out) > 0 {
+			return w.Pusher.PushRestrictions(ctx, out)
+		}
+		return nil
+	default:
+		return fmt.Errorf("pms: unknown ari kind %q", batch[0].Kind)
+	}
+}
+
+// requeue returns true if any row went back to pending. Rows that reach
+// ariMaxAttempts become failed and raise pms_ari_failed.
+func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.Time, cause error) (bool, error) {
+	class := ariErrorClass(cause)
+	retry := false
+	for _, it := range rows {
+		attempts := it.Attempts + 1
+		if attempts >= ariMaxAttempts {
+			if err := w.Queue.Fail(ctx, it.ID, attempts, class); err != nil {
+				return retry, err
+			}
+			if err := w.Exceptions.RaiseException(ctx, it.OwnerUserID, "pms_ari_failed", "critical",
+				"ari push failed after 8 attempts: "+class); err != nil {
+				return retry, err
+			}
+			continue
+		}
+		retry = true
+		if err := w.Queue.Retry(ctx, it.ID, attempts, now.Add(ariDelay(attempts)), class); err != nil {
+			return retry, err
+		}
+	}
+	slog.Warn("ari push failed", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind,
+		"error_class", class, "rows", len(rows))
+	return retry, nil
+}
+
+func ariDelay(attempts int) time.Duration {
+	i := attempts - 1
+	if i >= len(ariBackoff) {
+		i = len(ariBackoff) - 1
+	}
+	return ariBackoff[i]
+}
+
+func ariErrorClass(err error) string {
+	switch {
+	case errors.Is(err, ErrRateLimited):
+		return "rate_limited"
+	case errors.Is(err, ErrUpstream):
+		return "upstream"
+	default:
+		return "push_failed"
+	}
+}
+
+func filterClaimed(batch []ARIOutboxItem, claimed []int64) []ARIOutboxItem {
+	set := make(map[int64]bool, len(claimed))
+	for _, id := range claimed {
+		set[id] = true
+	}
+	var out []ARIOutboxItem
+	for _, it := range batch {
+		if set[it.ID] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func idsOf(rows []ARIOutboxItem) []int64 {
+	ids := make([]int64, 0, len(rows))
+	for _, it := range rows {
+		ids = append(ids, it.ID)
+	}
+	return ids
+}

@@ -33,6 +33,7 @@ func init() {
 		}
 		mux.Handle("GET /jak-to-funguje", m.wrap("/jak-to-funguje", public.ProductHandler(deps)))
 		mux.Handle("GET /cenik", m.wrap("/cenik", public.PricingHandler(deps)))
+		mux.Handle("GET /ultra", m.wrap("/ultra", public.UltraHandler(deps)))
 		mux.Handle("GET /pruvodce", m.wrap("/pruvodce", public.GuidesHubHandler(deps)))
 		mux.Handle(public.GuidePattern, m.wrap("/pruvodce/{slug}", public.GuideHandler(deps)))
 		mux.Handle("GET /airbnb-ubyport", m.wrap("/airbnb-ubyport", public.CommercialHandler("airbnb-ubyport", deps)))

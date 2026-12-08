@@ -55,6 +55,27 @@
 <a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div>
 
 {{template "dash.celebration" $d}}
+{{- if $d.HasPMS}}
+{{- if $d.UltraToday.Tiles}}
+<nav class="ui-stats" aria-label="{{t "dashboard.title"}}" data-ultra-today-tiles>
+  {{- range $d.UltraToday.Tiles}}
+  <a class="ui-stat" href="{{.Href}}" data-tone="{{.Tone}}"><strong class="ui-num">{{.Count}}</strong><span>{{.Label}}</span></a>
+  {{- end}}
+</nav>
+{{- end}}
+{{- if $d.UltraToday.Queue}}
+<section id="ultra-pms-queue" class="ov-section" data-ultra-pms-queue>
+  <ul class="needs-you-list">
+    {{- range $d.UltraToday.Queue}}
+    <li class="card needs-you-item need" data-tone="{{.Severity}}">
+      <div class="needs-you-copy"><strong>{{.Title}}</strong>{{if .Subtitle}}<span class="needs-you-sub">{{.Subtitle}}</span>{{end}}</div>
+      <div class="needs-you-actions"><a class="btn sm ghost line" href="{{.ActionHref}}">{{.ActionLabel}}</a></div>
+    </li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+{{- end}}
 <div class="ph-hide">{{template "dash.setup_banner" $d}}</div>
 {{if $d.NyLines}}{{else if not $d.Rows}}{{if $d.FeedCount}}<p class="ui-empty">{{t "dashboard.empty.no_stays"}}</p>
 {{else}}<p class="ui-empty">{{t "dashboard.empty.no_feed"}} <a href="/apartments/{{(index $d.Apartments 0).ID}}?view=bookings#calendars">{{t "dashboard.empty.connect_calendar"}}</a></p>

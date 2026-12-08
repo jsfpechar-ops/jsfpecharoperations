@@ -1,0 +1,34 @@
+{
+ "cs": {
+  "reviews.title": "Hodnocení",
+  "reviews.tabs.label": "Filtr hodnocení",
+  "reviews.tab.needs_reply": "Čeká na odpověď",
+  "reviews.tab.published": "Zveřejněné",
+  "reviews.empty": "Zatím tu nejsou žádná hodnocení.",
+  "reviews.low": "Nízké hodnocení",
+  "reviews.stay": "Otevřít pobyt",
+  "reviews.draft.label": "Návrh odpovědi od Leona",
+  "reviews.draft.submit": "Navrhnout odpověď",
+  "reviews.reply.submit": "Odeslat odpověď",
+  "reviews.reply.heading": "Odpověď",
+  "reviews.notice.draft_saved": "Návrh je připravený.",
+  "reviews.notice.draft_unavailable": "Návrh teď není k dispozici. Napište odpověď ručně.",
+  "reviews.notice.posted": "Odpověď byla odeslána."
+ },
+ "en": {
+  "reviews.title": "Reviews",
+  "reviews.tabs.label": "Review filter",
+  "reviews.tab.needs_reply": "Needs reply",
+  "reviews.tab.published": "Published",
+  "reviews.empty": "No reviews yet.",
+  "reviews.low": "Low rating",
+  "reviews.stay": "Open stay",
+  "reviews.draft.label": "Leon's draft reply",
+  "reviews.draft.submit": "Draft reply",
+  "reviews.reply.submit": "Post reply",
+  "reviews.reply.heading": "Reply",
+  "reviews.notice.draft_saved": "Draft is ready.",
+  "reviews.notice.draft_unavailable": "A draft is not available right now. Write the reply yourself.",
+  "reviews.notice.posted": "Reply was posted."
+ }
+}

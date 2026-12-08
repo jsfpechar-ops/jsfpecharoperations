@@ -53,6 +53,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/appconfig"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
@@ -772,7 +773,8 @@ type view struct {
 	StaysNav, PropertiesNav              bool
 	MoreNav, MenuNav                     bool
 	PaymentsHidden                       bool
-	NavBadge, NavCount                   string
+	HasPMS                               bool
+	NavBadge, NavCount, InboxBadge       string
 	SideNav                              []navLink
 	Body, H1, Meta, Primary              template.HTML
 	Secondary, Tabs, Toolbar             template.HTML
@@ -883,6 +885,10 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	}
 	v.Celebration, v.SentGuestCount = p.CelebrationMilestone, p.SentGuestCount
 	v.PaymentsHidden = appconfig.PaymentsHidden(getenv)
+	if sh.SignedIn {
+		caps := billing.ResolveCapabilities(sh.Billing.Plan, sh.Billing.Status, sh.WorkspaceUsername, getenv)
+		v.HasPMS = caps.HasPMS
+	}
 	// Navigation state (_shell_*.html).
 	switch p.Nav {
 	case "reservations", "submissions", "housebook":
@@ -904,7 +910,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			v.NavCount = "9+"
 		}
 	}
-	for _, l := range []struct {
+	navDefs := []struct {
 		href, icon, key string
 		active          bool
 	}{
@@ -913,10 +919,28 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 		{"/apartments", "house", "nav.properties", v.PropertiesNav},
 		{"/stay-fees", "receipt-text", "nav.stay_fees", p.Nav == "stay_fees"},
 		{"/cleaning", "sparkles", "nav.cleaning", p.Nav == "cleaning"},
-	} {
+	}
+	if v.HasPMS {
+		navDefs = []struct {
+			href, icon, key string
+			active          bool
+		}{
+			{"/", "layout-dashboard", "nav.today", p.Nav == "dashboard"},
+			{"/inbox", "mail", "nav.inbox", p.Nav == "inbox"},
+			{"/calendar", "calendar-days", "nav.calendar", p.Nav == "calendar"},
+			{"/reservations", "users", "nav.stays", v.StaysNav},
+			{"/apartments", "house", "nav.properties", v.PropertiesNav},
+			{"/cleaning", "sparkles", "nav.cleaning", p.Nav == "cleaning"},
+			{"/stay-fees", "receipt-text", "nav.stay_fees", p.Nav == "stay_fees"},
+		}
+	}
+	for _, l := range navDefs {
 		link := navLink{Href: l.href, Label: c.t(l.key), Icon: template.HTML(mustIcon(l.icon, 20)), Active: l.active}
 		if l.href == "/" {
 			link.Count = v.NavCount
+		}
+		if l.href == "/inbox" && v.InboxBadge != "" {
+			link.Count = v.InboxBadge
 		}
 		v.SideNav = append(v.SideNav, link)
 	}

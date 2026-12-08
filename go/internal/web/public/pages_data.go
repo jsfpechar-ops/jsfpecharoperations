@@ -79,6 +79,7 @@ type pg struct {
 	SignupHref                     string // "" while sign-up is off
 	Start                          startValues
 	PostHog                        bool
+	ShowUltraLink                  bool
 	PHKeyJS, PHHostJS, PHAssetsJS  string
 	cfg                            config
 	canonical                      string

@@ -292,8 +292,11 @@
     <kbd data-command-shortcut style="font-size:11px;background:#fff;border-radius:5px;padding:1px 6px;color:var(--ink3)"><span class="kbd-pc">Ctrl K</span><span class="kbd-mac">⌘ K</span></kbd>
   </button>
   <nav class="side-nav" aria-label="{{t "a11y.main_navigation"}}">
-    <a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{t "nav.overview"}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>
-    <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="/?cal_view=auto" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
+    <a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{if .HasPMS}}{{t "nav.today"}}{{else}}{{t "nav.overview"}}{{end}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>
+    {{- if .HasPMS}}
+    <a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}>{{icon "mail" 18}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="badge">{{.InboxBadge}}</span>{{end}}</a>
+    {{- end}}
+    <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="{{if .HasPMS}}/calendar{{else}}/?cal_view=auto{{end}}" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
     <a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
     <a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>
     <a class="nav{{if eq .Nav "cleaning"}} on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>
@@ -334,9 +337,15 @@
 {{if .SignedIn}}
 <nav class="tabs" aria-label="{{t "a11y.main_navigation"}}">
   <a class="tab{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 22}}{{t "nav.today"}}{{if .NavBadge}}<span class="n">{{.NavBadge}}</span>{{end}}</a>
+  {{- if .HasPMS}}
+  <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}>{{icon "mail" 22}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="n">{{.InboxBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
+  <a class="tab{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 22}}{{t "nav.stays"}}</a>
+  {{- else}}
   <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/?cal_view=auto" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
   <a class="tab{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 22}}{{t "nav.stays"}}</a>
   <a class="tab{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 22}}{{t "nav.properties"}}</a>
+  {{- end}}
   <a class="tab{{if .MenuNav}} on{{end}}" href="/menu" {{if .MenuNav}}aria-current="page"{{end}}>{{icon "menu" 22}}{{t "nav.menu"}}</a>
 </nav>
 {{end}}

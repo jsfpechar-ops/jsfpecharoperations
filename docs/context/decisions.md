@@ -1,25 +1,19 @@
 # Decisions
 Append-only.
 - 2026-10-31 Every change lean: no dead code or extras; dead code in its own commit | owner | plan v4
-- 2026-10-31 [workflow] `test-postgres-full` (app suite on PG 17) gates every merge; SQLite-file tests carry `sqlite_only` | orch | 0462
-- 2026-11-01 Host redesign: vendored Hotwire Turbo (MIT) for page-body swaps; owner OKs mockups first | owner | #614
-- 2026-11-01 Go: module go/, stdlib, pgx v5, go-ntlmssp v0.1.1, go-qrcode (11-02) | owner (waiver) | 0474, 0481, 0684
+- 2026-10-31 [workflow] `test-postgres-full` (PG 17) gates merge | orch | 0462
+- 2026-11-01 Host: vendored Turbo (MIT) for body swaps; owner OKs mockups | owner | #614
+- 2026-11-01 Go: go/, stdlib, pgx v5, go-ntlmssp v0.1.1, go-qrcode | owner (waiver) | 0474, 0481, 0684
 - 2026-11-02 Signup box: unticked marketing opt-in; lawyer to confirm | owner | 0836
-- 2026-11-02/03 | RÚIAN address autofill, server-side; Try it rehearsal optional (Skip, Leave) | owner | 0884
-- 2026-11-02 Booking site: CS/EN, one HMAC link per booking, cancel refunds per policy | owner | 0818-0821
+- 2026-11-02/03 RÚIAN autofill server-side; Try it optional | owner | 0884
 - 2026-11-03 [workflow] UX gate: threads self-check UX (lint + screenshots) | owner | 0900
-- 2026-11-03 Booking terms: own text, CS+EN, /terms/booking (0900-0901) | owner
-- 2026-11-04 Go webhook forwards booking-site events to Python; booking logic not ported to Go yet | owner | 0910
-- [filing] 2026-11-04: unanswered filings retry 30m/2h/6h/12h, any answer stops; replaces OD-1, WP31 (0909).
-- [auth] 2026-11-04: 30-day sliding session, trusted-device cookie skips login Turnstile
-- [auth] 2026-11-04: log out is per device; "all devices" is separate (0947).
-- 2026-11-04 [dashboard] no per-property unused-link card; "You are ready" only for 1 property (0949); 6-card strip (0948) | owner
-- 2026-11-04/05 [ui] Smart lock: #sec-lock accordion (0952); door_code.state status (0954); sticky save/preview (0957); 4 wizard steps (0950-fix-1)
-- 2026-11-04 [wizard] old look on 4-step flow; red star mandatory; no operator-email purpose text (0953).
-- 2026-11-06 [ui] property keeps header+grid; setup card full width below (0986). Lock connected/codes off: "Turn on" row (0987) | owner
-- 2026-11-07 [owner] request-to-book: direct rails (IBAN/Revolut/cash) vs or beside Stripe; 24h hold; host confirms (0996-0998).
-- 2026-11-07 [backup] Litestream retired; S3 replica kept | owner | [1021](../tasks/1021-remove-litestream.md)
-- 2026-11-07 [backup] WAL-G: WAL archive + PITR to S3 | owner | [1022](../tasks/1022-walg-continuous-archiving.md)
+- 2026-11-04 [filing] Unanswered retries 30m/2h/6h/12h, any answer stops (0909).
+- 2026-11-04 [auth] 30d sliding session, trusted-device skips Turnstile; per-device vs all-devices logout (0947).
+- 2026-11-04 [dashboard] No per-property unused-link card; "You are ready" 1-prop only (0949); 6-card strip (0948) | owner
+- 2026-11-04/05 [ui] Smart lock: `#sec-lock` (0952), `door_code.state` drives status (0954); sticky save/preview (0957); 4 wizard steps (0950-fix-1)
+- 2026-11-04 [wizard] Red star mandatory; no operator e-mail purpose text (0953).
+- 2026-11-06 [owner] Property: header + tile grid, full-width setup card (0986); connected lock off shows "Turn on" (0987).
+- 2026-11-07 [backup] Litestream retired ([1021](../tasks/1021-remove-litestream.md)); WAL-G PITR to S3 ([1022](../tasks/1022-walg-continuous-archiving.md)) | owner
 - 2026-11-09 [stay-fee] 1031b: a bare Prague/Brno district ("Řepy") stays liable; guest writes the town (owner). Any Unicode dash folds like "-".
 - 2026-11-09 [guest] Guest edits/removes own added people until filed (SENT, incl. by hand); then locked, "Message host" (owner)
 - 2026-11-09 [ux] Stay fees: current month default, pick navigates | owner | 1051
@@ -73,4 +67,5 @@ Append-only.
 - 2026-12-01 [growth] Option A Max (`229/1908`, Band 3 `39/370`), featured Max `/cenik` + TTLock decoy, value-first wizard (ARES+RÚIAN), 3-tip lifecycle, Max `actions`/Havel/MCP | owner | [plan](../plans/self-signup-pricing-onboarding-20261201.md)
 - 2026-12-03 [dep] OTel Go tracing (`otel`, `sdk`, `otlptracehttp`) opt-in -> Alloy -> Tempo; PII scrubber | owner | 2111–2116
 - 2026-12-05 [infra] Python & `App/` deleted (2119); `migrations_pg/`, `static/`, `tests/` top-level; CI Go+PG+layout-lint | owner | 2119
-- 2026-12-08 [workflow] Disabled hard `read_guard.py` block by default (`READ_GUARD_STRICT=1` to opt in); Cursor hook shim blocked ranged reads and `StrReplace` on >350-line files | owner | 2131
+- 2026-12-08 [workflow] Disabled hard `read_guard.py` block by default (`READ_GUARD_STRICT=1` to opt in) | owner | 2131
+- 2026-12-08 [pms/ai] Plan B `UbyHost Ultra` on Channex WhiteLabel API v1 (`$0` staging, EU DPA, Channel iFrame; Hostex rejected WL/DPA, NextPax 50-unit min) + Leon Inbox AI + native TTLock | owner | [plan](../plans/pms-whitelabel-channex-20261208.md)

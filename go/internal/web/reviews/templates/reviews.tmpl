@@ -1,0 +1,48 @@
+{{define "reviews.head"}}<link rel="stylesheet" href="/static/pms-reviews.css?v=20261208-1">{{end}}
+{{define "reviews"}}
+<section class="ui-section">
+  <nav class="rv-tabs" aria-label="{{t "reviews.tabs.label"}}">
+    <a class="rv-tab{{if eq .Tab "needs_reply"}} is-active{{end}}" href="{{.NeedsPath}}"{{if eq .Tab "needs_reply"}} aria-current="page"{{end}}>{{t "reviews.tab.needs_reply"}}</a>
+    <a class="rv-tab{{if eq .Tab "published"}} is-active{{end}}" href="{{.PublishedPath}}"{{if eq .Tab "published"}} aria-current="page"{{end}}>{{t "reviews.tab.published"}}</a>
+  </nav>
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  {{if not .Items}}
+  <div class="ui-card"><p>{{t "reviews.empty"}}</p></div>
+  {{end}}
+  {{range .Items}}
+  <article class="ui-card rv-card" data-review-id="{{.ID}}">
+    <header class="rv-head">
+      <span class="rv-channel">{{.Channel}}</span>
+      <span class="rv-score">{{.Score}}</span>
+      {{if .Low}}<span class="rv-badge">{{t "reviews.low"}}</span>{{end}}
+      <span class="rv-date">{{.ReceivedAt}}</span>
+    </header>
+    <p class="rv-author">{{.Reviewer}}</p>
+    <blockquote class="rv-text">{{.Content}}</blockquote>
+    {{if .Scores}}
+    <dl class="rv-scores">
+      {{range .Scores}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+    {{if .StayPath}}<p><a class="ui-btn ui-btn-quiet" href="{{.StayPath}}">{{t "reviews.stay"}}</a></p>{{end}}
+    {{if .IsReplied}}
+    <h2>{{t "reviews.reply.heading"}}</h2>
+    <p class="rv-text">{{.ReplyText}}</p>
+    {{else}}
+    <form method="post" action="{{.DraftPath}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <button class="ui-btn ui-btn-secondary" type="submit">{{t "reviews.draft.submit"}}</button>
+    </form>
+    <form method="post" action="{{.ReplyPath}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <label for="rv-reply-{{.ID}}">{{t "reviews.draft.label"}}</label>
+      <textarea id="rv-reply-{{.ID}}" name="reply" rows="5">{{.DraftReply}}</textarea>
+      <button class="ui-btn ui-btn-primary" type="submit">{{t "reviews.reply.submit"}}</button>
+    </form>
+    {{end}}
+  </article>
+  {{end}}
+</section>
+{{end}}
