@@ -15,7 +15,7 @@ Updated: 2026-12-08.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
-- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Plan B `Ultra` on Channex API v1 (`$0` staging) + Leon Inbox AI; Brief 2131 next.
+- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Tracks A–C (`2131`–`2141`, migrations `00032`–`00035`) built & in review (Channex v1, Leon Inbox AI, Inbox/Calendar/Reviews/Admin/`/ultra`, UX mockups); final shell/dashboard wiring + browser UX gate next.
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 next.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.
 - Entry code + guide ([plan](../plans/entry-code-external-guide.md)): runnable 2032, 2035, 1668, 1664. CI 1413-1415, README 1416.
