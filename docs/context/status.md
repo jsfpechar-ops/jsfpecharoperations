@@ -1,14 +1,13 @@
 # Status
 
-Updated: 2026-12-07.
+Updated: 2026-12-08.
 
-## Done (11-25 to 12-05)
-- Python retired & `App/` deleted (2120): Go check clear; `migrations_pg/`, `static/`, `tests/` top-level; Python CI/scripts removed.
-- Agentic wiring (2119): exceptions inbox + zero-touch + `stay_event`; `UBYHOST_MORNING_BRIEF_ENABLED` + `/settings/morning-brief`; Trust Ladder UI + gate; `POST /intake/booking-email` (`UBYHOST_INTAKE_SECRET`).
-- Havel UX (2104) & Spine 00031 + Webhooks UI (2118): single launcher, 4-chip drawer, Enter `/havel/stream`; `00031_agentic_spine.sql`, `/settings/webhooks`, outbox delivery, `close_leon_loop` MCP prompt.
-- Observability Phases 1–2 (`go/internal/obs`, 2111–2116): JSON `slog` + W3C `trace_id`, PII-safe `pgx` tracer, Prometheus histograms + DB gauges, opt-in OTel OTLP/HTTP -> Alloy -> Tempo.
-- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908` Max), `/cenik`, `/signup` → `/welcome` (ARES+RÚIAN), wizard + QR PDF, Launchpad, lifecycle mail, Go `actions`/Havel/MCP.
-- Go cutover PR #1319 (2040–2085, `parity_gate.sh` PASS); email i18n (`00029`), TTLock (`00025`), stay journey (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103) done.
+## Done (11-25 to 12-08)
+- Havel Copilot (2131–2132): `propose_action_plan` schema + aliases, real `sync_calendars`/`update_property_notes`, `update_stay` validation/overrides, loop wrap-up fallback, 9 tool labels, JS stream fixes; `read_guard.py` off by default.
+- Python retired (`App/` deleted, 2120); agentic wiring (2119: exceptions, zero-touch, morning brief, trust ladder, booking-email intake); Havel UX (2104) + Spine 00031/webhooks (2118).
+- Observability Phases 1–2 (`go/internal/obs`, 2111–2116): `slog`+`trace_id`, `pgx` tracer, Prometheus, opt-in OTel.
+- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908`), `/cenik`, `/signup`→`/welcome`, wizard+QR PDF, Launchpad, Go `actions`/Havel/MCP.
+- Go cutover PR #1319 (2040–2085); email i18n (`00029`), TTLock (`00025`), stay journey (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103).
 
 ## Production
 - Go-only (`ubyhost-go` / `ubyhost-go-b` blue/green, Caddy 100% Go, Postgres goose 31, WAL-G 7-day PITR + encrypted nightly backups, 14/14 job kinds on Go).

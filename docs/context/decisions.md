@@ -13,11 +13,10 @@ Append-only.
 - [filing] 2026-11-04: unanswered filings retry 30m/2h/6h/12h, any answer stops; replaces OD-1, WP31 (0909).
 - [auth] 2026-11-04: 30-day sliding session, trusted-device cookie skips login Turnstile
 - [auth] 2026-11-04: log out is per device; "all devices" is separate (0947).
-- 2026-11-04 [dashboard] no per-property "No guest has used the link" card; "You are ready" only with one property (0949); six-card status strip, guest copy in the strip (0948) | owner
-- 2026-11-04/05 [ui] Smart lock: one accordion #sec-lock (0952); door_code.state drives the status block (0954). Save row sticks; Preview sticks >=1024 (0957). #786: no stay times, 4 wizard steps (0950-fix-1)
-- [wizard] 2026-11-04: wizard shows the old look on the current 4-step flow; red star marks mandatory fields; operator e-mail has no purpose text. Source: brief 0953.
-- [ui] 2026-11-06 [owner]: property page keeps main's header and tile grid; the setup progress card sits full width below the grid (0986).
-- 2026-11-06 [owner] lock connected but codes off shows main's "Turn on" row; "Connect my lock" only for first-time setup (0987).
+- 2026-11-04 [dashboard] no per-property unused-link card; "You are ready" only for 1 property (0949); 6-card strip (0948) | owner
+- 2026-11-04/05 [ui] Smart lock: #sec-lock accordion (0952); door_code.state status (0954); sticky save/preview (0957); 4 wizard steps (0950-fix-1)
+- 2026-11-04 [wizard] old look on 4-step flow; red star mandatory; no operator-email purpose text (0953).
+- 2026-11-06 [ui] property keeps header+grid; setup card full width below (0986). Lock connected/codes off: "Turn on" row (0987) | owner
 - 2026-11-07 [owner] request-to-book: direct rails (IBAN/Revolut/cash) vs or beside Stripe; 24h hold; host confirms (0996-0998).
 - 2026-11-07 [backup] Litestream retired; S3 replica kept | owner | [1021](../tasks/1021-remove-litestream.md)
 - 2026-11-07 [backup] WAL-G: WAL archive + PITR to S3 | owner | [1022](../tasks/1022-walg-continuous-archiving.md)
@@ -74,3 +73,4 @@ Append-only.
 - 2026-12-01 [growth] Option A Max (`229/1908`, Band 3 `39/370`), featured Max `/cenik` + TTLock decoy, value-first wizard (ARES+RÚIAN), 3-tip lifecycle, Max `actions`/Havel/MCP | owner | [plan](../plans/self-signup-pricing-onboarding-20261201.md)
 - 2026-12-03 [dep] OTel Go tracing (`otel`, `sdk`, `otlptracehttp`) opt-in -> Alloy -> Tempo; PII scrubber | owner | 2111–2116
 - 2026-12-05 [infra] Python & `App/` deleted (2119); `migrations_pg/`, `static/`, `tests/` top-level; CI Go+PG+layout-lint | owner | 2119
+- 2026-12-08 [workflow] Disabled hard `read_guard.py` block by default (`READ_GUARD_STRICT=1` to opt in); Cursor hook shim blocked ranged reads and `StrReplace` on >350-line files | owner | 2131

@@ -110,6 +110,9 @@ func RunCopilotTurn(
 
 	msgs := make([]aigateway.Message, 0, len(history)+2)
 	for _, m := range history {
+		if strings.TrimSpace(m.Content) == "" {
+			continue
+		}
 		switch m.Role {
 		case "host":
 			msgs = append(msgs, aigateway.Message{Role: "user", Content: m.Content})
@@ -174,6 +177,32 @@ func RunCopilotTurn(
 	if replyText == "" && tc.Proposed != nil {
 		replyText = copilotDefaultProposalReply(hc.Lang)
 	}
+	if replyText == "" {
+		wrapText := &strings.Builder{}
+		resp, err := gw.StreamTurn(ctx, aigateway.TurnRequest{
+			Feature:   HavelFeature,
+			System:    system,
+			Messages:  msgs,
+			MaxTokens: 4096,
+			Stream:    true,
+		}, func(ev aigateway.StreamEvent) error {
+			if ev.Type == "delta" && ev.Delta != "" {
+				wrapText.WriteString(ev.Delta)
+				return emit(CopilotEvent{Type: "delta", Delta: ev.Delta})
+			}
+			return nil
+		})
+		if err == nil {
+			lastProvider, lastModel = resp.Provider, resp.Model
+			replyText = strings.TrimSpace(resp.Text)
+			if replyText == "" {
+				replyText = strings.TrimSpace(wrapText.String())
+			}
+		}
+		if replyText == "" {
+			replyText = copilotMaxRoundsFallback(hc.Lang)
+		}
+	}
 	if tc.Proposed != nil {
 		_ = emit(CopilotEvent{Type: "proposal", Proposal: tc.Proposed})
 	}
@@ -191,48 +220,86 @@ func copilotDefaultProposalReply(lang string) string {
 	}
 }
 
+func copilotMaxRoundsFallback(lang string) string {
+	switch lang {
+	case "cs":
+		return "Nepodařilo se mi dokončit tuto žádost v dostupném počtu kroků. Zkuste ji prosím rozdělit na menší části."
+	case "vi":
+		return "Tôi chưa thể hoàn tất yêu cầu này trong số bước cho phép. Hãy thử chia nhỏ yêu cầu."
+	default:
+		return "I could not finish this request within the available steps. Please try splitting it into smaller parts."
+	}
+}
+
 func copilotToolLabel(lang, name string) string {
 	cs := map[string]string{
-		"list_properties":       "Načítám vaše ubytování",
-		"search_stays":          "Prohledávám pobyty",
-		"get_stay_detail":       "Kontroluji detail pobytu",
-		"list_invoices":         "Kontroluji faktury",
-		"get_invoice_readiness": "Ověřuji podklady pro fakturu",
-		"list_cleaning":         "Kontroluji plán úklidu",
-		"get_stay_fees_summary": "Načítám poplatky z pobytu",
-		"list_alerts":           "Kontroluji upozornění",
-		"get_calendar_status":   "Kontroluji stav kalendářů",
-		"get_door_codes":        "Kontroluji kódy zámků",
-		"search_guide":          "Hledám v průvodci",
-		"propose_action_plan":   "Připravuji návrh akce",
+		"list_properties":                "Načítám vaše ubytování",
+		"search_stays":                   "Prohledávám pobyty",
+		"get_stay_detail":                "Kontroluji detail pobytu",
+		"list_invoices":                  "Kontroluji faktury",
+		"get_invoice_readiness":          "Ověřuji podklady pro fakturu",
+		"list_cleaning":                  "Kontroluji plán úklidu",
+		"get_stay_fees_summary":          "Načítám poplatky z pobytu",
+		"list_alerts":                    "Kontroluji upozornění",
+		"get_calendar_status":            "Kontroluji stav kalendářů",
+		"get_door_codes":                 "Kontroluji kódy zámků",
+		"search_guide":                   "Hledám v průvodci",
+		"propose_action_plan":            "Připravuji návrh akce",
+		"list_exceptions":                "Kontroluji výjimky",
+		"get_zero_touch_summary":         "Načítám přehled bez zásahu",
+		"check_filing_readiness":         "Ověřuji připravenost k hlášení",
+		"get_daily_briefing":             "Připravuji denní přehled",
+		"parse_booking_email":            "Zpracovávám e-mail s rezervací",
+		"draft_guide_card_from_question": "Připravuji kartu průvodce",
+		"get_trust_ladder_status":        "Kontroluji stav důvěryhodnosti",
+		"list_guest_questions":           "Kontroluji dotazy hostů",
+		"list_property_guide_cards":      "Načítám karty průvodce",
 	}
 	en := map[string]string{
-		"list_properties":       "Loading properties",
-		"search_stays":          "Searching stays",
-		"get_stay_detail":       "Checking stay details",
-		"list_invoices":         "Checking invoices",
-		"get_invoice_readiness": "Checking invoice readiness",
-		"list_cleaning":         "Checking cleaning schedule",
-		"get_stay_fees_summary": "Checking stay fees",
-		"list_alerts":           "Checking workspace alerts",
-		"get_calendar_status":   "Checking calendar sync",
-		"get_door_codes":        "Checking door codes",
-		"search_guide":          "Searching UbyHost guide",
-		"propose_action_plan":   "Preparing action plan",
+		"list_properties":                "Loading properties",
+		"search_stays":                   "Searching stays",
+		"get_stay_detail":                "Checking stay details",
+		"list_invoices":                  "Checking invoices",
+		"get_invoice_readiness":          "Checking invoice readiness",
+		"list_cleaning":                  "Checking cleaning schedule",
+		"get_stay_fees_summary":          "Checking stay fees",
+		"list_alerts":                    "Checking workspace alerts",
+		"get_calendar_status":            "Checking calendar sync",
+		"get_door_codes":                 "Checking door codes",
+		"search_guide":                   "Searching UbyHost guide",
+		"propose_action_plan":            "Preparing action plan",
+		"list_exceptions":                "Checking exceptions",
+		"get_zero_touch_summary":         "Loading zero-touch summary",
+		"check_filing_readiness":         "Checking filing readiness",
+		"get_daily_briefing":             "Preparing daily briefing",
+		"parse_booking_email":            "Parsing booking email",
+		"draft_guide_card_from_question": "Drafting guide card",
+		"get_trust_ladder_status":        "Checking trust ladder status",
+		"list_guest_questions":           "Checking guest questions",
+		"list_property_guide_cards":      "Loading property guide cards",
 	}
 	vi := map[string]string{
-		"list_properties":       "Đang tải danh sách chỗ ở",
-		"search_stays":          "Đang tìm lượt ở",
-		"get_stay_detail":       "Đang kiểm tra chi tiết lượt ở",
-		"list_invoices":         "Đang kiểm tra hóa đơn",
-		"get_invoice_readiness": "Đang kiểm tra điều kiện tạo hóa đơn",
-		"list_cleaning":         "Đang kiểm tra lịch dọn dẹp",
-		"get_stay_fees_summary": "Đang kiểm tra phí lưu trú",
-		"list_alerts":           "Đang kiểm tra cảnh báo",
-		"get_calendar_status":   "Đang kiểm tra đồng bộ lịch",
-		"get_door_codes":        "Đang kiểm tra mã khóa",
-		"search_guide":          "Đang tìm trong hướng dẫn",
-		"propose_action_plan":   "Đang chuẩn bị đề xuất hành động",
+		"list_properties":                "Đang tải danh sách chỗ ở",
+		"search_stays":                   "Đang tìm lượt ở",
+		"get_stay_detail":                "Đang kiểm tra chi tiết lượt ở",
+		"list_invoices":                  "Đang kiểm tra hóa đơn",
+		"get_invoice_readiness":          "Đang kiểm tra điều kiện tạo hóa đơn",
+		"list_cleaning":                  "Đang kiểm tra lịch dọn dẹp",
+		"get_stay_fees_summary":          "Đang kiểm tra phí lưu trú",
+		"list_alerts":                    "Đang kiểm tra cảnh báo",
+		"get_calendar_status":            "Đang kiểm tra đồng bộ lịch",
+		"get_door_codes":                 "Đang kiểm tra mã khóa",
+		"search_guide":                   "Đang tìm trong hướng dẫn",
+		"propose_action_plan":            "Đang chuẩn bị đề xuất hành động",
+		"list_exceptions":                "Đang kiểm tra ngoại lệ",
+		"get_zero_touch_summary":         "Đang tải tóm tắt tự động",
+		"check_filing_readiness":         "Đang kiểm tra điều kiện gửi hồ sơ",
+		"get_daily_briefing":             "Đang chuẩn bị bản tóm tắt ngày",
+		"parse_booking_email":            "Đang phân tích email đặt phòng",
+		"draft_guide_card_from_question": "Đang soạn thẻ hướng dẫn",
+		"get_trust_ladder_status":        "Đang kiểm tra mức độ tin cậy",
+		"list_guest_questions":           "Đang kiểm tra câu hỏi của khách",
+		"list_property_guide_cards":      "Đang tải thẻ hướng dẫn chỗ ở",
 	}
 	switch lang {
 	case "cs":
