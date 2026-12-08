@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -855,6 +856,7 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	if err := tx.Commit(ctx); err != nil {
 		return zero, err
 	}
+	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{clean.DateFrom, clean.DateTo}}, time.Now().UTC())
 	aptRef := aptID
 	resRef := resID
 	_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{
