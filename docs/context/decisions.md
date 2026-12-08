@@ -67,4 +67,4 @@ Append-only.
 - 2026-12-01 [growth] Option A Max (`229/1908`, Band 3 `39/370`), featured Max `/cenik` + TTLock decoy, value-first wizard (ARES+RÚIAN), 3-tip lifecycle, Max `actions`/Havel/MCP | owner | [plan](../plans/self-signup-pricing-onboarding-20261201.md)
 - 2026-12-03 [dep] OTel Go tracing (`otel`, `sdk`, `otlptracehttp`) opt-in -> Alloy -> Tempo; PII scrubber | owner | 2111–2116
 - 2026-12-05 [infra] Python & `App/` deleted (2119); `migrations_pg/`, `static/`, `tests/` top-level; CI Go+PG+layout-lint | owner | 2119
-- 2026-12-08 [pms/ai] Plan B white-label PMS (Hostivio model): Full Hostex v3.21 launch engine via PMS adapter (NextPax deferred: 50-unit min), own Leon Inbox AI (not HostGPT), native TTLock; pricing deferred | owner | [plan](../plans/pms-whitelabel-hostex-20261208.md)
+- 2026-12-08 [pms/ai] Plan B `UbyHost Ultra` on Channex WhiteLabel API v1 (`$0` staging, EU DPA, Channel iFrame; Hostex rejected WL/DPA, NextPax 50-unit min) + Leon Inbox AI + native TTLock | owner | [plan](../plans/pms-whitelabel-channex-20261208.md)
