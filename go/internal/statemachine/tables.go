@@ -89,6 +89,14 @@ var Tables = map[string]map[string][]string{
 		"running": {"done", "failed"},
 		"used":    {},
 	},
+	"inbox_message.state": {
+		"<none>":   {"draft", "sent"},
+		"approved": {"failed", "sending"},
+		"draft":    {"approved", "failed", "sending"},
+		"failed":   {"draft", "sending"},
+		"sending":  {"failed", "sent"},
+		"sent":     {},
+	},
 	"payment_request.status": {
 		"awaiting_payment": {"cancelled", "expired", "paid"},
 		"cancelled":        {"paid"},
