@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -352,6 +353,7 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	var duplicateUIDs, recurringUIDs []string
 	deferredInFlight := false
 
+	var pmsTouched [][2]string
 	for _, ev := range events {
 		if handled[ev.UID] {
 			// The first event of a UID wins; the host is told (F6).
@@ -383,6 +385,8 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 				// not cancel it, and the digest must not be stored.
 				seen[ev.UID] = true
 				deferredInFlight = true
+			} else if ev.DateFrom != "" && ev.DateTo != "" {
+				pmsTouched = append(pmsTouched, [2]string{ev.DateFrom, ev.DateTo})
 			}
 			continue
 		}
@@ -418,6 +422,7 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 				return stats, err
 			}
 			stats.Created++
+			pmsTouched = append(pmsTouched, [2]string{ev.DateFrom, ev.DateTo})
 			continue
 		}
 		s, err := loadStay(ctx, pool, ref.ID)
@@ -494,6 +499,9 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 			}
 			if applied {
 				stats.Updated++
+				if datesChanged || s.Status == "cancelled" {
+					pmsTouched = append(pmsTouched, [2]string{s.DateFrom, s.DateTo}, [2]string{ev.DateFrom, ev.DateTo})
+				}
 			}
 		}
 		if s.Status == "cancelled" {
@@ -545,7 +553,7 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	// Past stays are left alone: they may already be reported to the police.
 	cutoff := time.Now().In(prague).Format(dateLayout)
 	rows, err := pool.Query(ctx,
-		`SELECT id, uid, date_from FROM reservation
+		`SELECT id, uid, date_from, date_to FROM reservation
 		  WHERE apartment_id = $1 AND ical_feed_id = $2 AND status = 'active' AND date_from >= $3`,
 		feed.ApartmentID, feed.ID, cutoff)
 	if err != nil {
@@ -554,7 +562,7 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	var candidates []reservationRow
 	for rows.Next() {
 		var r reservationRow
-		if err := rows.Scan(&r.ID, &r.UID, &r.DateFrom); err != nil {
+		if err := rows.Scan(&r.ID, &r.UID, &r.DateFrom, &r.DateTo); err != nil {
 			rows.Close()
 			return stats, err
 		}
@@ -592,6 +600,7 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 		if err := checkDoubleBookings(ctx, pool, getenv, feed.ApartmentID); err != nil {
 			log.Printf("ical_double_booking_check_failed apartment_id=%d: %v", feed.ApartmentID, err)
 		}
+		syncICalPMSAvailability(ctx, pool, feed.ApartmentID, pmsTouched)
 		return stats, nil
 	}
 	if err := ubyport.ResolveAlert(ctx, pool, fmt.Sprintf("feed_incomplete:%d", feed.ID)); err != nil {
@@ -643,6 +652,9 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 			return stats, err
 		}
 		stats.Cancelled++
+		if r.DateFrom != "" && r.DateTo != "" {
+			pmsTouched = append(pmsTouched, [2]string{r.DateFrom, r.DateTo})
+		}
 	}
 
 	feedUpdate := map[string]any{"last_sync_at": now, "last_status": "ok", "last_error": nil}
@@ -662,5 +674,19 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	if err := checkDoubleBookings(ctx, pool, getenv, feed.ApartmentID); err != nil {
 		log.Printf("ical_double_booking_check_failed apartment_id=%d: %v", feed.ApartmentID, err)
 	}
+	syncICalPMSAvailability(ctx, pool, feed.ApartmentID, pmsTouched)
 	return stats, nil
+}
+
+func syncICalPMSAvailability(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, ranges [][2]string) {
+	if pool == nil || len(ranges) == 0 {
+		return
+	}
+	var ownerID int64
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(owner_user_id, 0) FROM apartment WHERE id = $1`, apartmentID).Scan(&ownerID); err != nil || ownerID <= 0 {
+		return
+	}
+	if err := pms.SyncApartmentAvailability(ctx, pool, ownerID, apartmentID, "channex", ranges, time.Now().UTC()); err != nil {
+		log.Printf("ical_pms_availability_sync_failed apartment_id=%d: %v", apartmentID, err)
+	}
 }

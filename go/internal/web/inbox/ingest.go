@@ -73,16 +73,28 @@ RETURNING id`,
 		if created == "" {
 			created = now
 		}
-		// If this provider host message matches an unresolved local outbound send,
-		// reconcile that row to sent with external_message_id before inserting.
-		if sender == "host" && m.ID != "" {
+		// Reconcile an unresolved outbound send ONLY when:
+		// 1. Provider supplied a non-empty external ID and real timestamp,
+		// 2. That external_message_id has NOT already been stored for this thread,
+		// 3. The provider timestamp falls at/after the local send attempt (with 5s
+		//    clock skew tolerance and a 15-minute ceiling so an older historical
+		//    message with identical text can never falsely resolve a newer send).
+		if sender == "host" && m.ID != "" && m.CreatedAt != "" {
 			tag, uerr := s.Pool.Exec(ctx, `UPDATE inbox_message SET state = 'sent', external_message_id = $4, sent_at = $5
 				WHERE id = (
 					SELECT id FROM inbox_message
 					WHERE owner_user_id = $1 AND thread_id = $2
-					  AND state IN ('sending', 'unknown_outcome') AND body = $3
-					ORDER BY id DESC LIMIT 1
-				)`, ownerID, threadID, m.Body, m.ID, created)
+					  AND state IN ('sending', 'unknown_outcome')
+					  AND external_message_id = ''
+					  AND body = $3
+					  AND created_at::timestamptz <= ($5::timestamptz + interval '5 seconds')
+					  AND created_at::timestamptz >= ($5::timestamptz - interval '15 minutes')
+					  AND NOT EXISTS (
+					      SELECT 1 FROM inbox_message ex
+					      WHERE ex.owner_user_id = $1 AND ex.thread_id = $2 AND ex.external_message_id = $4
+					  )
+					ORDER BY created_at ASC, id ASC LIMIT 1
+				)`, ownerID, threadID, m.Body, m.ID, m.CreatedAt)
 			if uerr == nil && tag.RowsAffected() == 1 {
 				continue
 			}
