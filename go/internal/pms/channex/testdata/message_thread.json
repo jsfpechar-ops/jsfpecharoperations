@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "id": "7a2b3c00-0000-4000-8000-000000000101",
+      "type": "message_thread",
+      "attributes": {
+        "property_id": "5f1c2a00-0000-4000-8000-0000000000a1",
+        "booking_id": "5f1c2a00-0000-4000-8000-000000000001",
+        "ota_name": "BookingCom"
+      }
+    },
+    {
+      "id": "7a2b3c00-0000-4000-8000-000000000102",
+      "type": "message_thread",
+      "attributes": {
+        "property_id": "5f1c2a00-0000-4000-8000-0000000000a1",
+        "booking_id": null,
+        "ota_name": "Airbnb"
+      }
+    }
+  ]
+}
