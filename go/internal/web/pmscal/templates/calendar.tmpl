@@ -1,0 +1,92 @@
+{{define "calendar"}}
+<link rel="stylesheet" href="/static/pms-calendar.css">
+<section class="ui-section pmscal">
+  <p class="ui-sub">{{t "pmscal.subtitle"}}</p>
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  {{if .ErrorKey}}
+  <div class="ui-card" role="alert"><p><strong>{{t .ErrorKey}}</strong></p></div>
+  {{end}}
+  {{if not .Apartments}}
+  <div class="ui-card">
+    <h2>{{t "pmscal.empty.heading"}}</h2>
+    <p class="ui-sub">{{t "pmscal.empty.body"}}</p>
+  </div>
+  {{else}}
+  {{if .NotConnected}}
+  <div class="ui-card"><p>{{t "pmscal.not_connected"}}</p></div>
+  {{end}}
+  <form method="get" action="/calendar" class="pmscal-switch">
+    <label class="pmscal-label" for="pmscal-apt">{{t "pmscal.property.label"}}</label>
+    <select id="pmscal-apt" class="pmscal-input" name="apartment_id">
+      {{range .Apartments}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.property.submit"}}</button>
+  </form>
+  <div class="pmscal-layout">
+    <div class="pmscal-main">
+      <div class="pmscal-desktop" data-pmscal-timeline>
+        <h2>{{t "pmscal.timeline.heading"}}</h2>
+        <div class="pmscal-timeline">
+          {{range .Days}}
+          <div class="pmscal-cell{{if .Blocked}} is-blocked{{end}}">
+            <span class="pmscal-cell-date">{{.Label}}</span>
+            <span>{{.PriceMajor}}</span>
+            <span class="pmscal-cell-date">{{.MinStay}}</span>
+          </div>
+          {{end}}
+        </div>
+      </div>
+      <div class="pmscal-phone" data-pmscal-month>
+        <h2>{{t "pmscal.month.heading"}}</h2>
+        <ol class="pmscal-month">
+          {{range .Days}}
+          <li><a class="pmscal-day{{if .Blocked}} is-blocked{{end}}" href="#pmscal-ari"><span>{{.Date}}</span><span>{{.PriceMajor}}</span></a></li>
+          {{end}}
+        </ol>
+      </div>
+    </div>
+    <aside class="ui-section-card pmscal-panel" id="pmscal-ari" data-pmscal-ari>
+      <h2>{{t "pmscal.form.heading"}}</h2>
+      <p class="pmscal-sync{{if .Synced}} is-synced{{else}} is-queued{{end}}" data-pmscal-sync>
+        {{t "pmscal.sync.label"}}: <strong>{{if .Synced}}{{t "pmscal.sync.synced"}}{{else}}{{t "pmscal.sync.queued"}}{{end}}</strong>
+      </p>
+      <form method="post" action="/calendar/ari">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="apartment_id" value="{{.ApartmentID}}">
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-from">{{t "pmscal.form.from"}}</label>
+          <input id="pmscal-from" class="pmscal-input" type="date" name="date_from" value="{{.Form.From}}" required>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-to">{{t "pmscal.form.to"}}</label>
+          <input id="pmscal-to" class="pmscal-input" type="date" name="date_to" value="{{.Form.To}}" required>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-mode">{{t "pmscal.form.mode"}}</label>
+          <select id="pmscal-mode" class="pmscal-input" name="availability_mode">
+            <option value="open"{{if .Form.Open}} selected{{end}}>{{t "pmscal.form.mode_open"}}</option>
+            <option value="blocked"{{if not .Form.Open}} selected{{end}}>{{t "pmscal.form.mode_blocked"}}</option>
+          </select>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-price">{{t "pmscal.form.price"}}</label>
+          <input id="pmscal-price" class="pmscal-input" type="number" min="0" step="1" name="price_major" value="{{.Form.PriceMajor}}" required>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-min">{{t "pmscal.form.min_stay"}}</label>
+          <input id="pmscal-min" class="pmscal-input" type="number" min="1" max="365" step="1" name="min_stay" value="{{.Form.MinStay}}" required>
+        </div>
+        <label class="pmscal-check"><input type="checkbox" name="cta" value="1"{{if .Form.CTA}} checked{{end}}>{{t "pmscal.form.cta"}}</label>
+        <label class="pmscal-check"><input type="checkbox" name="ctd" value="1"{{if .Form.CTD}} checked{{end}}>{{t "pmscal.form.ctd"}}</label>
+        <label class="pmscal-check"><input type="checkbox" name="stop_sell" value="1"{{if .Form.StopSell}} checked{{end}}>{{t "pmscal.form.stop_sell"}}</label>
+        <div class="ui-actions">
+          <button class="ui-btn ui-btn-primary" type="submit">{{t "pmscal.form.save"}}</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+  {{end}}
+</section>
+{{end}}

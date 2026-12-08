@@ -1,6 +1,6 @@
 # 2138: Multi-Channel Calendar & Canonical ARI Editor (`go/internal/web/pmscal/`)
 
-Status: todo
+Status: review
 Depends on: 2136 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 

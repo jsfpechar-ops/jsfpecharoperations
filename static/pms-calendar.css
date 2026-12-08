@@ -1,0 +1,121 @@
+/* Ultra calendar and ARI editor (brief 2138). Tokens only, light mode, no raw colours. */
+
+.pmscal { display: grid; gap: var(--space-4); }
+
+.pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+
+.pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+
+.pmscal-label { font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-input {
+  width: 100%;
+  min-height: var(--input-h);
+  padding: 0 var(--input-px);
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pmscal-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.pmscal-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  color: var(--ink);
+}
+
+.pmscal-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.pmscal-layout, .pmscal-main { display: grid; gap: var(--space-4); min-width: 0; }
+
+.pmscal-panel { align-self: start; }
+
+.pmscal-main h2, .pmscal-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-md); color: var(--ink); }
+
+/* Desktop timeline: day cells in a grid, 1024px and up only. */
+.pmscal-desktop { display: none; overflow: hidden; }
+
+.pmscal-timeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: var(--space-1);
+}
+
+.pmscal-cell {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
+.pmscal-cell.is-blocked { background: var(--surface-2); color: var(--muted); }
+
+.pmscal-cell-date { color: var(--muted); }
+
+/* Booking compliance dots: green verified, amber check, coral action needed. */
+.pmscal-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+}
+
+.pmscal-dot.is-green { background: var(--green-dot); }
+
+.pmscal-dot.is-amber { background: var(--amber-dot); }
+
+.pmscal-dot.is-coral { background: var(--accent); }
+
+/* Phone: vertical month list, one row per night. Never a horizontal Gantt. */
+.pmscal-phone { display: grid; gap: var(--space-2); }
+
+.pmscal-month {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.pmscal-month li + li { border-top: 1px solid var(--line); }
+
+.pmscal-day {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.pmscal-day.is-blocked { color: var(--muted); background: var(--surface-2); }
+
+.pmscal-day:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* Honest outbox badge: queued until the worker pushes the change to Channex. */
+.pmscal-sync { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-sync.is-synced strong { color: var(--ok); }
+
+.pmscal-sync.is-queued strong { color: var(--warn); }
+
+@media (min-width: 1024px) {
+  .pmscal-desktop { display: block; }
+  .pmscal-phone { display: none; }
+  .pmscal-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+}
