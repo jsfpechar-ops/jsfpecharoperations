@@ -204,15 +204,25 @@ func TestForeignGuestFlaggedWithoutException(t *testing.T) {
 	}
 }
 
-func TestUnmappedPropertyAckedWithoutPersist(t *testing.T) {
+func TestUnmappedPropertyPreservedAndNotAckedByDefault(t *testing.T) {
 	f := newBookFake()
 	rev := revFor("r1", "new", "CZ")
 	rev.PropertyID = "zzz"
-	if err := newIngest(f).ProcessRevision(context.Background(), rev); err != nil {
+	ing := newIngest(f)
+	err := ing.ProcessRevision(context.Background(), rev)
+	if !errors.Is(err, ErrUnmappedProperty) {
+		t.Fatalf("got err=%v, want ErrUnmappedProperty", err)
+	}
+	if len(f.ev) != 0 {
+		t.Fatalf("events %v, want NO ack on unmapped property by default", f.ev)
+	}
+	// Explicit opt-in still allows skipping stray test properties.
+	ing.AllowSkipUnmapped = true
+	if err := ing.ProcessRevision(context.Background(), rev); err != nil {
 		t.Fatal(err)
 	}
 	if !sameEvents(f.ev, "ack:r1") {
-		t.Fatalf("events %v, want ack only", f.ev)
+		t.Fatalf("events %v, want ack when AllowSkipUnmapped=true", f.ev)
 	}
 }
 

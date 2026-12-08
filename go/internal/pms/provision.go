@@ -3,6 +3,8 @@ package pms
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statemachine"
@@ -18,72 +20,115 @@ type ProvisionStore interface {
 	UpsertDefaultRatePlan(ctx context.Context, rec RatePlanRecord) (int64, error)
 }
 
+// provisionLocks serializes concurrent provisioning attempts for the same
+// apartment inside this process so two simultaneous connects cannot create
+// duplicate Channex properties or room types.
+var provisionLocks sync.Map
+
+func lockProvision(key string) func() {
+	v, _ := provisionLocks.LoadOrStore(key, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
 // ProvisionWorkspace returns the owner's provider group and creates it once.
 // The provider call runs outside any DB transaction.
 func ProvisionWorkspace(ctx context.Context, store ProvisionStore, prov Provider, ownerID int64, providerName, title string, now time.Time) (WorkspaceRecord, error) {
 	rec, err := store.GetWorkspace(ctx, ownerID, providerName)
-	if err == nil {
+	if err == nil && rec.ExternalGroupID != "" {
 		return rec, nil
 	}
-	if !errors.Is(err, ErrNotFound) {
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return WorkspaceRecord{}, err
 	}
 	group, err := prov.CreateGroup(ctx, title)
 	if err != nil {
 		return WorkspaceRecord{}, err
 	}
-	stamp := now.UTC().Format(time.RFC3339)
-	rec = WorkspaceRecord{OwnerUserID: ownerID, Provider: providerName, ExternalGroupID: group.ID, CreatedAt: stamp, UpdatedAt: stamp}
+	ts := now.UTC().Format(time.RFC3339)
+	rec = WorkspaceRecord{OwnerUserID: ownerID, Provider: providerName, ExternalGroupID: group.ID, CreatedAt: ts, UpdatedAt: ts}
 	if err := store.UpsertWorkspace(ctx, rec); err != nil {
 		return WorkspaceRecord{}, err
 	}
 	return rec, nil
 }
 
-// ProvisionApartment maps one apartment to a provider property, room type and
-// default rate plan. It creates them in dependency order, outside any DB
-// transaction. The property map is written last, so a failed run leaves no
-// half-mapped apartment and a retry starts again from the group lookup.
+// ProvisionApartment maps one apartment to a provider property, room type, and
+// default rate plan step-by-step. Each remote UUID is persisted immediately
+// after creation so a failure or retry resumes from the last completed step
+// without creating duplicate remote objects.
 func ProvisionApartment(ctx context.Context, store ProvisionStore, prov Provider, ownerID, apartmentID int64, providerName, title, currency, timezone string, maxAdults int, now time.Time) (PropertyMapRecord, error) {
-	existing, err := store.GetPropertyMap(ctx, ownerID, apartmentID, providerName)
-	if err == nil {
-		return existing, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
+	unlock := lockProvision(fmt.Sprintf("%s:%d:%d", providerName, ownerID, apartmentID))
+	defer unlock()
+
+	ts := now.UTC().Format(time.RFC3339)
+	rec, err := store.GetPropertyMap(ctx, ownerID, apartmentID, providerName)
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return PropertyMapRecord{}, err
 	}
+	if err == nil && rec.ExternalPropertyID != "" && rec.ExternalRoomTypeID != "" && rec.ExternalRatePlanID != "" && rec.Status == "active" {
+		return rec, nil
+	}
+	if errors.Is(err, ErrNotFound) {
+		rec = PropertyMapRecord{
+			ApartmentID: apartmentID, OwnerUserID: ownerID, Provider: providerName,
+			Status: "pending", CreatedAt: ts, UpdatedAt: ts,
+		}
+	}
+
 	ws, err := ProvisionWorkspace(ctx, store, prov, ownerID, providerName, title, now)
 	if err != nil {
 		return PropertyMapRecord{}, err
 	}
-	prop, err := prov.CreateProperty(ctx, Property{GroupID: ws.ExternalGroupID, Title: title, Currency: currency, Timezone: timezone})
-	if err != nil {
-		return PropertyMapRecord{}, err
+
+	if rec.ExternalPropertyID == "" {
+		prop, err := prov.CreateProperty(ctx, Property{GroupID: ws.ExternalGroupID, Title: title, Currency: currency, Timezone: timezone})
+		if err != nil {
+			return PropertyMapRecord{}, err
+		}
+		rec.ExternalPropertyID = prop.ID
+		rec.UpdatedAt = ts
+		if err := store.UpsertPropertyMap(ctx, rec); err != nil {
+			return PropertyMapRecord{}, err
+		}
 	}
-	rt, err := prov.CreateRoomType(ctx, RoomType{PropertyID: prop.ID, Title: title, Count: 1, MaxAdults: maxAdults})
-	if err != nil {
-		return PropertyMapRecord{}, err
+
+	if rec.ExternalRoomTypeID == "" {
+		rt, err := prov.CreateRoomType(ctx, RoomType{PropertyID: rec.ExternalPropertyID, Title: title, Count: 1, MaxAdults: maxAdults})
+		if err != nil {
+			return PropertyMapRecord{}, err
+		}
+		rec.ExternalRoomTypeID = rt.ID
+		rec.UpdatedAt = ts
+		if err := store.UpsertPropertyMap(ctx, rec); err != nil {
+			return PropertyMapRecord{}, err
+		}
 	}
-	rp, err := prov.CreateRatePlan(ctx, RatePlan{PropertyID: prop.ID, RoomTypeID: rt.ID, Title: title, Currency: currency, Occupancy: maxAdults})
-	if err != nil {
-		return PropertyMapRecord{}, err
+
+	if rec.ExternalRatePlanID == "" {
+		rp, err := prov.CreateRatePlan(ctx, RatePlan{PropertyID: rec.ExternalPropertyID, RoomTypeID: rec.ExternalRoomTypeID, Title: title, Currency: currency, Occupancy: maxAdults})
+		if err != nil {
+			return PropertyMapRecord{}, err
+		}
+		rec.ExternalRatePlanID = rp.ID
+		rec.UpdatedAt = ts
 	}
-	stamp := now.UTC().Format(time.RFC3339)
+
 	if _, err := store.UpsertDefaultRatePlan(ctx, RatePlanRecord{
 		OwnerUserID: ownerID, ApartmentID: apartmentID, Title: title, Currency: currency,
-		ExternalRatePlanID: rp.ID, DefaultMinStay: 1, IsDefault: true, CreatedAt: stamp, UpdatedAt: stamp,
+		ExternalRatePlanID: rec.ExternalRatePlanID, DefaultMinStay: 1, IsDefault: true, CreatedAt: ts, UpdatedAt: ts,
 	}); err != nil {
 		return PropertyMapRecord{}, err
 	}
-	status := "pending"
-	if statemachine.Allowed("pms_property_map.status", status, "active") {
-		status = "active"
+
+	if rec.Status == "" {
+		rec.Status = "pending"
 	}
-	rec := PropertyMapRecord{
-		ApartmentID: apartmentID, OwnerUserID: ownerID, Provider: providerName,
-		ExternalPropertyID: prop.ID, ExternalRoomTypeID: rt.ID, ExternalRatePlanID: rp.ID,
-		Status: status, CreatedAt: stamp, UpdatedAt: stamp,
+	if rec.Status != "active" && statemachine.Allowed("pms_property_map.status", rec.Status, "active") {
+		rec.Status = "active"
 	}
+	rec.UpdatedAt = ts
 	if err := store.UpsertPropertyMap(ctx, rec); err != nil {
 		return PropertyMapRecord{}, err
 	}

@@ -7,10 +7,11 @@ import (
 )
 
 var (
-	ErrRateLimited = errors.New("pms: rate limited")
-	ErrNotFound    = errors.New("pms: not found")
-	ErrForbidden   = errors.New("pms: forbidden")
-	ErrUpstream    = errors.New("pms: upstream error")
+	ErrRateLimited      = errors.New("pms: rate limited")
+	ErrNotFound         = errors.New("pms: not found")
+	ErrForbidden        = errors.New("pms: forbidden")
+	ErrUpstream         = errors.New("pms: upstream error")
+	ErrUnmappedProperty = errors.New("pms: unmapped external property")
 )
 
 // Provider is the contract every PMS adapter implements. Callers depend on this
@@ -144,6 +145,7 @@ type BookingRevision struct {
 	ArrivalDate        string       `json:"arrival_date"`
 	DepartureDate      string       `json:"departure_date"`
 	ArrivalHour        string       `json:"arrival_hour"`
+	InsertedAt         string       `json:"inserted_at"`
 	Currency           string       `json:"currency"`
 	Amount             string       `json:"amount"`
 	AcknowledgeStatus  string       `json:"acknowledge_status"`
@@ -152,10 +154,13 @@ type BookingRevision struct {
 }
 
 type MessageThread struct {
-	ID         string `json:"-"`
-	PropertyID string `json:"property_id"`
-	BookingID  string `json:"booking_id"`
-	OTAName    string `json:"ota_name"`
+	ID                    string `json:"-"`
+	PropertyID            string `json:"property_id"`
+	BookingID             string `json:"booking_id"`
+	OTAName               string `json:"ota_name"`
+	Title                 string `json:"title"`
+	IsClosed              bool   `json:"is_closed"`
+	LastMessageReceivedAt string `json:"last_message_received_at"`
 }
 
 type Message struct {
@@ -167,12 +172,17 @@ type Message struct {
 }
 
 type Review struct {
-	ID         string `json:"-"`
-	PropertyID string `json:"property_id"`
-	BookingID  string `json:"booking_id"`
-	OTAName    string `json:"ota_name"`
-	Score      int    `json:"score"`
-	Comment    string `json:"comment"`
+	ID           string  `json:"-"`
+	PropertyID   string  `json:"property_id"`
+	BookingID    string  `json:"booking_id"`
+	OTAName      string  `json:"ota_name"`
+	Score        int     `json:"score"`
+	OverallScore float64 `json:"overall_score"`
+	ReviewerName string  `json:"reviewer_name"`
+	Comment      string  `json:"comment"`
+	Reply        string  `json:"reply"`
+	IsReplied    bool    `json:"is_replied"`
+	ReceivedAt   string  `json:"received_at"`
 }
 
 type WebhookEvent struct {

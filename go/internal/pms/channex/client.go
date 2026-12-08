@@ -56,9 +56,16 @@ func (e *APIError) Error() string {
 func (e *APIError) Unwrap() error { return e.sentinel }
 
 type resource struct {
-	ID         string          `json:"id"`
-	Type       string          `json:"type"`
-	Attributes json.RawMessage `json:"attributes"`
+	ID            string          `json:"id"`
+	Type          string          `json:"type"`
+	Attributes    json.RawMessage `json:"attributes"`
+	Relationships json.RawMessage `json:"relationships"`
+}
+
+type pageMeta struct {
+	Total int `json:"total"`
+	Limit int `json:"limit"`
+	Page  int `json:"page"`
 }
 
 type envelope struct {
@@ -67,6 +74,7 @@ type envelope struct {
 
 type listEnvelope struct {
 	Data []resource `json:"data"`
+	Meta pageMeta   `json:"meta"`
 }
 
 func decodeOne[T any](r resource, setID func(*T, string)) (T, error) {
