@@ -13,7 +13,7 @@ var ultraSideItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
 	{Href: "/inbox", Key: "nav.inbox", English: "Inbox"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/stays", Key: "nav.stays", English: "Stays"},
+	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
 	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
 	{Href: "/cleaning", Key: "nav.cleaning", English: "Cleaning"},
 	{Href: "/stay-fees", Key: "nav.stay_fees", English: "Stay fees"},
@@ -23,7 +23,7 @@ var ultraPhoneItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
 	{Href: "/inbox", Key: "nav.inbox", English: "Inbox"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/stays", Key: "nav.stays", English: "Stays"},
+	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
 	{Href: "/menu", Key: "nav.menu", English: "Menu"},
 }
 

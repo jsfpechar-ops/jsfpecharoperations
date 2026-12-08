@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	hw "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
@@ -63,6 +64,8 @@ type dashboardPage struct {
 	TotalActiveProps int
 	Launchpad        LaunchpadState
 	Celebration      *CelebrationBanner
+	HasPMS           bool
+	UltraToday       UltraTodayView
 }
 
 // LaunchpadMilestone is one of the 4 real-world activation milestones on /.
@@ -361,6 +364,15 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			DashboardData: data,
 			Launchpad:     launchpad,
 			Celebration:   celebration,
+		}
+		if host.WorkspaceBilling != nil {
+			caps := billing.ResolveCapabilities(host.WorkspaceBilling.Plan, host.WorkspaceBilling.Status, host.Workspace.Username, getenv)
+			if caps.HasPMS {
+				pd.HasPMS = true
+				if ut, err := BuildUltraToday(r.Context(), PGUltraTodayStore{Pool: pool}, host.Workspace.ID, len(data.TodayRows), data.NyCount, nil, lang); err == nil {
+					pd.UltraToday = ut
+				}
+			}
 		}
 		if calView {
 			page.Nav = "calendar"

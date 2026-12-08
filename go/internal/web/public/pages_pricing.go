@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/signup"
 )
@@ -169,6 +170,7 @@ func pricingHandler(d Deps) http.HandlerFunc {
 		p.Active, p.SwitchPath = "pricing", "/cenik"
 		p.headLinks(r)
 		p.Start = startFor(routeL)
+		p.ShowUltraLink = billing.PMSEnabled(d.Getenv)
 		if cfg.SignupEnabled {
 			secret, err := secure.LoadSecret(d.Getenv)
 			if err != nil {

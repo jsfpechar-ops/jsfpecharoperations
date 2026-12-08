@@ -278,6 +278,9 @@
       <p class="mkt-more-links">
         <a href="/srovnani?lang={{.Lang}}">{{.M "footer.compare"}}</a> ·
         <a href="/jak-to-funguje?lang={{.Lang}}">{{.T "landing.nav.how"}}</a>
+        {{- if .ShowUltraLink}} ·
+        <a href="/ultra?lang={{.Lang}}">UbyHost Ultra</a>
+        {{- end}}
       </p>
     </section>
 
