@@ -33,8 +33,8 @@ def seed_comfy_world(db_url: str) -> dict[str, int]:
                 (host_id, doc, ver, now_ts),
             )
         cur.execute(
-            """INSERT INTO apartment (owner_user_id, internal_name, permalink_token, lock_provider, lock_id, uby_idub, uby_ws_user, uby_ws_password_enc, active, created_at)
-               VALUES (%s, 'Vinohrady Loft', 'tok-vinohrady', 'ttlock', 'LK-9001', 'IDUB1234', 'wsuser', 'enc-dummy', 1, %s) RETURNING id""",
+            """INSERT INTO apartment (owner_user_id, internal_name, permalink_token, lock_provider, lock_id, uby_idub, uby_ws_user, uby_ws_password_enc, stay_fee_rate_czk, stay_fee_cadence, active, created_at)
+               VALUES (%s, 'Vinohrady Loft', 'tok-vinohrady', 'ttlock', 'LK-9001', 'IDUB1234', 'wsuser', 'enc-dummy', 50, 'monthly', 1, %s) RETURNING id""",
             (host_id, now_ts),
         )
         apt1 = cur.fetchone()[0]

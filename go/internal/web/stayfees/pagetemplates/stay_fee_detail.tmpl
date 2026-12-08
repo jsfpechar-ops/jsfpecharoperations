@@ -4,7 +4,7 @@
 {{define "stay_fee_detail.toolbar"}}{{template "stayfees.filter" .Filter}}{{end}}
 {{define "stayfees.decision"}}{{$line := .Line}}{{$root := .Root}}
   <details class="fee-decision-toggle"{{if $line.Review}} open{{end}}>
-  <summary class="ui-btn ui-btn-quiet ui-btn-compact fee-decision-summary">{{if $line.HasDecision}}{{t "stay_fees.pay.edit"}}{{else}}{{t "stay_fees.decision.exempt"}}{{end}}</summary>
+  <summary class="ui-btn ui-btn-secondary ui-btn-compact fee-decision-summary">{{if $line.HasDecision}}{{t "stay_fees.pay.edit"}}{{else}}{{t "stay_fees.decision.exempt"}}{{end}}</summary>
   <form method="post" action="/stay-fees/guest-decision" class="fee-decision">
     <input type="hidden" name="_csrf" value="{{csrf}}">
     <input type="hidden" name="guest_id" value="{{$line.GuestID}}">
@@ -49,6 +49,7 @@
 {{end}}
 {{define "stay_fee_detail"}}
 {{$root := .}}
+<div class="stay-fee-detail-page">
 <div class="ui-section">
   <div class="stay-metrics detail-hero">
     <div class="detail-metric">
@@ -322,4 +323,5 @@
   {{end}}
 </section>
 {{end}}
+</div>
 {{end}}
