@@ -1,0 +1,24 @@
+{
+  "en": {
+    "ultra.tile.needs_reply": "Needs reply",
+    "ultra.tile.arriving_today": "Arriving today",
+    "ultra.tile.police_due": "Police due",
+    "ultra.tile.channel_alerts": "Channel alerts",
+    "ultra.tile.all_synced": "All synced",
+    "ultra.action.review_draft": "Review draft",
+    "ultra.action.open_stay": "Open stay",
+    "ultra.action.remind_guest": "Remind guest",
+    "ultra.action.check_channels": "Check channels"
+  },
+  "cs": {
+    "ultra.tile.needs_reply": "Čeká na odpověď",
+    "ultra.tile.arriving_today": "Přijíždí dnes",
+    "ultra.tile.police_due": "Policejní hlášení",
+    "ultra.tile.channel_alerts": "Upozornění kanálů",
+    "ultra.tile.all_synced": "Vše synchronizováno",
+    "ultra.action.review_draft": "Zkontrolovat koncept",
+    "ultra.action.open_stay": "Otevřít pobyt",
+    "ultra.action.remind_guest": "Připomenout hostovi",
+    "ultra.action.check_channels": "Zkontrolovat kanály"
+  }
+}
