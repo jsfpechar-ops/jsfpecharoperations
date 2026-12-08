@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UbyHost Ultra Zprávy v1 (mockup)</title>
+<style>
+:root{--bg:#faf8f5;--surface:#ffffff;--line:#e7e2da;--ink:#1e1b18;--muted:#6e675f;--acc:#e8593c;--accs:#fdeee9;--sand:#f5efe6;--ok:#2f7d4f;--warn:#b7791f;--grey:#b3aca2;--r:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f0eb;color:var(--ink);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.sr{position:absolute;opacity:0;pointer-events:none}
+.vbar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:8px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.vbar b{margin-right:auto;font-size:14px}
+.vbar label{padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--muted);cursor:pointer;font-size:13px}
+#v-d:checked~.vbar label[for=v-d],#v-p:checked~.vbar label[for=v-p]{background:var(--ink);border-color:var(--ink);color:#fff}
+main{padding:24px 16px;display:flex;justify-content:center}
+.stage{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;container-type:inline-size}
+#v-d:checked~main .stage{width:1280px}
+#v-p:checked~main .stage{width:390px}
+.btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:13px;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{height:32px;padding:0 12px;font-size:12px}
+.btn.ico{width:40px;padding:0}
+.badge{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--grey)}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.ota{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:10px;font-weight:700}
+.av{width:36px;height:36px;flex:none;border-radius:50%;background:var(--sand);display:grid;place-items:center;font-weight:700}
+.pill{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.pill.ok{color:var(--ok)}
+.meta{color:var(--muted);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.th{display:flex;align-items:center;gap:10px;padding:12px;border-radius:var(--r);border:1px solid transparent}
+.th.on{border-color:var(--line);background:var(--bg)}
+.tb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tn{display:flex;align-items:center;gap:6px;font-weight:700}
+.tp{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{color:var(--muted);font-size:12px}
+.app{display:grid;grid-template-columns:240px 280px minmax(0,1fr) 300px;height:800px}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:0 12px 16px}
+.side a{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--r);color:var(--muted);font-weight:600}
+.side a.on{background:var(--accs);color:var(--acc)}
+.side .foot{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.me{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:600}
+.me .av{width:28px;height:28px;font-size:12px}
+.list{background:var(--surface);border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.list h1{font-size:20px}
+.chat{display:flex;flex-direction:column;min-width:0}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.stream{flex:1;overflow:hidden;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.msg{max-width:80%;padding:12px 14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line)}
+.msg.host{align-self:flex-end;background:var(--ink);border-color:var(--ink);color:#fff}
+.save{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:13px}
+.save .sb{display:flex;gap:8px}
+.leon{background:var(--sand);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px}
+.lrow{display:flex;justify-content:space-between;gap:8px}
+.lbl{font-size:12px;font-weight:700;color:var(--muted)}
+.src{display:flex;gap:8px;flex-wrap:wrap}
+.src button{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12px}
+.acts{display:flex;gap:8px;align-items:center}
+.comp{display:flex;gap:8px;align-items:center;padding:12px 16px;background:var(--surface);border-top:1px solid var(--line)}
+.comp span{flex:1;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rail{background:var(--surface);border-left:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:12px}
+.card{border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+.card h3{font-size:14px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.kv span{color:var(--muted)}
+.steps{list-style:none;display:flex;flex-direction:column;gap:12px;font-size:13px}
+.steps li{display:flex;align-items:center;gap:8px}
+.steps li .badge{margin-left:auto}
+.ph{display:none}
+.cap{padding:8px 16px;font-size:11px;color:var(--muted);background:#f1ece4;font-weight:600}
+.ph-h,.ph-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ph-top .tb{flex:1}
+.thlist{display:flex;flex-direction:column;gap:8px}
+.ph .th{background:var(--surface);border-color:var(--line)}
+.tabs{margin:auto -16px -16px;height:56px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:11px;color:var(--muted);background:var(--surface);border-top:1px solid var(--line)}
+.tabs .on{color:var(--acc);font-weight:700}
+@container (max-width:700px){
+  .dsk{display:none}
+  .ph{display:flex;flex-direction:column}
+  .scr{height:812px;padding:16px;gap:12px}
+  .btn{height:44px}
+  .stream{padding:0;overflow:hidden}
+  .scr .comp{margin:0 -16px -16px;padding:12px 0 12px 0}
+  .scr .comp span{margin-left:16px}
+  .scr .comp .btn{margin-right:16px}
+  .scr .leon{padding:12px}
+  .msg{max-width:88%}
+}
+</style>
+</head>
+<body>
+<input class="sr" type="radio" name="vp" id="v-d" checked>
+<input class="sr" type="radio" name="vp" id="v-p">
+<header class="vbar"><b>UbyHost Ultra · Zprávy (mockup)</b><label for="v-d">Desktop 1280 px</label><label for="v-p">Telefon 390 px</label></header>
+<main>
+<div class="stage">
+
+<div class="app dsk">
+  <aside class="side">
+    <div class="brand">UbyHost <span class="tag">Ultra</span></div>
+    <a href="#">Dnes</a>
+    <a class="on" href="#">Zprávy <span class="badge">2</span></a>
+    <a href="#">Kalendář</a>
+    <a href="#">Pobyty</a>
+    <a href="#">Apartmány</a>
+    <a href="#">Úklid</a>
+    <a href="#">Poplatky</a>
+    <div class="foot">
+      <a href="#">Průvodce</a>
+      <a href="#">Účet</a>
+      <div class="me"><span class="av">H</span>Havel</div>
+    </div>
+  </aside>
+
+  <section class="list">
+    <h1>Zprávy</h1>
+    <div class="chips"><span class="chip on">Potřebují mě</span><span class="chip">Vše</span><span class="chip">Poptávky</span><span class="chip">Recenze</span></div>
+    <a class="th on" href="#"><span class="av">M</span><span class="tb"><span class="tn">Marta Kovářová <span class="ota">A</span></span><span class="tp">Můžeme přijet o hodinu dřív?</span></span><span class="tm">09:12</span><span class="dot warn"></span></a>
+    <a class="th" href="#"><span class="av">T</span><span class="tb"><span class="tn">Tomáš Dvořák <span class="ota">B</span></span><span class="tp">Děkujeme za potvrzení</span></span><span class="tm">Včera</span><span class="dot ok"></span></a>
+    <a class="th" href="#"><span class="av">A</span><span class="tb"><span class="tn">Anna Nováková <span class="ota">A</span></span><span class="tp">Je byt volný na víkend?</span></span><span class="tm">08:40</span><span class="dot"></span></a>
+    <a class="th" href="#"><span class="av">J</span><span class="tb"><span class="tn">Jan Svoboda <span class="ota">V</span></span><span class="tp">Je u domu parkování?</span></span><span class="tm">Po</span><span class="dot"></span></a>
+    <a class="th" href="#"><span class="av">P</span><span class="tb"><span class="tn">Petra Malá <span class="ota">A</span></span><span class="tp">Recenze čeká na odpověď</span></span><span class="tm">Út</span><span class="dot warn"></span></a>
+  </section>
+
+  <section class="chat">
+    <header class="ch">
+      <div><b>Marta Kovářová</b><div class="meta">Airbnb · Karlín studio · 12. až 14. 12.</div></div>
+      <button class="btn sm">Otevřít pobyt</button>
+    </header>
+    <div class="stream">
+      <div class="pills">
+        <span class="pill">Rezervace Airbnb · 2 hosté</span>
+        <span class="pill">Odkaz na check-in odeslán</span>
+        <span class="pill ok">UbyPort Doručenka archivována ✓</span>
+        <span class="pill">TTLock PIN připraven</span>
+      </div>
+      <div class="msg">Dobrý den, kde se dá zaparkovat?</div>
+      <div class="msg host">Parkování je přímo před domem, první hodinu zdarma.</div>
+      <div class="save"><span>Uložit do průvodce?</span><div class="sb"><button class="btn sm">Jen tento byt</button><button class="btn sm">Všechny byty</button></div></div>
+      <div class="msg">Můžeme přijet o hodinu dřív? A kde najdu Wi-Fi heslo?</div>
+      <article class="leon">
+        <div class="lrow"><span class="lbl">Leon navrhuje</span><span class="lbl">Podle průvodce</span></div>
+        <p>Dobrý den, Marto. Wi-Fi heslo najdete na kartičce u vchodu. Dřívější příjezd potvrdím, jakmile zjistím, zda je byt připraven.</p>
+        <div class="src"><button>c04 Wi-Fi</button><button>c12 Parkování</button></div>
+        <div class="acts"><button class="btn pri">Odeslat</button><button class="btn">Upravit</button><button class="btn ico" aria-label="Další možnosti">⋮</button></div>
+      </article>
+    </div>
+    <div class="comp"><span>Napište zprávu</span><button class="btn">Poslat</button></div>
+  </section>
+
+  <aside class="rail">
+    <section class="card">
+      <h3>Pobyt</h3>
+      <div class="kv"><span>Příjezd</span><b>Dnes 15:00</b></div>
+      <div class="kv"><span>Odjezd</span><b>14. 12. 10:00</b></div>
+      <div class="kv"><span>Hosté</span><b>2</b></div>
+      <div class="kv"><span>Zdroj</span><b>Airbnb</b></div>
+    </section>
+    <section class="card">
+      <h3>Compliance pobytu</h3>
+      <ol class="steps">
+        <li><span class="dot ok"></span>1. Rezervace přijata</li>
+        <li><span class="dot ok"></span>2. Hosté zapsáni</li>
+        <li><span class="dot warn"></span>3. Doklady ověřeny <span class="badge">Dokončit</span></li>
+        <li><span class="dot ok"></span>4. Check-in odkaz odeslán</li>
+        <li><span class="dot"></span>5. UbyPort Doručenka</li>
+      </ol>
+    </section>
+  </aside>
+</div>
+
+<section class="ph cap">Obrazovka 1 · seznam vláken</section>
+<section class="ph scr">
+  <header class="ph-h"><h1>Zprávy</h1><span class="badge">2</span></header>
+  <div class="chips"><span class="chip on">Potřebují mě</span><span class="chip">Vše</span><span class="chip">Poptávky</span><span class="chip">Recenze</span></div>
+  <div class="thlist">
+    <a class="th on" href="#"><span class="av">M</span><span class="tb"><span class="tn">Marta Kovářová <span class="ota">A</span></span><span class="tp">Můžeme přijet o hodinu dřív?</span></span><span class="tm">09:12</span><span class="dot warn"></span></a>
+    <a class="th" href="#"><span class="av">A</span><span class="tb"><span class="tn">Anna Nováková <span class="ota">A</span></span><span class="tp">Je byt volný na víkend?</span></span><span class="tm">08:40</span><span class="dot"></span></a>
+    <a class="th" href="#"><span class="av">P</span><span class="tb"><span class="tn">Petra Malá <span class="ota">A</span></span><span class="tp">Recenze čeká na odpověď</span></span><span class="tm">Út</span><span class="dot warn"></span></a>
+    <a class="th" href="#"><span class="av">T</span><span class="tb"><span class="tn">Tomáš Dvořák <span class="ota">B</span></span><span class="tp">Děkujeme za potvrzení</span></span><span class="tm">Včera</span><span class="dot ok"></span></a>
+  </div>
+  <nav class="tabs"><span>Dnes</span><span class="on">Zprávy</span><span>Kalendář</span><span>Pobyty</span><span>Menu</span></nav>
+</section>
+
+<section class="ph cap">Obrazovka 2 · konverzace na celou obrazovku</section>
+<section class="ph scr">
+  <header class="ph-top">
+    <button class="btn ico" aria-label="Zpět">‹</button>
+    <div class="tb"><b>Marta Kovářová</b><span class="meta">Airbnb · 12. až 14. 12.</span></div>
+    <span class="pill ok">Pobyt · UbyPort ✓</span>
+  </header>
+  <div class="stream">
+    <div class="pills"><span class="pill">Rezervace Airbnb · 2 hosté</span><span class="pill">Odkaz na check-in odeslán</span><span class="pill">TTLock PIN připraven</span></div>
+    <div class="msg host">Parkování je přímo před domem, první hodinu zdarma.</div>
+    <div class="msg">Můžeme přijet o hodinu dřív? A kde najdu Wi-Fi heslo?</div>
+  </div>
+  <article class="leon">
+    <div class="lrow"><span class="lbl">Leon navrhuje</span><span class="lbl">Podle průvodce</span></div>
+    <p>Dobrý den, Marto. Wi-Fi heslo najdete na kartičce u vchodu. Dřívější příjezd potvrdím, jakmile zjistím, zda je byt připraven.</p>
+    <div class="acts"><button class="btn pri">Odeslat</button><button class="btn">Upravit</button></div>
+  </article>
+  <div class="comp"><span>Napište zprávu</span><button class="btn ico" aria-label="Odeslat zprávu">↑</button></div>
+</section>
+
+</div>
+</main>
+</body>
+</html>

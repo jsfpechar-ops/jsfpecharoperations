@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UbyHost Ultra Kalendář v1 (mockup)</title>
+<style>
+:root{--bg:#faf8f5;--surface:#ffffff;--line:#e7e2da;--ink:#1e1b18;--muted:#6e675f;--acc:#e8593c;--accs:#fdeee9;--sand:#f5efe6;--bar:#ece5da;--ok:#2f7d4f;--warn:#b7791f;--grey:#b3aca2;--r:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f0eb;color:var(--ink);font-size:14px;line-height:1.45}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.sr{position:absolute;opacity:0;pointer-events:none}
+.vbar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:8px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.vbar b{margin-right:auto;font-size:14px}
+.vbar label{padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--muted);cursor:pointer;font-size:13px}
+#v-d:checked~.vbar label[for=v-d],#v-p:checked~.vbar label[for=v-p]{background:var(--ink);border-color:var(--ink);color:#fff}
+main{padding:24px 16px;display:flex;justify-content:center}
+.stage{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;container-type:inline-size}
+#v-d:checked~main .stage{width:1280px}
+#v-p:checked~main .stage{width:390px}
+.btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:13px;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{height:32px;padding:0 12px;font-size:12px}
+.btn.ico{width:40px;padding:0}
+.btn.block{width:100%}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--grey);display:inline-block}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.dot.act{background:var(--acc)}
+.ota{display:inline-grid;place-items:center;width:18px;height:18px;flex:none;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:10px;font-weight:700}
+.meta{color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.pill.ok{color:var(--ok)}
+.pill-btn{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg span{padding:6px 12px;font-size:12px;color:var(--muted);background:var(--surface)}
+.seg .on{background:var(--ink);color:#fff}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr) 320px;height:800px}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:0 12px 16px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted);font-weight:600}
+.side a{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--r);color:var(--muted);font-weight:600}
+.side a.on{background:var(--accs);color:var(--acc)}
+.side .foot{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.me{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:600}
+.av{width:28px;height:28px;border-radius:50%;background:var(--sand);display:grid;place-items:center;font-size:12px;font-weight:700}
+.main{display:flex;flex-direction:column;gap:16px;padding:20px 24px;min-width:0;overflow:hidden}
+.calh{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.calh h1{font-size:20px}
+.calh .sb{display:flex;gap:8px;align-items:center}
+.grid{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.hrow,.row{display:grid;grid-template-columns:150px repeat(10,minmax(0,1fr))}
+.hrow{border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);text-align:center}
+.hrow span{padding:10px 2px}
+.hrow b{display:block;color:var(--ink);font-size:14px}
+.row{position:relative;grid-template-rows:84px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row>*{grid-row:1}
+.pn{grid-column:1;padding:14px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;border-right:1px solid var(--line);font-weight:700;background:var(--surface);z-index:2;min-width:0}
+.c{padding:8px 4px;font-style:normal;font-size:11px;font-weight:600;text-align:center;color:var(--muted);display:flex;flex-direction:column;justify-content:center;gap:2px;line-height:1.3}
+.c small{font-size:10px;font-weight:600;color:var(--grey)}
+.we,.hrow .we{background:var(--sand)}
+.bar{z-index:1;margin:14px 3px;padding:0 10px;display:flex;align-items:center;gap:6px;border-radius:10px;background:var(--bar);font-size:12px;font-weight:600;min-width:0;overflow:hidden}
+.bar .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);align-items:center}
+.legend span{display:flex;align-items:center;gap:6px}
+.panel{background:var(--surface);border-left:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:12px}
+.ui-section-card{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:12px}
+.ui-section-card h2{font-size:15px}
+.kvr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.kvr:last-of-type{border-bottom:0}
+.kvr>span:first-child{color:var(--muted)}
+.in{height:40px;width:140px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:right}
+.sw{width:36px;height:20px;border-radius:999px;background:#d9d2c7;position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface)}
+.sw.on{background:var(--ink)}
+.sw.on::after{left:18px}
+.sync{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.ph{display:none}
+.cap{padding:8px 16px;font-size:11px;color:var(--muted);background:#f1ece4;font-weight:600}
+.ph-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mhead{display:flex;justify-content:space-between;align-items:center}
+.mhead b{font-size:15px}
+.wd,.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.wd{font-size:11px;color:var(--muted)}
+.d{height:52px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:600;background:var(--surface);border:1px solid var(--line)}
+.d small{font-size:10px;font-weight:600;color:var(--muted)}
+.d.out{color:var(--grey);background:none;border-color:transparent}
+.d.bk{background:var(--bar);color:var(--muted);border-color:var(--bar);text-decoration:line-through}
+.d.sel{background:var(--ink);border-color:var(--ink);color:#fff}
+.d.sel small{color:#fff}
+.faded{opacity:.35;pointer-events:none}
+.sheet{margin:auto -16px -16px;padding:16px;border-radius:var(--r) var(--r) 0 0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(30,27,24,.08);display:flex;flex-direction:column;gap:12px}
+.handle{align-self:center;width:40px;height:4px;border-radius:4px;background:var(--line)}
+.tabs{margin:auto -16px -16px;height:56px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:11px;color:var(--muted);background:var(--surface);border-top:1px solid var(--line)}
+.tabs .on{color:var(--acc);font-weight:700}
+@container (max-width:700px){
+  .dsk{display:none}
+  .ph{display:flex;flex-direction:column}
+  .scr{height:812px;padding:16px;gap:12px}
+  .btn{height:44px}
+  .d{height:52px}
+}
+</style>
+</head>
+<body>
+<input class="sr" type="radio" name="vp" id="v-d" checked>
+<input class="sr" type="radio" name="vp" id="v-p">
+<header class="vbar"><b>UbyHost Ultra · Kalendář (mockup)</b><label for="v-d">Desktop 1280 px</label><label for="v-p">Telefon 390 px</label></header>
+<main>
+<div class="stage">
+
+<div class="app dsk">
+  <aside class="side">
+    <div class="brand">UbyHost <span class="tag">Ultra</span></div>
+    <a href="#">Dnes</a>
+    <a href="#">Zprávy</a>
+    <a class="on" href="#">Kalendář</a>
+    <a href="#">Pobyty</a>
+    <a href="#">Apartmány</a>
+    <a href="#">Úklid</a>
+    <a href="#">Poplatky</a>
+    <div class="foot">
+      <a href="#">Průvodce</a>
+      <a href="#">Účet</a>
+      <div class="me"><span class="av">H</span>Havel</div>
+    </div>
+  </aside>
+
+  <section class="main">
+    <header class="calh">
+      <div><h1>Kalendář</h1><div class="meta">8. až 17. 12. 2026 · všechny byty</div></div>
+      <div class="sb"><span class="seg"><span class="on">10 dní</span><span>Měsíc</span></span><button class="btn sm">Filtr</button></div>
+    </header>
+    <div class="grid">
+      <div class="hrow">
+        <span>Byt</span>
+        <span>Út<b>8</b></span><span>St<b>9</b></span><span>Čt<b>10</b></span><span>Pá<b>11</b></span>
+        <span class="we">So<b>12</b></span><span class="we">Ne<b>13</b></span>
+        <span>Po<b>14</b></span><span>Út<b>15</b></span><span>St<b>16</b></span><span>Čt<b>17</b></span>
+      </div>
+      <div class="row">
+        <div class="pn">Vinohrady 2+kk<span class="meta">4 hosté</span></div>
+        <div class="bar" style="grid-column:2 / 5"><span class="ota">A</span><span class="gn">Marta K.</span><span class="dot ok"></span></div>
+        <div class="bar" style="grid-column:7 / 9"><span class="ota">B</span><span class="gn">Tomáš D.</span><span class="dot warn"></span></div>
+        <div class="c" style="grid-column:5">2 400 Kč<small>2n</small></div>
+        <div class="c we" style="grid-column:6">2 900 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:9">2 400 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:10">2 400 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:11">2 500 Kč<small>2n</small></div>
+      </div>
+      <div class="row">
+        <div class="pn">Karlín studio<span class="meta">2 hosté</span></div>
+        <div class="c" style="grid-column:2">1 900 Kč<small>1n</small></div>
+        <div class="c" style="grid-column:3">1 900 Kč<small>1n</small></div>
+        <div class="bar" style="grid-column:4 / 7"><span class="ota">A</span><span class="gn">Petr S.</span><span class="dot act"></span></div>
+        <div class="c we" style="grid-column:7">2 650 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:8">2 650 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:9">2 650 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:10">2 650 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:11">2 650 Kč<small>2n</small></div>
+      </div>
+      <div class="row">
+        <div class="pn">Žižkov loft<span class="meta">3 hosté</span></div>
+        <div class="c" style="grid-column:2">1 800 Kč<small>2n</small></div>
+        <div class="bar" style="grid-column:3 / 6"><span class="ota">V</span><span class="gn">Lucie H.</span><span class="dot ok"></span></div>
+        <div class="c we" style="grid-column:6">2 200 Kč<small>2n</small></div>
+        <div class="c we" style="grid-column:7">2 200 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:8">1 800 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:9">1 800 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:10">1 800 Kč<small>2n</small></div>
+        <div class="c" style="grid-column:11">1 800 Kč<small>2n</small></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="dot ok"></i>Hotovo</span>
+      <span><i class="dot warn"></i>Ověřit</span>
+      <span><i class="dot act"></i>Dokončit</span>
+      <span><i class="ota">A</i>Airbnb</span>
+      <span><i class="ota">B</i>Booking.com</span>
+      <span><i class="ota">V</i>Vrbo</span>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="ui-section-card">
+      <h2>Úprava dostupnosti</h2>
+      <div class="meta">Karlín studio · 10. až 12. 12.</div>
+      <div class="seg" style="align-self:flex-start"><span class="on">Otevřeno</span><span>Blokováno</span></div>
+      <div class="kvr"><span>Cena za noc</span><input class="in" value="2 650 Kč"></div>
+      <div class="kvr"><span>Min. nocí</span><input class="in" value="2"></div>
+      <div class="kvr"><span>Příjezd povolen</span><span class="sw on"></span></div>
+      <div class="kvr"><span>Odjezd povolen</span><span class="sw on"></span></div>
+      <div class="sync"><span class="pill">Ve frontě → Synchronizováno ✓</span></div>
+      <button class="btn pri block">Uložit</button>
+    </section>
+  </aside>
+</div>
+
+<section class="ph cap">Obrazovka 1 · měsíc, byt Vinohrady 2+kk</section>
+<section class="ph scr">
+  <header class="ph-h"><h1>Kalendář</h1><button class="pill-btn">Vinohrady 2+kk ▾</button></header>
+  <div class="mhead"><button class="btn ico" aria-label="Předchozí měsíc">‹</button><b>Prosinec 2026</b><button class="btn ico" aria-label="Další měsíc">›</button></div>
+  <div class="wd"><span>Po</span><span>Út</span><span>St</span><span>Čt</span><span>Pá</span><span>So</span><span>Ne</span></div>
+  <div class="mgrid">
+    <span class="d out">30</span><span class="d">1<small>2 400</small></span><span class="d">2<small>2 400</small></span><span class="d">3<small>2 400</small></span><span class="d">4<small>2 400</small></span><span class="d">5<small>2 900</small></span><span class="d">6<small>2 900</small></span>
+    <span class="d">7<small>2 400</small></span><span class="d bk">8</span><span class="d bk">9</span><span class="d bk">10</span><span class="d">11<small>2 400</small></span><span class="d sel">12<small>2 900</small></span><span class="d sel">13<small>2 900</small></span>
+    <span class="d sel">14<small>2 400</small></span><span class="d">15<small>2 400</small></span><span class="d">16<small>2 400</small></span><span class="d">17<small>2 400</small></span><span class="d">18<small>2 400</small></span><span class="d">19<small>2 900</small></span><span class="d">20<small>2 900</small></span>
+    <span class="d">21<small>2 400</small></span><span class="d">22<small>2 400</small></span><span class="d">23<small>2 400</small></span><span class="d">24<small>2 400</small></span><span class="d">25<small>2 400</small></span><span class="d">26<small>2 900</small></span><span class="d">27<small>2 900</small></span>
+    <span class="d">28<small>2 400</small></span><span class="d">29<small>2 400</small></span><span class="d">30<small>2 400</small></span><span class="d">31<small>2 400</small></span><span class="d out">1</span><span class="d out">2</span><span class="d out">3</span>
+  </div>
+  <nav class="tabs"><span>Dnes</span><span>Zprávy</span><span class="on">Kalendář</span><span>Pobyty</span><span>Menu</span></nav>
+</section>
+
+<section class="ph cap">Obrazovka 2 · klepnutí na dny otevře spodní list</section>
+<section class="ph scr">
+  <header class="ph-h"><h1>Kalendář</h1><button class="pill-btn">Vinohrady 2+kk ▾</button></header>
+  <div class="mgrid faded">
+    <span class="d">11<small>2 400</small></span><span class="d sel">12<small>2 900</small></span><span class="d sel">13<small>2 900</small></span><span class="d sel">14<small>2 400</small></span><span class="d">15<small>2 400</small></span><span class="d">16<small>2 400</small></span><span class="d">17<small>2 400</small></span>
+  </div>
+  <div class="sheet">
+    <span class="handle"></span>
+    <div class="ph-h"><b>12. až 14. 12.</b><span class="meta">Vinohrady 2+kk</span></div>
+    <div class="seg" style="align-self:flex-start"><span class="on">Otevřeno</span><span>Blokováno</span></div>
+    <div class="kvr"><span>Cena za noc</span><input class="in" value="2 900 Kč"></div>
+    <div class="kvr"><span>Min. nocí</span><input class="in" value="2"></div>
+    <div class="sync"><span class="pill">Ve frontě → Synchronizováno ✓</span></div>
+    <button class="btn pri block">Uložit</button>
+  </div>
+</section>
+
+</div>
+</main>
+</body>
+</html>
