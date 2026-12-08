@@ -1,6 +1,6 @@
 # 2134: Self-Serve Headless Channel iFrame (`Properties -> Channels`) & Certification Readiness Tests
 
-Status: todo
+Status: blocked
 Depends on: 2133 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
