@@ -10,8 +10,8 @@ import (
 func TestUrgentPushAlertCopy(t *testing.T) {
 	f := newFixture(t)
 	endpoint := f.serve(201)
-	subEN := f.addDevice(endpoint, 0)
-	subCS := f.addDevice(endpoint, 0)
+	subEN := f.addDevice(endpoint+"/en", 0)
+	subCS := f.addDevice(endpoint+"/cs", 0)
 	f.exec(`UPDATE push_subscription SET lang = 'cs' WHERE id = $1`, subCS)
 
 	cases := []struct {
