@@ -2,19 +2,44 @@ package guest
 
 import (
 	"context"
+	"log"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/clientip"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/turnstile"
 )
 
 const (
-	pinScopeFail      = "pin_fail"
-	pinScopeFailToken = "pin_fail_token"
-	pinMaxFailures    = 10
-	pinTokenMax       = 3 * pinMaxFailures
-	pinWindowSec      = 15 * 60
-	pinTokenLockSec   = 24 * 60 * 60
+	pinScopeFail            = "pin_fail"
+	pinScopeFailToken       = "pin_fail_token"
+	pinMaxFailures          = 10
+	pinTokenMax             = 3 * pinMaxFailures
+	pinWindowSec            = 15 * 60
+	pinTokenLockSec         = 24 * 60 * 60
+	claimTurnstileThreshold = 3
 )
+
+// claimTurnstileRequired gates guest claim Turnstile behind repeated attempts
+// from the same client IP (matching guest PIN's 3-try threshold), so real guests
+// on mobile WebViews or slow connections are not blocked on their first claim.
+func claimTurnstileRequired(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, r *http.Request, permalinkToken string, now time.Time) bool {
+	if !turnstile.Required(getenv) || pool == nil {
+		return false
+	}
+	claimKey := clientip.Key(r, getenv, "claim:"+permalinkToken)
+	if claimKey == "" {
+		return true
+	}
+	n, err := rateCount(ctx, pool, "claim_start", claimKey, pinWindowSec, now)
+	if err != nil {
+		log.Printf("guest claim turnstile count: %v", err)
+		return false
+	}
+	return n >= claimTurnstileThreshold
+}
 
 func rateEpoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 

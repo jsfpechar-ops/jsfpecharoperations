@@ -483,7 +483,8 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 		resend := r.FormValue("resend") != ""
 		hostOwned := (guestAccess{pool: d.pool, getenv: d.getenv, now: d.now}).hostOwns(r.Context(), r, apartment.OwnerUserID)
 		if email != "" || (claimRow.state != claimStateClaimed && !hostOwned) {
-			if turnstile.Required(d.getenv) {
+			at := d.now()
+			if claimTurnstileRequired(r.Context(), d.pool, d.getenv, r, apartment.PermalinkToken, at) {
 				tsToken := r.PostFormValue("cf-turnstile-response")
 				ok, verr := turnstile.Verifier{Pool: d.pool, Getenv: d.getenv, Now: d.now}.Verify(r.Context(), r, tsToken, "guest_claim")
 				if verr != nil || !ok {
@@ -492,7 +493,6 @@ func partySizeHandler(d partyDeps) http.HandlerFunc {
 				}
 			}
 			claimKey := clientip.Key(r, d.getenv, "claim:"+apartment.PermalinkToken)
-			at := d.now()
 			if blocked, berr := rateBlocked(r.Context(), d.pool, "claim_start", claimKey, 10, pinWindowSec, at); berr != nil {
 				log.Printf("party claim rate: %v", berr)
 				http.Error(w, "server error", http.StatusInternalServerError)

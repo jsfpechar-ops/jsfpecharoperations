@@ -148,7 +148,12 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request, token, expectedAc
 	if !cfg.Required() {
 		return true, nil
 	}
-	if token == "" || utf8.RuneCountInString(token) > maxToken {
+	if token == "" {
+		log.Printf("turnstile: rejected action=%s reason=empty_token", expectedAction)
+		return false, nil
+	}
+	if utf8.RuneCountInString(token) > maxToken {
+		log.Printf("turnstile: rejected action=%s reason=oversized_token", expectedAction)
 		return false, nil
 	}
 	result, err := v.siteverify(ctx, cfg.Secret, token, clientip.Host(r, v.Getenv))
@@ -159,7 +164,16 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request, token, expectedAc
 	if err != nil {
 		return false, err
 	}
-	return Accepted(result, expectedAction, cfg.Hostnames), nil
+	if !Accepted(result, expectedAction, cfg.Hostnames) {
+		log.Printf("turnstile: rejected action=%s success=%s got_action=%q got_hostname=%q error_codes=%s",
+			expectedAction,
+			strings.TrimSpace(string(result["success"])),
+			pyStr(result["action"]),
+			pyStr(result["hostname"]),
+			strings.TrimSpace(string(result["error-codes"])))
+		return false, nil
+	}
+	return true, nil
 }
 
 // siteverify is the requests.post of verify: the form fields secret,

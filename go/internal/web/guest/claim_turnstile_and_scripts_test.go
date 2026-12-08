@@ -83,7 +83,7 @@ func TestRenderClaimPageProductionTurnstileEnv(t *testing.T) {
 	const wantWidget = `<div class="cf-turnstile" data-sitekey="` + siteKey + `" data-action="guest_claim"></div>`
 	const wantScript = `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
 
-	t.Run("production turnstile enabled", func(t *testing.T) {
+	t.Run("production turnstile threshold", func(t *testing.T) {
 		getenv := func(k string) string {
 			switch k {
 			case "UBYHOST_SECRET_KEY":
@@ -105,18 +105,38 @@ func TestRenderClaimPageProductionTurnstileEnv(t *testing.T) {
 		}
 		mux := http.NewServeMux()
 		RegisterStayClaim(mux, pool, getenv, now, wrap, nil)
+
+		// First attempts from a fresh IP do not require Turnstile.
 		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d?lang=en", tok, resID), nil)
+		req.RemoteAddr = "198.51.100.10:12345"
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET status %d", rec.Code)
 		}
-		body := rec.Body.String()
-		if !strings.Contains(body, wantWidget) {
-			t.Errorf("missing turnstile widget in claim page")
+		if body := rec.Body.String(); strings.Contains(body, "cf-turnstile") || strings.Contains(body, "challenges.cloudflare.com/turnstile/v0/api.js") {
+			t.Errorf("fresh IP should not require Turnstile on initial claim attempt")
 		}
-		if !strings.Contains(body, wantScript) {
-			t.Errorf("missing turnstile api.js script in claim page")
+
+		// After claimTurnstileThreshold prior claim_start attempts, Turnstile activates.
+		for i := 0; i < claimTurnstileThreshold; i++ {
+			if err := rateRecord(ctx, pool, "claim_start", "198.51.100.10:claim:"+tok, now()); err != nil {
+				t.Fatalf("rateRecord %d: %v", i, err)
+			}
+		}
+		req2 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/l/%s/%d?lang=en", tok, resID), nil)
+		req2.RemoteAddr = "198.51.100.10:12345"
+		rec2 := httptest.NewRecorder()
+		mux.ServeHTTP(rec2, req2)
+		if rec2.Code != http.StatusOK {
+			t.Fatalf("GET status %d", rec2.Code)
+		}
+		body2 := rec2.Body.String()
+		if !strings.Contains(body2, wantWidget) {
+			t.Errorf("missing turnstile widget in claim page after threshold")
+		}
+		if !strings.Contains(body2, wantScript) {
+			t.Errorf("missing turnstile api.js script in claim page after threshold")
 		}
 	})
 
@@ -359,5 +379,19 @@ func TestSafeReturnToPreservesClaimFragment(t *testing.T) {
 				t.Errorf("safeReturnTo(%q, %q, %q) = %q, want %q", tc.requested, tc.token, tc.lang, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestClaimErrorTextAllLanguages(t *testing.T) {
+	codes := []string{"bad_email", "bad_party", "held", "already_claimed", "rate", "cooldown", "recipient_rate", "bot"}
+	langs := []string{"cs", "de", "en", "es", "fr", "uk"}
+	for _, lang := range langs {
+		for _, code := range codes {
+			got := claimErrorText(lang, code)
+			rawKey := "claim_error_" + code
+			if got == "" || got == rawKey {
+				t.Errorf("claimErrorText(%q, %q) = %q, want translated message", lang, code, got)
+			}
+		}
 	}
 }
