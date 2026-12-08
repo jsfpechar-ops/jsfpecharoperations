@@ -92,6 +92,17 @@ func (w *panicWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+// Flush forwards to the underlying writer so SSE and other streamed
+// responses still leave the origin after each event. Without this,
+// recoverPanic hides http.Flusher from the metrics wrapper and Havel
+// Copilot events sit in the HTTP buffer until the handler returns.
+func (w *panicWriter) Flush() {
+	w.wroteHeader = true
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 func recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pw := &panicWriter{ResponseWriter: w}
