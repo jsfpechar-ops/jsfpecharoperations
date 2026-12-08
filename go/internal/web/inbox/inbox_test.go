@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -213,4 +214,31 @@ func TestTemplateAndCSSRules(t *testing.T) {
 		t.Error("css has a raw color or a dark-mode query")
 	}
 	checkNoDashes(t, "css", s)
+}
+
+func TestDesignSystemInvariants(t *testing.T) {
+	tmpl, err := inboxTemplateFS.ReadFile("templates/inbox.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(tmpl)
+	if !strings.Contains(src, `{{define "inbox.head"}}<link rel="stylesheet" href="/static/pms-inbox.css`) {
+		t.Error("inbox.head stylesheet slot missing")
+	}
+	if n := strings.Count(src, "ui-btn-primary"); n > 1 {
+		t.Errorf("inbox has %d ui-btn-primary, want at most 1", n)
+	}
+	files, err := filepath.Glob("../../../../static/pms-*.css")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no static/pms-*.css found: %v", err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := string(raw); strings.Contains(s, "var(--acc)") || hexColor.MatchString(s) {
+			t.Errorf("%s has var(--acc) or a raw hex colour", f)
+		}
+	}
 }

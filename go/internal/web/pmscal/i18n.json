@@ -1,7 +1,6 @@
 {
  "cs": {
   "pmscal.title": "Kalendář",
-  "pmscal.subtitle": "Ceny, dostupnost a omezení na jednom místě. Každá změna se pošle kanálům.",
   "pmscal.not_connected": "Nejdřív propojte apartmán s kanály. Bez propojení nelze ceny a dostupnost odeslat.",
   "pmscal.notice.saved": "Uloženo. Změny se odešlou kanálům.",
   "pmscal.property.label": "Apartmán",
@@ -36,7 +35,6 @@
  },
  "en": {
   "pmscal.title": "Calendar",
-  "pmscal.subtitle": "Prices, availability and restrictions in one place. Every change is sent to the channels.",
   "pmscal.not_connected": "Connect this apartment to the channels first. Prices and availability cannot be sent without a connection.",
   "pmscal.notice.saved": "Saved. The changes are sent to the channels.",
   "pmscal.property.label": "Apartment",

@@ -1,7 +1,6 @@
 {
  "cs": {
   "inbox.title": "Doručená pošta",
-  "inbox.subtitle": "Zprávy od hostů ze všech kanálů na jednom místě.",
   "inbox.filter.needs_me": "Čeká na vás",
   "inbox.filter.all": "Všechny",
   "inbox.filter.inquiries": "Dotazy",
@@ -52,7 +51,6 @@
  },
  "en": {
   "inbox.title": "Inbox",
-  "inbox.subtitle": "Guest messages from every channel in one place.",
   "inbox.filter.needs_me": "Needs me",
   "inbox.filter.all": "All",
   "inbox.filter.inquiries": "Inquiries",

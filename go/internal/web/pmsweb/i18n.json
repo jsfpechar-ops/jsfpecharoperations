@@ -1,7 +1,6 @@
 {
  "cs": {
   "channels.title": "Kanály",
-  "channels.subtitle": "Připojte tento apartmán k online kanálům. Propojení běží přes bezpečné okno poskytovatele Channex.",
   "channels.status.heading": "Stav připojení",
   "channels.status.not_connected": "Ještě nepřipojeno",
   "channels.status.connected": "Připojeno",
@@ -26,7 +25,6 @@
  },
  "en": {
   "channels.title": "Channels",
-  "channels.subtitle": "Connect this apartment to online channels. The connection runs through the provider's secure window.",
   "channels.status.heading": "Connection status",
   "channels.status.not_connected": "Not connected yet",
   "channels.status.connected": "Connected",

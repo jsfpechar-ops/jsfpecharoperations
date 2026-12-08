@@ -3,6 +3,7 @@ package pmsweb
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -73,6 +74,34 @@ func TestChannelsTemplateNoInlineStyleAndKeysExist(t *testing.T) {
 		}
 		if _, ok := cat["en"][m[1]]; !ok {
 			t.Fatalf("template key %q missing in en", m[1])
+		}
+	}
+}
+
+func TestChannelsDesignSystemInvariants(t *testing.T) {
+	raw, err := os.ReadFile("templates/channels.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	if !strings.Contains(s, `{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css`) {
+		t.Error("channels.head stylesheet slot missing")
+	}
+	if n := strings.Count(s, "ui-btn-primary"); n > 1 {
+		t.Errorf("channels has %d ui-btn-primary, want at most 1", n)
+	}
+	files, err := filepath.Glob("../../../../static/pms-*.css")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no static/pms-*.css found: %v", err)
+	}
+	hex := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`)
+	for _, f := range files {
+		css, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := string(css); strings.Contains(c, "var(--acc)") || hex.MatchString(c) {
+			t.Errorf("%s has var(--acc) or a raw hex colour", f)
 		}
 	}
 }

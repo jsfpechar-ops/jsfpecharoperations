@@ -1,0 +1,9 @@
+/* Channels page: the Channex embed frame. Tokens only, light mode, no raw colours. */
+.ui-channels-frame {
+  display: block;
+  width: 100%;
+  min-height: 720px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+}

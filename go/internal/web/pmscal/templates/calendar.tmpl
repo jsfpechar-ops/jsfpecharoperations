@@ -1,7 +1,6 @@
+{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261208-1">{{end}}
 {{define "calendar"}}
-<link rel="stylesheet" href="/static/pms-calendar.css">
 <section class="ui-section pmscal">
-  <p class="ui-sub">{{t "pmscal.subtitle"}}</p>
   {{if .Notice}}
   <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}

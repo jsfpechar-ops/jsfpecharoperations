@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -198,10 +199,27 @@ func TestCalendarI18nParityCopyAndTemplate(t *testing.T) {
 	}
 }
 
+func TestCalendarDesignSystemInvariants(t *testing.T) {
+	src := readFile(t, "templates/calendar.tmpl")
+	if !strings.Contains(src, `{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css`) {
+		t.Error("calendar.head stylesheet slot missing")
+	}
+	if n := strings.Count(src, "ui-btn-primary"); n > 1 {
+		t.Errorf("calendar has %d ui-btn-primary, want at most 1", n)
+	}
+	files, err := filepath.Glob("../../../../static/pms-*.css")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no static/pms-*.css found: %v", err)
+	}
+	for _, f := range files {
+		checkNoRawStyling(t, f)
+	}
+}
+
 func checkNoRawStyling(t *testing.T, path string) {
 	t.Helper()
 	s := readFile(t, path)
-	for _, bad := range []string{"<style", "style=", "\u2014", "\u2013"} {
+	for _, bad := range []string{"<style", "style=", "\u2014", "\u2013", "var(--acc)"} {
 		if strings.Contains(s, bad) {
 			t.Fatalf("%s contains %q", path, bad)
 		}

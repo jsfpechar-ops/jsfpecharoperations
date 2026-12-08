@@ -1,6 +1,6 @@
+{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261208-1">{{end}}
 {{define "channels"}}
 <section class="ui-section">
-  <p class="ui-sub">{{t "channels.subtitle"}}</p>
   {{if .Notice}}
   <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
@@ -31,7 +31,7 @@
   {{if .FrameURL}}
   <div class="ui-card" data-channels-frame-card>
     <h2>{{t "channels.frame.heading"}}</h2>
-    <iframe class="ui-channels-frame" src="{{.FrameURL}}" title="{{t "channels.frame.heading"}}" referrerpolicy="no-referrer" width="100%" height="720" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
+    <iframe class="ui-channels-frame" src="{{.FrameURL}}" title="{{t "channels.frame.heading"}}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
   </div>
   {{else}}
   <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
