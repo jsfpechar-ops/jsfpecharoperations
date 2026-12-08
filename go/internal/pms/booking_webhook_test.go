@@ -1,0 +1,220 @@
+package pms
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+)
+
+type fakeBook struct {
+	ev         []string
+	acked      map[string]bool
+	props      map[string]PropertyRef
+	bookings   map[string]bool
+	failUpsert map[string]bool
+	pages      [][]BookingRevision
+	feedFn     func() []BookingRevision
+	feedCalls  int
+	inputs     []BookingInput
+	excCodes   []string
+}
+
+func newBookFake() *fakeBook {
+	return &fakeBook{acked: map[string]bool{}, bookings: map[string]bool{}, failUpsert: map[string]bool{},
+		props: map[string]PropertyRef{"p1": {OwnerUserID: 7, ApartmentID: 3}}}
+}
+
+func (f *fakeBook) ListBookingRevisionsFeed(_ context.Context, _ string) ([]BookingRevision, error) {
+	f.feedCalls++
+	if f.feedFn != nil {
+		return f.feedFn(), nil
+	}
+	if len(f.pages) == 0 {
+		return nil, nil
+	}
+	p := f.pages[0]
+	f.pages = f.pages[1:]
+	return p, nil
+}
+
+func (f *fakeBook) AckBookingRevision(_ context.Context, id string) error {
+	f.ev = append(f.ev, "ack:"+id)
+	return nil
+}
+
+func (f *fakeBook) ResolveProperty(_ context.Context, _, ext string) (PropertyRef, bool, error) {
+	ref, ok := f.props[ext]
+	return ref, ok, nil
+}
+
+func (f *fakeBook) IsAcked(_ context.Context, _ int64, id string) (bool, error) {
+	return f.acked[id], nil
+}
+
+func (f *fakeBook) FindBooking(_ context.Context, _ int64, _, bid string) (ExistingBooking, error) {
+	filed, ok := f.bookings[bid]
+	return ExistingBooking{Found: ok, AlreadyFiledSent: filed}, nil
+}
+
+func (f *fakeBook) UpsertFromRevision(_ context.Context, in BookingInput) error {
+	if f.failUpsert[in.Revision.ID] {
+		return errors.New("db unavailable")
+	}
+	f.inputs = append(f.inputs, in)
+	f.ev = append(f.ev, "upsert:"+in.Revision.ID)
+	return nil
+}
+
+func (f *fakeBook) MarkAcked(_ context.Context, _ int64, id string, _ time.Time) error {
+	f.ev = append(f.ev, "mark:"+id)
+	return nil
+}
+
+func (f *fakeBook) RaiseException(_ context.Context, _ int64, code, _, _ string) error {
+	f.excCodes = append(f.excCodes, code)
+	return nil
+}
+
+func newIngest(f *fakeBook) *BookingIngestor {
+	return &BookingIngestor{Provider: f, Resolver: f, Writer: f, Exceptions: f,
+		ProviderName: "channex", Now: func() time.Time { return ariT0 }}
+}
+
+func revFor(id, status, country string) BookingRevision {
+	return BookingRevision{ID: id, PropertyID: "p1", BookingID: "b-" + id, Status: status,
+		Customer: GuestContact{Mail: "guest@example.test", Country: country}}
+}
+
+func mkPage(prefix string, n int) []BookingRevision {
+	out := make([]BookingRevision, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, revFor(fmt.Sprintf("%s%d", prefix, i), "new", "CZ"))
+	}
+	return out
+}
+
+func sameEvents(got []string, want ...string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestUpsertFailureNeverAcks(t *testing.T) {
+	f := newBookFake()
+	f.failUpsert["r1"] = true
+	if err := newIngest(f).ProcessRevision(context.Background(), revFor("r1", "new", "CZ")); err == nil {
+		t.Fatal("want error when persistence fails")
+	}
+	if !sameEvents(f.ev) {
+		t.Fatalf("events %v, want none: ack must never run after a failed write", f.ev)
+	}
+}
+
+func TestAckOnlyAfterPersist(t *testing.T) {
+	f := newBookFake()
+	if err := newIngest(f).ProcessRevision(context.Background(), revFor("r1", "new", "CZ")); err != nil {
+		t.Fatal(err)
+	}
+	if !sameEvents(f.ev, "upsert:r1", "ack:r1", "mark:r1") {
+		t.Fatalf("events %v, want upsert before ack", f.ev)
+	}
+}
+
+func TestAlreadyAckedIsNoOp(t *testing.T) {
+	f := newBookFake()
+	f.acked["r1"] = true
+	if err := newIngest(f).ProcessRevision(context.Background(), revFor("r1", "new", "CZ")); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.ev) != 0 {
+		t.Fatalf("events %v, want none", f.ev)
+	}
+}
+
+func TestMaskedContactRaisesAndStaysUnacked(t *testing.T) {
+	f := newBookFake()
+	rev := revFor("r1", "new", "CZ")
+	rev.Customer.Mail = "***"
+	if err := newIngest(f).ProcessRevision(context.Background(), rev); !errors.Is(err, ErrMaskedContact) {
+		t.Fatalf("err %v, want ErrMaskedContact", err)
+	}
+	if len(f.excCodes) != 1 || f.excCodes[0] != "pms_contact_masked" || len(f.ev) != 0 {
+		t.Fatalf("codes %v events %v, want pms_contact_masked and no writes", f.excCodes, f.ev)
+	}
+}
+
+func TestFiledStayChangeIsRecordedAndAcked(t *testing.T) {
+	f := newBookFake()
+	f.bookings["b-r1"] = true
+	if err := newIngest(f).ProcessRevision(context.Background(), revFor("r1", "cancelled", "CZ")); err != nil {
+		t.Fatal(err)
+	}
+	if !sameEvents(f.ev, "upsert:r1", "ack:r1", "mark:r1") {
+		t.Fatalf("events %v, want recorded then acked", f.ev)
+	}
+	in := f.inputs[0]
+	if !in.FiledConflict || len(in.Exceptions) != 1 || in.Exceptions[0].Code != "pms_filed_stay_changed" ||
+		in.Exceptions[0].Severity != "critical" {
+		t.Fatalf("input %+v, want FiledConflict with critical pms_filed_stay_changed", in)
+	}
+}
+
+func TestForeignGuestFlagged(t *testing.T) {
+	f := newBookFake()
+	ing := newIngest(f)
+	if err := ing.ProcessRevision(context.Background(), revFor("r1", "new", "DE")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ing.ProcessRevision(context.Background(), revFor("r2", "new", "cz")); err != nil {
+		t.Fatal(err)
+	}
+	if !f.inputs[0].Foreign || len(f.inputs[0].Exceptions) != 1 || f.inputs[0].Exceptions[0].Code != "pms_foreign_guest" {
+		t.Fatalf("DE input %+v, want Foreign with pms_foreign_guest", f.inputs[0])
+	}
+	if f.inputs[1].Foreign || len(f.inputs[1].Exceptions) != 0 {
+		t.Fatalf("CZ input %+v, want not foreign", f.inputs[1])
+	}
+}
+
+func TestUnmappedPropertyAckedWithoutPersist(t *testing.T) {
+	f := newBookFake()
+	rev := revFor("r1", "new", "CZ")
+	rev.PropertyID = "zzz"
+	if err := newIngest(f).ProcessRevision(context.Background(), rev); err != nil {
+		t.Fatal(err)
+	}
+	if !sameEvents(f.ev, "ack:r1") {
+		t.Fatalf("events %v, want ack only", f.ev)
+	}
+}
+
+func TestFeedKeepsDrainingPastBadRevision(t *testing.T) {
+	f := newBookFake()
+	f.failUpsert["r5"] = true
+	f.pages = [][]BookingRevision{mkPage("r", feedPageLimit), mkPage("s", 3)}
+	acked, failed, err := newIngest(f).PollUnackedFeed(context.Background())
+	if err != nil || acked != feedPageLimit-1+3 || failed != 1 || f.feedCalls != 2 {
+		t.Fatalf("acked %d failed %d err %v calls %d, want %d/1/nil/2", acked, failed, err, f.feedCalls, feedPageLimit+2)
+	}
+}
+
+func TestFeedDrainCapsAtFiftyPages(t *testing.T) {
+	f := newBookFake()
+	n := 0
+	f.feedFn = func() []BookingRevision {
+		n++
+		return mkPage(fmt.Sprintf("p%d_", n), feedPageLimit)
+	}
+	acked, _, err := newIngest(f).PollUnackedFeed(context.Background())
+	if err != nil || f.feedCalls != feedMaxPages || acked != feedMaxPages*feedPageLimit {
+		t.Fatalf("calls %d acked %d err %v, want %d pages", f.feedCalls, acked, err, feedMaxPages)
+	}
+}
