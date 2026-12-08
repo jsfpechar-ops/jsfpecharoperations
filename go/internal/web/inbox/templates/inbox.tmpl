@@ -1,0 +1,111 @@
+{{define "inbox"}}
+<section class="ui-section">
+  <p class="ui-sub">{{t "inbox.subtitle"}}</p>
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  <div class="inbox{{if .Active}} inbox--detail{{end}}">
+    <aside class="inbox-list" aria-label="{{t "inbox.list.heading"}}">
+      <ul class="inbox-filters">
+        {{range .Filters}}
+        <li><a class="inbox-chip" href="{{.Href}}" aria-current="{{.Current}}">{{t .Key}}</a></li>
+        {{end}}
+      </ul>
+      {{if .Threads}}
+      <ul>
+        {{range .Threads}}
+        <li>
+          <a class="inbox-thread" href="{{.Href}}" aria-current="{{.Current}}">
+            <span>{{.Guest}}<span class="inbox-thread-meta">{{.Channel}}{{if .Inquiry}} · {{t "inbox.list.inquiry"}}{{end}}</span></span>
+            {{if .NeedsHost}}<span class="inbox-badge">!</span>{{end}}
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="inbox-empty">{{t "inbox.list.empty"}}</p>
+      {{end}}
+    </aside>
+
+    <section class="inbox-main" aria-label="{{t "inbox.thread.heading"}}">
+      {{with .Active}}
+      <a class="ui-btn ui-btn-quiet" href="/inbox">{{t "inbox.thread.back"}}</a>
+      <h2>{{.Guest}}</h2>
+      <ol class="inbox-msgs">
+        {{range .Messages}}
+        <li class="inbox-msg inbox-msg--{{.Sender}}">
+          <span class="inbox-msg-meta">{{t .SenderKey}}</span>
+          <p>{{.Body}}</p>
+          {{if .Pills}}
+          <ul class="inbox-pills">
+            {{range .Pills}}<li class="inbox-pill{{if .Upset}} inbox-pill--upset{{end}}">{{t .Key}}</li>{{end}}
+          </ul>
+          {{end}}
+        </li>
+        {{end}}
+      </ol>
+      {{with .Draft}}
+      <div class="inbox-draft" data-leon-draft>
+        <h3>{{t "inbox.draft.heading"}}</h3>
+        <p class="inbox-draft-body">{{.Body}}</p>
+        <ul class="inbox-sources">
+          {{range .Sources}}<li><a class="inbox-source" href="{{.Href}}">{{.ID}}</a></li>{{end}}
+        </ul>
+        <form method="post" action="{{.SendPath}}">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <input type="hidden" name="message_id" value="{{.ID}}">
+          <button class="inbox-send" type="submit">{{t "inbox.send.submit"}}</button>
+        </form>
+      </div>
+      {{else}}
+      <p class="inbox-empty">{{t "inbox.draft.empty"}}</p>
+      {{end}}
+      <form method="post" action="{{.DraftPath}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "inbox.draft.regenerate"}}</button>
+      </form>
+      <form class="inbox-savebar" method="post" action="{{.TeachPath}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <h3>{{t "inbox.save.heading"}}</h3>
+        <label>{{t "inbox.save.topic"}}
+          <select name="topic">{{range $.Topics}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+        </label>
+        <label>{{t "inbox.save.title"}}
+          <input type="text" name="title" required maxlength="200">
+        </label>
+        <label>{{t "inbox.save.location"}}
+          <input type="text" name="location" maxlength="500">
+        </label>
+        <label>{{t "inbox.save.steps"}}
+          <textarea name="steps" required maxlength="4000"></textarea>
+        </label>
+        <label>{{t "inbox.save.watch_out"}}
+          <input type="text" name="watch_out" maxlength="500">
+        </label>
+        <label>{{t "inbox.save.scope"}}
+          <select name="scope">
+            <option value="this_flat">{{t "inbox.save.scope_this"}}</option>
+            <option value="all_flats">{{t "inbox.save.scope_all"}}</option>
+          </select>
+        </label>
+        <button class="inbox-send" type="submit">{{t "inbox.save.submit"}}</button>
+      </form>
+      {{else}}
+      <p class="inbox-empty">{{t "inbox.thread.empty"}}</p>
+      {{end}}
+    </section>
+
+    <aside class="inbox-rail" aria-label="{{t "inbox.rail.heading"}}">
+      <div class="inbox-rail-body">
+        <h3>{{t "inbox.rail.heading"}}</h3>
+        {{range .Rail}}
+        <div class="inbox-rail-step" data-state="{{.State}}">
+          <span>{{t .Key}}</span>
+          <span class="inbox-pill">{{t .StateKey}}</span>
+        </div>
+        {{end}}
+      </div>
+    </aside>
+  </div>
+</section>
+{{end}}

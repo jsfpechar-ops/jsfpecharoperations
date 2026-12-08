@@ -1,0 +1,228 @@
+package inbox
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
+)
+
+func stamp(at time.Time) string {
+	return at.UTC().Format(time.RFC3339)
+}
+
+func redirectNotice(w http.ResponseWriter, r *http.Request, id int64, notice string) {
+	http.Redirect(w, r, threadPath(id)+"?notice="+notice, http.StatusSeeOther)
+}
+
+func serverError(w http.ResponseWriter, what string, err error) {
+	log.Printf("inbox %s: %v", what, err)
+	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+}
+
+// renderThread draws the thread page with its messages and the thread list.
+func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *session.Host, t Thread, at time.Time, notice string) {
+	owner := h.Workspace.ID
+	msgs, err := d.store().ListMessages(r.Context(), owner, t.ID)
+	if err != nil {
+		serverError(w, "messages", err)
+		return
+	}
+	threads, err := d.store().ListThreads(r.Context(), owner, "all")
+	if err != nil {
+		serverError(w, "list", err)
+		return
+	}
+	data := pageData{
+		Notice:  noticeKey(notice),
+		Filter:  "all",
+		Filters: filterLinks("all"),
+		Threads: threadRows(threads, t.ID),
+		Active:  buildThreadView(t, msgs),
+		Topics:  ai.GuideTopics(),
+		Rail:    railSteps(),
+	}
+	d.respond(w, r, h, data, at)
+}
+
+// InboxListHandler handles GET /inbox.
+func InboxListHandler(deps InboxDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, ok := deps.scope(w, r, at)
+		if !ok {
+			return
+		}
+		filter := normalizeFilter(r.URL.Query().Get("filter"))
+		threads, err := deps.store().ListThreads(r.Context(), h.Workspace.ID, filter)
+		if err != nil {
+			serverError(w, "list", err)
+			return
+		}
+		data := pageData{
+			Notice:  noticeKey(r.URL.Query().Get("notice")),
+			Filter:  filter,
+			Filters: filterLinks(filter),
+			Threads: threadRows(threads, 0),
+			Rail:    railSteps(),
+		}
+		deps.respond(w, r, h, data, at)
+	}
+}
+
+// InboxThreadHandler handles GET /inbox/{id}.
+func InboxThreadHandler(deps InboxDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, ok := deps.scope(w, r, at)
+		if !ok {
+			return
+		}
+		id, ok := threadID(r)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		t, ok := deps.loadThread(w, r, h.Workspace.ID, id)
+		if !ok {
+			return
+		}
+		deps.renderThread(w, r, h, t, at, r.URL.Query().Get("notice"))
+	}
+}
+
+// InboxSendHandler handles POST /inbox/{id}/send. The draft moves to sending
+// through a compare-and-set before the provider call, so a duplicate submit
+// finds the row already sending and never reaches the provider.
+func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, ok := deps.scope(w, r, at)
+		if !ok || !deps.csrfOK(w, r, at) {
+			return
+		}
+		owner := h.Workspace.ID
+		id, ok := threadID(r)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		t, ok := deps.loadThread(w, r, owner, id)
+		if !ok {
+			return
+		}
+		msgID, err := strconv.ParseInt(strings.TrimSpace(r.PostFormValue("message_id")), 10, 64)
+		if err != nil || msgID <= 0 {
+			http.NotFound(w, r)
+			return
+		}
+		msgs, err := deps.store().ListMessages(r.Context(), owner, t.ID)
+		if err != nil {
+			serverError(w, "send messages", err)
+			return
+		}
+		m, found := findMessage(msgs, msgID)
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		if deps.Sender == nil {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if m.State != "draft" && m.State != "approved" {
+			redirectNotice(w, r, t.ID, "conflict")
+			return
+		}
+		won, err := deps.store().TransitionMessageState(r.Context(), owner, m.ID, m.State, "sending", stamp(at))
+		if err != nil {
+			serverError(w, "send claim", err)
+			return
+		}
+		if !won {
+			redirectNotice(w, r, t.ID, "conflict")
+			return
+		}
+		if err := deps.Sender.SendThreadMessage(r.Context(), t.ExternalID, m.Body); err != nil {
+			log.Printf("inbox send: provider error on thread %d", t.ID)
+			if _, terr := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", "failed", stamp(at)); terr != nil {
+				serverError(w, "send mark failed", terr)
+				return
+			}
+			redirectNotice(w, r, t.ID, "failed")
+			return
+		}
+		if _, err := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", "sent", stamp(at)); err != nil {
+			log.Printf("inbox send: could not mark thread %d sent: %v", t.ID, err)
+		}
+		redirectNotice(w, r, t.ID, "sent")
+	}
+}
+
+// InboxDraftHandler handles POST /inbox/{id}/draft.
+func InboxDraftHandler(deps InboxDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, ok := deps.scope(w, r, at)
+		if !ok || !deps.csrfOK(w, r, at) {
+			return
+		}
+		owner := h.Workspace.ID
+		id, ok := threadID(r)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		t, ok := deps.loadThread(w, r, owner, id)
+		if !ok {
+			return
+		}
+		if deps.Drafter == nil {
+			redirectNotice(w, r, t.ID, "unavailable")
+			return
+		}
+		msgs, err := deps.store().ListMessages(r.Context(), owner, t.ID)
+		if err != nil {
+			serverError(w, "draft messages", err)
+			return
+		}
+		d, err := deps.Drafter.Draft(r.Context(), owner, t, msgs)
+		if err != nil || strings.TrimSpace(d.Body) == "" {
+			log.Printf("inbox draft unavailable for thread %d", t.ID)
+			redirectNotice(w, r, t.ID, "unavailable")
+			return
+		}
+		if d.Sources == nil {
+			d.Sources = []string{}
+		}
+		src, err := json.Marshal(d.Sources)
+		if err != nil {
+			serverError(w, "draft sources", err)
+			return
+		}
+		if _, err := deps.store().InsertDraft(r.Context(), owner, t.ID, d.Body, d.Kind, string(src), stamp(at)); err != nil {
+			if errors.Is(err, ErrThreadNotFound) {
+				http.NotFound(w, r)
+				return
+			}
+			serverError(w, "insert draft", err)
+			return
+		}
+		redirectNotice(w, r, t.ID, "drafted")
+	}
+}
+
+func findMessage(msgs []Message, id int64) (Message, bool) {
+	for _, m := range msgs {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return Message{}, false
+}

@@ -1,6 +1,6 @@
 # 2136: Adaptive `Ultra` Shell Navigation & Unified Inbox UI (`go/internal/web/inbox/`)
 
-Status: todo
+Status: review
 Depends on: 2135 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
