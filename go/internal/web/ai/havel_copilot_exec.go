@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -106,6 +107,7 @@ func toolProposeActionPlan(ctx context.Context, tc *CopilotToolContext, args map
 }
 
 func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string, tier int, params map[string]any) (HavelProposalStep, error) {
+	params = normalizeStepParams(typ, params)
 	step := HavelProposalStep{Type: typ, Tier: tier, Params: params, Danger: tier == 2}
 
 	loadOwnedProp := func() (int64, string, error) {
@@ -131,8 +133,8 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 			return step, err
 		}
 		df, dt := argStr(params, "date_from"), argStr(params, "date_to")
-		if calcNights(df, dt) < 1 {
-			return step, fmt.Errorf("date_to must be after date_from (YYYY-MM-DD)")
+		if err := validateStayDates(typ, df, dt); err != nil {
+			return step, err
 		}
 		var ov int64
 		_ = tc.Pool.QueryRow(ctx,
@@ -145,6 +147,7 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 		step.Editable = []HavelField{
 			{Name: "date_from", Label: "Check-in", Type: "date", Value: df},
 			{Name: "date_to", Label: "Check-out", Type: "date", Value: dt},
+			{Name: "summary", Label: "Guest / stay name", Type: "text", Value: argStr(params, "summary")},
 			{Name: "guests", Label: "Guests", Type: "number", Value: argStr(params, "guests"), Min: 1, Max: 60},
 			{Name: "guest_email", Label: "Guest email", Type: "email", Value: argStr(params, "guest_email")},
 			{Name: "note", Label: "Host note", Type: "text", Value: argStr(params, "note")},
@@ -154,15 +157,35 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 		if !ok {
 			return step, fmt.Errorf("reservation_id is required for update_stay")
 		}
-		var aptName string
+		var aptName, curFrom, curTo, curSummary, curEmail, curNote string
+		var curGuests int64
 		if err := tc.Pool.QueryRow(ctx,
-			`SELECT a.internal_name FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`,
+			`SELECT a.internal_name, substr(r.date_from,1,10), substr(r.date_to,1,10),
+			        COALESCE(r.summary,''), COALESCE(r.guest_email,''), COALESCE(r.host_note,''),
+			        COALESCE(r.expected_guests_override, r.declared_guests, 0)
+			 FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`,
 			rid, tc.OwnerID,
-		).Scan(&aptName); err != nil {
+		).Scan(&aptName, &curFrom, &curTo, &curSummary, &curEmail, &curNote, &curGuests); err != nil {
 			return step, fmt.Errorf("stay %d not found", rid)
 		}
+		if err := validateUpdatedStayDates(params, curFrom, curTo); err != nil {
+			return step, err
+		}
 		step.Title = fmt.Sprintf("Update stay #%d (%s)", rid, aptName)
-		step.Detail = summariseChangedFields(params, "date_from", "date_to", "guests", "guest_email", "note")
+		step.Detail = summariseChangedFields(params, "date_from", "date_to", "summary", "guests", "guest_email", "note")
+		seedStayCurrentValues(params, curSummary, curEmail, curNote)
+		guestsValue := argStr(params, "guests")
+		if guestsValue == "" && curGuests > 0 {
+			guestsValue = strconv.FormatInt(curGuests, 10)
+		}
+		step.Editable = []HavelField{
+			{Name: "date_from", Label: "Check-in", Type: "date", Value: havelFirstNonEmpty(argStr(params, "date_from"), curFrom)},
+			{Name: "date_to", Label: "Check-out", Type: "date", Value: havelFirstNonEmpty(argStr(params, "date_to"), curTo)},
+			{Name: "summary", Label: "Guest / stay name", Type: "text", Value: argStr(params, "summary")},
+			{Name: "guests", Label: "Guests", Type: "number", Value: guestsValue, Min: 1, Max: 60},
+			{Name: "guest_email", Label: "Guest email", Type: "email", Value: argStr(params, "guest_email")},
+			{Name: "note", Label: "Host note", Type: "text", Value: argStr(params, "note")},
+		}
 	case "create_cleaning":
 		_, name, err := loadOwnedProp()
 		if err != nil {
@@ -249,8 +272,11 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 		if err != nil {
 			return step, err
 		}
+		if _, err := parsePropertyNotes(params); err != nil {
+			return step, err
+		}
 		step.Title = fmt.Sprintf("Update operational notes on %s", name)
-		step.Detail = summariseChangedFields(params, "guide_url", "checkin_hours", "door_code_buffer_hours")
+		step.Detail = summariseChangedFields(params, "guide_url", "checkin_hour", "checkout_hour", "door_code_buffer_hours")
 	case "resolve_alert":
 		aid, ok := argInt64(params, "alert_id")
 		if !ok {
@@ -290,12 +316,18 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 		if !ok {
 			return step, fmt.Errorf("reservation_id is required")
 		}
+		if err := requireOwnedStay(ctx, tc, rid); err != nil {
+			return step, err
+		}
 		step.Title = fmt.Sprintf("Queue smart-lock door code for stay #%d", rid)
 		step.Warning = "A physical access PIN will be scheduled on your connected lock for this stay."
 	case "revoke_door_code":
 		rid, ok := argInt64(params, "reservation_id")
 		if !ok {
 			return step, fmt.Errorf("reservation_id is required")
+		}
+		if err := requireOwnedStay(ctx, tc, rid); err != nil {
+			return step, err
 		}
 		step.Title = fmt.Sprintf("Revoke door code for stay #%d", rid)
 		step.Warning = "The guest's door PIN will stop working once revoked."
@@ -390,8 +422,8 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 			return fail("property not found")
 		}
 		df, dt := argStr(params, "date_from"), argStr(params, "date_to")
-		if calcNights(df, dt) < 1 {
-			return fail("invalid dates")
+		if err := validateStayDates("create_stay", df, dt); err != nil {
+			return fail(err.Error())
 		}
 		var guests *int64
 		if g, ok := argInt64(params, "guests"); ok && g >= 1 && g <= 60 {
@@ -422,8 +454,12 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 			return fail("missing reservation_id")
 		}
 		var existing int64
-		if err := pool.QueryRow(ctx, `SELECT r.id FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID).Scan(&existing); err != nil {
+		var curFrom, curTo string
+		if err := pool.QueryRow(ctx, `SELECT r.id, substr(r.date_from,1,10), substr(r.date_to,1,10) FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID).Scan(&existing, &curFrom, &curTo); err != nil {
 			return fail("stay not found")
+		}
+		if err := validateUpdatedStayDates(params, curFrom, curTo); err != nil {
+			return fail(err.Error())
 		}
 		sets := []string{"updated_at = $2"}
 		qArgs := []any{rid, ts}
@@ -437,10 +473,17 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if dt := argStr(params, "date_to"); dt != "" {
 			addSet("date_to", dt)
 		}
+		if _, exists := params["summary"]; exists {
+			addSet("summary", argStr(params, "summary"))
+		}
 		if g, ok := argInt64(params, "guests"); ok && g >= 1 && g <= 60 {
 			addSet("expected_guests_override", g)
 		}
-		if em := argStr(params, "guest_email"); em != "" {
+		if _, exists := params["guest_email"]; exists {
+			var em any
+			if v := argStr(params, "guest_email"); v != "" {
+				em = v
+			}
 			addSet("guest_email", em)
 		}
 		if note, exists := params["note"]; exists {
@@ -514,21 +557,55 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 
 	case "prepare_stay_fee_draft":
 		u := "/stay-fees"
+		if period := argStr(params, "period"); isYearMonth(period) {
+			u += "?month=" + url.QueryEscape(period)
+		}
 		return HavelStepResult{Type: typ, OK: true, Label: "Stay-fee draft ready to review", URL: u, NavigateTo: u}
 
 	case "sync_calendars":
-		recordHavelAudit(ctx, pool, ownerID, "havel_sync_calendars", "requested", ts)
-		return HavelStepResult{Type: typ, OK: true, Label: "Calendar sync queued", URL: "/apartments"}
+		var totals ical.SyncTotals
+		var err error
+		if pid, hasPID := argInt64(params, "property_id"); hasPID && propertyOwnedBy(ctx, pool, pid, ownerID) {
+			totals, err = ical.SyncApartment(ctx, pool, os.Getenv, ical.FetchOptions{}, pid)
+		} else {
+			totals, err = ical.SyncOwner(ctx, pool, os.Getenv, ical.FetchOptions{}, ownerID)
+		}
+		if err != nil {
+			return fail("could not sync calendars")
+		}
+		recordHavelAudit(ctx, pool, ownerID, "havel_sync_calendars", fmt.Sprintf("feeds=%d", totals.Feeds), ts)
+		return HavelStepResult{Type: typ, OK: true, Label: fmt.Sprintf("Synced %d calendar feed(s)", totals.Feeds), URL: "/apartments"}
 
 	case "update_property_notes":
 		pid, ok := argInt64(params, "property_id")
 		if !ok {
 			return fail("missing property_id")
 		}
-		if gurl := argStr(params, "guide_url"); gurl != "" {
-			if _, err := pool.Exec(ctx, `UPDATE apartment SET entry_code_guide_url = $3 WHERE id = $1 AND owner_user_id = $2`, pid, ownerID, gurl); err != nil {
-				return fail("could not update property notes")
-			}
+		notes, err := parsePropertyNotes(params)
+		if err != nil {
+			return fail(err.Error())
+		}
+		sets := []string{}
+		qArgs := []any{pid, ownerID}
+		addSet := func(col string, val any) {
+			qArgs = append(qArgs, val)
+			sets = append(sets, fmt.Sprintf("%s = $%d", col, len(qArgs)))
+		}
+		if notes.guideURL != "" {
+			addSet("guide_external_url", notes.guideURL)
+		}
+		if notes.checkin != nil {
+			addSet("checkin_hour", *notes.checkin)
+		}
+		if notes.checkout != nil {
+			addSet("checkout_hour", *notes.checkout)
+		}
+		if notes.buffer != nil {
+			addSet("door_code_buffer_hours", *notes.buffer)
+		}
+		tag, err := pool.Exec(ctx, "UPDATE apartment SET "+strings.Join(sets, ", ")+" WHERE id = $1 AND owner_user_id = $2 AND archived_at IS NULL", qArgs...)
+		if err != nil || tag.RowsAffected() == 0 {
+			return fail("could not update property notes")
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_update_property", fmt.Sprintf("property=%d", pid), ts)
 		u := fmt.Sprintf("/apartments/%d", pid)
@@ -641,6 +718,12 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 	return fail("unsupported action")
 }
 
+// clearableStepParams are optional fields the host may blank on the Action Plan Card.
+var clearableStepParams = map[string]bool{
+	"guest_email": true, "note": true, "summary": true, "buyer_name": true, "buyer_ico": true,
+	"buyer_email": true, "start_time": true, "end_time": true,
+}
+
 func mergeStepOverrides(base map[string]any, overrides map[string]string, stepIdx int) map[string]any {
 	out := map[string]any{}
 	for k, v := range base {
@@ -648,18 +731,171 @@ func mergeStepOverrides(base map[string]any, overrides map[string]string, stepId
 	}
 	prefix := fmt.Sprintf("step_%d_", stepIdx)
 	for k, v := range overrides {
-		if strings.HasPrefix(k, prefix) {
-			field := strings.TrimPrefix(k, prefix)
-			if strings.TrimSpace(v) != "" {
-				out[field] = strings.TrimSpace(v)
-			}
-		} else if stepIdx == 0 && !strings.HasPrefix(k, "step_") && k != "_csrf" {
-			if strings.TrimSpace(v) != "" {
-				out[k] = strings.TrimSpace(v)
+		var field string
+		switch {
+		case strings.HasPrefix(k, prefix):
+			field = strings.TrimPrefix(k, prefix)
+		case stepIdx == 0 && !strings.HasPrefix(k, "step_") && k != "_csrf":
+			field = k
+		default:
+			continue
+		}
+		if field == "_csrf" {
+			continue
+		}
+		val := strings.TrimSpace(v)
+		if val == "" {
+			if _, existed := base[field]; !existed || !clearableStepParams[field] {
+				continue
 			}
 		}
+		out[field] = val
 	}
 	return out
+}
+
+// seedStayCurrentValues stores the stay's current text in step params, so the card
+// inputs pre-filled from them clear the stored value when the host blanks them.
+// Empty stored values are left out so that nothing new is written on confirm.
+func seedStayCurrentValues(params map[string]any, summary, email, note string) {
+	for k, v := range map[string]string{"summary": summary, "guest_email": email, "note": note} {
+		if _, ok := params[k]; !ok && v != "" {
+			params[k] = v
+		}
+	}
+}
+
+// normalizeStepParams returns a copy of params with common model aliases mapped to
+// the canonical keys and ISO datetimes trimmed to YYYY-MM-DD.
+func normalizeStepParams(typ string, params map[string]any) map[string]any {
+	out := make(map[string]any, len(params))
+	for k, v := range params {
+		out[k] = v
+	}
+	aliasParam(out, "property_id", "apartment_id")
+	aliasParam(out, "reservation_id", "stay_id")
+	switch typ {
+	case "create_stay", "update_stay":
+		aliasParam(out, "date_from", "check_in", "checkin", "start_date", "arrival", "arrival_date")
+		aliasParam(out, "date_to", "check_out", "checkout", "end_date", "departure", "departure_date")
+		aliasParam(out, "summary", "guest_name", "name", "title")
+		aliasParam(out, "guests", "guest_count", "declared_guests", "party_size")
+		stripISODate(out, "date_from")
+		stripISODate(out, "date_to")
+	case "create_cleaning":
+		aliasParam(out, "date_from", "date", "scheduled_date")
+		stripISODate(out, "date_from")
+	}
+	return out
+}
+
+func aliasParam(m map[string]any, dst string, srcs ...string) {
+	if argStr(m, dst) != "" {
+		return
+	}
+	for _, src := range srcs {
+		if argStr(m, src) != "" {
+			m[dst] = m[src]
+			return
+		}
+	}
+}
+
+func stripISODate(m map[string]any, key string) {
+	if s := argStr(m, key); len(s) > 10 && s[10] == 'T' {
+		m[key] = s[:10]
+	}
+}
+
+func validateStayDates(typ, df, dt string) error {
+	from, errFrom := time.Parse("2006-01-02", df)
+	to, errTo := time.Parse("2006-01-02", dt)
+	if errFrom != nil || errTo != nil || !to.After(from) {
+		return fmt.Errorf("%s requires date_from and date_to (YYYY-MM-DD) with date_to > date_from (got date_from=%q, date_to=%q)", typ, df, dt)
+	}
+	return nil
+}
+
+// validateUpdatedStayDates checks the effective stay dates after an update: a side
+// that is not in params keeps the stored value.
+func validateUpdatedStayDates(params map[string]any, curFrom, curTo string) error {
+	df, dt := argStr(params, "date_from"), argStr(params, "date_to")
+	if df == "" && dt == "" {
+		return nil
+	}
+	return validateStayDates("update_stay", havelFirstNonEmpty(df, curFrom), havelFirstNonEmpty(dt, curTo))
+}
+
+func havelFirstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func isYearMonth(s string) bool {
+	if len(s) != 7 {
+		return false
+	}
+	_, err := time.Parse("2006-01", s)
+	return err == nil
+}
+
+func requireOwnedStay(ctx context.Context, tc *CopilotToolContext, rid int64) error {
+	var owned int64
+	if err := tc.Pool.QueryRow(ctx,
+		`SELECT r.id FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`,
+		rid, tc.OwnerID,
+	).Scan(&owned); err != nil {
+		return fmt.Errorf("stay %d not found", rid)
+	}
+	return nil
+}
+
+func propertyOwnedBy(ctx context.Context, pool *pgxpool.Pool, pid, ownerID int64) bool {
+	var n int64
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM apartment WHERE id = $1 AND owner_user_id = $2`, pid, ownerID).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
+}
+
+type propertyNotesUpdate struct {
+	guideURL                  string
+	checkin, checkout, buffer *int64
+}
+
+func parsePropertyNotes(params map[string]any) (propertyNotesUpdate, error) {
+	var u propertyNotesUpdate
+	u.guideURL = argStr(params, "guide_url")
+	var err error
+	if u.checkin, err = parseHourParam(params, "checkin_hour", 23); err != nil {
+		return u, err
+	}
+	if u.checkout, err = parseHourParam(params, "checkout_hour", 23); err != nil {
+		return u, err
+	}
+	if u.buffer, err = parseHourParam(params, "door_code_buffer_hours", 1); err != nil {
+		return u, err
+	}
+	if u.guideURL == "" && u.checkin == nil && u.checkout == nil && u.buffer == nil {
+		return u, fmt.Errorf("update_property_notes needs at least one of guide_url, checkin_hour, checkout_hour, door_code_buffer_hours")
+	}
+	return u, nil
+}
+
+// parseHourParam returns nil when the key is absent or blank. Zero is a valid value,
+// which argInt64 cannot express for string input.
+func parseHourParam(params map[string]any, key string, maxV int64) (*int64, error) {
+	raw := argStr(params, key)
+	if raw == "" {
+		return nil, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n < 0 || n > maxV {
+		return nil, fmt.Errorf("%s must be a whole number from 0 to %d", key, maxV)
+	}
+	return &n, nil
 }
 
 func summariseChangedFields(params map[string]any, keys ...string) string {
