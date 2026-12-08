@@ -1,0 +1,45 @@
+{{define "channels"}}
+<section class="ui-section">
+  <p class="ui-sub">{{t "channels.subtitle"}}</p>
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  <div class="ui-card" data-channels-status-card>
+    <h2>{{t "channels.status.heading"}}</h2>
+    <dl class="ui-dl">
+      <div><dt>{{t "channels.kv.apartment"}}</dt><dd>{{.ApartmentName}}</dd></div>
+      <div><dt>{{t "channels.kv.channels"}}</dt><dd>{{t "channels.kv.channels_value"}}</dd></div>
+      <div><dt>{{t "channels.kv.last_sync"}}</dt><dd>{{if .LastSync}}{{.LastSync}}{{else}}{{t "channels.kv.never"}}{{end}}</dd></div>
+    </dl>
+    <p><strong>{{t .StatusKey}}</strong></p>
+    <div class="ui-actions">
+      <form method="post" action="{{.ConnectPath}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "channels.connect.submit"}}</button>
+      </form>
+      <form method="post" action="{{.SyncPath}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "channels.sync.submit"}}</button>
+      </form>
+    </div>
+    <details>
+      <summary>?</summary>
+      <p class="ui-sub">{{t "channels.connect.help"}}</p>
+      <p class="ui-sub">{{t "channels.sync.help"}}</p>
+    </details>
+  </div>
+  {{if .FrameURL}}
+  <div class="ui-card" data-channels-frame-card>
+    <h2>{{t "channels.frame.heading"}}</h2>
+    <iframe class="ui-channels-frame" src="{{.FrameURL}}" title="{{t "channels.frame.heading"}}" referrerpolicy="no-referrer" width="100%" height="720" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
+  </div>
+  {{else}}
+  <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
+  {{end}}
+  <div class="ui-card" data-channels-native-card>
+    <h2>{{t "channels.native.heading"}}</h2>
+    <p class="ui-sub">{{t "channels.native.body"}}</p>
+  </div>
+  <p><a class="ui-btn ui-btn-quiet" href="{{.BackPath}}">{{t "channels.back"}}</a></p>
+</section>
+{{end}}
