@@ -1,0 +1,248 @@
+package pms
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+)
+
+var ariT0 = time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+
+type fakeClock struct {
+	now   time.Time
+	slept []time.Duration
+}
+
+func (c *fakeClock) Now() time.Time { return c.now }
+
+func (c *fakeClock) Sleep(_ context.Context, d time.Duration) error {
+	c.slept = append(c.slept, d)
+	c.now = c.now.Add(d)
+	return nil
+}
+
+type fakeARIQueue struct {
+	clock   *fakeClock
+	rows    []*ARIOutboxItem
+	avail   map[int64]time.Time
+	retries []time.Duration
+}
+
+func newFakeQueue(c *fakeClock, rows ...ARIOutboxItem) *fakeARIQueue {
+	q := &fakeARIQueue{clock: c, avail: map[int64]time.Time{}}
+	for i := range rows {
+		r := rows[i]
+		q.rows = append(q.rows, &r)
+		q.avail[r.ID] = c.now
+	}
+	return q
+}
+
+func (q *fakeARIQueue) find(id int64) *ARIOutboxItem {
+	for _, r := range q.rows {
+		if r.ID == id {
+			return r
+		}
+	}
+	return nil
+}
+
+func (q *fakeARIQueue) Pending(_ context.Context, now time.Time, _ int) ([]ARIOutboxItem, error) {
+	var out []ARIOutboxItem
+	for _, r := range q.rows {
+		if r.State == "pending" && !q.avail[r.ID].After(now) {
+			out = append(out, *r)
+		}
+	}
+	return out, nil
+}
+
+func (q *fakeARIQueue) MarkPushing(_ context.Context, ids []int64) ([]int64, error) {
+	var claimed []int64
+	for _, id := range ids {
+		if r := q.find(id); r != nil && r.State == "pending" {
+			r.State = "pushing"
+			claimed = append(claimed, id)
+		}
+	}
+	return claimed, nil
+}
+
+func (q *fakeARIQueue) MarkSynced(_ context.Context, ids []int64, _ time.Time) error {
+	for _, id := range ids {
+		q.find(id).State = "synced"
+	}
+	return nil
+}
+
+func (q *fakeARIQueue) Retry(_ context.Context, id int64, attempts int, at time.Time, msg string) error {
+	r := q.find(id)
+	r.State, r.Attempts, r.LastError = "pending", attempts, msg
+	q.avail[id] = at
+	q.retries = append(q.retries, at.Sub(q.clock.now))
+	return nil
+}
+
+func (q *fakeARIQueue) Fail(_ context.Context, id int64, attempts int, msg string) error {
+	r := q.find(id)
+	r.State, r.Attempts, r.LastError = "failed", attempts, msg
+	return nil
+}
+
+type fakePusher struct {
+	avail  [][]AvailabilityUpdate
+	restr  [][]RestrictionUpdate
+	errs   []error
+	always error
+}
+
+func (p *fakePusher) next() error {
+	if len(p.errs) > 0 {
+		e := p.errs[0]
+		p.errs = p.errs[1:]
+		return e
+	}
+	return p.always
+}
+
+func (p *fakePusher) PushAvailability(_ context.Context, u []AvailabilityUpdate) error {
+	p.avail = append(p.avail, u)
+	return p.next()
+}
+
+func (p *fakePusher) PushRestrictions(_ context.Context, u []RestrictionUpdate) error {
+	p.restr = append(p.restr, u)
+	return p.next()
+}
+
+type fakeExc struct{ codes []string }
+
+func (e *fakeExc) RaiseException(_ context.Context, _ int64, code, _, _ string) error {
+	e.codes = append(e.codes, code)
+	return nil
+}
+
+func availRow(id, apt int64, from, to string, v int) ARIOutboxItem {
+	payload, _ := json.Marshal([]AvailabilityUpdate{{PropertyID: "p", RoomTypeID: "rt", DateFrom: from, DateTo: to, Availability: v}})
+	return ARIOutboxItem{ID: id, OwnerUserID: 7, ApartmentID: apt, Kind: ariKindAvail, PayloadJSON: string(payload), State: "pending"}
+}
+
+func restrRow(id, apt int64, day string) ARIOutboxItem {
+	rate := int64(1000)
+	payload, _ := json.Marshal([]RestrictionUpdate{{PropertyID: "p", RatePlanID: "rp", DateFrom: day, DateTo: day, Rate: &rate}})
+	return ARIOutboxItem{ID: id, OwnerUserID: 7, ApartmentID: apt, Kind: ariKindRestr, PayloadJSON: string(payload), State: "pending"}
+}
+
+func newARIWorker(c *fakeClock, q *fakeARIQueue, p *fakePusher, e *fakeExc) *ARIWorker {
+	lim := NewRateLimiter(20, 60*time.Second)
+	lim.Now, lim.Sleep = c.Now, c.Sleep
+	return &ARIWorker{Queue: q, Pusher: p, Exceptions: e, Limiter: lim, Now: c.Now}
+}
+
+func TestDrainBatchesNeverMixesKindsAndCompresses(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c,
+		availRow(1, 1, "2026-12-10", "2026-12-10", 3),
+		availRow(2, 1, "2026-12-11", "2026-12-11", 3),
+		restrRow(3, 1, "2026-12-10"),
+		availRow(4, 1, "2026-12-07", "2026-12-07", 5),
+		availRow(5, 1, "2026-12-12", "2026-12-12", -2),
+	)
+	p := &fakePusher{}
+	if err := newARIWorker(c, q, p, &fakeExc{}).Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.avail) != 2 || len(p.restr) != 1 {
+		t.Fatalf("calls avail=%d restr=%d, want 2 and 1", len(p.avail), len(p.restr))
+	}
+	if got := p.avail[0]; len(got) != 1 || got[0].DateFrom != "2026-12-10" || got[0].DateTo != "2026-12-11" || got[0].Availability != 3 {
+		t.Fatalf("merged range wrong: %+v", got)
+	}
+	if got := p.avail[1]; len(got) != 1 || got[0].DateFrom != "2026-12-12" || got[0].Availability != 0 {
+		t.Fatalf("past-strip or clamp wrong: %+v", got)
+	}
+	for _, r := range q.rows {
+		if r.State != "synced" {
+			t.Fatalf("row %d state %s, want synced", r.ID, r.State)
+		}
+	}
+}
+
+func TestDrainRetriesRateLimitedThenSyncs(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c, availRow(1, 1, "2026-12-10", "2026-12-10", 3))
+	p := &fakePusher{errs: []error{ErrRateLimited}}
+	w := newARIWorker(c, q, p, &fakeExc{})
+	ctx := context.Background()
+	if err := w.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if r := q.rows[0]; r.State != "pending" || r.Attempts != 1 {
+		t.Fatalf("after 429: state %s attempts %d, want pending/1", r.State, r.Attempts)
+	}
+	if q.retries[0] != 30*time.Second {
+		t.Fatalf("first backoff %v, want 30s", q.retries[0])
+	}
+	if err := w.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.avail) != 1 {
+		t.Fatal("row retried before its backoff elapsed")
+	}
+	c.now = c.now.Add(30 * time.Second)
+	if err := w.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if q.rows[0].State != "synced" || len(p.avail) != 2 {
+		t.Fatalf("after backoff: state %s pushes %d, want synced/2", q.rows[0].State, len(p.avail))
+	}
+}
+
+func TestDrainBacksOffAndFailsAfterEightAttempts(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c, availRow(1, 1, "2026-12-10", "2026-12-10", 3))
+	e := &fakeExc{}
+	w := newARIWorker(c, q, &fakePusher{always: ErrUpstream}, e)
+	for i := 0; i < 8; i++ {
+		if err := w.Drain(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		c.now = c.now.Add(time.Hour)
+	}
+	if r := q.rows[0]; r.State != "failed" || r.Attempts != 8 {
+		t.Fatalf("state %s attempts %d, want failed/8", r.State, r.Attempts)
+	}
+	want := []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Minute,
+		30 * time.Minute, 30 * time.Minute, 30 * time.Minute, 30 * time.Minute}
+	if len(q.retries) != len(want) {
+		t.Fatalf("retries %v, want %v", q.retries, want)
+	}
+	for i := range want {
+		if q.retries[i] != want[i] {
+			t.Fatalf("retry %d delay %v, want %v", i, q.retries[i], want[i])
+		}
+	}
+	if len(e.codes) != 1 || e.codes[0] != "pms_ari_failed" {
+		t.Fatalf("exceptions %v, want [pms_ari_failed]", e.codes)
+	}
+}
+
+func TestDrainSkipsLaterRowsOfBackingOffProperty(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c,
+		availRow(1, 1, "2026-12-10", "2026-12-10", 3),
+		restrRow(2, 1, "2026-12-10"),
+		availRow(3, 2, "2026-12-10", "2026-12-10", 1),
+	)
+	p := &fakePusher{errs: []error{ErrRateLimited}}
+	if err := newARIWorker(c, q, p, &fakeExc{}).Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if q.find(2).State != "pending" || q.find(3).State != "synced" {
+		t.Fatalf("row 2 state %s, row 3 state %s, want pending and synced", q.find(2).State, q.find(3).State)
+	}
+	if len(p.restr) != 0 {
+		t.Fatal("restriction for property 1 was sent while its availability was backing off")
+	}
+}
