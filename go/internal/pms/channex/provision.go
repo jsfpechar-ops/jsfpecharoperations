@@ -9,9 +9,13 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
-// oneTimeTokenPath is unverified: staging returned 404 for the candidate routes
-// probed while writing this client. Confirm against Channex docs before enabling.
-const oneTimeTokenPath = "/api/v1/one_time_tokens"
+const oneTimeTokenPath = "/api/v1/auth/one_time_token"
+
+type oneTimeTokenEnvelope struct {
+	Data struct {
+		Token string `json:"token"`
+	} `json:"data"`
+}
 
 // rateOption field order matches the Channex payload; Rate stays 0 because rates are set via ARI.
 type rateOption struct {
@@ -92,12 +96,16 @@ func (c *Client) InstallApplication(ctx context.Context, propertyID, application
 	return c.do(ctx, http.MethodPost, "/api/v1/applications/install", nil, body, nil)
 }
 
-func (c *Client) CreateOneTimeToken(ctx context.Context) (pms.IFrameSession, error) {
-	var env envelope
-	if err := c.do(ctx, http.MethodPost, oneTimeTokenPath, nil, nil, &env); err != nil {
+func (c *Client) CreateOneTimeToken(ctx context.Context, propertyID, groupID, username string) (pms.IFrameSession, error) {
+	token := map[string]any{"property_id": propertyID, "username": username}
+	if groupID != "" {
+		token["group_id"] = groupID
+	}
+	var env oneTimeTokenEnvelope
+	if err := c.do(ctx, http.MethodPost, oneTimeTokenPath, nil, map[string]any{"one_time_token": token}, &env); err != nil {
 		return pms.IFrameSession{}, err
 	}
-	return decodeOne(env.Data, func(s *pms.IFrameSession, _ string) {})
+	return pms.IFrameSession{Token: env.Data.Token}, nil
 }
 
 // ChannelIFrameURL builds the one-time Channel iFrame URL. All query values are
@@ -108,7 +116,9 @@ func ChannelIFrameURL(baseURL, token, propertyID, groupID string, channels []str
 	q.Set("app_mode", "headless")
 	q.Set("redirect_to", "/channels")
 	q.Set("property_id", propertyID)
-	q.Set("group_id", groupID)
+	if groupID != "" {
+		q.Set("group_id", groupID)
+	}
 	q.Set("channels", strings.Join(channels, ","))
-	return strings.TrimRight(baseURL, "/") + "/?" + q.Encode()
+	return strings.TrimRight(baseURL, "/") + "/auth/exchange?" + q.Encode()
 }

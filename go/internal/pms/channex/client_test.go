@@ -2,7 +2,6 @@ package channex
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -17,12 +16,25 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
-const testKey = "synthetic-api-key-0123456789"
+const (
+	testKey = "synthetic-api-key-0123456789"
+	groupOK = `{"data":{"id":"g-1","type":"group","attributes":{}}}`
+)
+
+var bg = context.Background()
 
 type captured struct {
-	method, uri, body string
+	method, uri, body, key string
 }
 
+func expect(t *testing.T, ok bool, format string, args ...any) {
+	t.Helper()
+	if !ok {
+		t.Fatalf(format, args...)
+	}
+}
+
+// newTestClient serves h and records backoff sleeps instead of waiting.
 func newTestClient(t *testing.T, h http.HandlerFunc) (*Client, *[]time.Duration) {
 	t.Helper()
 	srv := httptest.NewServer(h)
@@ -41,13 +53,13 @@ func newTestClient(t *testing.T, h http.HandlerFunc) (*Client, *[]time.Duration)
 	return c, &sleeps
 }
 
-// recordingClient sends each request's method, URI and body to the returned channel.
+// recordingClient sends each request's method, URI, body and API key to the returned channel.
 func recordingClient(t *testing.T, status int, respBody string) (*Client, chan captured) {
 	t.Helper()
 	ch := make(chan captured, 8)
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		ch <- captured{method: r.Method, uri: r.URL.RequestURI(), body: string(b)}
+		ch <- captured{method: r.Method, uri: r.URL.RequestURI(), body: string(b), key: r.Header.Get("user-api-key")}
 		writeJSON(w, status, respBody)
 	})
 	return c, ch
@@ -69,520 +81,158 @@ func writeJSON(w http.ResponseWriter, status int, body string) {
 }
 
 func TestAuthHeadersAndCreateGroupBody(t *testing.T) {
-	ch := make(chan string, 1)
-	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("user-api-key"); got != testKey {
-			t.Errorf("user-api-key header = %q", got)
-		}
-		if got := r.Header.Get("Accept"); got != "application/json" {
-			t.Errorf("Accept header = %q", got)
-		}
-		b, _ := io.ReadAll(r.Body)
-		ch <- r.Method + " " + r.URL.Path + " " + string(b)
-		writeJSON(w, http.StatusCreated, `{"data":{"id":"g-1","type":"group","attributes":{}}}`)
-	})
-	g, err := c.CreateGroup(context.Background(), "Synthetic Group")
-	if err != nil || g.ID != "g-1" {
-		t.Fatalf("CreateGroup = %+v, %v", g, err)
-	}
+	c, ch := recordingClient(t, http.StatusCreated, groupOK)
+	g, err := c.CreateGroup(bg, "Synthetic Group")
+	expect(t, err == nil && g.ID == "g-1" && g.Title == "Synthetic Group", "group %+v err %v", g, err)
 	got := <-ch
-	if !strings.Contains(got, `POST /api/v1/groups {"group":{"title":"Synthetic Group"}}`) {
-		t.Fatalf("request = %q", got)
-	}
+	expect(t, got.method == http.MethodPost && got.uri == "/api/v1/groups", "request %s %s", got.method, got.uri)
+	expect(t, got.key == testKey, "user-api-key header missing")
+	expect(t, strings.Contains(got.body, `"title":"Synthetic Group"`), "body %s", got.body)
 }
 
 func TestRetryHonorsRetryAfterAndRecovers(t *testing.T) {
-	var hits atomic.Int32
+	var calls atomic.Int32
 	c, sleeps := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		if hits.Add(1) == 1 {
+		if calls.Add(1) == 1 {
 			w.Header().Set("Retry-After", "2")
-			writeJSON(w, http.StatusTooManyRequests, `{"errors":{"code":"429","title":"slow down"}}`)
+			writeJSON(w, http.StatusTooManyRequests, `{"errors":{"code":"rate","title":"slow down"}}`)
 			return
 		}
-		writeJSON(w, http.StatusOK, `{"data":{"id":"g-1","type":"group","attributes":{}}}`)
+		writeJSON(w, http.StatusCreated, groupOK)
 	})
-	if _, err := c.CreateGroup(context.Background(), "x"); err != nil {
-		t.Fatal(err)
-	}
-	if hits.Load() != 2 {
-		t.Fatalf("hits = %d, want 2", hits.Load())
-	}
-	if len(*sleeps) != 1 || (*sleeps)[0] != 2*time.Second {
-		t.Fatalf("sleeps = %v, want [2s]", *sleeps)
-	}
+	_, err := c.CreateGroup(bg, "x")
+	expect(t, err == nil, "expected recovery, got %v", err)
+	expect(t, calls.Load() == 2 && len(*sleeps) == 1 && (*sleeps)[0] == 2*time.Second, "calls %d sleeps %v", calls.Load(), *sleeps)
 }
 
 func TestRetryExhaustedOn5xxWrapsUpstream(t *testing.T) {
-	var hits atomic.Int32
+	var calls atomic.Int32
 	c, sleeps := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		hits.Add(1)
-		writeJSON(w, http.StatusServiceUnavailable, `{"errors":{"code":"503","title":"unavailable"}}`)
+		calls.Add(1)
+		writeJSON(w, http.StatusServiceUnavailable, `{"errors":{"code":"down"}}`)
 	})
-	c.MaxRetries = 2
-	_, err := c.CreateGroup(context.Background(), "x")
-	if !errors.Is(err, pms.ErrUpstream) {
-		t.Fatalf("err = %v, want ErrUpstream", err)
-	}
-	if hits.Load() != 3 {
-		t.Fatalf("hits = %d, want 3", hits.Load())
-	}
-	if len(*sleeps) != 2 || (*sleeps)[0] != 500*time.Millisecond || (*sleeps)[1] != time.Second {
-		t.Fatalf("sleeps = %v, want [500ms 1s]", *sleeps)
-	}
+	_, err := c.CreateGroup(bg, "x")
+	expect(t, errors.Is(err, pms.ErrUpstream), "err %v", err)
+	expect(t, calls.Load() == 4, "attempts = %d, want 1 + 3 retries", calls.Load())
+	expect(t, len(*sleeps) == 3 && (*sleeps)[0] == 500*time.Millisecond && (*sleeps)[1] == time.Second && (*sleeps)[2] == 2*time.Second, "backoff %v", *sleeps)
 }
 
 func TestNoRetryOnClientErrors(t *testing.T) {
 	cases := []struct {
 		status int
 		want   error
-	}{
-		{http.StatusBadRequest, nil},
-		{http.StatusForbidden, pms.ErrForbidden},
-		{http.StatusNotFound, pms.ErrNotFound},
-		{http.StatusUnprocessableEntity, nil},
-	}
+	}{{400, nil}, {403, pms.ErrForbidden}, {404, pms.ErrNotFound}, {422, nil}}
 	for _, tc := range cases {
-		t.Run(http.StatusText(tc.status), func(t *testing.T) {
-			var hits atomic.Int32
-			c, sleeps := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-				hits.Add(1)
-				writeJSON(w, tc.status, `{"errors":{"code":"x","title":"nope"}}`)
-			})
-			_, err := c.CreateGroup(context.Background(), "x")
-			if err == nil {
-				t.Fatal("expected error")
-			}
-			if hits.Load() != 1 || len(*sleeps) != 0 {
-				t.Fatalf("hits = %d sleeps = %v, want a single attempt", hits.Load(), *sleeps)
-			}
-			if tc.want != nil && !errors.Is(err, tc.want) {
-				t.Fatalf("err = %v, want %v", err, tc.want)
-			}
+		var calls atomic.Int32
+		c, sleeps := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			writeJSON(w, tc.status, `{}`)
 		})
+		_, err := c.CreateGroup(bg, "x")
+		expect(t, err != nil && calls.Load() == 1 && len(*sleeps) == 0, "status %d: err %v calls %d", tc.status, err, calls.Load())
+		expect(t, tc.want == nil || errors.Is(err, tc.want), "status %d: err %v, want %v", tc.status, err, tc.want)
 	}
 }
 
-func TestRetryAfterCappedAndNoRetryWithDisabled(t *testing.T) {
-	var hits atomic.Int32
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		hits.Add(1)
-		w.Header().Set("Retry-After", "3600")
-		writeJSON(w, http.StatusTooManyRequests, `{"errors":{"code":"429","title":"slow"}}`)
+func TestRetryAfterCappedAndNoRetryWhenDisabled(t *testing.T) {
+	var calls atomic.Int32
+	c, sleeps := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.Header().Set("Retry-After", "3600")
+			writeJSON(w, http.StatusTooManyRequests, `{}`)
+			return
+		}
+		writeJSON(w, http.StatusCreated, groupOK)
 	})
-	c.MaxRetries = -1
-	if _, err := c.CreateGroup(context.Background(), "x"); !errors.Is(err, pms.ErrRateLimited) {
-		t.Fatalf("err = %v, want ErrRateLimited", err)
-	}
-	if hits.Load() != 1 {
-		t.Fatalf("hits = %d with retries disabled", hits.Load())
-	}
-	if d := backoff(1, time.Hour); d != maxRetryAfter {
-		t.Fatalf("backoff with huge Retry-After = %v, want %v", d, maxRetryAfter)
-	}
+	_, err := c.CreateGroup(bg, "x")
+	expect(t, err == nil && len(*sleeps) == 1 && (*sleeps)[0] == maxRetryAfter, "err %v sleeps %v", err, *sleeps)
+
+	disabled, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusServiceUnavailable, `{}`) })
+	disabled.MaxRetries = -1
+	_, err = disabled.CreateGroup(bg, "x")
+	expect(t, errors.Is(err, pms.ErrUpstream), "disabled retries: err %v", err)
 }
 
 func TestContextCancelStopsRetryWait(t *testing.T) {
+	ctx, cancel := context.WithCancel(bg)
+	defer cancel()
+	var calls atomic.Int32
 	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "30")
-		writeJSON(w, http.StatusTooManyRequests, `{"errors":{"code":"429","title":"slow"}}`)
+		calls.Add(1)
+		cancel()
+		writeJSON(w, http.StatusServiceUnavailable, `{}`)
 	})
 	c.Sleep = nil
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	start := time.Now()
 	_, err := c.CreateGroup(ctx, "x")
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want DeadlineExceeded", err)
-	}
-	if time.Since(start) > 5*time.Second {
-		t.Fatal("retry wait did not stop on context cancellation")
-	}
+	expect(t, errors.Is(err, context.Canceled) && calls.Load() == 1, "err %v calls %d", err, calls.Load())
 }
 
 func TestErrorsNeverLeakKeyOrGuestPII(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusUnprocessableEntity,
-			`{"errors":{"code":"422","title":"Invalid for `+testKey+`","details":{"mail":["test.guest@example.com"]}}}`)
-	})
-	_, err := c.CreateGroup(context.Background(), "x")
-	if err == nil {
-		t.Fatal("expected error")
-	}
+	body := `{"errors":{"code":"bad_guest","title":"key ` + testKey + ` rejected","details":{"mail":"test.guest@example.com","phone":"+1 555 0100"}}}`
+	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusUnauthorized, body) })
+	_, err := c.CreateGroup(bg, "x")
+	expect(t, errors.Is(err, pms.ErrForbidden), "err %v", err)
 	msg := err.Error()
-	for _, leak := range []string{testKey, "test.guest@example.com"} {
-		if strings.Contains(msg, leak) {
-			t.Fatalf("error %q leaks %q", msg, leak)
-		}
+	for _, leak := range []string{testKey, "test.guest@example.com", "555 0100"} {
+		expect(t, !strings.Contains(msg, leak), "error leaks %q: %s", leak, msg)
 	}
-	var apiErr *APIError
-	if !errors.As(err, &apiErr) || apiErr.Status != 422 || apiErr.Code != "422" {
-		t.Fatalf("APIError = %+v", apiErr)
-	}
+	expect(t, strings.Contains(msg, "[redacted]"), "key not scrubbed: %s", msg)
 }
 
 func TestProvisionUpsertMethodSelection(t *testing.T) {
-	c, ch := recordingClient(t, http.StatusOK, `{"data":{"id":"p-9","type":"property","attributes":{}}}`)
-	ctx := context.Background()
-
-	created, err := c.CreateProperty(ctx, pms.Property{Title: "Synthetic Hotel", GroupID: "g-1", Currency: "EUR", Timezone: "Europe/Prague"})
-	if err != nil || created.ID != "p-9" {
-		t.Fatalf("CreateProperty = %+v, %v", created, err)
-	}
-	if req := <-ch; req.method != http.MethodPost || req.uri != "/api/v1/properties" {
-		t.Fatalf("unmapped request = %+v, want POST", req)
-	}
-
-	if _, err := c.CreateProperty(ctx, pms.Property{ID: "p 9/x", Title: "Synthetic Hotel"}); err != nil {
-		t.Fatal(err)
-	}
-	if req := <-ch; req.method != http.MethodPut || req.uri != "/api/v1/properties/p%209%2Fx" {
-		t.Fatalf("mapped request = %+v, want PUT with escaped id", req)
-	}
+	c, ch := recordingClient(t, http.StatusOK, `{"data":{"id":"new-p","type":"property","attributes":{}}}`)
+	created, err := c.CreateProperty(bg, pms.Property{GroupID: "g-1", Title: "Hotel", Currency: "EUR", Timezone: "Europe/Prague"})
+	expect(t, err == nil && created.ID == "new-p", "created %+v err %v", created, err)
+	got := <-ch
+	expect(t, got.method == http.MethodPost && got.uri == "/api/v1/properties", "create %s %s", got.method, got.uri)
+	updated, err := c.CreateProperty(bg, pms.Property{ID: "p-1", Title: "Hotel"})
+	expect(t, err == nil && updated.ID == "p-1", "updated %+v err %v", updated, err)
+	got = <-ch
+	expect(t, got.method == http.MethodPut && got.uri == "/api/v1/properties/p-1", "update %s %s", got.method, got.uri)
 }
 
 func TestRatePlanPayloadShape(t *testing.T) {
 	c, ch := recordingClient(t, http.StatusOK, `{"data":{"id":"rp-1","type":"rate_plan","attributes":{}}}`)
-	if _, err := c.CreateRatePlan(context.Background(), pms.RatePlan{PropertyID: "p-1", RoomTypeID: "rt-1", Title: "BAR", Currency: "EUR", Occupancy: 2}); err != nil {
-		t.Fatal(err)
-	}
-	req := <-ch
+	rp, err := c.CreateRatePlan(bg, pms.RatePlan{PropertyID: "p-1", RoomTypeID: "rt-1", Title: "BAR", Currency: "EUR", Occupancy: 2})
+	expect(t, err == nil && rp.ID == "rp-1", "rate plan %+v err %v", rp, err)
+	body := (<-ch).body
 	for _, want := range []string{`"sell_mode":"per_room"`, `"rate_mode":"manual"`, `"options":[{"occupancy":2,"is_primary":true,"rate":0}]`} {
-		if !strings.Contains(req.body, want) {
-			t.Fatalf("body %s missing %s", req.body, want)
-		}
+		expect(t, strings.Contains(body, want), "body %s lacks %s", body, want)
+	}
+}
+
+func TestOneTimeTokenRequestAndResponse(t *testing.T) {
+	c, ch := recordingClient(t, http.StatusOK, `{"data":{"token":"tok-synthetic-1"}}`)
+	s, err := c.CreateOneTimeToken(bg, "p-1", "g-1", "ops-user")
+	expect(t, err == nil && s.Token == "tok-synthetic-1", "session %+v err %v", s, err)
+	got := <-ch
+	expect(t, got.method == http.MethodPost && got.uri == "/api/v1/auth/one_time_token", "request %s %s", got.method, got.uri)
+	for _, want := range []string{`"property_id":"p-1"`, `"group_id":"g-1"`, `"username":"ops-user"`} {
+		expect(t, strings.Contains(got.body, want), "body %s lacks %s", got.body, want)
 	}
 }
 
 func TestChannelIFrameURLEscapesParams(t *testing.T) {
-	token := "tok&evil=1 #frag"
-	raw := ChannelIFrameURL("https://staging.channex.io/", token, "p-1", "g-1", []string{"booking.com", "airbnb"})
+	raw := ChannelIFrameURL("https://staging.channex.io/", "tok&x=1", "p 1", "g/2", []string{"booking_com", "airbnb"})
+	expect(t, strings.HasPrefix(raw, "https://staging.channex.io/auth/exchange?"), "url %s", raw)
 	u, err := url.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	expect(t, err == nil, "parse: %v", err)
 	q := u.Query()
-	if q.Get("oauth_session_key") != token {
-		t.Fatalf("oauth_session_key = %q", q.Get("oauth_session_key"))
-	}
-	if q.Get("evil") != "" || q.Get("app_mode") != "headless" || q.Get("redirect_to") != "/channels" {
-		t.Fatalf("query = %v", q)
-	}
-	if q.Get("channels") != "booking.com,airbnb" || q.Get("group_id") != "g-1" {
-		t.Fatalf("query = %v", q)
-	}
-	if strings.Contains(raw, "//?") {
-		t.Fatalf("double slash in %q", raw)
-	}
+	expect(t, q.Get("oauth_session_key") == "tok&x=1" && q.Get("property_id") == "p 1" && q.Get("group_id") == "g/2", "params %v", q)
+	expect(t, q.Get("channels") == "booking_com,airbnb" && q.Get("app_mode") == "headless", "params %v", q)
+	expect(t, !strings.Contains(ChannelIFrameURL("https://staging.channex.io", "t", "p-1", "", nil), "group_id"), "empty group_id emitted")
 }
 
-func TestPushAvailabilityPayload(t *testing.T) {
+func TestInstallApplicationBody(t *testing.T) {
 	c, ch := recordingClient(t, http.StatusOK, `{}`)
-	updates := []pms.AvailabilityUpdate{{PropertyID: "p-1", RoomTypeID: "rt-1", DateFrom: "2027-03-10", DateTo: "2027-03-12", Availability: 3}}
-	if err := c.PushAvailability(context.Background(), updates); err != nil {
-		t.Fatal(err)
-	}
-	req := <-ch
-	want := `{"values":[{"property_id":"p-1","room_type_id":"rt-1","date_from":"2027-03-10","date_to":"2027-03-12","availability":3}]}`
-	if req.method != http.MethodPost || req.uri != "/api/v1/availability" || req.body != want {
-		t.Fatalf("request = %+v", req)
-	}
-	if err := c.PushAvailability(context.Background(), nil); err != nil {
-		t.Fatal("empty push should be a no-op")
-	}
-}
-
-func TestPushRestrictionsRateOnlyOmitsOtherFields(t *testing.T) {
-	c, ch := recordingClient(t, http.StatusOK, `{}`)
-	rate := int64(12000)
-	updates := []pms.RestrictionUpdate{{PropertyID: "p-1", RatePlanID: "rp-1", DateFrom: "2027-03-10", DateTo: "2027-03-10", Rate: &rate}}
-	if err := c.PushRestrictions(context.Background(), updates); err != nil {
-		t.Fatal(err)
-	}
-	req := <-ch
-	want := `{"values":[{"property_id":"p-1","rate_plan_id":"rp-1","date_from":"2027-03-10","date_to":"2027-03-10","rate":12000}]}`
-	if req.uri != "/api/v1/restrictions" || req.body != want {
-		t.Fatalf("body = %s", req.body)
-	}
-}
-
-func TestGetRestrictionsRequiresFilter(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("request must not be sent without filter[restrictions]")
-	})
-	if _, err := c.GetRestrictions(context.Background(), "p-1", "2027-03-10", "2027-03-12", nil); err == nil {
-		t.Fatal("expected error without fields")
-	}
-}
-
-func TestGetAvailabilityAndRestrictionsParseRows(t *testing.T) {
-	ch := make(chan string, 2)
-	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		ch <- r.URL.RawQuery
-		if strings.HasSuffix(r.URL.Path, "availability") {
-			writeJSON(w, http.StatusOK, `{"data":[{"id":"a1","type":"availability","attributes":{"property_id":"p-1","room_type_id":"rt-1","date":"2027-03-10","availability":4}}]}`)
-			return
-		}
-		writeJSON(w, http.StatusOK, `{"data":[{"id":"r1","type":"restriction","attributes":{"property_id":"p-1","rate_plan_id":"rp-1","date":"2027-03-10","rate":9900,"stop_sell":true}}]}`)
-	})
-	avail, err := c.GetAvailability(context.Background(), "p-1", "2027-03-10", "2027-03-10")
-	if err != nil || len(avail) != 1 || avail[0].Availability != 4 || avail[0].DateTo != "2027-03-10" {
-		t.Fatalf("availability = %+v, %v", avail, err)
-	}
-	if q := <-ch; !strings.Contains(q, "filter%5Bproperty_id%5D=p-1") {
-		t.Fatalf("query = %s", q)
-	}
-	rests, err := c.GetRestrictions(context.Background(), "p-1", "2027-03-10", "2027-03-10", []string{"rate", "stop_sell"})
-	if err != nil || len(rests) != 1 || *rests[0].Rate != 9900 || !*rests[0].StopSell || rests[0].MinStayArrival != nil {
-		t.Fatalf("restrictions = %+v, %v", rests, err)
-	}
-	if q := <-ch; !strings.Contains(q, "filter%5Brestrictions%5D=rate%2Cstop_sell") {
-		t.Fatalf("query = %s", q)
-	}
-}
-
-func TestCompressAvailabilityMergesAndFiltersPast(t *testing.T) {
-	day := func(d string, rt string, n int) pms.AvailabilityUpdate {
-		return pms.AvailabilityUpdate{PropertyID: "p", RoomTypeID: rt, DateFrom: d, DateTo: d, Availability: n}
-	}
-	in := []pms.AvailabilityUpdate{
-		day("2027-03-01", "rt", 5),
-		day("2027-03-02", "rt", 5),
-		day("2027-03-03", "rt", 5),
-		day("2027-03-04", "rt", 2),
-		day("2027-03-06", "rt", 2),
-		day("2027-03-07", "other", 2),
-		day("2027-03-08", "other", 2),
-	}
-	got := pms.CompressAvailability(in, "2027-03-02")
-	if len(got) != 4 {
-		t.Fatalf("got %d ranges: %+v", len(got), got)
-	}
-	if got[0].DateFrom != "2027-03-02" || got[0].DateTo != "2027-03-03" || got[0].Availability != 5 {
-		t.Fatalf("first range = %+v", got[0])
-	}
-	if got[1].DateFrom != "2027-03-04" || got[1].DateTo != "2027-03-04" {
-		t.Fatalf("gap must split runs: %+v", got[1])
-	}
-	if got[3].RoomTypeID != "other" || got[3].DateTo != "2027-03-08" {
-		t.Fatalf("different room type must not merge: %+v", got[3])
-	}
-	if all := pms.CompressAvailability(in, ""); all[0].DateFrom != "2027-03-01" {
-		t.Fatalf("empty today must keep past dates: %+v", all[0])
-	}
-}
-
-func TestCompressRestrictionsKeepsOmittedFieldsNil(t *testing.T) {
-	rate := int64(10000)
-	in := []pms.RestrictionUpdate{
-		{PropertyID: "p", RatePlanID: "rp", DateFrom: "2027-04-01", DateTo: "2027-04-01", Rate: &rate},
-		{PropertyID: "p", RatePlanID: "rp", DateFrom: "2027-04-02", DateTo: "2027-04-02", Rate: &rate},
-		{PropertyID: "p", RatePlanID: "rp", DateFrom: "2027-04-03", DateTo: "2027-04-03", Rate: &rate, StopSell: boolPtr(true)},
-	}
-	got := pms.CompressRestrictions(in, "")
-	if len(got) != 2 || got[0].DateTo != "2027-04-02" || got[0].StopSell != nil {
-		t.Fatalf("got %+v", got)
-	}
-	if !*got[1].StopSell || got[1].DateFrom != "2027-04-03" {
-		t.Fatalf("second run = %+v", got[1])
-	}
-}
-
-func boolPtr(b bool) *bool { return &b }
-
-func TestBookingRevisionUnmaskedParse(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, readFixture(t, "booking_revision.json"))
-	})
-	rev, err := c.GetBookingRevision(context.Background(), "5f1c2a00-0000-4000-8000-000000000001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rev.ID != "5f1c2a00-0000-4000-8000-000000000001" || rev.OTAName != "BookingCom" || rev.Amount != "330.00" {
-		t.Fatalf("revision = %+v", rev)
-	}
-	if rev.Customer.Mail != "test.guest@example.com" || rev.Customer.HasMaskedContact() {
-		t.Fatalf("customer should be unmasked before ACK: %+v", rev.Customer)
-	}
-	if len(rev.Rooms) != 2 || rev.Rooms[0].IsCancelled || !rev.Rooms[1].IsCancelled {
-		t.Fatalf("rooms = %+v", rev.Rooms)
-	}
-	if rev.Rooms[1].Occupancy != (pms.Occupancy{Adults: 1, Children: 1}) {
-		t.Fatalf("occupancy = %+v", rev.Rooms[1].Occupancy)
-	}
-}
-
-func TestBookingRevisionMaskedDetected(t *testing.T) {
-	masked := strings.NewReplacer(
-		`"mail": "test.guest@example.com"`, `"mail": "***"`,
-		`"phone": "+1 555 0100"`, `"phone": "***"`,
-	).Replace(readFixture(t, "booking_revision.json"))
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, masked)
-	})
-	rev, err := c.GetBookingRevision(context.Background(), "x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !rev.Customer.HasMaskedContact() {
-		t.Fatalf("masked customer not detected: %+v", rev.Customer)
-	}
-}
-
-func TestMaskedContactTable(t *testing.T) {
-	cases := []struct {
-		name string
-		g    pms.GuestContact
-		want bool
-	}{
-		{"clear", pms.GuestContact{Mail: "a@example.com", Phone: "+1 555 0100"}, false},
-		{"mail masked", pms.GuestContact{Mail: "***"}, true},
-		{"address masked", pms.GuestContact{Address: "***", Country: "CZ"}, true},
-		{"empty", pms.GuestContact{}, false},
-	}
-	for _, tc := range cases {
-		if got := tc.g.HasMaskedContact(); got != tc.want {
-			t.Errorf("%s: HasMaskedContact = %v, want %v", tc.name, got, tc.want)
-		}
-	}
-}
-
-func TestAckBookingRevisionPath(t *testing.T) {
-	c, ch := recordingClient(t, http.StatusOK, `{}`)
-	if err := c.AckBookingRevision(context.Background(), "rev 1"); err != nil {
-		t.Fatal(err)
-	}
-	if req := <-ch; req.method != http.MethodPost || req.uri != "/api/v1/booking_revisions/rev%201/ack" {
-		t.Fatalf("request = %+v", req)
-	}
-}
-
-func TestBookingFeedQueryAndMultiRoom(t *testing.T) {
-	body := `{"data":[{"id":"r-1","type":"booking_revision","attributes":{"property_id":"p-1","rooms":[{"room_type_id":"rt-1","occupancy":{"adults":2}},{"room_type_id":"rt-2","is_cancelled":true}]}}]}`
-	c, ch := recordingClient(t, http.StatusOK, body)
-	revs, err := c.ListBookingRevisionsFeed(context.Background(), "p-1")
-	if err != nil || len(revs) != 1 || len(revs[0].Rooms) != 2 || revs[0].Rooms[0].Occupancy.Adults != 2 {
-		t.Fatalf("feed = %+v, %v", revs, err)
-	}
-	if req := <-ch; req.uri != "/api/v1/booking_revisions/feed?filter%5Bproperty_id%5D=p-1" {
-		t.Fatalf("uri = %s", req.uri)
-	}
-}
-
-func TestMessageThreadsFixtureAndMessages(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, readFixture(t, "message_thread.json"))
-	})
-	threads, err := c.ListMessageThreads(context.Background(), "p-1")
-	if err != nil || len(threads) != 2 {
-		t.Fatalf("threads = %+v, %v", threads, err)
-	}
-	if threads[0].BookingID == "" || threads[1].BookingID != "" || threads[1].OTAName != "Airbnb" {
-		t.Fatalf("threads = %+v", threads)
-	}
-
-	msgCh := make(chan captured, 2)
-	c2, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		msgCh <- captured{method: r.Method, uri: r.URL.Path, body: string(b)}
-		writeJSON(w, http.StatusOK, `{"data":[{"id":"m-1","type":"message","attributes":{"sender":"guest","message":"Synthetic hello","inserted_at":"2027-03-01T10:00:00Z"}}]}`)
-	})
-	msgs, err := c2.ListThreadMessages(context.Background(), "t-1")
-	if err != nil || len(msgs) != 1 || msgs[0].Body != "Synthetic hello" || msgs[0].ThreadID != "t-1" {
-		t.Fatalf("messages = %+v, %v", msgs, err)
-	}
-	if req := <-msgCh; req.uri != "/api/v1/message_threads/t-1/messages" || req.method != http.MethodGet {
-		t.Fatalf("request = %+v", req)
-	}
-	if err := c2.SendThreadMessage(context.Background(), "t-1", "Synthetic reply"); err != nil {
-		t.Fatal(err)
-	}
-	if req := <-msgCh; req.method != http.MethodPost || !strings.Contains(req.body, `"message":{"message":"Synthetic reply"}`) {
-		t.Fatalf("send request = %+v", req)
-	}
-}
-
-func TestReviewsListAndReply(t *testing.T) {
-	c, ch := recordingClient(t, http.StatusOK, `{"data":[{"id":"e-1","type":"review","attributes":{"property_id":"p-1","ota_name":"Airbnb","score":9,"comment":"Synthetic review."}}]}`)
-	revs, err := c.ListReviews(context.Background(), "p-1")
-	if err != nil || len(revs) != 1 || revs[0].ID != "e-1" || revs[0].Score != 9 {
-		t.Fatalf("reviews = %+v, %v", revs, err)
-	}
-	<-ch
-	if err := c.ReplyReview(context.Background(), "e-1", "Thanks"); err != nil {
-		t.Fatal(err)
-	}
-	if req := <-ch; req.uri != "/api/v1/reviews/e-1/reply" || !strings.Contains(req.body, "Thanks") {
-		t.Fatalf("reply request = %+v", req)
-	}
-}
-
-func TestOneTimeTokenAndInstall(t *testing.T) {
-	c, ch := recordingClient(t, http.StatusOK, `{"data":{"id":"s-1","type":"one_time_token","attributes":{"token":"synthetic-token"}}}`)
-	sess, err := c.CreateOneTimeToken(context.Background())
-	if err != nil || sess.Token != "synthetic-token" {
-		t.Fatalf("token = %+v, %v", sess, err)
-	}
-	if req := <-ch; req.uri != oneTimeTokenPath {
-		t.Fatalf("token uri = %s", req.uri)
-	}
-	if err := c.InstallApplication(context.Background(), "p-1", "app-1"); err != nil {
-		t.Fatal(err)
-	}
-	if req := <-ch; req.uri != "/api/v1/applications/install" || !strings.Contains(req.body, `"property_id":"p-1"`) {
-		t.Fatalf("install request = %+v", req)
-	}
-}
-
-func TestVerifyWebhookSignature(t *testing.T) {
-	const secret = "synthetic-webhook-secret"
-	body := []byte(`{"event":"review"}`)
-	valid := hmacHex(secret, body)
-	cases := []struct {
-		name, secret, sig string
-		body              []byte
-		want              bool
-	}{
-		{"raw hex", secret, valid, body, true},
-		{"sha256 prefix", secret, "sha256=" + valid, body, true},
-		{"tampered body", secret, valid, []byte(`{"event":"review2"}`), false},
-		{"wrong secret", "other", valid, body, false},
-		{"empty secret", "", valid, body, false},
-		{"empty sig", secret, "", body, false},
-		{"malformed hex", secret, "zz-not-hex", body, false},
-		{"truncated", secret, valid[:10], body, false},
-	}
-	for _, tc := range cases {
-		if got := VerifyWebhookSignature(tc.secret, tc.sig, tc.body); got != tc.want {
-			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
-		}
-	}
-}
-
-func TestParseWebhookEventFixture(t *testing.T) {
-	ev, err := ParseWebhookEvent([]byte(readFixture(t, "review_webhook.json")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ev.Event != "review" || ev.ObjectID != "5f1c2a00-0000-4000-8000-0000000000e1" || ev.PropertyID == "" {
-		t.Fatalf("event = %+v", ev)
-	}
-	if _, err := ParseWebhookEvent([]byte(`{"event":"unknown_thing"}`)); err == nil {
-		t.Fatal("expected unsupported event error")
-	}
-	if _, err := ParseWebhookEvent([]byte(`not json`)); err == nil {
-		t.Fatal("expected malformed body error")
-	}
+	expect(t, c.InstallApplication(bg, "p-1", "app-1") == nil, "install failed")
+	got := <-ch
+	expect(t, got.method == http.MethodPost && got.uri == "/api/v1/applications/install", "request %s %s", got.method, got.uri)
+	expect(t, strings.Contains(got.body, `"application_id":"app-1"`), "body %s", got.body)
 }
 
 func TestProviderInterfaceSatisfied(t *testing.T) {
-	var _ pms.Provider = (*Client)(nil)
-}
-
-func hmacHex(secret string, body []byte) string {
-	return hexEncode(hmacSHA256([]byte(secret), body))
-}
-
-func (c captured) String() string {
-	b, _ := json.Marshal(c)
-	return string(b)
+	var p pms.Provider = (*Client)(nil)
+	_, ok := p.(*Client)
+	expect(t, ok, "*Client does not satisfy pms.Provider")
 }

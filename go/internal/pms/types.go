@@ -31,6 +31,7 @@ type Provider interface {
 	SendThreadMessage(ctx context.Context, threadID, body string) error
 	ListReviews(ctx context.Context, propertyID string) ([]Review, error)
 	ReplyReview(ctx context.Context, reviewID, body string) error
+	CreateOneTimeToken(ctx context.Context, propertyID, groupID, username string) (IFrameSession, error)
 }
 
 type Group struct {
@@ -118,21 +119,23 @@ func (g GuestContact) HasMaskedContact() bool {
 	return false
 }
 
+// RoomStay.Days maps each night (YYYY-MM-DD) to its major-unit decimal amount.
 type RoomStay struct {
-	RoomTypeID    string    `json:"room_type_id"`
-	RatePlanID    string    `json:"rate_plan_id"`
-	BookingRoomID string    `json:"booking_room_id"`
-	CheckIn       string    `json:"checkin_date"`
-	CheckOut      string    `json:"checkout_date"`
-	IsCancelled   bool      `json:"is_cancelled"`
-	Amount        string    `json:"amount"`
-	Days          int       `json:"days"`
-	Occupancy     Occupancy `json:"occupancy"`
+	RoomTypeID    string            `json:"room_type_id"`
+	RatePlanID    string            `json:"rate_plan_id"`
+	BookingRoomID string            `json:"booking_room_id"`
+	CheckIn       string            `json:"checkin_date"`
+	CheckOut      string            `json:"checkout_date"`
+	IsCancelled   bool              `json:"is_cancelled"`
+	Amount        string            `json:"amount"`
+	Days          map[string]string `json:"days"`
+	Occupancy     Occupancy         `json:"occupancy"`
 }
 
 // BookingRevision amounts are major-unit decimal strings, for example "230.00".
 type BookingRevision struct {
 	ID                 string       `json:"-"`
+	BookingID          string       `json:"booking_id"`
 	PropertyID         string       `json:"property_id"`
 	Status             string       `json:"status"`
 	OTAName            string       `json:"ota_name"`
@@ -172,9 +175,12 @@ type Review struct {
 }
 
 type WebhookEvent struct {
-	Event      string
-	ObjectID   string
-	PropertyID string
+	Event           string
+	UserID          string
+	ObjectID        string
+	PropertyID      string
+	BookingID       string
+	MessageThreadID string
 }
 
 type IFrameSession struct {

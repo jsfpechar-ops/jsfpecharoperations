@@ -124,10 +124,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 			continue
 		}
 		if status >= 200 && status < 300 {
-			if out == nil {
-				return nil
-			}
-			if err := json.Unmarshal(body, out); err != nil {
+			if out != nil && json.Unmarshal(body, out) != nil {
 				return fmt.Errorf("channex: decode %s %s response", method, path)
 			}
 			return nil
@@ -266,11 +263,7 @@ func backoff(attempt int, retryAfter time.Duration) time.Duration {
 	if retryAfter > 0 {
 		return min(retryAfter, maxRetryAfter)
 	}
-	d := baseBackoff << (attempt - 1)
-	if d > maxBackoff {
-		return maxBackoff
-	}
-	return d
+	return min(baseBackoff<<(attempt-1), maxBackoff)
 }
 
 // parseRetryAfter accepts integer seconds only; HTTP-date values fall back to exponential backoff.

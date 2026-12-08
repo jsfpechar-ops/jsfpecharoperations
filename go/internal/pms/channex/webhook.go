@@ -44,10 +44,14 @@ func VerifyWebhookSignature(secret, headerSig string, body []byte) bool {
 func ParseWebhookEvent(body []byte) (pms.WebhookEvent, error) {
 	var raw struct {
 		Event      string `json:"event"`
+		UserID     string `json:"user_id"`
 		PropertyID string `json:"property_id"`
 		Payload    struct {
-			ID         string `json:"id"`
-			PropertyID string `json:"property_id"`
+			ID              string `json:"id"`
+			PropertyID      string `json:"property_id"`
+			BookingID       string `json:"booking_id"`
+			MessageThreadID string `json:"message_thread_id"`
+			RevisionID      string `json:"revision_id"`
 		} `json:"payload"`
 	}
 	if err := json.Unmarshal(body, &raw); err != nil {
@@ -56,9 +60,26 @@ func ParseWebhookEvent(body []byte) (pms.WebhookEvent, error) {
 	if !knownWebhookEvents[raw.Event] {
 		return pms.WebhookEvent{}, errors.New("channex: unsupported webhook event")
 	}
+	p := raw.Payload
 	propertyID := raw.PropertyID
 	if propertyID == "" {
-		propertyID = raw.Payload.PropertyID
+		propertyID = p.PropertyID
 	}
-	return pms.WebhookEvent{Event: raw.Event, ObjectID: raw.Payload.ID, PropertyID: propertyID}, nil
+	return pms.WebhookEvent{
+		Event:           raw.Event,
+		UserID:          raw.UserID,
+		ObjectID:        firstNonEmpty(p.RevisionID, p.ID, p.BookingID, p.MessageThreadID),
+		PropertyID:      propertyID,
+		BookingID:       p.BookingID,
+		MessageThreadID: p.MessageThreadID,
+	}, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
