@@ -563,7 +563,7 @@
     "<span class=bar-label>",
     "Stay",
     "<p class=ov-cal-more ov-cal-block>",
-    "<a class=ov-cal-link href=/?cal_view=calendar>",
+    "<a class=ov-cal-link href=/?cal_view=auto>",
     "Full calendar →",
     "<h2 class=sec>",
     "<span class=ph-hide>",

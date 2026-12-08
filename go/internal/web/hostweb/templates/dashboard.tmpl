@@ -1,5 +1,5 @@
 {{define "dashboard.title"}}{{end}}
-{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261205-2119">{{end}}
+{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261208-2133">{{end}}
 {{define "dashboard"}}
 {{- $d := . -}}
 {{if not $d.Apartments}}
@@ -26,7 +26,7 @@
 {{- else}}
 {{- if $d.Cal.ShowBackToAll}}
 <div class="cal-prop-back cal-mobile-only" data-cal-prop-back>
-  <a class="cal-prop-back-link" href="/?cal_view=calendar">{{icon "chevron-left" 18}}<span>{{t "calendar.index.back"}}</span></a>
+  <a class="cal-prop-back-link" href="/?cal_view=auto">{{icon "chevron-left" 18}}<span>{{t "calendar.index.back"}}</span></a>
 </div>
 {{- end}}
 <div class="head ov-head"><div>
@@ -177,7 +177,7 @@
 
 <div class="ov-cal-head ov-cal-block ph-hide">
   <h2 class="sec ov-cal-heading">{{t "calendar.calendar"}}</h2>
-  <a href="/?cal_view=calendar" class="ov-cal-link">{{t "dashboard.calendar.full"}}</a>
+  <a href="/?cal_view=auto" class="ov-cal-link">{{t "dashboard.calendar.full"}}</a>
 </div>
 <div class="scroll-x ov-cal-block">
 <div class="card cal ov-section">
