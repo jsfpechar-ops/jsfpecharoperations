@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/agentruntime"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 )
 
 // Compile-time checks that PGStore satisfies the sync-side interfaces.
@@ -22,6 +21,7 @@ var (
 	_ PropertyResolver = (*PGStore)(nil)
 	_ BookingWriter    = (*PGStore)(nil)
 	_ UnmappedRecorder = (*PGStore)(nil)
+	_ UnmappedResolver = (*PGStore)(nil)
 )
 
 const ariLeaseDuration = 2 * time.Minute
@@ -161,6 +161,21 @@ func (s *PGStore) RecordUnmappedRevision(ctx context.Context, provider string, r
 	return err
 }
 
+func (s *PGStore) ListUnmappedRevisions(ctx context.Context, provider, externalPropertyID string) ([]string, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT revision_id FROM pms_unmapped_revision
+		WHERE provider = $1 AND external_property_id = $2 AND resolved_at IS NULL
+		ORDER BY received_at ASC, revision_id ASC`, provider, externalPropertyID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func (s *PGStore) MarkUnmappedResolved(ctx context.Context, revisionID string, at time.Time) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE pms_unmapped_revision SET resolved_at = $2 WHERE revision_id = $1`, revisionID, stamp(at))
+	return err
+}
+
 func (s *PGStore) RaiseException(ctx context.Context, ownerUserID int64, code, severity, detail string) error {
 	return insertException(ctx, s.Pool, ownerUserID, 0, 0, code, severity, detail)
 }
@@ -218,9 +233,13 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 	nowTime := time.Now().UTC()
 	now := stamp(nowTime)
 
-	// Serialize concurrent workers touching the same external booking.
+	// Serialize concurrent workers touching the same external booking AND the
+	// same apartment inventory so booking ingestion and calendar edits never race.
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`,
 		fmt.Sprintf("%d:%s:%s", in.OwnerUserID, in.Provider, rev.BookingID)); err != nil {
+		return err
+	}
+	if err := LockApartmentInventoryTx(ctx, tx, in.ApartmentID); err != nil {
 		return err
 	}
 
@@ -261,9 +280,11 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return err
 	}
 
-	// Monotonic ordering guard: never let a stale older revision overwrite a
-	// newer cancellation or date change.
-	if !isNew && rev.InsertedAt != "" && lastRevisionAt != "" && rev.InsertedAt < lastRevisionAt {
+	// Monotonic ordering guard using parsed UTC timestamps (not raw string comparison).
+	// Missing provider timestamps never overwrite a known newer provider timestamp.
+	revTime, hasRevTime := parseProviderTime(rev.InsertedAt)
+	lastTime, hasLastTime := parseProviderTime(lastRevisionAt)
+	if !isNew && hasLastTime && (!hasRevTime || revTime.Before(lastTime)) {
 		_, err = tx.Exec(ctx, `INSERT INTO pms_revision_log (revision_id, owner_user_id, provider,
 			external_booking_id, status, received_at, acked_at)
 			VALUES ($1, $2, $3, $4, $5, $6, NULL) ON CONFLICT (revision_id) DO NOTHING`,
@@ -274,9 +295,15 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return tx.Commit(ctx)
 	}
 
-	// Authoritative in-transaction UbyPort filed-stay check (both 'sent' and 'accepted').
+	// Acquire the shared per-guest filing advisory locks (matching ical.lockStayGuests
+	// and ubyport.ClaimSendable) before checking submit_state IN ('sent', 'accepted').
 	filedConflict := in.FiledConflict
 	exceptionsToWrite := append([]ExceptionDraft{}, in.Exceptions...)
+	if !isNew {
+		if err := lockStayGuestsTx(ctx, tx, resID); err != nil {
+			return err
+		}
+	}
 	if !isNew && !filedConflict && (isCancel || strings.EqualFold(rev.Status, "modified")) {
 		var filed bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.guest
@@ -292,9 +319,11 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		}
 	}
 
-	revStamp := rev.InsertedAt
-	if revStamp == "" {
-		revStamp = now
+	revStamp := lastRevisionAt
+	if hasRevTime {
+		revStamp = revTime.UTC().Format(time.RFC3339Nano)
+	} else if revStamp == "" {
+		revStamp = nowTime.UTC().Format(time.RFC3339Nano)
 	}
 	cancelledNow := false
 
@@ -333,10 +362,22 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return err
 	}
 
+	// Execute cancellation side effects (guest claim expiry, email cancellation,
+	// audit, domain_outbox) INSIDE the same transaction BEFORE commit/ACK so a
+	// crash can never leave an ACKed cancellation with live guest access.
+	if cancelledNow {
+		if err := expireOnCancelTx(ctx, tx, in.OwnerUserID, in.ApartmentID, resID, in.Provider, now); err != nil {
+			return err
+		}
+	}
+
 	// Recompute authoritative availability and enqueue ARI outbox atomically inside this tx.
 	if !filedConflict {
-		if err := enqueueBookingAvailabilityTx(ctx, tx, in.OwnerUserID, in.ApartmentID, in.Provider,
-			prevFrom, prevTo, rev.ArrivalDate, rev.DepartureDate, nowTime); err != nil {
+		today := nowTime.UTC().Format(time.DateOnly)
+		daySet := map[string]struct{}{}
+		CollectNightRange(daySet, prevFrom, prevTo, today)
+		CollectNightRange(daySet, rev.ArrivalDate, rev.DepartureDate, today)
+		if err := EnqueueEffectiveAvailabilityTx(ctx, tx, in.OwnerUserID, in.ApartmentID, in.Provider, daySet, nowTime); err != nil {
 			return err
 		}
 	}
@@ -374,108 +415,77 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 	if err != nil {
 		return err
 	}
-	if err := tx.Commit(ctx); err != nil {
+	return tx.Commit(ctx)
+}
+
+func lockStayGuestsTx(ctx context.Context, tx pgx.Tx, reservationID int64) error {
+	rows, err := tx.Query(ctx, `SELECT id FROM guest WHERE reservation_id = $1 ORDER BY id`, reservationID)
+	if err != nil {
 		return err
 	}
-
-	// Reuse shared stay cancellation lifecycle outside the commit transaction.
-	if cancelledNow {
-		_ = ical.ExpireOnCancel(ctx, s.Pool, resID)
-		_, _ = agentruntime.Publish(ctx, s.Pool, agentruntime.Event{
-			OwnerUserID: in.OwnerUserID, EventType: agentruntime.EventStayCancelled,
-			AggregateKind: "reservation", AggregateID: resID,
-			ActorType: "system",
-			Payload:   map[string]any{"apartment_id": in.ApartmentID, "reservation_id": resID, "source": in.Provider},
-		}, nowTime)
+	var ids []int64
+	for rows.Next() {
+		var gid int64
+		if err := rows.Scan(&gid); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, gid)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, gid := range ids {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "guest", int32(gid)); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// enqueueBookingAvailabilityTx recomputes canonical availability across every
-// touched date >= today (accounting for all active reservations and manual
-// calendar blocks) and inserts a compressed availability push into pms_ari_outbox.
-func enqueueBookingAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64, provider, oldFrom, oldTo, newFrom, newTo string, now time.Time) error {
-	var extPropID, extRoomTypeID string
-	err := tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id
-		FROM pms_property_map WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = $3`,
-		ownerID, apartmentID, provider).Scan(&extPropID, &extRoomTypeID)
-	if errors.Is(err, pgx.ErrNoRows) || extPropID == "" || extRoomTypeID == "" {
-		return nil
+// expireOnCancelTx runs the exact claim-expiry, queued-email cancellation,
+// audit, and domain_outbox stay.cancelled publication inside tx.
+func expireOnCancelTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID, reservationID int64, provider, now string) error {
+	if _, err := tx.Exec(ctx,
+		`UPDATE reservation_claim SET token_hash = NULL, guest_access_locked_at = $1,
+		   guest_access_reopened_at = NULL, updated_at = $1 WHERE reservation_id = $2`,
+		now, reservationID); err != nil {
+		return err
 	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE email_outbox SET state = 'failed', updated_at = $1
+		  WHERE reservation_id = $2 AND state = 'queued'`,
+		now, reservationID); err != nil {
+		return err
+	}
+	payload, err := json.Marshal(map[string]any{"apartment_id": apartmentID, "reservation_id": reservationID, "source": provider})
 	if err != nil {
 		return err
 	}
-
-	today := now.UTC().Format(time.DateOnly)
-	daySet := map[string]struct{}{}
-	collectNights(daySet, oldFrom, oldTo, today)
-	collectNights(daySet, newFrom, newTo, today)
-	if len(daySet) == 0 {
-		return nil
-	}
-
-	days := make([]string, 0, len(daySet))
-	for d := range daySet {
-		days = append(days, d)
-	}
-	// Sort chronologically so CompressAvailability merges runs.
-	for i := 0; i < len(days); i++ {
-		for j := i + 1; j < len(days); j++ {
-			if days[j] < days[i] {
-				days[i], days[j] = days[j], days[i]
-			}
-		}
-	}
-
-	var updates []AvailabilityUpdate
-	for _, day := range days {
-		var activeCount int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM reservation
-			WHERE apartment_id = $1 AND status = 'active' AND archived_at IS NULL
-			  AND date_from <= $2 AND date_to > $2`, apartmentID, day).Scan(&activeCount); err != nil {
-			return err
-		}
-		var manuallyBlocked bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM property_calendar_day
-			WHERE owner_user_id = $1 AND apartment_id = $2 AND day = $3 AND availability = 0)`,
-			ownerID, apartmentID, day).Scan(&manuallyBlocked); err != nil {
-			return err
-		}
-		avail := 1 - activeCount
-		if manuallyBlocked || avail < 0 {
-			avail = 0
-		}
-		updates = append(updates, AvailabilityUpdate{
-			PropertyID: extPropID, RoomTypeID: extRoomTypeID,
-			DateFrom: day, DateTo: day, Availability: avail,
-		})
-	}
-	compressed := CompressAvailability(updates, today)
-	if len(compressed) == 0 {
-		return nil
-	}
-	payload, err := json.Marshal(compressed)
-	if err != nil {
-		return err
-	}
-	nowStr := stamp(now)
-	_, err = tx.Exec(ctx, `INSERT INTO pms_ari_outbox (owner_user_id, apartment_id, kind, payload_json,
-		state, attempts, available_at, processed_at, last_error, created_at)
-		VALUES ($1, $2, 'availability', $3, 'pending', 0, $4, NULL, '', $4)`,
-		ownerID, apartmentID, string(payload), nowStr)
+	_, err = tx.Exec(ctx,
+		`INSERT INTO domain_outbox (owner_user_id, event_type, aggregate_kind, aggregate_id,
+		   actor_type, grant_id, payload_json, state, attempts, available_at, created_at)
+		 VALUES ($1, $2, 'reservation', $3, 'system', '', $4, 'pending', 0, $5, $5)`,
+		ownerID, agentruntime.EventStayCancelled, reservationID, string(payload), now)
 	return err
 }
 
-func collectNights(dst map[string]struct{}, from, to, today string) {
-	start, err1 := time.Parse(time.DateOnly, from)
-	end, err2 := time.Parse(time.DateOnly, to)
-	if err1 != nil || err2 != nil || !end.After(start) {
-		return
+func parseProviderTime(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}, false
 	}
-	for d := start; d.Before(end) && len(dst) < 400; d = d.AddDate(0, 0, 1) {
-		iso := d.Format(time.DateOnly)
-		if iso >= today {
-			dst[iso] = struct{}{}
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02T15:04:05.000000",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05",
+	} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC(), true
 		}
 	}
+	return time.Time{}, false
 }

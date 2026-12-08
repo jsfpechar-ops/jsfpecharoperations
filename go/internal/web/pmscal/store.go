@@ -3,6 +3,7 @@ package pmscal
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -145,7 +146,7 @@ func (s *PGStore) LoadWindow(ctx context.Context, ownerID, apartmentID int64, fr
 		return win, err
 	}
 	err = s.Pool.QueryRow(ctx, `SELECT count(*) FROM pms_ari_outbox
-		WHERE apartment_id = $1 AND owner_user_id = $2 AND state IN ('pending','pushing')`,
+		WHERE apartment_id = $1 AND owner_user_id = $2 AND state IN ('pending','pushing','failed')`,
 		apartmentID, ownerID).Scan(&win.Pending)
 	return win, err
 }
@@ -200,14 +201,20 @@ func (s *PGStore) SaveARIRange(ctx context.Context, ownerID int64, w ARIWrite) e
 	return tx.Commit(ctx)
 }
 
-// ApplyARIEdit loads current day rows FOR UPDATE, plans the partial diff,
-// upserts the merged rows, and inserts ARI outbox rows inside ONE transaction.
+// ApplyARIEdit acquires the shared per-apartment inventory lock, loads current
+// day rows FOR UPDATE, upserts merged manual-block/restriction states, and
+// enqueues effective availability (accounting for active reservations!) plus
+// partial restrictions inside ONE transaction.
 func (s *PGStore) ApplyARIEdit(ctx context.Context, ownerID int64, edit ARIEdit, stamp string) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := pms.LockApartmentInventoryTx(ctx, tx, edit.ApartmentID); err != nil {
+		return err
+	}
 
 	win := Window{Days: map[string]DayState{}}
 	err = tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id, external_rate_plan_id
@@ -271,11 +278,27 @@ func (s *PGStore) ApplyARIEdit(ctx context.Context, ownerID int64, edit ARIEdit,
 			return pms.ErrForbidden
 		}
 	}
+	availChanged := false
 	for _, row := range w.Outbox {
+		if row.Kind == ariKindAvail {
+			availChanged = true
+			continue
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO pms_ari_outbox (owner_user_id, apartment_id, kind, payload_json,
 			state, attempts, available_at, created_at)
 			VALUES ($1, $2, $3, $4, 'pending', 0, $5, $5)`,
 			ownerID, w.ApartmentID, row.Kind, row.Payload, w.UpdatedAt); err != nil {
+			return err
+		}
+	}
+	if availChanged {
+		nowTime, err := time.Parse(time.RFC3339, stamp)
+		if err != nil {
+			nowTime = time.Now().UTC()
+		}
+		daySet := map[string]struct{}{}
+		pms.CollectInclusiveRange(daySet, edit.From, edit.To, nowTime.UTC().Format(time.DateOnly))
+		if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, edit.ApartmentID, providerChannex, daySet, nowTime); err != nil {
 			return err
 		}
 	}

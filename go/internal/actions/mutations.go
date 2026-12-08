@@ -16,6 +16,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -127,13 +128,13 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	}
 
 	var aptID int64
-	var aptName, status string
+	var aptName, status, oldFrom, oldTo string
 	err := pool.QueryRow(ctx,
-		`SELECT r.apartment_id, a.internal_name, r.status
+		`SELECT r.apartment_id, a.internal_name, r.status, r.date_from, r.date_to
 		 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 		 WHERE r.id = $1 AND a.owner_user_id = $2`,
 		in.ReservationID, actor.OwnerUserID,
-	).Scan(&aptID, &aptName, &status)
+	).Scan(&aptID, &aptName, &status, &oldFrom, &oldTo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Result[StayMutationData]{}, &ActionError{Code: ErrNotFound, MessageCS: "Pobyt nebyl nalezen.", MessageEN: "Stay not found."}
 	}
@@ -171,6 +172,16 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	if _, err := pool.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", args...); err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	if in.DateFrom != "" || in.DateTo != "" {
+		newFrom, newTo := oldFrom, oldTo
+		if in.DateFrom != "" {
+			newFrom = in.DateFrom
+		}
+		if in.DateTo != "" {
+			newTo = in.DateTo
+		}
+		_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}, {newFrom, newTo}}, now)
+	}
 	writeActionAudit(ctx, pool, actor, "action_update_stay", fmt.Sprintf("reservation=%d property=%d", in.ReservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
 		OwnerUserID: actor.OwnerUserID, EventType: agentruntime.EventStayUpdated,
@@ -193,13 +204,13 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 		return Result[StayMutationData]{}, &ActionError{Code: ErrInternal, MessageCS: "Databáze není dostupná.", MessageEN: "Database is not available."}
 	}
 	var aptID int64
-	var aptName string
+	var aptName, oldFrom, oldTo string
 	err := pool.QueryRow(ctx,
-		`SELECT r.apartment_id, a.internal_name
+		`SELECT r.apartment_id, a.internal_name, r.date_from, r.date_to
 		 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 		 WHERE r.id = $1 AND a.owner_user_id = $2`,
 		reservationID, actor.OwnerUserID,
-	).Scan(&aptID, &aptName)
+	).Scan(&aptID, &aptName, &oldFrom, &oldTo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Result[StayMutationData]{}, &ActionError{Code: ErrNotFound, MessageCS: "Pobyt nebyl nalezen.", MessageEN: "Stay not found."}
 	}
@@ -221,6 +232,7 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 	); err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}}, now)
 	writeActionAudit(ctx, pool, actor, "action_cancel_stay", fmt.Sprintf("reservation=%d property=%d", reservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
 		OwnerUserID: actor.OwnerUserID, EventType: agentruntime.EventStayCancelled,

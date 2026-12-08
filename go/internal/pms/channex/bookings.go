@@ -24,16 +24,17 @@ func (c *Client) GetBookingRevision(ctx context.Context, id string) (pms.Booking
 }
 
 // ListBookingsSince is for manual outage recovery only (pms.RecoverBookingsSince),
-// never for scheduled sync. It traverses every page returned by Channex.
+// never for scheduled sync. Uses filter[updated_at][gte] so modifications and
+// cancellations of older bookings during an outage are recovered too.
 func (c *Client) ListBookingsSince(ctx context.Context, since string) ([]pms.BookingRevision, error) {
 	var all []pms.BookingRevision
 	for page := 1; page <= maxRecoveryPages; page++ {
 		var env listEnvelope
 		q := url.Values{
-			"filter[inserted_at][gte]": {since},
-			"pagination[page]":         {strconv.Itoa(page)},
-			"pagination[limit]":        {strconv.Itoa(defaultFeedPageSize)},
-			"order[inserted_at]":       {"asc"},
+			"filter[updated_at][gte]": {since},
+			"pagination[page]":        {strconv.Itoa(page)},
+			"pagination[limit]":       {strconv.Itoa(defaultFeedPageSize)},
+			"order[updated_at]":       {"asc"},
 		}
 		if err := c.do(ctx, http.MethodGet, "/api/v1/bookings", q, nil, &env); err != nil {
 			return nil, err

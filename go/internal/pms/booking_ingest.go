@@ -26,9 +26,22 @@ type FeedPager interface {
 }
 
 // UnmappedRecorder durably persists revisions for unmapped external properties
-// so they are never silently ACKed and lost.
+// and supports replaying them once the property is mapped.
 type UnmappedRecorder interface {
 	RecordUnmappedRevision(ctx context.Context, provider string, rev BookingRevision, at time.Time) error
+}
+
+// UnmappedResolver is optionally implemented by stores that track unresolved
+// unmapped revisions so they can be replayed by exact revision_id once mapped.
+type UnmappedResolver interface {
+	ListUnmappedRevisions(ctx context.Context, provider, externalPropertyID string) ([]string, error)
+	MarkUnmappedResolved(ctx context.Context, revisionID string, at time.Time) error
+}
+
+// RevisionFetcher is optionally implemented by providers supporting exact
+// revision fetch by ID (GET /api/v1/booking_revisions/:id).
+type RevisionFetcher interface {
+	GetBookingRevision(ctx context.Context, id string) (BookingRevision, error)
 }
 
 type PropertyRef struct {
@@ -161,32 +174,66 @@ func (b *BookingIngestor) persist(ctx context.Context, ref PropertyRef, rev Book
 	return nil
 }
 
-// PollUnackedFeed drains the unacked feed page by page, advancing past isolated
-// failures on page 1 so one bad or unmapped revision never stalls later pages.
+// PollUnackedFeed avoids offset skipping on a mutating feed:
+//   - When the provider supports FeedPager, it first snapshots all pending
+//     pages read-only (BEFORE issuing any ACKs so ACKs cannot shift page offsets),
+//     deduping by revision ID, and then processes + ACKs the snapshot oldest-first.
+//   - For non-paged providers, it drains page 1 repeatedly until empty or no progress.
 func (b *BookingIngestor) PollUnackedFeed(ctx context.Context) (acked, failed int, err error) {
-	seen := map[string]bool{}
-	pager, hasPager := b.Provider.(FeedPager)
-
-	page := 1
-	for iter := 0; iter < feedMaxPages; iter++ {
-		var (
-			revs     []BookingRevision
-			total    int
-			effLimit int
-		)
-		if hasPager {
-			revs, total, effLimit, err = pager.ListBookingRevisionsFeedPage(ctx, "", page, feedPageLimit)
-		} else {
-			revs, err = b.Provider.ListBookingRevisionsFeed(ctx, "")
-			effLimit = feedPageLimit
+	if pager, hasPager := b.Provider.(FeedPager); hasPager {
+		seen := map[string]bool{}
+		var snapshot []BookingRevision
+		for page := 1; page <= feedMaxPages; page++ {
+			if err := ctx.Err(); err != nil {
+				return 0, 0, err
+			}
+			revs, total, effLimit, err := pager.ListBookingRevisionsFeedPage(ctx, "", page, feedPageLimit)
+			if err != nil {
+				return 0, 0, err
+			}
+			if len(revs) == 0 {
+				break
+			}
+			for _, rev := range revs {
+				if seen[rev.ID] {
+					continue
+				}
+				seen[rev.ID] = true
+				snapshot = append(snapshot, rev)
+			}
+			if total > 0 {
+				if page*effLimit >= total {
+					break
+				}
+			} else if len(revs) < effLimit {
+				break
+			}
 		}
+		for _, rev := range snapshot {
+			if err := ctx.Err(); err != nil {
+				return acked, failed, err
+			}
+			if perr := b.ProcessRevision(ctx, rev); perr != nil {
+				failed++
+				slog.Error("channex booking revision failed", "revision_id", rev.ID, "property_id", rev.PropertyID, "error", perr)
+				continue
+			}
+			acked++
+		}
+		return acked, failed, nil
+	}
+
+	// Non-paged fallback: always pull from the head of the feed until empty.
+	seen := map[string]bool{}
+	for iter := 0; iter < feedMaxPages; iter++ {
+		revs, err := b.Provider.ListBookingRevisionsFeed(ctx, "")
 		if err != nil {
 			return acked, failed, err
 		}
 		if len(revs) == 0 {
 			return acked, failed, nil
 		}
-		pageOK, pageFail, fresh := 0, 0, 0
+		pageOK, fresh := 0, 0
 		for _, rev := range revs {
 			if err := ctx.Err(); err != nil {
 				return acked, failed, err
@@ -197,7 +244,6 @@ func (b *BookingIngestor) PollUnackedFeed(ctx context.Context) (acked, failed in
 			seen[rev.ID] = true
 			fresh++
 			if perr := b.ProcessRevision(ctx, rev); perr != nil {
-				pageFail++
 				failed++
 				slog.Error("channex booking revision failed", "revision_id", rev.ID, "property_id", rev.PropertyID, "error", perr)
 				continue
@@ -205,35 +251,46 @@ func (b *BookingIngestor) PollUnackedFeed(ctx context.Context) (acked, failed in
 			pageOK++
 		}
 		acked += pageOK
-		if fresh == 0 {
-			return acked, failed, nil
-		}
-		if hasPager {
-			if total > 0 {
-				if page*effLimit >= total && pageOK == 0 {
-					return acked, failed, nil
-				}
-				if pageFail > 0 {
-					// Advance past failed/unmapped items sitting at the head of page N.
-					page++
-				} else if page*effLimit >= total {
-					return acked, failed, nil
-				}
-				continue
-			}
-			if len(revs) < effLimit {
-				return acked, failed, nil
-			}
-			if pageFail > 0 {
-				page++
-			}
-			continue
-		}
-		if pageOK == 0 || len(revs) < feedPageLimit {
+		if fresh == 0 || pageOK == 0 || len(revs) < feedPageLimit {
 			return acked, failed, nil
 		}
 	}
 	return acked, failed, nil
+}
+
+// ResolveUnmappedForProperty replays staged pms_unmapped_revision IDs once a
+// property mapping exists, fetching each exact revision by ID and marking it
+// resolved only after ProcessRevision succeeds.
+func (b *BookingIngestor) ResolveUnmappedForProperty(ctx context.Context, externalPropertyID string) (resolved, failed int, err error) {
+	resolver, ok := b.Writer.(UnmappedResolver)
+	if !ok {
+		return 0, 0, nil
+	}
+	fetcher, ok := b.Provider.(RevisionFetcher)
+	if !ok {
+		return 0, 0, nil
+	}
+	revIDs, err := resolver.ListUnmappedRevisions(ctx, b.ProviderName, externalPropertyID)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, id := range revIDs {
+		rev, ferr := fetcher.GetBookingRevision(ctx, id)
+		if ferr != nil {
+			failed++
+			continue
+		}
+		if perr := b.ProcessRevision(ctx, rev); perr != nil {
+			failed++
+			continue
+		}
+		if merr := resolver.MarkUnmappedResolved(ctx, id, b.now()); merr != nil {
+			failed++
+			continue
+		}
+		resolved++
+	}
+	return resolved, failed, nil
 }
 
 // RecoverBookingsSince persists bookings changed since an RFC3339 time, for manual
