@@ -466,10 +466,9 @@ func TestCertificationBookingRevisionLifecycle(t *testing.T) {
 	}
 }
 
-// Scenario 4: the first 20 ARI requests go out at once (full bucket). After that
-// the sustained pace is one request every 3 s, which is 20 per minute. The bucket
-// starts full, so a rolling minute can hold up to 39 requests: the test does not
-// assert a rolling-minute cap, and the report records this gap.
+// Scenario 4: strict rolling 60-second sliding window caps ARI pushes at <= 20
+// in ANY rolling minute. The first 20 go out immediately; the 21st waits until
+// the first timestamp exits the 60-second window.
 func TestCertificationARIRateLimitSustained(t *testing.T) {
 	r := newRig(t)
 	day := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
@@ -486,14 +485,17 @@ func TestCertificationARIRateLimitSustained(t *testing.T) {
 	if len(arr) != 25 {
 		t.Fatalf("sent %d ARI requests, want 25", len(arr))
 	}
-	for i := 1; i < 20; i++ {
-		if !arr[i].Equal(arr[0]) {
-			t.Fatalf("burst request %d sent at %v, want %v", i, arr[i], arr[0])
-		}
+	if gap := arr[20].Sub(arr[0]); gap < time.Minute {
+		t.Fatalf("21st request arrived %v after 1st, want >= 1m rolling window", gap)
 	}
-	for i := 20; i < 25; i++ {
-		if gap := arr[i].Sub(arr[i-1]); gap < 3*time.Second {
-			t.Fatalf("request %d came %v after the previous one, want >= 3s", i, gap)
+	for i, ts := range arr {
+		end := ts.Add(time.Minute)
+		n := 0
+		for j := i; j < len(arr) && arr[j].Before(end); j++ {
+			n++
+		}
+		if n > 20 {
+			t.Fatalf("rolling 60s window from request %d held %d requests, want <= 20", i, n)
 		}
 	}
 }

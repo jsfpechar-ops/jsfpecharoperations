@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/inbox"
 )
@@ -24,11 +25,13 @@ func registerWebInboxRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) 
 		baseURL = pmsDefaultBaseURL
 	}
 	client := &channex.Client{BaseURL: baseURL, APIKey: os.Getenv("CHANNEX_API_KEY")}
+	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
 	deps := inbox.InboxDeps{
-		Pool:   pool,
-		Getenv: os.Getenv,
-		Now:    time.Now,
-		Sender: client,
+		Pool:    pool,
+		Getenv:  os.Getenv,
+		Now:     time.Now,
+		Sender:  client,
+		Drafter: inbox.GatewayDrafter{GW: gw, Pool: pool},
 	}
 	mux.Handle("GET /inbox", m.wrap("/inbox", inbox.InboxListHandler(deps)))
 	mux.Handle("GET /inbox/{id}", m.wrap("/inbox/{id}", inbox.InboxThreadHandler(deps)))

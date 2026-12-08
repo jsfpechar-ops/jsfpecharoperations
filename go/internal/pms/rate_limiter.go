@@ -2,26 +2,22 @@ package pms
 
 import (
 	"context"
-	"math"
 	"sync"
 	"time"
 )
 
-// RateLimiter is a per-key token bucket. Capacity tokens refill evenly over Window.
-// Now and Sleep are fields so tests can drive a fake clock.
+// RateLimiter enforces a strict rolling sliding window of at most Capacity
+// events per key in any contiguous Window duration. Unlike a classic token
+// bucket, a burst cannot combine with refilled tokens to exceed Capacity within
+// any 60-second window. Now and Sleep are fields so tests can drive a fake clock.
 type RateLimiter struct {
 	Capacity int
 	Window   time.Duration
 	Now      func() time.Time
 	Sleep    func(context.Context, time.Duration) error
 
-	mu      sync.Mutex
-	buckets map[string]*tokenBucket
-}
-
-type tokenBucket struct {
-	tokens float64
-	last   time.Time
+	mu   sync.Mutex
+	hits map[string][]time.Time
 }
 
 func NewRateLimiter(capacity int, window time.Duration) *RateLimiter {
@@ -30,11 +26,12 @@ func NewRateLimiter(capacity int, window time.Duration) *RateLimiter {
 		Window:   window,
 		Now:      time.Now,
 		Sleep:    sleepContext,
-		buckets:  map[string]*tokenBucket{},
+		hits:     map[string][]time.Time{},
 	}
 }
 
-// Wait blocks until one token is available for key, or ctx is done.
+// Wait blocks until recording a request for key stays within Capacity over the
+// rolling Window, or ctx is done.
 func (r *RateLimiter) Wait(ctx context.Context, key string) error {
 	for {
 		wait := r.reserve(key)
@@ -50,28 +47,32 @@ func (r *RateLimiter) Wait(ctx context.Context, key string) error {
 func (r *RateLimiter) reserve(key string) time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.buckets == nil {
-		r.buckets = map[string]*tokenBucket{}
-	}
-	now := r.Now()
-	perToken := float64(r.Window) / float64(r.Capacity)
-	b, ok := r.buckets[key]
-	if !ok {
-		b = &tokenBucket{tokens: float64(r.Capacity), last: now}
-		r.buckets[key] = b
-	}
-	if elapsed := now.Sub(b.last); elapsed > 0 {
-		b.tokens += float64(elapsed) / perToken
-		if b.tokens > float64(r.Capacity) {
-			b.tokens = float64(r.Capacity)
-		}
-		b.last = now
-	}
-	if b.tokens >= 1 {
-		b.tokens--
+	if r.Capacity <= 0 || r.Window <= 0 {
 		return 0
 	}
-	return time.Duration(math.Ceil((1 - b.tokens) * perToken))
+	if r.hits == nil {
+		r.hits = map[string][]time.Time{}
+	}
+	now := r.Now()
+	cutoff := now.Add(-r.Window)
+	stamps := r.hits[key]
+	keep := 0
+	for keep < len(stamps) && !stamps[keep].After(cutoff) {
+		keep++
+	}
+	if keep > 0 {
+		stamps = append(stamps[:0], stamps[keep:]...)
+	}
+	if len(stamps) < r.Capacity {
+		r.hits[key] = append(stamps, now)
+		return 0
+	}
+	r.hits[key] = stamps
+	wait := stamps[0].Add(r.Window).Sub(now)
+	if wait <= 0 {
+		return time.Nanosecond
+	}
+	return wait
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {

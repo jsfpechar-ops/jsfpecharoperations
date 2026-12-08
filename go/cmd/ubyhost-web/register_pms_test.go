@@ -73,9 +73,8 @@ func TestChannexRouteAcceptsValidHMACAndNudgesWorker(t *testing.T) {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(ts + "."))
 	mac.Write([]byte(pmsTestBody))
-	select {
-	case <-pmsWake:
-	default:
+	for len(pmsEvents) > 0 {
+		<-pmsEvents
 	}
 	rec := httptest.NewRecorder()
 	pmsTestMux().ServeHTTP(rec, pmsTestPost(hex.EncodeToString(mac.Sum(nil))))
@@ -83,7 +82,10 @@ func TestChannexRouteAcceptsValidHMACAndNudgesWorker(t *testing.T) {
 		t.Fatalf("status %d, want 200 for a valid HMAC", rec.Code)
 	}
 	select {
-	case <-pmsWake:
+	case ev := <-pmsEvents:
+		if ev.Event == "" {
+			t.Fatal("queued webhook event had empty Event name")
+		}
 	default:
 		t.Fatal("worker was not nudged after an accepted webhook")
 	}

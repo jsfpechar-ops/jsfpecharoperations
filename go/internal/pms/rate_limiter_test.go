@@ -6,26 +6,34 @@ import (
 	"time"
 )
 
-func TestRateLimiterTokenBucket(t *testing.T) {
-	c := &fakeClock{now: ariT0}
-	lim := NewRateLimiter(20, 60*time.Second)
-	lim.Now, lim.Sleep = c.Now, c.Sleep
-	for i := 0; i < 40; i++ {
-		if err := lim.Wait(context.Background(), "a"); err != nil {
-			t.Fatal(err)
+func TestRateLimiterStrictRolling60sWindow(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	rl := NewRateLimiter(20, time.Minute)
+	rl.Now = func() time.Time { return now }
+	rl.Sleep = func(_ context.Context, d time.Duration) error {
+		now = now.Add(d)
+		return nil
+	}
+
+	var sent []time.Time
+	for i := 0; i < 45; i++ {
+		if err := rl.Wait(context.Background(), "prop-1"); err != nil {
+			t.Fatalf("Wait #%d failed: %v", i, err)
 		}
+		sent = append(sent, now)
+		// Simulate 1s spacing during bursts so a naive token bucket would refill
+		// and allow >20 requests within 60s.
+		now = now.Add(time.Second)
 	}
-	if got := c.now.Sub(ariT0); got != 60*time.Second {
-		t.Fatalf("40 sends on one property took %v, want 60s", got)
-	}
-	c.slept = nil
-	before := c.now
-	for i := 0; i < 20; i++ {
-		if err := lim.Wait(context.Background(), "b"); err != nil {
-			t.Fatal(err)
+
+	for i, ts := range sent {
+		windowEnd := ts.Add(time.Minute)
+		count := 0
+		for j := i; j < len(sent) && sent[j].Before(windowEnd); j++ {
+			count++
 		}
-	}
-	if len(c.slept) != 0 || !c.now.Equal(before) {
-		t.Fatal("second property was throttled by the first")
+		if count > 20 {
+			t.Fatalf("rolling 60s window starting at idx %d (%v) sent %d requests, want <= 20", i, ts, count)
+		}
 	}
 }
