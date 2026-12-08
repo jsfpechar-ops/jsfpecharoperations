@@ -8,6 +8,11 @@ MAX_LINES = 350
 
 
 def main() -> int:
+    # Hard Read block disabled by owner (2026-12-08): Cursor's hook shim fires
+    # Read without forwarding limit and also triggers on StrReplace, blocking
+    # ranged reads and edits on >350-line files. Opt back in with READ_GUARD_STRICT=1.
+    if os.environ.get("READ_GUARD_STRICT") != "1":
+        return 0
     if os.environ.get("ALLOW_FULL_READ") == "1":
         return 0
     try:
