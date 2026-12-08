@@ -18,9 +18,11 @@ const (
 
 // PMSRetentionSummary counts the rows a PMS purge removes, or would remove in a dry run.
 type PMSRetentionSummary struct {
-	RevisionLogs    int
-	ARIOutbox       int
-	ClosedInquiries int
+	RevisionLogs     int
+	ARIOutbox        int
+	ClosedInquiries  int
+	WebhookInbox     int
+	ResolvedUnmapped int
 }
 
 // PMSCutoffs returns the text cutoffs (pyISO format, as the columns store them)
@@ -59,10 +61,36 @@ func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryR
 		`is_inquiry AND is_closed AND reservation_id IS NULL AND last_message_at < $2`, owner, cut180); err != nil {
 		return sum, err
 	}
+	if owner == nil {
+		var whReg *string
+		if err := tx.QueryRow(ctx, `SELECT to_regclass('public.pms_webhook_inbox')::text`).Scan(&whReg); err == nil && whReg != nil {
+			if sum.WebhookInbox, err = pmsPurgeGlobal(ctx, tx, dryRun, "pms_webhook_inbox",
+				`state IN ('done', 'failed') AND received_at < $1`, cut30); err != nil {
+				return sum, err
+			}
+		}
+		var unReg *string
+		if err := tx.QueryRow(ctx, `SELECT to_regclass('public.pms_unmapped_revision')::text`).Scan(&unReg); err == nil && unReg != nil {
+			if sum.ResolvedUnmapped, err = pmsPurgeGlobal(ctx, tx, dryRun, "pms_unmapped_revision",
+				`resolved_at IS NOT NULL AND resolved_at < $1`, cut30); err != nil {
+				return sum, err
+			}
+		}
+	}
 	if dryRun {
 		return sum, nil
 	}
 	return sum, tx.Commit(ctx)
+}
+
+func pmsPurgeGlobal(ctx context.Context, db pmsExecer, dryRun bool, table, cond, cutoff string) (int, error) {
+	if dryRun {
+		var n int
+		err := db.QueryRow(ctx, `SELECT count(*) FROM `+table+` WHERE `+cond, cutoff).Scan(&n)
+		return n, err
+	}
+	tag, err := db.Exec(ctx, `DELETE FROM `+table+` WHERE `+cond, cutoff)
+	return int(tag.RowsAffected()), err
 }
 
 type pmsExecer interface {

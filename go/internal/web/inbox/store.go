@@ -116,6 +116,24 @@ func (s *PGStore) GetMessage(ctx context.Context, ownerID, threadID, messageID i
 	return m, true, nil
 }
 
+// MessageSentRecorder persists Channex's returned external_message_id when
+// marking an outbound message sent.
+type MessageSentRecorder interface {
+	MarkMessageSentWithID(ctx context.Context, ownerID, messageID int64, externalMessageID, at string) (bool, error)
+}
+
+func (s *PGStore) MarkMessageSentWithID(ctx context.Context, ownerID, messageID int64, externalMessageID, at string) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE inbox_message SET state = 'sent',
+		external_message_id = COALESCE(NULLIF($4::text, ''), external_message_id),
+		sent_at = $3::text
+		WHERE owner_user_id = $1 AND id = $2 AND state = 'sending'`,
+		ownerID, messageID, at, externalMessageID)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
 // PGStore is the Postgres implementation of InboxStore.
 type PGStore struct {
 	Pool *pgxpool.Pool

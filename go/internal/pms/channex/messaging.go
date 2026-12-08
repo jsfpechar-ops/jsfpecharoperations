@@ -164,22 +164,59 @@ func (c *Client) GetMessageThread(ctx context.Context, threadID string) (pms.Mes
 }
 
 func (c *Client) ListThreadMessages(ctx context.Context, threadID string) ([]pms.Message, error) {
-	var env listEnvelope
+	var all []pms.Message
 	path := "/api/v1/message_threads/" + url.PathEscape(threadID) + "/messages"
-	if err := c.do(ctx, http.MethodGet, path, nil, nil, &env); err != nil {
-		return nil, err
+	for page := 1; page <= maxListPages; page++ {
+		var env listEnvelope
+		q := url.Values{
+			"pagination[page]":  {strconv.Itoa(page)},
+			"pagination[limit]": {"100"},
+		}
+		if err := c.do(ctx, http.MethodGet, path, q, nil, &env); err != nil {
+			return nil, err
+		}
+		batch, err := decodeAll(env.Data, func(m *pms.Message, id string) {
+			m.ID = id
+			m.ThreadID = threadID
+		})
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, batch...)
+		if len(batch) == 0 {
+			break
+		}
+		effLimit := env.Meta.Limit
+		if effLimit <= 0 {
+			effLimit = 100
+		}
+		if env.Meta.Total > 0 {
+			if len(all) >= env.Meta.Total {
+				break
+			}
+		} else if len(batch) < effLimit {
+			break
+		}
 	}
-	return decodeAll(env.Data, func(m *pms.Message, id string) {
-		m.ID = id
-		m.ThreadID = threadID
-	})
+	return all, nil
+}
+
+// SendThreadMessageWithID sends one message with zero retries and returns the
+// provider's message ID so the caller can persist and reconcile it durably.
+func (c *Client) SendThreadMessageWithID(ctx context.Context, threadID, body string) (string, error) {
+	path := "/api/v1/message_threads/" + url.PathEscape(threadID) + "/messages"
+	var env envelope
+	if err := c.doNoRetry(ctx, http.MethodPost, path, nil, map[string]any{"message": map[string]any{"message": body}}, &env); err != nil {
+		return "", err
+	}
+	return env.Data.ID, nil
 }
 
 // SendThreadMessage uses doNoRetry so a transport failure after Channex accepts
 // the message never publishes duplicate OTA guest messages.
 func (c *Client) SendThreadMessage(ctx context.Context, threadID, body string) error {
-	path := "/api/v1/message_threads/" + url.PathEscape(threadID) + "/messages"
-	return c.doNoRetry(ctx, http.MethodPost, path, nil, map[string]any{"message": map[string]any{"message": body}}, nil)
+	_, err := c.SendThreadMessageWithID(ctx, threadID, body)
+	return err
 }
 
 // SendBookingMessage uses doNoRetry to avoid duplicate OTA guest messages.

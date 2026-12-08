@@ -41,8 +41,8 @@ func retentionHandler(pool *pgxpool.Pool) jobs.Handler {
 				if pmsErr != nil {
 					err = pmsErr
 				} else {
-					if pmsTotal := pmsSum.RevisionLogs + pmsSum.ARIOutbox + pmsSum.ClosedInquiries; pmsTotal > 0 {
-						slog.Info("pms retention run", "dry_run", sum.DryRun, "revision_logs", pmsSum.RevisionLogs, "ari_outbox", pmsSum.ARIOutbox, "closed_inquiries", pmsSum.ClosedInquiries)
+					if pmsTotal := pmsSum.RevisionLogs + pmsSum.ARIOutbox + pmsSum.ClosedInquiries + pmsSum.WebhookInbox + pmsSum.ResolvedUnmapped; pmsTotal > 0 {
+						slog.Info("pms retention run", "dry_run", sum.DryRun, "revision_logs", pmsSum.RevisionLogs, "ari_outbox", pmsSum.ARIOutbox, "closed_inquiries", pmsSum.ClosedInquiries, "webhook_inbox", pmsSum.WebhookInbox, "resolved_unmapped", pmsSum.ResolvedUnmapped)
 						total += pmsTotal
 					}
 					if sum.Total() > 0 {

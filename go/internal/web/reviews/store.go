@@ -48,6 +48,8 @@ type ReviewInput struct {
 	ScoresJSON    string
 	ReviewerName  string
 	Content       string
+	ReplyText     string
+	IsReplied     bool
 	ReceivedAt    string
 }
 

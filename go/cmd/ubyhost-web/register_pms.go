@@ -256,10 +256,9 @@ func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore
 	at := time.Now().UTC()
 	now := at.Format(time.RFC3339)
 	for _, r := range revs {
-		scale := 10.0
-		if strings.EqualFold(r.OTAName, "airbnb") {
-			scale = 5.0
-		}
+		// Channex normalizes overall_score onto a 10-point scale across Booking.com,
+		// Airbnb, and Expedia.
+		const scale = 10.0
 		score := r.OverallScore
 		if score == 0 && r.Score > 0 {
 			score = float64(r.Score)
@@ -278,6 +277,8 @@ func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore
 			ScoreScale:   scale,
 			ReviewerName: r.ReviewerName,
 			Content:      r.Comment,
+			ReplyText:    r.Reply,
+			IsReplied:    r.IsReplied,
 			ReceivedAt:   receivedAt,
 		}, at)
 		if err != nil {

@@ -73,14 +73,25 @@ RETURNING id`,
 		if created == "" {
 			created = now
 		}
+		// If this provider host message matches an unresolved local outbound send,
+		// reconcile that row to sent with external_message_id before inserting.
+		if sender == "host" && m.ID != "" {
+			tag, uerr := s.Pool.Exec(ctx, `UPDATE inbox_message SET state = 'sent', external_message_id = $4, sent_at = $5
+				WHERE id = (
+					SELECT id FROM inbox_message
+					WHERE owner_user_id = $1 AND thread_id = $2
+					  AND state IN ('sending', 'unknown_outcome') AND body = $3
+					ORDER BY id DESC LIMIT 1
+				)`, ownerID, threadID, m.Body, m.ID, created)
+			if uerr == nil && tag.RowsAffected() == 1 {
+				continue
+			}
+		}
 		_, err := s.Pool.Exec(ctx, `INSERT INTO inbox_message (
 	thread_id, owner_user_id, external_message_id, sender, body, state,
 	leon_kind, leon_sources_json, leon_upset, leon_host_summary, last_error, created_at, sent_at
-) SELECT $1, $2, $3, $4, $5, 'sent', '', '[]', false, '', '', $6, $6
-WHERE NOT EXISTS (
-	SELECT 1 FROM inbox_message
-	WHERE owner_user_id = $2 AND thread_id = $1 AND external_message_id <> '' AND external_message_id = $3
-)`,
+) VALUES ($1, $2, $3, $4, $5, 'sent', '', '[]', false, '', '', $6, $6)
+ON CONFLICT (owner_user_id, thread_id, external_message_id) WHERE external_message_id <> '' DO NOTHING`,
 			threadID, ownerID, m.ID, sender, m.Body, created,
 		)
 		if err != nil {

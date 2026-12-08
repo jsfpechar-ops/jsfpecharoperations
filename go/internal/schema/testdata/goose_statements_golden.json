@@ -481,6 +481,11 @@
     "bf81aada2ab3ae2058edc4657be3679e3911138aa632746107e6d16807177b20",
     "b8f1abab5c916d7c46ea2af7317f228bb88f6f427fedbbc43cfc7739d7be8dd1"
    ]
+  },
+  "00037_pms_inbox_unique_msg.sql": {
+   "ok": [
+    "fc49975d638fd3acb798b293be40caa192313416b30910038c768e50437ecc43"
+   ]
   }
  },
  "goose": [

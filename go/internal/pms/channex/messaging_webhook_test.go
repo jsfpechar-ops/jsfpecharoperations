@@ -3,6 +3,7 @@ package channex
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -26,7 +27,7 @@ func TestGetMessageThreadAndMessages(t *testing.T) {
 	msgs, err := c2.ListThreadMessages(bg, "t-1")
 	expect(t, err == nil && len(msgs) == 1 && msgs[0].ID == "m-1" && msgs[0].ThreadID == "t-1", "messages %+v err %v", msgs, err)
 	expect(t, msgs[0].Body == "Hello" && msgs[0].Sender == "guest", "message fields %+v", msgs[0])
-	expect(t, (<-ch2).uri == "/api/v1/message_threads/t-1/messages", "messages uri")
+	expect(t, strings.HasPrefix((<-ch2).uri, "/api/v1/message_threads/t-1/messages?"), "messages uri")
 }
 
 func TestSendMessagesBodyShape(t *testing.T) {

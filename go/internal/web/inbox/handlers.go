@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -166,21 +167,42 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			redirectNotice(w, r, t.ID, "conflict")
 			return
 		}
-		if err := deps.Sender.SendThreadMessage(r.Context(), t.ExternalID, m.Body); err != nil {
+		// Persist outbound outcome on a detached context so a cancelled browser
+		// request right after provider acceptance cannot strand state='sending'.
+		outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+		defer cancelOutcome()
+
+		var extMsgID string
+		var sendErr error
+		type idSender interface {
+			SendThreadMessageWithID(ctx context.Context, threadID, body string) (string, error)
+		}
+		if s, ok := deps.Sender.(idSender); ok {
+			extMsgID, sendErr = s.SendThreadMessageWithID(r.Context(), t.ExternalID, m.Body)
+		} else {
+			sendErr = deps.Sender.SendThreadMessage(r.Context(), t.ExternalID, m.Body)
+		}
+		if sendErr != nil {
 			log.Printf("inbox send: provider error on thread %d", t.ID)
 			nextState := "unknown_outcome"
-			if errors.Is(err, pms.ErrForbidden) || errors.Is(err, pms.ErrNotFound) {
+			if errors.Is(sendErr, pms.ErrForbidden) || errors.Is(sendErr, pms.ErrNotFound) {
 				nextState = "failed"
 			}
-			if _, terr := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", nextState, stamp(at)); terr != nil {
+			if _, terr := deps.store().TransitionMessageState(outcomeCtx, owner, m.ID, "sending", nextState, stamp(at)); terr != nil {
 				serverError(w, "send mark outcome", terr)
 				return
 			}
 			redirectNotice(w, r, t.ID, "failed")
 			return
 		}
-		if _, err := deps.store().TransitionMessageState(r.Context(), owner, m.ID, "sending", "sent", stamp(at)); err != nil {
-			serverError(w, "send mark sent", err)
+		var markErr error
+		if rec, ok := deps.store().(MessageSentRecorder); ok && extMsgID != "" {
+			_, markErr = rec.MarkMessageSentWithID(outcomeCtx, owner, m.ID, extMsgID, stamp(at))
+		} else {
+			_, markErr = deps.store().TransitionMessageState(outcomeCtx, owner, m.ID, "sending", "sent", stamp(at))
+		}
+		if markErr != nil {
+			serverError(w, "send mark sent", markErr)
 			return
 		}
 		redirectNotice(w, r, t.ID, "sent")
@@ -213,6 +235,14 @@ func InboxDraftHandler(deps InboxDeps) http.HandlerFunc {
 		if err != nil {
 			serverError(w, "draft messages", err)
 			return
+		}
+		// Never generate a new draft while a previous outbound send is still
+		// in-flight or has an unresolved unknown_outcome.
+		for _, existing := range msgs {
+			if existing.State == "sending" || existing.State == "unknown_outcome" {
+				redirectNotice(w, r, t.ID, "conflict")
+				return
+			}
 		}
 		d, err := deps.Drafter.Draft(r.Context(), owner, t, msgs)
 		if err != nil || strings.TrimSpace(d.Body) == "" {

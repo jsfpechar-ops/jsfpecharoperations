@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -50,4 +51,24 @@ func TestInboxRefusesSendingEscalationDraftAndMarksAmbiguousFailureUnknownOutcom
 	if !ok || m2.State != "unknown_outcome" {
 		t.Fatalf("ambiguous send failure state = %q, want unknown_outcome", m2.State)
 	}
+
+	// While message 91 is in unknown_outcome, InboxDraftHandler MUST refuse to
+	// generate a new draft until the prior send outcome is resolved!
+	drafterCalled := false
+	d.Drafter = &stubDrafter{called: &drafterCalled}
+	req3 := httptest.NewRequest(http.MethodPost, "/inbox/1/draft", strings.NewReader(url.Values{"_csrf": {"ok"}}.Encode()))
+	req3.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req3.SetPathValue("id", "1")
+	rec3 := httptest.NewRecorder()
+	InboxDraftHandler(d).ServeHTTP(rec3, req3)
+	if drafterCalled {
+		t.Fatal("InboxDraftHandler generated a new draft while an unresolved unknown_outcome send existed")
+	}
+}
+
+type stubDrafter struct{ called *bool }
+
+func (s *stubDrafter) Draft(_ context.Context, _ int64, _ Thread, _ []Message) (Draft, error) {
+	*s.called = true
+	return Draft{Body: "New draft", Kind: "answer"}, nil
 }

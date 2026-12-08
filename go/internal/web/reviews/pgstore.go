@@ -35,21 +35,32 @@ func stamp(at time.Time) string {
 
 func (s PGStore) Upsert(ctx context.Context, in ReviewInput, at time.Time) (int64, error) {
 	var id int64
+	replyState := "pending"
+	var repliedAt *string
+	if in.IsReplied {
+		replyState = "replied"
+		ts := stamp(at)
+		repliedAt = &ts
+	}
 	err := s.Pool.QueryRow(ctx, `
 INSERT INTO pms_review (owner_user_id, apartment_id, reservation_id, provider, external_review_id,
 	ota_name, overall_score, score_scale, scores_json, reviewer_name, content,
-	received_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
+	reply_text, is_replied, reply_state, replied_at, received_at, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
 ON CONFLICT (owner_user_id, provider, external_review_id) DO UPDATE SET
 	apartment_id = EXCLUDED.apartment_id, reservation_id = EXCLUDED.reservation_id,
 	ota_name = EXCLUDED.ota_name, overall_score = EXCLUDED.overall_score,
 	score_scale = EXCLUDED.score_scale, scores_json = EXCLUDED.scores_json,
 	reviewer_name = EXCLUDED.reviewer_name, content = EXCLUDED.content,
+	reply_text = CASE WHEN EXCLUDED.reply_text <> '' THEN EXCLUDED.reply_text ELSE pms_review.reply_text END,
+	is_replied = pms_review.is_replied OR EXCLUDED.is_replied,
+	reply_state = CASE WHEN EXCLUDED.is_replied THEN 'replied' ELSE pms_review.reply_state END,
+	replied_at = COALESCE(pms_review.replied_at, EXCLUDED.replied_at),
 	received_at = EXCLUDED.received_at, updated_at = EXCLUDED.updated_at
 RETURNING id`,
 		in.OwnerUserID, in.ApartmentID, in.ReservationID, in.Provider, in.ExternalID,
 		in.OTAName, in.OverallScore, in.ScoreScale, in.ScoresJSON, in.ReviewerName, in.Content,
-		in.ReceivedAt, stamp(at)).Scan(&id)
+		in.ReplyText, in.IsReplied, replyState, repliedAt, in.ReceivedAt, stamp(at)).Scan(&id)
 	return id, err
 }
 
