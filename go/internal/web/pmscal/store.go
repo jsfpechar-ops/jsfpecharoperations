@@ -50,14 +50,27 @@ type OutboxRow struct {
 	Payload string
 }
 
-// ARIWrite is one atomic save: the new state for every date, plus its outbox rows.
+// DayRow pairs one date with its merged DayState.
+type DayRow struct {
+	Date  string
+	State DayState
+}
+
+// ARIWrite is one atomic save: per-date merged states, plus its outbox rows.
 type ARIWrite struct {
 	ApartmentID int64
 	RatePlanID  int64
 	Dates       []string
+	Rows        []DayRow
 	Day         DayState
 	UpdatedAt   string
 	Outbox      []OutboxRow
+}
+
+// TransactionalARIStore is optionally implemented by PGStore to lock existing
+// calendar days FOR UPDATE and recompute the diff inside one transaction.
+type TransactionalARIStore interface {
+	ApplyARIEdit(ctx context.Context, ownerID int64, edit ARIEdit, stamp string) error
 }
 
 // CalendarStore is the persistence the calendar needs. Every method is scoped to one owner.
@@ -145,7 +158,13 @@ func (s *PGStore) SaveARIRange(ctx context.Context, ownerID int64, w ARIWrite) e
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	for _, day := range w.Dates {
+	rowsToWrite := w.Rows
+	if len(rowsToWrite) == 0 {
+		for _, d := range w.Dates {
+			rowsToWrite = append(rowsToWrite, DayRow{Date: d, State: w.Day})
+		}
+	}
+	for _, r := range rowsToWrite {
 		tag, err := tx.Exec(ctx, `INSERT INTO property_calendar_day (apartment_id, rate_plan_id, owner_user_id,
 			day, availability, price_minor, min_stay, cta, ctd, stop_sell, updated_at)
 			SELECT $1::bigint, $2::bigint, $3::bigint, $4::text, $5::integer, $6::bigint, $7::integer,
@@ -156,8 +175,8 @@ func (s *PGStore) SaveARIRange(ctx context.Context, ownerID int64, w ARIWrite) e
 				price_minor = EXCLUDED.price_minor, min_stay = EXCLUDED.min_stay, cta = EXCLUDED.cta,
 				ctd = EXCLUDED.ctd, stop_sell = EXCLUDED.stop_sell, updated_at = EXCLUDED.updated_at
 			WHERE property_calendar_day.owner_user_id = EXCLUDED.owner_user_id`,
-			w.ApartmentID, w.RatePlanID, ownerID, day, w.Day.Availability, w.Day.PriceMinor, w.Day.MinStay,
-			w.Day.CTA, w.Day.CTD, w.Day.StopSell, w.UpdatedAt)
+			w.ApartmentID, w.RatePlanID, ownerID, r.Date, r.State.Availability, r.State.PriceMinor, r.State.MinStay,
+			r.State.CTA, r.State.CTD, r.State.StopSell, w.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -176,6 +195,88 @@ func (s *PGStore) SaveARIRange(ctx context.Context, ownerID int64, w ARIWrite) e
 		}
 		if tag.RowsAffected() == 0 {
 			return pms.ErrNotFound
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+// ApplyARIEdit loads current day rows FOR UPDATE, plans the partial diff,
+// upserts the merged rows, and inserts ARI outbox rows inside ONE transaction.
+func (s *PGStore) ApplyARIEdit(ctx context.Context, ownerID int64, edit ARIEdit, stamp string) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	win := Window{Days: map[string]DayState{}}
+	err = tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id, external_rate_plan_id
+		FROM pms_property_map WHERE apartment_id = $1 AND owner_user_id = $2 AND provider = $3 FOR UPDATE`,
+		edit.ApartmentID, ownerID, providerChannex).Scan(&win.Map.PropertyID, &win.Map.RoomTypeID, &win.Map.RatePlanID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pms.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	err = tx.QueryRow(ctx, `SELECT id, base_price_minor, default_min_stay FROM property_rate_plan
+		WHERE apartment_id = $1 AND owner_user_id = $2 AND is_default ORDER BY id LIMIT 1`,
+		edit.ApartmentID, ownerID).Scan(&win.RatePlanID, &win.Defaults.PriceMinor, &win.Defaults.MinStay)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pms.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	win.Defaults.Availability = 1
+	rows, err := tx.Query(ctx, `SELECT day, availability, price_minor, min_stay, cta, ctd, stop_sell
+		FROM property_calendar_day WHERE apartment_id = $1 AND owner_user_id = $2 AND rate_plan_id = $3
+		AND day >= $4 AND day <= $5 FOR UPDATE`, edit.ApartmentID, ownerID, win.RatePlanID, edit.From, edit.To)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var day string
+		var d DayState
+		if err := rows.Scan(&day, &d.Availability, &d.PriceMinor, &d.MinStay, &d.CTA, &d.CTD, &d.StopSell); err != nil {
+			rows.Close()
+			return err
+		}
+		win.Days[day] = d
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	w, err := planARI(win, edit, stamp)
+	if err != nil {
+		return err
+	}
+	for _, r := range w.Rows {
+		tag, err := tx.Exec(ctx, `INSERT INTO property_calendar_day (apartment_id, rate_plan_id, owner_user_id,
+			day, availability, price_minor, min_stay, cta, ctd, stop_sell, updated_at)
+			SELECT $1::bigint, $2::bigint, $3::bigint, $4::text, $5::integer, $6::bigint, $7::integer,
+				$8::boolean, $9::boolean, $10::boolean, $11::text
+			WHERE EXISTS (SELECT 1 FROM apartment WHERE id = $1::bigint AND owner_user_id = $3::bigint)
+			ON CONFLICT (apartment_id, rate_plan_id, day) DO UPDATE SET availability = EXCLUDED.availability,
+				price_minor = EXCLUDED.price_minor, min_stay = EXCLUDED.min_stay, cta = EXCLUDED.cta,
+				ctd = EXCLUDED.ctd, stop_sell = EXCLUDED.stop_sell, updated_at = EXCLUDED.updated_at
+			WHERE property_calendar_day.owner_user_id = EXCLUDED.owner_user_id`,
+			w.ApartmentID, w.RatePlanID, ownerID, r.Date, r.State.Availability, r.State.PriceMinor, r.State.MinStay,
+			r.State.CTA, r.State.CTD, r.State.StopSell, w.UpdatedAt)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return pms.ErrForbidden
+		}
+	}
+	for _, row := range w.Outbox {
+		if _, err := tx.Exec(ctx, `INSERT INTO pms_ari_outbox (owner_user_id, apartment_id, kind, payload_json,
+			state, attempts, available_at, created_at)
+			VALUES ($1, $2, $3, $4, 'pending', 0, $5, $5)`,
+			ownerID, w.ApartmentID, row.Kind, row.Payload, w.UpdatedAt); err != nil {
+			return err
 		}
 	}
 	return tx.Commit(ctx)

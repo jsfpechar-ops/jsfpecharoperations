@@ -29,8 +29,13 @@ func compressRuns[T any](in []T, today string, span func(*T) (*string, *string))
 		if *to == "" {
 			*to = *from
 		}
-		if today != "" && *from < today {
-			continue
+		if today != "" {
+			if *to < today {
+				continue
+			}
+			if *from < today {
+				*from = today
+			}
 		}
 		key := valueKey(item, span)
 		if n := len(out); n > 0 && key != "" && key == lastKey {

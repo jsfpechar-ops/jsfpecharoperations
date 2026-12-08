@@ -63,12 +63,12 @@ type ariForm struct {
 	ApartmentID int64
 	From        string
 	To          string
-	Open        bool
-	PriceMajor  int64
-	MinStay     int
-	CTA         bool
-	CTD         bool
-	StopSell    bool
+	Mode        string // "unchanged" | "open" | "blocked"
+	PriceMajor  string
+	MinStay     string
+	CTA         string // "unchanged" | "1" | "0"
+	CTD         string
+	StopSell    string
 }
 
 // calendarPageData matches the fields read by templates/calendar.tmpl.

@@ -15,17 +15,19 @@ const (
 	maxMinStayNights = 365
 )
 
-// ARIEdit is one submitted ARI form. Availability is 1 for open and 0 for blocked.
+// ARIEdit represents explicit per-field intent on a date range. Any nil pointer
+// means "leave each night's existing stored value untouched" so a price-only
+// edit can never reopen a blocked night or clear existing restrictions.
 type ARIEdit struct {
 	ApartmentID  int64
 	From         string
 	To           string
-	Availability int
-	PriceMajor   int64
-	MinStay      int
-	CTA          bool
-	CTD          bool
-	StopSell     bool
+	Availability *int
+	PriceMajor   *int64
+	MinStay      *int
+	CTA          *bool
+	CTD          *bool
+	StopSell     *bool
 }
 
 // validateEdit normalises the dates in e and returns the localized key of the
@@ -44,9 +46,9 @@ func validateEdit(e *ARIEdit, today time.Time) string {
 		return "pmscal.error.order"
 	case to.Sub(from) > maxRangeDays*24*time.Hour:
 		return "pmscal.error.range"
-	case e.PriceMajor < 0 || e.PriceMajor > maxPriceMajor:
+	case e.PriceMajor != nil && (*e.PriceMajor < 0 || *e.PriceMajor > maxPriceMajor):
 		return "pmscal.error.price"
-	case e.MinStay < 1 || e.MinStay > maxMinStayNights:
+	case e.MinStay != nil && (*e.MinStay < 1 || *e.MinStay > maxMinStayNights):
 		return "pmscal.error.min_stay"
 	}
 	return ""
@@ -77,9 +79,31 @@ func (c changes) restrictions() bool {
 	return c.price || c.minStay || c.cta || c.ctd || c.stop
 }
 
-// planARI turns one validated edit into the stored state and the outbox rows it needs.
-// Availability and restrictions go to separate rows. A restriction row carries a
-// pointer only for the fields that changed, so a partial update never clobbers the rest.
+func applyEditToDay(old DayState, e ARIEdit) DayState {
+	next := old
+	if e.Availability != nil {
+		next.Availability = *e.Availability
+	}
+	if e.PriceMajor != nil {
+		next.PriceMinor = *e.PriceMajor * 100
+	}
+	if e.MinStay != nil {
+		next.MinStay = *e.MinStay
+	}
+	if e.CTA != nil {
+		next.CTA = *e.CTA
+	}
+	if e.CTD != nil {
+		next.CTD = *e.CTD
+	}
+	if e.StopSell != nil {
+		next.StopSell = *e.StopSell
+	}
+	return next
+}
+
+// planARI turns one validated edit into per-date merged DayRows and outbox rows.
+// Only explicitly modified fields are updated on each night and sent to Channex.
 func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 	from, err := time.Parse(time.DateOnly, e.From)
 	if err != nil {
@@ -89,28 +113,24 @@ func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 	if err != nil {
 		return ARIWrite{}, err
 	}
-	next := DayState{
-		Availability: e.Availability,
-		PriceMinor:   e.PriceMajor * 100,
-		MinStay:      e.MinStay,
-		CTA:          e.CTA,
-		CTD:          e.CTD,
-		StopSell:     e.StopSell,
-	}
-	write := ARIWrite{ApartmentID: e.ApartmentID, RatePlanID: win.RatePlanID, Day: next, UpdatedAt: stamp}
+	write := ARIWrite{ApartmentID: e.ApartmentID, RatePlanID: win.RatePlanID, UpdatedAt: stamp}
 	var chg changes
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		key := d.Format(time.DateOnly)
+		old := win.stateOf(key)
+		next := applyEditToDay(old, e)
 		write.Dates = append(write.Dates, key)
-		chg.note(win.stateOf(key), next)
+		write.Rows = append(write.Rows, DayRow{Date: key, State: next})
+		write.Day = next
+		chg.note(old, next)
 	}
-	if chg.avail {
+	if chg.avail && e.Availability != nil {
 		row, err := outboxRow(ariKindAvail, []pms.AvailabilityUpdate{{
 			PropertyID:   win.Map.PropertyID,
 			RoomTypeID:   win.Map.RoomTypeID,
 			DateFrom:     e.From,
 			DateTo:       e.To,
-			Availability: e.Availability,
+			Availability: *e.Availability,
 		}})
 		if err != nil {
 			return ARIWrite{}, err
@@ -124,20 +144,25 @@ func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 			DateFrom:   e.From,
 			DateTo:     e.To,
 		}
-		if chg.price {
-			upd.Rate = &next.PriceMinor
+		if chg.price && e.PriceMajor != nil {
+			pm := *e.PriceMajor * 100
+			upd.Rate = &pm
 		}
-		if chg.minStay {
-			upd.MinStayArrival = &next.MinStay
+		if chg.minStay && e.MinStay != nil {
+			ms := *e.MinStay
+			upd.MinStayArrival = &ms
 		}
-		if chg.cta {
-			upd.ClosedToArrival = &next.CTA
+		if chg.cta && e.CTA != nil {
+			v := *e.CTA
+			upd.ClosedToArrival = &v
 		}
-		if chg.ctd {
-			upd.ClosedToDeparture = &next.CTD
+		if chg.ctd && e.CTD != nil {
+			v := *e.CTD
+			upd.ClosedToDeparture = &v
 		}
-		if chg.stop {
-			upd.StopSell = &next.StopSell
+		if chg.stop && e.StopSell != nil {
+			v := *e.StopSell
+			upd.StopSell = &v
 		}
 		row, err := outboxRow(ariKindRestr, []pms.RestrictionUpdate{upd})
 		if err != nil {

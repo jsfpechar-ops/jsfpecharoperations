@@ -22,6 +22,7 @@
       {{range .Apartments}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
     </select>
     <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.property.submit"}}</button>
+    <a class="ui-btn ui-btn-quiet" href="/?cal_view=calendar">{{t "pmscal.form.stays_view"}}</a>
   </form>
   <div class="pmscal-layout">
     <div class="pmscal-main">
@@ -65,21 +66,43 @@
         <div class="pmscal-field">
           <label class="pmscal-label" for="pmscal-mode">{{t "pmscal.form.mode"}}</label>
           <select id="pmscal-mode" class="pmscal-input" name="availability_mode">
-            <option value="open"{{if .Form.Open}} selected{{end}}>{{t "pmscal.form.mode_open"}}</option>
-            <option value="blocked"{{if not .Form.Open}} selected{{end}}>{{t "pmscal.form.mode_blocked"}}</option>
+            <option value="unchanged"{{if eq .Form.Mode "unchanged"}} selected{{end}}>{{t "pmscal.form.mode_unchanged"}}</option>
+            <option value="open"{{if eq .Form.Mode "open"}} selected{{end}}>{{t "pmscal.form.mode_open"}}</option>
+            <option value="blocked"{{if eq .Form.Mode "blocked"}} selected{{end}}>{{t "pmscal.form.mode_blocked"}}</option>
           </select>
         </div>
         <div class="pmscal-field">
           <label class="pmscal-label" for="pmscal-price">{{t "pmscal.form.price"}}</label>
-          <input id="pmscal-price" class="pmscal-input" type="number" min="0" step="1" name="price_major" value="{{.Form.PriceMajor}}" required>
+          <input id="pmscal-price" class="pmscal-input" type="number" min="0" step="1" name="price_major" value="{{.Form.PriceMajor}}">
         </div>
         <div class="pmscal-field">
           <label class="pmscal-label" for="pmscal-min">{{t "pmscal.form.min_stay"}}</label>
-          <input id="pmscal-min" class="pmscal-input" type="number" min="1" max="365" step="1" name="min_stay" value="{{.Form.MinStay}}" required>
+          <input id="pmscal-min" class="pmscal-input" type="number" min="1" max="365" step="1" name="min_stay" value="{{.Form.MinStay}}">
         </div>
-        <label class="pmscal-check"><input type="checkbox" name="cta" value="1"{{if .Form.CTA}} checked{{end}}>{{t "pmscal.form.cta"}}</label>
-        <label class="pmscal-check"><input type="checkbox" name="ctd" value="1"{{if .Form.CTD}} checked{{end}}>{{t "pmscal.form.ctd"}}</label>
-        <label class="pmscal-check"><input type="checkbox" name="stop_sell" value="1"{{if .Form.StopSell}} checked{{end}}>{{t "pmscal.form.stop_sell"}}</label>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-cta">{{t "pmscal.form.cta"}}</label>
+          <select id="pmscal-cta" class="pmscal-input" name="cta">
+            <option value="unchanged"{{if eq .Form.CTA "unchanged"}} selected{{end}}>{{t "pmscal.form.mode_unchanged"}}</option>
+            <option value="1"{{if eq .Form.CTA "1"}} selected{{end}}>{{t "pmscal.form.opt_yes"}}</option>
+            <option value="0"{{if eq .Form.CTA "0"}} selected{{end}}>{{t "pmscal.form.opt_no"}}</option>
+          </select>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-ctd">{{t "pmscal.form.ctd"}}</label>
+          <select id="pmscal-ctd" class="pmscal-input" name="ctd">
+            <option value="unchanged"{{if eq .Form.CTD "unchanged"}} selected{{end}}>{{t "pmscal.form.mode_unchanged"}}</option>
+            <option value="1"{{if eq .Form.CTD "1"}} selected{{end}}>{{t "pmscal.form.opt_yes"}}</option>
+            <option value="0"{{if eq .Form.CTD "0"}} selected{{end}}>{{t "pmscal.form.opt_no"}}</option>
+          </select>
+        </div>
+        <div class="pmscal-field">
+          <label class="pmscal-label" for="pmscal-stop">{{t "pmscal.form.stop_sell"}}</label>
+          <select id="pmscal-stop" class="pmscal-input" name="stop_sell">
+            <option value="unchanged"{{if eq .Form.StopSell "unchanged"}} selected{{end}}>{{t "pmscal.form.mode_unchanged"}}</option>
+            <option value="1"{{if eq .Form.StopSell "1"}} selected{{end}}>{{t "pmscal.form.opt_yes"}}</option>
+            <option value="0"{{if eq .Form.StopSell "0"}} selected{{end}}>{{t "pmscal.form.opt_no"}}</option>
+          </select>
+        </div>
         <div class="ui-actions">
           <button class="ui-btn ui-btn-primary" type="submit">{{t "pmscal.form.save"}}</button>
         </div>

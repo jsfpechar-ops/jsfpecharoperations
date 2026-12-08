@@ -56,9 +56,10 @@ func (d CalendarDeps) page(ctx context.Context, sc calScope, sel Apartment, from
 		ApartmentID: sel.ID,
 		From:        from.Format(time.DateOnly),
 		To:          from.Format(time.DateOnly),
-		Open:        win.Defaults.Availability == 1,
-		PriceMajor:  win.Defaults.PriceMinor / 100,
-		MinStay:     win.Defaults.MinStay,
+		Mode:        "unchanged",
+		CTA:         "unchanged",
+		CTD:         "unchanged",
+		StopSell:    "unchanged",
 	}
 	return data, nil
 }
