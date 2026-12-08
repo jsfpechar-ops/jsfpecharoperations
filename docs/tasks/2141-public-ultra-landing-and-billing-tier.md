@@ -1,6 +1,6 @@
 # 2141: Public Product Split (`ubyhost.com/ultra`), `/cenik` Quiet Link & `ultra` Billing Tier
 
-Status: todo
+Status: review
 Depends on: 2140 | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 

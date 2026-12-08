@@ -109,3 +109,89 @@ func TestQuoteOptionAMaxRates(t *testing.T) {
 		t.Errorf("band 3 max year marginal = %d, want 1160", q10y.Total-q9y.Total)
 	}
 }
+
+// Ultra per unit: base + ultraExtra = 300/260/230 Kc/mo, 2880/2500/2200 Kc/yr.
+func TestQuoteUltra(t *testing.T) {
+	cases := []struct {
+		apts     int
+		interval string
+		total    int
+		ultra    int
+	}{
+		{0, "month", 0, 0},
+		{1, "month", 300, 151},
+		{4, "month", 1200, 604},
+		{5, "month", 1460, 745},
+		{9, "month", 2500, 1309},
+		{10, "month", 2730, 1440},
+		{25, "month", 6180, 3405},
+		{0, "year", 0, 0},
+		{1, "year", 2880, 1690},
+		{4, "year", 11520, 6760},
+		{5, "year", 14020, 8310},
+		{9, "year", 24020, 14510},
+		{10, "year", 26220, 15920},
+		{25, "year", 59220, 37070},
+	}
+	for _, c := range cases {
+		got, err := Quote(c.apts, "ultra", c.interval, true, false, 0)
+		if err != nil {
+			t.Fatalf("%d %s: %v", c.apts, c.interval, err)
+		}
+		if got.Total != c.total || got.Ultra != c.ultra || got.TTLock != 0 || got.Max != 0 || got.Discount != 0 {
+			t.Errorf("%d %s: got %+v want total %d ultra %d", c.apts, c.interval, got, c.total, c.ultra)
+		}
+	}
+}
+
+func TestQuoteUltraBandMarginals(t *testing.T) {
+	for _, interval := range []string{"month", "year"} {
+		for _, pair := range [][2]int{{4, 5}, {9, 10}} {
+			lo, _ := Quote(pair[0], "ultra", interval, false, false, 0)
+			hi, _ := Quote(pair[1], "ultra", interval, false, false, 0)
+			want := map[string][2]int{"month": {260, 230}, "year": {2500, 2200}}[interval]
+			marginal := hi.Total - lo.Total
+			if (pair[0] == 4 && marginal != want[0]) || (pair[0] == 9 && marginal != want[1]) {
+				t.Errorf("%s marginal at %d: got %d", interval, pair[1], marginal)
+			}
+		}
+	}
+	q1y, _ := Quote(1, "ultra", "year", false, false, 0)
+	if Monthly(q1y.Total, "year") != 240 {
+		t.Errorf("ultra year per month = %d, want 240", Monthly(q1y.Total, "year"))
+	}
+}
+
+func TestQuoteUltraWhitelabelAndDiscount(t *testing.T) {
+	wl, _ := Quote(1, "ultra", "month", false, true, 0)
+	if wl.Total != 890 || wl.Whitelabel != 590 {
+		t.Errorf("ultra month whitelabel: %+v", wl)
+	}
+	wly, _ := Quote(1, "ultra", "year", false, true, 0)
+	if wly.Total != 8540 {
+		t.Errorf("ultra year whitelabel total = %d, want 8540", wly.Total)
+	}
+	d, _ := Quote(25, "ultra", "month", false, false, 10)
+	if d.List != 6180 || d.Discount != 618 || d.Total != 5562 {
+		t.Errorf("ultra 25 month 10%%: %+v", d)
+	}
+	d1, _ := Quote(1, "ultra", "month", false, false, 15)
+	if d1.Discount != 45 || d1.Total != 255 {
+		t.Errorf("ultra 1 month 15%%: %+v", d1)
+	}
+	if _, err := Quote(1, "ultra", "week", false, false, 0); err == nil {
+		t.Error("ultra with unknown interval accepted")
+	}
+}
+
+func TestQuoteUltraIncludesTTLockForFree(t *testing.T) {
+	with, _ := Quote(7, "ultra", "year", true, false, 0)
+	without, _ := Quote(7, "ultra", "year", false, false, 0)
+	if with != without {
+		t.Errorf("ttlock changed ultra quote: %+v vs %+v", with, without)
+	}
+	std, _ := Quote(1, "standard", "month", true, false, 0)
+	if std.TTLock != 49 || std.Total != 198 {
+		t.Errorf("standard ttlock still priced separately: %+v", std)
+	}
+}
