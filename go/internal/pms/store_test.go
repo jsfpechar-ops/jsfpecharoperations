@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -174,32 +177,83 @@ func TestStateMachineTransitions(t *testing.T) {
 	}
 }
 
-// TestPGStoreTenantRoundTrip needs a disposable database that already has the
-// migrations applied and two user_account rows.
-func TestPGStoreTenantRoundTrip(t *testing.T) {
-	url := os.Getenv("UBYHOST_TEST_DATABASE_URL")
-	if url == "" {
+func pmsTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if base == "" {
 		t.Skip("UBYHOST_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
+	name := fmt.Sprintf("ubyhost_go_pms_%d", time.Now().UnixNano())
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal("admin connect failed")
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close(ctx)
+		t.Fatal(err)
+	}
+	admin.Close(ctx)
+	t.Cleanup(func() {
+		c, err := pgx.Connect(context.Background(), base)
+		if err != nil {
+			return
+		}
+		defer c.Close(context.Background())
+		_, _ = c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+	})
+	cfg, err := pgxpool.ParseConfig(base)
+	if err != nil {
+		t.Fatal("bad UBYHOST_TEST_DATABASE_URL")
+	}
+	cfg.ConnConfig.Database = name
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
-	rows, err := pool.Query(ctx, `SELECT id FROM user_account ORDER BY id LIMIT 2`)
-	if err != nil {
+	t.Cleanup(pool.Close)
+	files, _ := filepath.Glob("../../../migrations_pg/*.sql")
+	if len(files) == 0 {
+		t.Fatal("no migrations found")
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up := string(raw)
+		if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+			up = up[i+len("-- +goose Up"):]
+		}
+		if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+			up = up[:i]
+		}
+		if _, err := pool.Exec(ctx, up); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	return pool
+}
+
+// TestPGStoreTenantRoundTrip runs against a fresh migrated Postgres database
+// and verifies cross-tenant workspace isolation.
+func TestPGStoreTenantRoundTrip(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	var ownerA, ownerB int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ('pms-a@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+	).Scan(&ownerA); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ('pms-b@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+	).Scan(&ownerB); err != nil {
 		t.Fatal(err)
 	}
-	if len(ids) < 2 {
-		t.Skip("needs two user_account rows")
-	}
-	ownerA, ownerB := ids[0], ids[1]
-	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM pms_workspace WHERE owner_user_id = ANY($1)`, ids) }()
 	stamp := testNow.Format(time.RFC3339)
 	store := &PGStore{Pool: pool}
 	if err := store.UpsertWorkspace(ctx, WorkspaceRecord{OwnerUserID: ownerA, Provider: "channex",
