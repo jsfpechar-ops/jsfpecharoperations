@@ -49,6 +49,9 @@ under the GDPR storage-limitation principle, also a ceiling.
 | Encrypted backups | `/data/backups`, Drive, S3 | snapshot age | 30 days local/off-site (G-D3) | `backup_data.sh` `UBYHOST_BACKUP_RETENTION_DAYS`; S3 lifecycle | Disaster recovery |
 | WAL archives and base backups (WAL-G) | S3 eu-central-1, a dedicated bucket, encrypted on the server before upload; local spool volume `ubyhost-walspool` until uploaded | base backup age | 7 days (`wal-g delete retain FULL 7`); S3 lifecycle deletes objects older than 10 days as a safety net; spool files are deleted right after a confirmed upload | `deploy/lightsail/scripts/walg-backup.sh`; `deploy/lightsail/walg/walg-ship.sh`; S3 lifecycle rule | Disaster recovery |
 | PostHog person profile | PostHog Cloud EU | host account deleted | until the host account is deleted; the operator deletes the person in PostHog by hand within 30 days — **LAWYER REVIEW** | manual deletion in PostHog (**People**, search the e-mail, **Delete person**) | Legitimate interest — **LAWYER REVIEW** |
+| PMS revision log (Channex booking revision ID, status, receipt time) | `pms_revision_log` | revision received | 30 days after receipt | `retention.PurgePMSData` (standalone helper; not yet in the nightly run, so rows are kept until it is wired) | Contract — **LAWYER REVIEW** |
+| PMS ARI outbox (rate and availability pushes) | `pms_ari_outbox` | push row created | `synced` and `failed` rows 30 days after creation | `retention.PurgePMSData` (not yet in the nightly run) | Contract — **LAWYER REVIEW** |
+| Closed non-stay inquiry threads (Channex messages) | `inbox_thread`, `inbox_message` (cascade) | last message | 180 days after the last message, closed inquiries without a reservation | `retention.PurgePMSData` (not yet in the nightly run) | **LAWYER REVIEW** (basis not yet set) |
 
 ## Cleaning operational data
 - `cleaning_event.notes_enc`: encrypted cleaning-only notes; wiped 30 days after
