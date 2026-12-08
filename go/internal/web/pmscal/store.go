@@ -88,7 +88,7 @@ type PGStore struct {
 var _ CalendarStore = (*PGStore)(nil)
 
 func (s *PGStore) Apartments(ctx context.Context, ownerID int64) ([]Apartment, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, name FROM apartment WHERE owner_user_id = $1 ORDER BY id`, ownerID)
+	rows, err := s.Pool.Query(ctx, `SELECT id, internal_name FROM apartment WHERE owner_user_id = $1 AND archived_at IS NULL ORDER BY id`, ownerID)
 	if err != nil {
 		return nil, err
 	}

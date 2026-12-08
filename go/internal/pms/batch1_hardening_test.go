@@ -115,8 +115,8 @@ func TestPGStoreBookingLifecycleAndAvailability(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx,
-		`INSERT INTO apartment (owner_user_id, name, created_at)
-		 VALUES ($1, 'Vinohrady 1', '2026-01-01T00:00:00Z') RETURNING id`, ownerID,
+		`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at)
+		 VALUES ($1, 'Vinohrady 1', 1, 'tok-pms-1', '111111', '2026-01-01T00:00:00Z') RETURNING id`, ownerID,
 	).Scan(&aptID); err != nil {
 		t.Fatal(err)
 	}

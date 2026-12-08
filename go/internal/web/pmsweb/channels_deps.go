@@ -94,7 +94,7 @@ type pgAptLookup struct{ Pool *pgxpool.Pool }
 func (p pgAptLookup) ApartmentName(ctx context.Context, apartmentID, ownerUserID int64) (string, bool, error) {
 	var id int64
 	var name string
-	err := p.Pool.QueryRow(ctx, `SELECT id, name FROM public.apartment WHERE id = $1 AND owner_user_id = $2`, apartmentID, ownerUserID).Scan(&id, &name)
+	err := p.Pool.QueryRow(ctx, `SELECT id, internal_name FROM public.apartment WHERE id = $1 AND owner_user_id = $2`, apartmentID, ownerUserID).Scan(&id, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
