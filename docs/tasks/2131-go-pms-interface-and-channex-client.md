@@ -1,6 +1,6 @@
 # 2131: Provider-Agnostic `go/internal/pms` Interface, Channex v1 Client & Redacted Golden Fixtures
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 0e12117af | Branch: cursor/pms-whitelabel-nextpax-plan-074c
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
