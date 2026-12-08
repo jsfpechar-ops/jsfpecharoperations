@@ -455,6 +455,12 @@
     "0dfef22436f301583950118d390a3ead9381b3ab736da7f99573f2a2862bc611",
     "0a71c109227c32b28e8ec79bc182143d2e1f6fd9429a27164eeb31f64312ce91"
    ]
+  },
+  "00035_pms_reviews.sql": {
+   "ok": [
+    "c864d364200e023ad0812f51b9fd4f978fb6ac958958ccd294218de0ae725019",
+    "1a9eca4b9d330a75caea3db3b2d63d51df75cd5cf4b1a81771db81cdab0b40c6"
+   ]
   }
  },
  "goose": [

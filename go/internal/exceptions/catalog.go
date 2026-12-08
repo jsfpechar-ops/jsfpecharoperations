@@ -43,6 +43,7 @@ const (
 	CodeInvoiceNotIssued      = "invoice_not_issued"
 	CodeActionNeedsApproval   = "action_needs_approval"
 	CodeLeonQuestionEscalated = "leon_question_escalated"
+	CodePMSLowReview          = "pms_low_review"
 )
 
 // Transitions pins the allowed state transitions for agent_exception.state.
@@ -73,8 +74,13 @@ type CodeDef struct {
 	OneTapActions   []string `json:"one_tap_actions"`
 }
 
-// Catalogue holds all 12 canonical operational exception definitions.
+// Catalogue holds all 13 canonical operational exception definitions.
 var Catalogue = map[string]CodeDef{
+	CodePMSLowReview: {
+		Code: CodePMSLowReview, DefaultSeverity: SeverityWarning, Fixer: "host",
+		TitleCS: "Nízké hodnocení hosta", TitleEN: "Low guest review",
+		OneTapActions: []string{"open_reviews"},
+	},
 	CodeFeedBroken: {
 		Code: CodeFeedBroken, DefaultSeverity: SeverityWarning, Fixer: "host",
 		TitleCS: "Synchronizace kalendáře selhala", TitleEN: "Calendar sync failed",
