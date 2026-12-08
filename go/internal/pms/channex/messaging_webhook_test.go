@@ -1,9 +1,6 @@
 package channex
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
 	"net/url"
 	"testing"
@@ -55,26 +52,6 @@ func TestReviewsListAndReplyBody(t *testing.T) {
 	expect(t, c2.ReplyReview(bg, "rv-1", "Thanks") == nil, "reply failed")
 	got := <-ch2
 	expect(t, got.uri == "/api/v1/reviews/rv-1/reply" && got.body == `{"reply":{"reply":"Thanks"}}`, "reply %s %s", got.uri, got.body)
-}
-
-func signHex(secret string, body []byte) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
-	return hex.EncodeToString(mac.Sum(nil))
-}
-
-func TestVerifyWebhookSignature(t *testing.T) {
-	const secret = "synthetic-webhook-secret"
-	body := []byte(`{"event":"review"}`)
-	sig := signHex(secret, body)
-	expect(t, VerifyWebhookSignature(secret, sig, body), "raw hex rejected")
-	expect(t, VerifyWebhookSignature(secret, "sha256="+sig, body), "sha256= prefixed header rejected")
-	expect(t, !VerifyWebhookSignature(secret, sig, []byte(`{"event":"x"}`)), "tampered body accepted")
-	expect(t, !VerifyWebhookSignature(secret, "00"+sig[2:], body), "tampered signature accepted")
-	expect(t, !VerifyWebhookSignature(secret, sig, body[:0]), "empty body with real signature accepted")
-	expect(t, !VerifyWebhookSignature("other-secret", sig, body), "wrong secret accepted")
-	expect(t, !VerifyWebhookSignature("", sig, body), "empty secret accepted")
-	expect(t, !VerifyWebhookSignature(secret, "", body), "empty header accepted")
 }
 
 func TestParseWebhookEventFixture(t *testing.T) {

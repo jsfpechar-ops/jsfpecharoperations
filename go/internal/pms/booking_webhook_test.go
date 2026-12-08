@@ -19,6 +19,8 @@ type fakeBook struct {
 	feedCalls  int
 	inputs     []BookingInput
 	excCodes   []string
+	recovered  []BookingRevision
+	since      string
 }
 
 func newBookFake() *fakeBook {
@@ -42,6 +44,11 @@ func (f *fakeBook) ListBookingRevisionsFeed(_ context.Context, _ string) ([]Book
 func (f *fakeBook) AckBookingRevision(_ context.Context, id string) error {
 	f.ev = append(f.ev, "ack:"+id)
 	return nil
+}
+
+func (f *fakeBook) ListBookingsSince(_ context.Context, since string) ([]BookingRevision, error) {
+	f.since = since
+	return f.recovered, nil
 }
 
 func (f *fakeBook) ResolveProperty(_ context.Context, _, ext string) (PropertyRef, bool, error) {
@@ -139,15 +146,29 @@ func TestAlreadyAckedIsNoOp(t *testing.T) {
 	}
 }
 
-func TestMaskedContactRaisesAndStaysUnacked(t *testing.T) {
+func TestMaskedContactSavesAcksAndRaises(t *testing.T) {
 	f := newBookFake()
 	rev := revFor("r1", "new", "CZ")
 	rev.Customer.Mail = "***"
-	if err := newIngest(f).ProcessRevision(context.Background(), rev); !errors.Is(err, ErrMaskedContact) {
-		t.Fatalf("err %v, want ErrMaskedContact", err)
+	if err := newIngest(f).ProcessRevision(context.Background(), rev); err != nil {
+		t.Fatal(err)
 	}
-	if len(f.excCodes) != 1 || f.excCodes[0] != "pms_contact_masked" || len(f.ev) != 0 {
-		t.Fatalf("codes %v events %v, want pms_contact_masked and no writes", f.excCodes, f.ev)
+	if !sameEvents(f.ev, "upsert:r1", "ack:r1", "mark:r1") {
+		t.Fatalf("events %v, want saved then acked", f.ev)
+	}
+	if len(f.excCodes) != 1 || f.excCodes[0] != "pms_contact_masked" {
+		t.Fatalf("codes %v, want pms_contact_masked", f.excCodes)
+	}
+}
+
+func TestRecoverBookingsSinceNeverAcks(t *testing.T) {
+	f := newBookFake()
+	f.recovered = []BookingRevision{revFor("b1", "new", "DE")}
+	if err := newIngest(f).RecoverBookingsSince(context.Background(), "2026-12-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if !sameEvents(f.ev, "upsert:b1") || f.since != "2026-12-01T00:00:00Z" {
+		t.Fatalf("events %v since %q, want upsert only", f.ev, f.since)
 	}
 }
 
@@ -167,20 +188,19 @@ func TestFiledStayChangeIsRecordedAndAcked(t *testing.T) {
 	}
 }
 
-func TestForeignGuestFlagged(t *testing.T) {
+func TestForeignGuestFlaggedWithoutException(t *testing.T) {
 	f := newBookFake()
 	ing := newIngest(f)
-	if err := ing.ProcessRevision(context.Background(), revFor("r1", "new", "DE")); err != nil {
-		t.Fatal(err)
+	for _, r := range []BookingRevision{revFor("r1", "new", "DE"), revFor("r2", "new", "cz"), revFor("r3", "new", "***")} {
+		if err := ing.ProcessRevision(context.Background(), r); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := ing.ProcessRevision(context.Background(), revFor("r2", "new", "cz")); err != nil {
-		t.Fatal(err)
+	if !f.inputs[0].ForeignGuest || len(f.inputs[0].Exceptions) != 0 || len(f.excCodes) != 1 || f.excCodes[0] != "pms_contact_masked" {
+		t.Fatalf("DE input %+v codes %v, want ForeignGuest, and only the masked row raising pms_contact_masked", f.inputs[0], f.excCodes)
 	}
-	if !f.inputs[0].Foreign || len(f.inputs[0].Exceptions) != 1 || f.inputs[0].Exceptions[0].Code != "pms_foreign_guest" {
-		t.Fatalf("DE input %+v, want Foreign with pms_foreign_guest", f.inputs[0])
-	}
-	if f.inputs[1].Foreign || len(f.inputs[1].Exceptions) != 0 {
-		t.Fatalf("CZ input %+v, want not foreign", f.inputs[1])
+	if f.inputs[1].ForeignGuest || f.inputs[2].ForeignGuest {
+		t.Fatalf("CZ or masked input flagged as foreign: %+v %+v", f.inputs[1], f.inputs[2])
 	}
 }
 

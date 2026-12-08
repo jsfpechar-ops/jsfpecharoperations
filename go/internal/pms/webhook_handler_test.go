@@ -10,16 +10,22 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
+
+const testTimestamp = "1800000000"
+
+var handlerTestNow = time.Unix(1_800_000_000, 0)
 
 func signFor(secret string, body []byte) string {
 	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(testTimestamp + "."))
 	m.Write(body)
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-func testVerify(secret, sig string, body []byte) bool {
-	return sig != "" && hmac.Equal([]byte(sig), []byte(signFor(secret, body)))
+func testVerify(secret, ts, sig string, body []byte, _ time.Time) bool {
+	return ts == testTimestamp && sig != "" && hmac.Equal([]byte(sig), []byte(signFor(secret, body)))
 }
 
 func testParse(body []byte) (WebhookEvent, error) {
@@ -59,10 +65,12 @@ func TestWebhookHandler(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []WebhookEvent
 			h := &WebhookHandler{Secret: secret, OwnUserID: "own", SignatureHeader: ChannexSignatureHeader,
+				TimestampHeader: ChannexTimestampHeader, Now: func() time.Time { return handlerTestNow },
 				Enabled: func() bool { return tc.enabled }, Verify: testVerify, Parse: testParse,
 				Enqueue: func(_ context.Context, ev WebhookEvent) error { got = append(got, ev); return nil }}
 			req := httptest.NewRequest(tc.method, "/webhooks/channex", bytes.NewReader(tc.body))
 			req.Header.Set(ChannexSignatureHeader, tc.sig)
+			req.Header.Set(ChannexTimestampHeader, testTimestamp)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			if rec.Code != tc.code || len(got) != tc.enq {

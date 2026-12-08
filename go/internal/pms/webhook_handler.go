@@ -6,24 +6,35 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 )
 
 const (
 	webhookMaxBody         = 1 << 20
-	ChannexSignatureHeader = "X-Channex-Signature"
+	ChannexSignatureHeader = "x-hmac-signature-256"
+	ChannexTimestampHeader = "x-hmac-timestamp"
 )
 
 // WebhookHandler serves POST /webhooks/channex. Verify and Parse are injected
-// (channex.VerifyWebhookSignature and channex.ParseWebhookEvent) because the
+// (channex.VerifyChannexHMAC and channex.ParseWebhookEvent) because the
 // channex package imports pms, so pms cannot import it back.
 type WebhookHandler struct {
 	Secret          string
 	OwnUserID       string
 	SignatureHeader string
+	TimestampHeader string
 	Enabled         func() bool
-	Verify          func(secret, headerSig string, body []byte) bool
+	Now             func() time.Time
+	Verify          func(secret, timestamp, sig string, body []byte, now time.Time) bool
 	Parse           func(body []byte) (WebhookEvent, error)
 	Enqueue         func(ctx context.Context, ev WebhookEvent) error
+}
+
+func (h *WebhookHandler) now() time.Time {
+	if h.Now == nil {
+		return time.Now()
+	}
+	return h.Now()
 }
 
 func (h *WebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +57,7 @@ func (h *WebhookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
-	if !h.Verify(h.Secret, r.Header.Get(h.SignatureHeader), body) {
+	if !h.Verify(h.Secret, r.Header.Get(h.TimestampHeader), r.Header.Get(h.SignatureHeader), body, h.now()) {
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
 	}

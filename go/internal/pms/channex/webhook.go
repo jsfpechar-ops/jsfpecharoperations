@@ -6,12 +6,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
-const signaturePrefix = "sha256="
+// channexReplayWindow is the largest timestamp skew, in seconds, in either direction.
+const channexReplayWindow = 300
 
 var knownWebhookEvents = map[string]bool{
 	"booking":                         true,
@@ -26,19 +29,33 @@ var knownWebhookEvents = map[string]bool{
 	"updated_review":                  true,
 }
 
-// VerifyWebhookSignature accepts a raw hex HMAC-SHA256 or a "sha256=<hex>" header and compares in constant time.
-func VerifyWebhookSignature(secret, headerSig string, body []byte) bool {
-	if secret == "" || headerSig == "" {
+// VerifyChannexHMAC checks a Channex webhook. The signed string is
+// timestamp + "." + body, HMAC-SHA256 with the webhook secret, lowercase hex.
+// sigHeader may hold two comma-separated signatures during zero-downtime key
+// rotation, and any one of them is accepted. Timestamps outside the replay
+// window are rejected.
+func VerifyChannexHMAC(secret, timestampHeader, sigHeader string, body []byte, now time.Time) bool {
+	if secret == "" || sigHeader == "" {
 		return false
 	}
-	sig := strings.TrimPrefix(strings.TrimSpace(headerSig), signaturePrefix)
-	got, err := hex.DecodeString(sig)
+	ts := strings.TrimSpace(timestampHeader)
+	unix, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil {
 		return false
 	}
+	if skew := now.Unix() - unix; skew > channexReplayWindow || skew < -channexReplayWindow {
+		return false
+	}
 	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts + "."))
 	mac.Write(body)
-	return hmac.Equal(got, mac.Sum(nil))
+	want := []byte(hex.EncodeToString(mac.Sum(nil)))
+	for _, part := range strings.Split(sigHeader, ",") {
+		if hmac.Equal([]byte(strings.TrimSpace(part)), want) {
+			return true
+		}
+	}
+	return false
 }
 
 func ParseWebhookEvent(body []byte) (pms.WebhookEvent, error) {

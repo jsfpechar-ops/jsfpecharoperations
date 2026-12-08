@@ -25,6 +25,7 @@ type Provider interface {
 	PushRestrictions(ctx context.Context, updates []RestrictionUpdate) error
 	GetBookingRevision(ctx context.Context, id string) (BookingRevision, error)
 	ListBookingRevisionsFeed(ctx context.Context, propertyID string) ([]BookingRevision, error)
+	ListBookingsSince(ctx context.Context, since string) ([]BookingRevision, error)
 	AckBookingRevision(ctx context.Context, id string) error
 	ListMessageThreads(ctx context.Context, propertyID string) ([]MessageThread, error)
 	ListThreadMessages(ctx context.Context, threadID string) ([]Message, error)

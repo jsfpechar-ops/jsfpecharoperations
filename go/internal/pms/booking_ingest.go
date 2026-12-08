@@ -2,13 +2,11 @@ package pms
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 )
-
-var ErrMaskedContact = errors.New("pms: masked guest contact, revision left unacknowledged")
 
 const (
 	feedPageLimit = 100
@@ -17,6 +15,7 @@ const (
 
 type BookingProvider interface {
 	ListBookingRevisionsFeed(ctx context.Context, propertyID string) ([]BookingRevision, error)
+	ListBookingsSince(ctx context.Context, since string) ([]BookingRevision, error)
 	AckBookingRevision(ctx context.Context, id string) error
 }
 
@@ -46,7 +45,7 @@ type BookingInput struct {
 	ApartmentID   int64
 	Provider      string
 	Revision      BookingRevision
-	Foreign       bool
+	ForeignGuest  bool
 	FiledConflict bool
 	Exceptions    []ExceptionDraft
 }
@@ -88,19 +87,24 @@ func (b *BookingIngestor) ProcessRevision(ctx context.Context, rev BookingRevisi
 	if acked {
 		return nil
 	}
-	if rev.Customer.HasMaskedContact() {
-		if err := b.Exceptions.RaiseException(ctx, ref.OwnerUserID, "pms_contact_masked", "warning",
-			"guest contact masked by provider"); err != nil {
-			return err
-		}
-		return ErrMaskedContact
+	if err := b.persist(ctx, ref, rev); err != nil {
+		return err
 	}
+	if err := b.Provider.AckBookingRevision(ctx, rev.ID); err != nil {
+		return err
+	}
+	return b.Writer.MarkAcked(ctx, ref.OwnerUserID, rev.ID, b.Now())
+}
+
+// persist writes the booking and its exceptions. Masked contact is saved as it
+// arrives and flagged with pms_contact_masked, so the revision can still be acked.
+func (b *BookingIngestor) persist(ctx context.Context, ref PropertyRef, rev BookingRevision) error {
 	in := BookingInput{
-		OwnerUserID: ref.OwnerUserID,
-		ApartmentID: ref.ApartmentID,
-		Provider:    b.ProviderName,
-		Revision:    rev,
-		Foreign:     isForeignGuest(rev.Customer.Country),
+		OwnerUserID:  ref.OwnerUserID,
+		ApartmentID:  ref.ApartmentID,
+		Provider:     b.ProviderName,
+		Revision:     rev,
+		ForeignGuest: isForeignGuest(rev.Customer.Country),
 	}
 	existing, err := b.Writer.FindBooking(ctx, ref.OwnerUserID, b.ProviderName, rev.BookingID)
 	if err != nil {
@@ -112,17 +116,14 @@ func (b *BookingIngestor) ProcessRevision(ctx context.Context, rev BookingRevisi
 		in.Exceptions = append(in.Exceptions, ExceptionDraft{Code: "pms_filed_stay_changed",
 			Severity: "critical", Detail: "filed stay changed upstream, reservation left untouched"})
 	}
-	if in.Foreign {
-		in.Exceptions = append(in.Exceptions, ExceptionDraft{Code: "pms_foreign_guest",
-			Severity: "info", Detail: "guest country outside CZ"})
-	}
 	if err := b.Writer.UpsertFromRevision(ctx, in); err != nil {
 		return err
 	}
-	if err := b.Provider.AckBookingRevision(ctx, rev.ID); err != nil {
-		return err
+	if rev.Customer.HasMaskedContact() {
+		return b.Exceptions.RaiseException(ctx, ref.OwnerUserID, "pms_contact_masked", "warning",
+			"guest contact masked by provider")
 	}
-	return b.Writer.MarkAcked(ctx, ref.OwnerUserID, rev.ID, b.Now())
+	return nil
 }
 
 // PollUnackedFeed drains the unacked feed page by page. A bad revision is logged
@@ -157,6 +158,42 @@ func (b *BookingIngestor) PollUnackedFeed(ctx context.Context) (acked, failed in
 	return acked, failed, nil
 }
 
+// RecoverBookingsSince persists bookings changed since an RFC3339 time, for manual
+// recovery after a Channex outage. It never acknowledges: the feed poller still
+// owns ACK. Re-running it is safe because existing reservations are updated and
+// exceptions are deduplicated. It must never run as a cron.
+func (b *BookingIngestor) RecoverBookingsSince(ctx context.Context, since string) error {
+	bookings, err := b.Provider.ListBookingsSince(ctx, since)
+	if err != nil {
+		return err
+	}
+	failed := 0
+	for _, bk := range bookings {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		ref, mapped, err := b.Resolver.ResolveProperty(ctx, b.ProviderName, bk.PropertyID)
+		if err != nil {
+			return err
+		}
+		if !mapped {
+			continue
+		}
+		if err := b.persist(ctx, ref, bk); err != nil {
+			failed++
+			slog.Error("channex booking recovery failed", "booking_id", bk.BookingID, "property_id", bk.PropertyID)
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("pms: %d of %d bookings not recovered", failed, len(bookings))
+	}
+	return nil
+}
+
+// isForeignGuest treats a masked country as unknown, so it is never flagged.
 func isForeignGuest(countryISO string) bool {
+	if strings.Contains(countryISO, "***") {
+		return false
+	}
 	return countryISO != "" && !strings.EqualFold(countryISO, "CZ")
 }
