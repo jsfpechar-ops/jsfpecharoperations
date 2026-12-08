@@ -12,13 +12,11 @@ type Capabilities struct {
 }
 
 // ResolveCapabilities maps a plan, billing status and host email to features.
-// UBYHOST_PMS_ENABLED=0 switches everything off. Otherwise an active or
-// trialing Ultra account gets the features, and so does a pilot account whose
-// email is listed in UBYHOST_PMS_EMAILS, whatever its plan. Every other
-// billing status fails closed.
+// UBYHOST_PMS_ENABLED=1 is ALWAYS required so host UI, webhooks, and workers
+// never split-brain. When enabled, active/trialing/canceling Ultra accounts
+// and allowlisted pilot emails (UBYHOST_PMS_EMAILS) receive PMS access.
 func ResolveCapabilities(plan, status, email string, getenv func(string) string) Capabilities {
-	flag := strings.TrimSpace(getenv("UBYHOST_PMS_ENABLED"))
-	if flag == "0" {
+	if !PMSEnabled(getenv) {
 		return Capabilities{}
 	}
 	if status != "active" && status != "trialing" && status != "canceling" {
@@ -27,15 +25,18 @@ func ResolveCapabilities(plan, status, email string, getenv func(string) string)
 	if plan != "ultra" && !inPilotList(email, getenv("UBYHOST_PMS_EMAILS")) {
 		return Capabilities{}
 	}
-	if flag != "1" && !inPilotList(email, getenv("UBYHOST_PMS_EMAILS")) {
-		return Capabilities{}
-	}
 	return Capabilities{HasPMS: true, HasInbox: true, HasARI: true, HasReviews: true}
 }
 
-// PMSEnabled reports whether the PMS feature flag is explicitly on.
+// PMSEnabled reports whether the PMS runtime (UI, webhooks, worker) is explicitly on.
 func PMSEnabled(getenv func(string) string) bool {
 	return strings.TrimSpace(getenv("UBYHOST_PMS_ENABLED")) == "1"
+}
+
+// UltraPublicEnabled reports whether the public /ultra marketing page and
+// /cenik cross-link are open. Off by default during gated pilot.
+func UltraPublicEnabled(getenv func(string) string) bool {
+	return strings.TrimSpace(getenv("UBYHOST_ULTRA_PUBLIC")) == "1"
 }
 
 func inPilotList(email, list string) bool {

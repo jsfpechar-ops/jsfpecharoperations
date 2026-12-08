@@ -77,8 +77,19 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 	}, nil
 }
 
+const defaultChannelsCSPPrefix = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com "
+const defaultChannelsCSPSuffix = "; connect-src 'self' https://challenges.cloudflare.com"
+
+// AppInstaller is optionally implemented by providers that support activating
+// messaging/reviews applications per property (such as Channex Messages).
+type AppInstaller interface {
+	InstallApplication(ctx context.Context, propertyID, applicationCode string) error
+}
+
 func (d ChannelsDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data channelsPageData, at time.Time) {
-	w.Header().Set("Content-Security-Policy", "frame-src "+channexOrigin(d.channexBase()))
+	// Preserve the full application CSP while extending only frame-src for the
+	// configured Channex origin.
+	w.Header().Set("Content-Security-Policy", defaultChannelsCSPPrefix+channexOrigin(d.channexBase())+defaultChannelsCSPSuffix)
 	var err error
 	if d.Render != nil {
 		err = d.Render(w, r, h, data)
@@ -137,6 +148,17 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			log.Printf("channels provision apartment: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
+		}
+		if !pm.ChatEnabled {
+			if installer, ok := deps.Provider.(AppInstaller); ok {
+				if ierr := installer.InstallApplication(ctx, pm.ExternalPropertyID, "channex_messages"); ierr != nil {
+					log.Printf("channels install messages app on apt %d: %v", sc.aptID, ierr)
+				} else {
+					pm.ChatEnabled = true
+					pm.UpdatedAt = at.UTC().Format(time.RFC3339)
+					_ = deps.store().UpsertPropertyMap(ctx, pm)
+				}
+			}
 		}
 		tok, err := deps.Provider.CreateOneTimeToken(ctx, pm.ExternalPropertyID, ws.ExternalGroupID, sc.host.Account.Username)
 		if err != nil {

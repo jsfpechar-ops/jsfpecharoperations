@@ -48,9 +48,14 @@ func ultraRate(band int, interval string) int {
 	return billing.Monthly(cur.Total-prev.Total, interval)
 }
 
-// UltraHandler serves GET /ultra.
+// UltraHandler serves GET /ultra when UBYHOST_ULTRA_PUBLIC=1, and answers 404
+// while Ultra is closed during the gated pilot.
 func UltraHandler(d Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !billing.UltraPublicEnabled(d.Getenv) {
+			http.NotFound(w, r)
+			return
+		}
 		cfg := loadConfig(d.Getenv)
 		p := newPG("/ultra", resolveLang(r, d.SignedIn), cfg)
 		p.Active, p.SwitchPath = "ultra", "/ultra"

@@ -62,8 +62,11 @@ func TestChannelsConnectProvisionsAndEmbedsFrame(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("connect: got %d, want 200", rec.Code)
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); got != "frame-src https://staging.channex.io" {
-		t.Fatalf("CSP = %q", got)
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, want := range []string{"default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "frame-src https://challenges.cloudflare.com https://staging.channex.io"} {
+		if !strings.Contains(csp, want) {
+			t.Fatalf("CSP = %q, missing %q", csp, want)
+		}
 	}
 	data := fx.renders[len(fx.renders)-1]
 	if data.StatusKey != "channels.status.connected" || data.Notice != "channels.notice.connected" {

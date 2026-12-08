@@ -34,6 +34,13 @@ func PMSCutoffs(today time.Time) (cutoff30, cutoff180 string) {
 // means every owner. Inquiry messages go with their thread (ON DELETE CASCADE).
 func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryRun bool, owner *int64) (PMSRetentionSummary, error) {
 	var sum PMSRetentionSummary
+	var reg *string
+	if err := pool.QueryRow(ctx, `SELECT to_regclass('public.pms_revision_log')::text`).Scan(&reg); err != nil {
+		return sum, err
+	}
+	if reg == nil {
+		return sum, nil
+	}
 	cut30, cut180 := PMSCutoffs(today)
 	tx, err := pool.Begin(ctx)
 	if err != nil {

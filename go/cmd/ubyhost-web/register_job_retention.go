@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/retention"
 )
@@ -36,22 +35,25 @@ func retentionHandler(pool *pgxpool.Pool) jobs.Handler {
 			sum, err = retention.Run(ctx, pool, cfg, now.Local(), now, nil)
 			if err == nil {
 				total := sum.Total()
-				if billing.PMSEnabled(os.Getenv) {
-					if pmsSum, pmsErr := retention.PurgePMSData(ctx, pool, now.Local(), sum.DryRun, nil); pmsErr != nil {
-						slog.Warn("pms retention purge failed", "error", pmsErr)
-					} else if pmsTotal := pmsSum.RevisionLogs + pmsSum.ARIOutbox + pmsSum.ClosedInquiries; pmsTotal > 0 {
+				// Always run PMS retention even when PMS access is disabled so
+				// previously collected PMS data still ages out on schedule.
+				pmsSum, pmsErr := retention.PurgePMSData(ctx, pool, now.Local(), sum.DryRun, nil)
+				if pmsErr != nil {
+					err = pmsErr
+				} else {
+					if pmsTotal := pmsSum.RevisionLogs + pmsSum.ARIOutbox + pmsSum.ClosedInquiries; pmsTotal > 0 {
 						slog.Info("pms retention run", "dry_run", sum.DryRun, "revision_logs", pmsSum.RevisionLogs, "ari_outbox", pmsSum.ARIOutbox, "closed_inquiries", pmsSum.ClosedInquiries)
 						total += pmsTotal
 					}
-				}
-				if sum.Total() > 0 {
-					args := []any{"dry_run", sum.DryRun}
-					for _, c := range sum.Counts {
-						args = append(args, c.Name, c.Count)
+					if sum.Total() > 0 {
+						args := []any{"dry_run", sum.DryRun}
+						for _, c := range sum.Counts {
+							args = append(args, c.Name, c.Count)
+						}
+						slog.Info("retention run", args...)
 					}
-					slog.Info("retention run", args...)
+					return total, nil
 				}
-				return total, nil
 			}
 		}
 		if raiseErr := jobs.RaiseFailed(ctx, pool, "retention"); raiseErr != nil {

@@ -11,10 +11,24 @@ import (
 
 func ultraGet(t *testing.T, target string) *httptest.ResponseRecorder {
 	t.Helper()
-	d := Deps{Getenv: func(string) string { return "" }, SignedIn: func(*http.Request) bool { return false }}
+	d := Deps{Getenv: func(k string) string {
+		if k == "UBYHOST_ULTRA_PUBLIC" {
+			return "1"
+		}
+		return ""
+	}, SignedIn: func(*http.Request) bool { return false }}
 	rec := httptest.NewRecorder()
 	UltraHandler(d)(rec, httptest.NewRequest(http.MethodGet, target, nil))
 	return rec
+}
+
+func TestUltraPageClosedByDefaultDuringPilot(t *testing.T) {
+	d := Deps{Getenv: func(string) string { return "" }, SignedIn: func(*http.Request) bool { return false }}
+	rec := httptest.NewRecorder()
+	UltraHandler(d)(rec, httptest.NewRequest(http.MethodGet, "/ultra?lang=cs", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("closed pilot /ultra status = %d, want 404", rec.Code)
+	}
 }
 
 func TestUltraPageRendersBothLanguages(t *testing.T) {

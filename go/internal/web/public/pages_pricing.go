@@ -170,7 +170,7 @@ func pricingHandler(d Deps) http.HandlerFunc {
 		p.Active, p.SwitchPath = "pricing", "/cenik"
 		p.headLinks(r)
 		p.Start = startFor(routeL)
-		p.ShowUltraLink = billing.PMSEnabled(d.Getenv)
+		p.ShowUltraLink = billing.UltraPublicEnabled(d.Getenv)
 		if cfg.SignupEnabled {
 			secret, err := secure.LoadSecret(d.Getenv)
 			if err != nil {
