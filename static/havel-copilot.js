@@ -32,7 +32,7 @@
       viewing: "Viewing", clearContext: "Remove page context", cancel: "Cancel", confirm: "Confirm",
       confirmN: "Confirm ({n} steps)", editDetails: "Edit details", tier1: "Review before applying",
       tier2: "High impact", done: "Completed", failed: "Could not complete", cancelled: "Cancelled",
-      openLink: "Open", error: "Something went wrong. Try again in a moment.",
+      openLink: "Open", proposalExpired: "This plan has expired or was already used. Ask Havel to prepare it again.", error: "Something went wrong. Try again in a moment.",
       overlapWarn: "Warning: overlaps another stay.",
       chips: {
         invoices: ["Draft an invoice for a recent stay", "Show unpaid invoices", "Which stays still need an invoice?"],
@@ -48,7 +48,7 @@
       viewing: "Zobrazeno", clearContext: "Odebrat kontext stránky", cancel: "Zrušit", confirm: "Potvrdit",
       confirmN: "Potvrdit ({n} kroků)", editDetails: "Upravit údaje", tier1: "Zkontrolujte před potvrzením",
       tier2: "Vyšší dopad", done: "Hotovo", failed: "Nepodařilo se dokončit", cancelled: "Zrušeno",
-      openLink: "Otevřít", error: "Něco se nepovedlo. Zkuste to prosím za chvíli znovu.",
+      openLink: "Otevřít", proposalExpired: "Tento návrh vypršel nebo už byl použit. Požádejte Havla, ať ho připraví znovu.", error: "Něco se nepovedlo. Zkuste to prosím za chvíli znovu.",
       overlapWarn: "Pozor: překrývá se s jiným pobytem.",
       chips: {
         invoices: ["Připrav návrh faktury k pobytu", "Ukaž nezaplacené faktury", "Které pobyty ještě nemají fakturu?"],
@@ -64,7 +64,7 @@
       viewing: "Đang xem", clearContext: "Bỏ ngữ cảnh trang", cancel: "Hủy", confirm: "Xác nhận",
       confirmN: "Xác nhận ({n} bước)", editDetails: "Chỉnh sửa", tier1: "Kiểm tra trước khi áp dụng",
       tier2: "Tác động cao", done: "Đã hoàn tất", failed: "Chưa thể hoàn tất", cancelled: "Đã hủy",
-      openLink: "Mở", error: "Có lỗi xảy ra. Vui lòng thử lại sau.",
+      openLink: "Mở", proposalExpired: "Đề xuất này đã hết hạn hoặc đã được dùng. Hãy nhờ Havel chuẩn bị lại.", error: "Có lỗi xảy ra. Vui lòng thử lại sau.",
       overlapWarn: "Cảnh báo: trùng với lượt ở khác.",
       chips: {
         invoices: ["Tạo hóa đơn nháp cho lượt ở", "Xem hóa đơn chưa thanh toán", "Lượt ở nào chưa có hóa đơn?"],
@@ -352,10 +352,12 @@
           method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken(), "Accept": "application/json" },
           body: JSON.stringify({ overrides: overrides })
-        }).then(function (res) { return res.json(); }).then(function (data) {
+        }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); }).then(function (out) {
+          var data = out.data;
           actions.remove(); card.setAttribute("data-status", data.ok ? "confirmed" : "failed");
           badge.textContent = data.ok ? tr("done") : tr("failed"); badge.className = "havel-plan-badge " + (data.ok ? "is-ok" : "is-danger");
           if (data.results) appendResultsList(card, data.results);
+          else if (!out.ok || !data.ok) appendConfirmError(card, data);
           if (data.ok && data.navigate_to) {
             if (window.Turbo && typeof window.Turbo.visit === "function") window.Turbo.visit(data.navigate_to);
             else window.location.assign(data.navigate_to);
@@ -364,6 +366,17 @@
       });
     }
     card.appendChild(form); return card;
+  }
+
+  function confirmErrorText(data) {
+    if (data && data.error === "proposal_expired_or_used") return tr("proposalExpired");
+    return (data && data.error) || tr("failed");
+  }
+
+  function appendConfirmError(card, data) {
+    var row = document.createElement("div"); row.className = "havel-plan-step";
+    var msg = document.createElement("span"); msg.className = "havel-plan-step-title"; msg.textContent = "✕ " + confirmErrorText(data);
+    row.appendChild(msg); card.appendChild(row);
   }
 
   function appendResultsList(card, results) {
@@ -388,7 +401,7 @@
     var hostMsgEl = appendHostMsg(t, text.trim());
     var shell = appendHavelShell(t);
     var ctx = state.contextDismissed ? { path: "", page: "", entityKind: "", entityId: null } : inferContext();
-    var accText = ""; var activeTraces = {};
+    var accText = ""; var activeTraces = {}; var finished = false;
 
     fetch("/havel/stream", {
       method: "POST", credentials: "same-origin",
@@ -405,30 +418,45 @@
       }
       if (!res.ok) return res.json().then(function (d) { shell.bubble.textContent = (d && d.message) || tr("error"); state.busy = false; });
       var reader = res.body.getReader(); var dec = new TextDecoder(); var buf = "";
+      function handleFrame(frame) {
+        var line = frame.trim(); if (!line.startsWith("data:")) return;
+        var ev; try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
+        if (ev.type === "thread" && ev.thread_id) { state.threadId = ev.thread_id; try { sessionStorage.setItem(THREAD_KEY, String(ev.thread_id)); } catch (e) {} }
+        else if (ev.type === "tool_start") {
+          if (accText) accText = "";
+          var ti = document.createElement("div"); ti.className = "havel-trace-item"; ti.setAttribute("data-done", "0");
+          ti.innerHTML = '<span class="havel-trace-dot" aria-hidden="true"></span><span></span>';
+          ti.querySelector("span:last-child").textContent = ev.tool_label || ev.tool;
+          shell.trace.appendChild(ti); activeTraces[ev.tool] = ti; t.scrollTop = t.scrollHeight;
+        } else if (ev.type === "tool_done" && activeTraces[ev.tool]) { activeTraces[ev.tool].setAttribute("data-done", "1"); }
+        else if (ev.type === "delta" && ev.delta) { accText += ev.delta; shell.bubble.textContent = accText; t.scrollTop = t.scrollHeight; }
+        else if (ev.type === "proposal" && ev.proposal && !shell.el.querySelector('[data-proposal-id="' + ev.proposal.id + '"]')) {
+          shell.el.appendChild(buildProposalCard(ev.proposal)); t.scrollTop = t.scrollHeight;
+        } else if (ev.type === "done") {
+          finished = true;
+          if (ev.reply_html) shell.bubble.innerHTML = ev.reply_html; else if (ev.reply_text) shell.bubble.textContent = ev.reply_text;
+          if (ev.proposal && !shell.el.querySelector('[data-proposal-id="' + ev.proposal.id + '"]')) shell.el.appendChild(buildProposalCard(ev.proposal));
+          if (!ev.reply_html && !ev.reply_text) {
+            if (accText) shell.bubble.textContent = accText;
+            else if (!shell.el.querySelector("[data-proposal-id]")) shell.bubble.textContent = tr("error");
+            else shell.bubble.textContent = "";
+          }
+          t.scrollTop = t.scrollHeight; state.busy = false;
+        } else if (ev.type === "error") { finished = true; shell.bubble.textContent = ev.error || tr("error"); state.busy = false; }
+      }
       function pump() {
         return reader.read().then(function (chunk) {
-          if (chunk.done) { state.busy = false; return; }
+          if (chunk.done) {
+            buf += dec.decode();
+            if (buf.trim()) handleFrame(buf);
+            buf = "";
+            if (!finished) shell.bubble.textContent = accText || tr("error");
+            state.busy = false;
+            return;
+          }
           buf += dec.decode(chunk.value, { stream: true });
           var frames = buf.split("\n\n"); buf = frames.pop() || "";
-          frames.forEach(function (frame) {
-            var line = frame.trim(); if (!line.startsWith("data:")) return;
-            var ev; try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
-            if (ev.type === "thread" && ev.thread_id) { state.threadId = ev.thread_id; try { sessionStorage.setItem(THREAD_KEY, String(ev.thread_id)); } catch (e) {} }
-            else if (ev.type === "tool_start") {
-              var ti = document.createElement("div"); ti.className = "havel-trace-item"; ti.setAttribute("data-done", "0");
-              ti.innerHTML = '<span class="havel-trace-dot" aria-hidden="true"></span><span></span>';
-              ti.querySelector("span:last-child").textContent = ev.tool_label || ev.tool;
-              shell.trace.appendChild(ti); activeTraces[ev.tool] = ti; t.scrollTop = t.scrollHeight;
-            } else if (ev.type === "tool_done" && activeTraces[ev.tool]) { activeTraces[ev.tool].setAttribute("data-done", "1"); }
-            else if (ev.type === "delta" && ev.delta) { accText += ev.delta; shell.bubble.textContent = accText; t.scrollTop = t.scrollHeight; }
-            else if (ev.type === "proposal" && ev.proposal && !shell.el.querySelector('[data-proposal-id="' + ev.proposal.id + '"]')) {
-              shell.el.appendChild(buildProposalCard(ev.proposal)); t.scrollTop = t.scrollHeight;
-            } else if (ev.type === "done") {
-              if (ev.reply_html) shell.bubble.innerHTML = ev.reply_html; else if (ev.reply_text) shell.bubble.textContent = ev.reply_text;
-              if (ev.proposal && !shell.el.querySelector('[data-proposal-id="' + ev.proposal.id + '"]')) shell.el.appendChild(buildProposalCard(ev.proposal));
-              t.scrollTop = t.scrollHeight; state.busy = false;
-            } else if (ev.type === "error") { shell.bubble.textContent = ev.error || tr("error"); state.busy = false; }
-          });
+          frames.forEach(handleFrame);
           return pump();
         });
       }
