@@ -100,12 +100,13 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ARIOutboxItem])
 }
 
-// MarkPushing atomically claims pending rows with a durable lease so a crash
-// cannot strand rows permanently in 'pushing'.
+// MarkPushing atomically claims pending rows with a unique per-worker claim
+// token and durable lease so a crash cannot strand rows and an expired worker
+// can never complete or reschedule a replacement worker's claim.
 func (s *PGStore) MarkPushing(ctx context.Context, ids []int64) ([]int64, error) {
 	lease := stamp(time.Now().Add(ariLeaseDuration))
-	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', lease_until = $2, claimed_by = 'worker'
-		WHERE id = ANY($1) AND state = 'pending' RETURNING id`, ids, lease)
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', lease_until = $2, claimed_by = $3
+		WHERE id = ANY($1) AND state = 'pending' RETURNING id`, ids, lease, s.claimID())
 	if err != nil {
 		return nil, err
 	}
@@ -113,21 +114,29 @@ func (s *PGStore) MarkPushing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
 func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
-		WHERE id = ANY($1) AND state = 'pushing'`, ids, stamp(at))
-	return err
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
+		WHERE id = ANY($1) AND state = 'pushing' AND claimed_by = $3`, ids, stamp(at), s.claimID())
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 && len(ids) > 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *PGStore) Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error {
 	return outboxExec(ctx, s.Pool, `UPDATE pms_ari_outbox SET state = 'pending', attempts = $2,
-		available_at = $3, lease_until = '', claimed_by = '', last_error = $4 WHERE id = $1 AND state = 'pushing'`,
-		id, attempts, stamp(availableAt), lastError)
+		available_at = $3, lease_until = '', claimed_by = '', last_error = $4
+		WHERE id = $1 AND state = 'pushing' AND claimed_by = $5`,
+		id, attempts, stamp(availableAt), lastError, s.claimID())
 }
 
 func (s *PGStore) Fail(ctx context.Context, id int64, attempts int, lastError string) error {
 	return outboxExec(ctx, s.Pool, `UPDATE pms_ari_outbox SET state = 'failed', attempts = $2,
-		last_error = $3, lease_until = '', claimed_by = '', processed_at = $4 WHERE id = $1 AND state = 'pushing'`,
-		id, attempts, lastError, stamp(time.Now()))
+		last_error = $3, lease_until = '', claimed_by = '', processed_at = $4
+		WHERE id = $1 AND state = 'pushing' AND claimed_by = $5`,
+		id, attempts, lastError, stamp(time.Now()), s.claimID())
 }
 
 func outboxExec(ctx context.Context, db sqlExec, sql string, args ...any) error {

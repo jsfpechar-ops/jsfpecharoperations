@@ -69,8 +69,8 @@ func TestChannelsConnectProvisionsAndEmbedsFrame(t *testing.T) {
 		}
 	}
 	data := fx.renders[len(fx.renders)-1]
-	if data.StatusKey != "channels.status.connected" || data.Notice != "channels.notice.connected" {
-		t.Fatalf("status=%q notice=%q", data.StatusKey, data.Notice)
+	if data.StatusKey != "channels.status.messages_pending" || data.Notice != "channels.notice.messages_pending" {
+		t.Fatalf("without AppInstaller confirmation, want messages_pending, got status=%q notice=%q", data.StatusKey, data.Notice)
 	}
 	if strings.Contains(data.FrameURL, "tok&x") {
 		t.Fatal("raw token leaked unencoded into iFrame URL")

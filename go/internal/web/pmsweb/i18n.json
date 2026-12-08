@@ -4,6 +4,7 @@
   "channels.status.heading": "Stav připojení",
   "channels.status.not_connected": "Ještě nepřipojeno",
   "channels.status.connected": "Připojeno",
+  "channels.status.messages_pending": "Kanály připojeny, zprávy a recenze čekají na aktivaci",
   "channels.status.pending": "Příprava",
   "channels.kv.apartment": "Apartmán",
   "channels.kv.last_sync": "Poslední synchronizace",
@@ -19,6 +20,7 @@
   "channels.native.heading": "Zámek a průvodce hosta",
   "channels.native.body": "Přístupové kódy a průvodce hosta zůstávají v nastavení apartmánu. Kanály s nimi nic nepřepisují.",
   "channels.notice.connected": "Kanály jsou připravené. Dokončete propojení v okně níže.",
+  "channels.notice.messages_pending": "Kanály jsou připravené, ale aktivace zpráv a recenzí se nezdařila. Zkuste připojit znovu.",
   "channels.notice.synced": "Synchronizace proběhla.",
   "channels.notice.failed": "Synchronizaci se nepodařilo spustit. Zkuste to znovu.",
   "channels.back": "Zpět na apartmán"
@@ -28,6 +30,7 @@
   "channels.status.heading": "Connection status",
   "channels.status.not_connected": "Not connected yet",
   "channels.status.connected": "Connected",
+  "channels.status.messages_pending": "Channels mapped, messaging and reviews activation pending",
   "channels.status.pending": "Preparing",
   "channels.kv.apartment": "Apartment",
   "channels.kv.last_sync": "Last sync",
@@ -43,6 +46,7 @@
   "channels.native.heading": "Lock and guest guide",
   "channels.native.body": "Access codes and the guest guide stay in the apartment settings. Channels do not overwrite them.",
   "channels.notice.connected": "Channels are ready. Finish the connection in the window below.",
+  "channels.notice.messages_pending": "Channels are mapped, but messaging and reviews activation failed. Retry connecting to finish setup.",
   "channels.notice.synced": "Sync finished.",
   "channels.notice.failed": "The sync could not start. Try again.",
   "channels.back": "Back to apartment"

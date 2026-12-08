@@ -90,9 +90,9 @@ func (c *Client) CreateRatePlan(ctx context.Context, rp pms.RatePlan) (pms.RateP
 }
 
 // InstallApplication activates a Channex application (such as "channex_messages")
-// on a property using Channex's documented application_install payload.
+// on a property using Channex's documented application_installation payload.
 func (c *Client) InstallApplication(ctx context.Context, propertyID, applicationCode string) error {
-	body := map[string]any{"application_install": map[string]any{
+	body := map[string]any{"application_installation": map[string]any{
 		"property_id":      propertyID,
 		"application_code": applicationCode,
 	}}

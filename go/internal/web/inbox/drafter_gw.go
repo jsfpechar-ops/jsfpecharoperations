@@ -14,23 +14,28 @@ import (
 )
 
 // GatewayDrafter implements Drafter via the in-process Go AI Gateway + Leon
-// Inbox prompt/validator pipeline, enforcing Guide publication and audience
-// visibility rules and never leaking internal escalation summaries into guest
-// reply bodies.
+// Inbox prompt/validator pipeline, enforcing canonical Guide publication
+// (boolean apartment.guide_published = true) and audience visibility
+// ('everyone' for inquiries; 'everyone'/'booked' only for currently active
+// reservations), surfacing DB errors instead of swallowing them.
 type GatewayDrafter struct {
 	GW   *aigateway.Gateway
 	Pool *pgxpool.Pool
 }
 
-// Draft generates a grounded Leon reply draft for thread t. Booked-only cards
-// are exposed ONLY when t is linked to a confirmed reservation; unpublished
-// apartment guides are excluded; non-answer escalations never populate Body.
+// Draft generates a grounded Leon reply draft for thread t.
 func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs []Message) (Draft, error) {
 	if d.GW == nil || !d.GW.Enabled(ai.LeonFeature) {
 		return Draft{}, fmt.Errorf("inbox: leon gateway disabled")
 	}
-	hasBooking := t.ReservationID != nil && *t.ReservationID > 0 && !t.IsInquiry
-	wsCards, propCards, tone := d.loadContext(ctx, ownerID, t.ApartmentID, hasBooking)
+	hasEligibleBooking, err := d.isEligibleBooking(ctx, ownerID, t)
+	if err != nil {
+		return Draft{}, fmt.Errorf("inbox: reservation eligibility check: %w", err)
+	}
+	wsCards, propCards, tone, err := d.loadContext(ctx, ownerID, t.ApartmentID, hasEligibleBooking)
+	if err != nil {
+		return Draft{}, fmt.Errorf("inbox: load guide context: %w", err)
+	}
 	merged := ai.MergeWorkspaceAndPropertyCards(wsCards, propCards)
 	stay := ai.InboxStayContext{Channel: t.Channel}
 	system := ai.LeonInboxSystemBlocks(wsCards, propCards, t.Channel, stay, tone)
@@ -70,45 +75,72 @@ func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs
 	return Draft{Body: strings.TrimSpace(v.Text), Kind: v.Kind, Sources: sources}, nil
 }
 
-// loadContext enforces Guide publication (a.guide_published = 1) and audience
-// visibility ('all' for inquiries; 'all' + 'booked' only when linked to a
-// confirmed reservation).
-func (d GatewayDrafter) loadContext(ctx context.Context, ownerID int64, aptID *int64, hasBooking bool) (ws, prop []ai.LeonCard, tone ai.WorkspaceLeonTone) {
+// isEligibleBooking verifies that the thread's linked reservation currently
+// exists, belongs to ownerID, is not cancelled, and is not archived.
+func (d GatewayDrafter) isEligibleBooking(ctx context.Context, ownerID int64, t Thread) (bool, error) {
+	if t.IsInquiry || t.ReservationID == nil || *t.ReservationID <= 0 {
+		return false, nil
+	}
+	if d.Pool == nil {
+		return true, nil
+	}
+	var eligible bool
+	err := d.Pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM reservation r
+		JOIN apartment a ON a.id = r.apartment_id
+		WHERE r.id = $1 AND a.owner_user_id = $2
+		  AND r.status NOT IN ('cancelled', 'canceled')
+		  AND r.archived_at IS NULL
+	)`, *t.ReservationID, ownerID).Scan(&eligible)
+	return eligible, err
+}
+
+// loadContext enforces canonical Guide visibility ('everyone', 'booked' — never
+// 'host') and boolean publication (a.guide_published = true), returning any DB
+// error instead of silently dropping cards.
+func (d GatewayDrafter) loadContext(ctx context.Context, ownerID int64, aptID *int64, hasBooking bool) (ws, prop []ai.LeonCard, tone ai.WorkspaceLeonTone, err error) {
 	tone = ai.WorkspaceLeonTone{Tone: "friendly", CzechAddressing: "vykani", AutoReplyLevel: 1}
 	if d.Pool == nil {
-		return nil, nil, tone
+		return nil, nil, tone, nil
 	}
 	_ = d.Pool.QueryRow(ctx,
 		`SELECT tone, czech_addressing, auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`,
 		ownerID,
 	).Scan(&tone.Tone, &tone.CzechAddressing, &tone.AutoReplyLevel)
 
-	visFilter := `visibility = 'all'`
+	visFilter := `visibility = 'everyone'`
 	if hasBooking {
-		visFilter = `visibility IN ('all', 'booked')`
+		visFilter = `visibility IN ('everyone', 'booked')`
 	}
-	ws = d.queryCards(ctx, `SELECT id, kind, title, location, steps, watch_out, video_url
+	ws, err = d.queryCards(ctx, `SELECT id, kind, title, location, steps, watch_out, video_url
 FROM guide_item WHERE owner_user_id = $1 AND apartment_id IS NULL AND state = 'done' AND `+visFilter+` ORDER BY sort_order, id`, ownerID)
-	if aptID != nil && *aptID > 0 {
-		prop = d.queryCards(ctx, `SELECT i.id, i.kind, i.title, i.location, i.steps, i.watch_out, i.video_url
-FROM guide_item i JOIN apartment a ON a.id = i.apartment_id
-WHERE a.owner_user_id = $1 AND i.apartment_id = $2 AND a.guide_published = 1 AND i.state = 'done' AND i.`+visFilter+` ORDER BY i.sort_order, i.id`, ownerID, *aptID)
+	if err != nil {
+		return nil, nil, tone, err
 	}
-	return ws, prop, tone
+	if aptID != nil && *aptID > 0 {
+		prop, err = d.queryCards(ctx, `SELECT i.id, i.kind, i.title, i.location, i.steps, i.watch_out, i.video_url
+FROM guide_item i JOIN apartment a ON a.id = i.apartment_id
+WHERE a.owner_user_id = $1 AND i.apartment_id = $2 AND a.guide_published = true AND i.state = 'done' AND i.`+visFilter+` ORDER BY i.sort_order, i.id`, ownerID, *aptID)
+		if err != nil {
+			return nil, nil, tone, err
+		}
+	}
+	return ws, prop, tone, nil
 }
 
-func (d GatewayDrafter) queryCards(ctx context.Context, query string, args ...any) []ai.LeonCard {
+func (d GatewayDrafter) queryCards(ctx context.Context, query string, args ...any) ([]ai.LeonCard, error) {
 	rows, err := d.Pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer rows.Close()
 	var out []ai.LeonCard
 	for rows.Next() {
 		var c ai.LeonCard
-		if err := rows.Scan(&c.ID, &c.Kind, &c.Title, &c.Location, &c.Steps, &c.WatchOut, &c.VideoURL); err == nil {
-			out = append(out, c)
+		if err := rows.Scan(&c.ID, &c.Kind, &c.Title, &c.Location, &c.Steps, &c.WatchOut, &c.VideoURL); err != nil {
+			return nil, err
 		}
+		out = append(out, c)
 	}
-	return out
+	return out, rows.Err()
 }

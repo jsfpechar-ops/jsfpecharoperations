@@ -2,7 +2,10 @@ package pms
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,7 +16,23 @@ import (
 // GetPropertyMapByExternal is the only exception: webhooks identify a property
 // by its provider ID alone, and the caller checks OwnerUserID on the result.
 type PGStore struct {
-	Pool *pgxpool.Pool
+	Pool       *pgxpool.Pool
+	ClaimToken string
+
+	claimOnce sync.Once
+	autoClaim string
+}
+
+func (s *PGStore) claimID() string {
+	if s.ClaimToken != "" {
+		return s.ClaimToken
+	}
+	s.claimOnce.Do(func() {
+		var buf [8]byte
+		_, _ = rand.Read(buf[:])
+		s.autoClaim = "w-" + hex.EncodeToString(buf[:])
+	})
+	return s.autoClaim
 }
 
 var _ ProvisionStore = (*PGStore)(nil)

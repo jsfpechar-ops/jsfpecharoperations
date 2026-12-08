@@ -59,11 +59,15 @@ func (d ChannelsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 }
 
 func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsPageData, error) {
-	_, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
+	pm, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
 	status := "channels.status.not_connected"
 	switch {
 	case err == nil:
-		status = "channels.status.connected"
+		if pm.ChatEnabled {
+			status = "channels.status.connected"
+		} else {
+			status = "channels.status.messages_pending"
+		}
 	case !errors.Is(err, pms.ErrNotFound):
 		return channelsPageData{}, err
 	}
@@ -149,6 +153,7 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
+		chatReady := pm.ChatEnabled
 		if !pm.ChatEnabled {
 			if installer, ok := deps.Provider.(AppInstaller); ok {
 				if ierr := installer.InstallApplication(ctx, pm.ExternalPropertyID, "channex_messages"); ierr != nil {
@@ -156,7 +161,11 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 				} else {
 					pm.ChatEnabled = true
 					pm.UpdatedAt = at.UTC().Format(time.RFC3339)
-					_ = deps.store().UpsertPropertyMap(ctx, pm)
+					if uerr := deps.store().UpsertPropertyMap(ctx, pm); uerr != nil {
+						log.Printf("channels persist chat_enabled on apt %d: %v", sc.aptID, uerr)
+					} else {
+						chatReady = true
+					}
 				}
 			}
 		}
@@ -172,7 +181,11 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		data.Notice = "channels.notice.connected"
+		if chatReady {
+			data.Notice = "channels.notice.connected"
+		} else {
+			data.Notice = "channels.notice.messages_pending"
+		}
 		data.FrameURL = channex.ChannelIFrameURL(deps.channexBase(), tok.Token, pm.ExternalPropertyID, ws.ExternalGroupID, channelsChannels)
 		deps.respond(w, r, sc.host, data, at)
 	}

@@ -125,7 +125,7 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				}
 				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
 			case <-feedTick.C:
-				pollPMSFeed(ctx, ingest)
+				_ = pollPMSFeed(ctx, ingest)
 			case <-recTick.C:
 				reconcilePMSMessagesAndReviews(ctx, store, client, inboxStore, reviewSvc)
 			case <-pmsEvents:
@@ -151,14 +151,14 @@ func drainPMSWebhooks(
 	for _, it := range items {
 		var ev pms.WebhookEvent
 		if err := json.Unmarshal([]byte(it.PayloadJSON), &ev); err != nil {
-			_ = store.RetryOrFailWebhook(ctx, it.ID, 8, "malformed_payload", time.Now())
+			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, 8, "malformed_payload", time.Now())
 			continue
 		}
 		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, reviewSvc); err != nil {
-			_ = store.RetryOrFailWebhook(ctx, it.ID, it.Attempts+1, "processing_error", time.Now())
+			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, it.Attempts+1, "processing_error", time.Now())
 			continue
 		}
-		_ = store.MarkWebhookDone(ctx, it.ID, time.Now())
+		_ = store.MarkWebhookDone(ctx, it.ID, it.LeaseToken, time.Now())
 	}
 }
 
@@ -179,8 +179,14 @@ func handlePMSWebhookEvent(
 	case "ari":
 		return nil
 	default:
-		pollPMSFeed(ctx, ingest)
-		return nil
+		if ev.ObjectID != "" && strings.HasPrefix(ev.Event, "booking") {
+			rev, err := client.GetBookingRevision(ctx, ev.ObjectID)
+			if err != nil {
+				return err
+			}
+			return ingest.ProcessRevision(ctx, rev)
+		}
+		return pollPMSFeed(ctx, ingest)
 	}
 }
 
@@ -282,13 +288,15 @@ func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore
 	return nil
 }
 
-func pollPMSFeed(ctx context.Context, ingest *pms.BookingIngestor) {
+func pollPMSFeed(ctx context.Context, ingest *pms.BookingIngestor) error {
 	acked, failed, err := ingest.PollUnackedFeed(ctx)
 	if err != nil {
 		slog.Error("pms booking feed poll failed", "error", err)
-		return
+		return err
 	}
 	if failed > 0 {
 		slog.Warn("pms booking feed had failures", "acked", acked, "failed", failed)
+		return pms.ErrUpstream
 	}
+	return nil
 }

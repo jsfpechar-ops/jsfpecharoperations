@@ -228,7 +228,7 @@ func TestInstallApplicationBody(t *testing.T) {
 	expect(t, c.InstallApplication(bg, "p-1", "app-1") == nil, "install failed")
 	got := <-ch
 	expect(t, got.method == http.MethodPost && got.uri == "/api/v1/applications/install", "request %s %s", got.method, got.uri)
-	expect(t, strings.Contains(got.body, `"application_install"`) && strings.Contains(got.body, `"application_code":"app-1"`), "body %s", got.body)
+	expect(t, strings.Contains(got.body, `"application_installation"`) && strings.Contains(got.body, `"application_code":"app-1"`), "body %s", got.body)
 }
 
 func TestProviderInterfaceSatisfied(t *testing.T) {
