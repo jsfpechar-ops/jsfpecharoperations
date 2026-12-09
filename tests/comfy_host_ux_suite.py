@@ -239,17 +239,30 @@ def test_comfy_ux_rigorous_geometry_and_design_invariants(comfy_world):
         initial_fetches = len(cal_requests)
         assert initial_fetches >= 1, cal_requests
         gantt_month = page.evaluate(
-            """() => ({
-            docOverflow: document.documentElement.scrollWidth - window.innerWidth,
-            rows: document.querySelectorAll('.cal-gantt-row').length,
-            scalesHidden: document.querySelector('[data-cal-scales]')?.hidden,
-            ganttPressed: document.querySelector('[data-cal-view="gantt"]')?.getAttribute('aria-pressed'),
-        })"""
+            """() => {
+            const period = document.querySelector('[data-cal-period]')?.getBoundingClientRect();
+            const nav = document.querySelector('.cal-navigation')?.getBoundingClientRect();
+            const scales = document.querySelector('[data-cal-scales]')?.getBoundingClientRect();
+            const monthSel = document.querySelector('[data-cal-month]');
+            const yearSel = document.querySelector('[data-cal-year]');
+            const mids = [period, nav, scales].filter(Boolean).map(r => r.top + r.height / 2);
+            return {
+                docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+                rows: document.querySelectorAll('.cal-gantt-row').length,
+                scalesHidden: document.querySelector('[data-cal-scales]')?.hidden,
+                ganttPressed: document.querySelector('[data-cal-view="gantt"]')?.getAttribute('aria-pressed'),
+                monthHidden: monthSel ? getComputedStyle(monthSel).display === 'none' : true,
+                yearHidden: yearSel ? getComputedStyle(yearSel).display === 'none' : true,
+                rowSpread: mids.length === 3 ? Math.round(Math.max(...mids) - Math.min(...mids)) : 999,
+            };
+        }"""
         )
         assert gantt_month["docOverflow"] <= 0, gantt_month
         assert gantt_month["rows"] == 3, gantt_month
         assert gantt_month["scalesHidden"] is False, gantt_month
         assert gantt_month["ganttPressed"] == "true", gantt_month
+        assert gantt_month["monthHidden"] and gantt_month["yearHidden"], gantt_month
+        assert gantt_month["rowSpread"] <= 8, gantt_month
 
         page.locator('[data-cal-scale="week"]').click()
         page.wait_for_selector(".cal-gantt-timeline.is-gantt-week", timeout=5000)

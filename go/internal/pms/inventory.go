@@ -129,7 +129,7 @@ func ComputeEffectiveAvailabilityForApartmentTx(ctx context.Context, tx pgx.Tx, 
 	}
 	var activeCount int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM reservation
-		WHERE apartment_id = $1 AND status NOT IN ('cancelled', 'canceled') AND archived_at IS NULL
+		WHERE apartment_id = $1 AND status = 'active' AND archived_at IS NULL
 		  AND date_from <= $2 AND date_to > $2`, apartmentID, day).Scan(&activeCount); err != nil {
 		return 0, err
 	}
@@ -158,7 +158,7 @@ func computePooledAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, catego
 		WHERE a.owner_user_id = $1
 		  AND (a.space_category_id = $2 OR r.space_category_id = $2)
 		  AND a.active = 1 AND a.archived_at IS NULL
-		  AND r.status NOT IN ('cancelled', 'canceled') AND r.archived_at IS NULL
+		  AND r.status = 'active' AND r.archived_at IS NULL
 		  AND r.date_from <= $3 AND r.date_to > $3`, ownerID, categoryID, day).Scan(&bookedUnits); err != nil {
 		return 0, err
 	}
@@ -173,7 +173,7 @@ func computePooledAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, catego
 		      SELECT 1 FROM reservation r
 		      WHERE r.apartment_id = a.id
 		        AND r.unit_assignment_state = 'assigned'
-		        AND r.status NOT IN ('cancelled', 'canceled') AND r.archived_at IS NULL
+		        AND r.status = 'active' AND r.archived_at IS NULL
 		        AND r.date_from <= $3 AND r.date_to > $3
 		  )`,
 		ownerID, categoryID, day).Scan(&blockedUnits); err != nil {
@@ -202,7 +202,7 @@ func allocatePooledUnitTx(ctx context.Context, tx pgx.Tx, ownerID, categoryID in
 		      WHERE r.apartment_id = a.id
 		        AND r.id <> $3
 		        AND r.unit_assignment_state = 'assigned'
-		        AND r.status NOT IN ('cancelled', 'canceled')
+		        AND r.status = 'active'
 		        AND r.archived_at IS NULL
 		        AND r.date_from < $5 AND r.date_to > $4
 		  )

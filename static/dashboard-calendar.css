@@ -1172,4 +1172,45 @@ body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-mini-day.is-tod
     line-height:24px;
     font-size:12px;
   }
+  /* Declutter desktop calendar toolbar: hide redundant Month/Year selects (< Today > + Year view cover jumping). */
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] [data-cal-month],
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] [data-cal-year] {
+    display:none !important;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-toolbar .cal-today {
+    margin-right:0;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-heading-actions:not([hidden]) {
+    grid-column:1;
+  }
+  body.v2 #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-toolbar-options {
+    grid-column:2;
+  }
+}
+@media (min-width:1024px) {
+  body.v2:not(.havel-docked) #calendar.dashboard-calendar[data-readonly="false"] .cal-head {
+    grid-template-columns:minmax(0,auto) auto minmax(0,1fr);
+    column-gap:16px;
+  }
+  body.v2:not(.havel-docked) #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-toolbar h3[data-cal-period] {
+    grid-row:1;
+    grid-column:1;
+    font-size:26px;
+    line-height:34px;
+  }
+  body.v2:not(.havel-docked) #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-toolbar .cal-navigation {
+    grid-row:1;
+    grid-column:2;
+    justify-self:start;
+  }
+  body.v2:not(.havel-docked) #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-toolbar-options {
+    grid-row:1;
+    grid-column:3;
+    justify-self:end;
+  }
+  body.v2:not(.havel-docked) #calendar.dashboard-calendar[data-readonly="false"] .cal-head .cal-heading-actions:not([hidden]) {
+    grid-row:2;
+    grid-column:1 / -1;
+    justify-self:start;
+  }
 }

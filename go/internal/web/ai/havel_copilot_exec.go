@@ -16,6 +16,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/doorcodes"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/trustladder"
 )
 
@@ -441,6 +442,7 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_create_stay", fmt.Sprintf("reservation=%d property=%d", rid, pid), ts)
 		maybeStartClaimAfterCreateStay(ctx, pool, ownerID, rid, pid, aptName, argStr(params, "guest_email"), guests, ts)
+		_ = pms.SyncApartmentAvailability(ctx, pool, ownerID, pid, "channex", [][2]string{{df, dt}}, time.Now().UTC())
 		u := fmt.Sprintf("/reservations/%d", rid)
 		return HavelStepResult{
 			Type: typ, OK: true, Label: fmt.Sprintf("Stay #%d created at %s", rid, aptName),
@@ -453,9 +455,9 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing reservation_id")
 		}
-		var existing int64
+		var existing, aptID int64
 		var curFrom, curTo string
-		if err := pool.QueryRow(ctx, `SELECT r.id, substr(r.date_from,1,10), substr(r.date_to,1,10) FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID).Scan(&existing, &curFrom, &curTo); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, substr(r.date_from,1,10), substr(r.date_to,1,10) FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID).Scan(&existing, &aptID, &curFrom, &curTo); err != nil {
 			return fail("stay not found")
 		}
 		if err := validateUpdatedStayDates(params, curFrom, curTo); err != nil {
@@ -491,6 +493,16 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		}
 		if _, err := pool.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", qArgs...); err != nil {
 			return fail("could not update stay")
+		}
+		if argStr(params, "date_from") != "" || argStr(params, "date_to") != "" {
+			newFrom, newTo := curFrom, curTo
+			if df := argStr(params, "date_from"); df != "" {
+				newFrom = df
+			}
+			if dt := argStr(params, "date_to"); dt != "" {
+				newTo = dt
+			}
+			_ = pms.SyncApartmentAvailability(ctx, pool, ownerID, aptID, "channex", [][2]string{{curFrom, curTo}, {newFrom, newTo}}, time.Now().UTC())
 		}
 		recordHavelAudit(ctx, pool, ownerID, "havel_update_stay", fmt.Sprintf("reservation=%d", rid), ts)
 		u := fmt.Sprintf("/reservations/%d", rid)
@@ -650,11 +662,13 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing reservation_id")
 		}
-		var owned int64
+		var owned, aptID int64
+		var dateFrom, dateTo string
 		if err := pool.QueryRow(ctx,
-			`SELECT r.id FROM reservation r JOIN apartment a ON a.id = r.apartment_id
+			`SELECT r.id, r.apartment_id, COALESCE(r.date_from, ''), COALESCE(r.date_to, '')
+			 FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 			 WHERE r.id = $1 AND a.owner_user_id = $2`, rid, ownerID,
-		).Scan(&owned); err != nil {
+		).Scan(&owned, &aptID, &dateFrom, &dateTo); err != nil {
 			return fail("stay not found")
 		}
 		// Lock the guest form before flipping status, matching POST /reservations/{id}
@@ -669,6 +683,7 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if err != nil || tag.RowsAffected() == 0 {
 			return fail("stay not found")
 		}
+		_ = pms.SyncApartmentAvailability(ctx, pool, ownerID, aptID, "channex", [][2]string{{dateFrom, dateTo}}, time.Now().UTC())
 		recordHavelAudit(ctx, pool, ownerID, "havel_cancel_stay", fmt.Sprintf("reservation=%d", rid), ts)
 		u := fmt.Sprintf("/reservations/%d", rid)
 		return HavelStepResult{Type: typ, OK: true, Label: fmt.Sprintf("Stay #%d cancelled", rid), URL: u, NavigateTo: u}
