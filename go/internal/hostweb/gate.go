@@ -18,6 +18,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 // security._csrf_serializer salt.
@@ -77,6 +78,38 @@ func ReadOnlyOpen(path string) bool {
 	return readOnlyOpenPaths.MatchString(path)
 }
 
+// DelegatedRouteAllowed enforces central default-deny for delegated team
+// workspace sessions (h.Delegated == true). Only routes that enforce role
+// permissions and property scope are explicitly allowed; every owner-only
+// surface (billing, legacy stays, exports, settings, properties, admin) is
+// denied with 403 Forbidden by default.
+func DelegatedRouteAllowed(method, path, role string) bool {
+	switch {
+	case path == "/logout" || path == "/language" || path == "/team/switch":
+		return true
+	case strings.HasPrefix(path, "/team/accept/"):
+		return true
+	case path == "/menu" && method == http.MethodGet:
+		return true
+	case path == "/calendar" && method == http.MethodGet:
+		return team.Can(role, team.PermCalendarRead)
+	case path == "/calendar/assign-unit" && method == http.MethodPost:
+		return team.Can(role, team.PermStaysWrite)
+	case path == "/calendar/ari" || path == "/calendar/pricing" || strings.HasPrefix(path, "/calendar/pricing/"):
+		return team.Can(role, team.PermPricingWrite)
+	case path == "/inbox/settings" || strings.HasPrefix(path, "/inbox/settings/"):
+		return team.Can(role, team.PermPricingWrite)
+	case path == "/inbox" || strings.HasPrefix(path, "/inbox/"):
+		return team.Can(role, team.PermInboxWrite)
+	case path == "/reviews" || strings.HasPrefix(path, "/reviews/"):
+		return team.Can(role, team.PermInboxWrite)
+	case (path == "/statements" || path == "/statements/export.csv") && method == http.MethodGet:
+		return team.Can(role, team.PermStatementsRead)
+	default:
+		return false
+	}
+}
+
 // Login is require_login (auth.py 481-560). It returns a nil host when it has
 // written the response (or failed), and the signed-in host otherwise.
 func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv func(string) string, at time.Time) (*session.Host, error) {
@@ -116,6 +149,10 @@ func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv fu
 			http.Redirect(w, r, "/predplatne?paused=1", http.StatusSeeOther)
 			return nil, nil
 		}
+	}
+	if h.Delegated && !h.Impersonating && !DelegatedRouteAllowed(r.Method, r.URL.Path, h.RoleOrOwner()) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, nil
 	}
 	return h, nil
 }

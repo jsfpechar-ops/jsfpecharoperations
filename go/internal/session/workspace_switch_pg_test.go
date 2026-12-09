@@ -76,8 +76,11 @@ func TestWorkspaceSwitchingLiveRoleScopeAndRevocationPG(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 	secret := "test-session-secret-0123456789abcdef"
 	env := func(k string) string {
-		if k == "UBYHOST_SECRET_KEY" {
+		switch k {
+		case "UBYHOST_SECRET_KEY":
 			return secret
+		case "UBYHOST_PMS_ENABLED":
+			return "1"
 		}
 		return ""
 	}
@@ -85,6 +88,8 @@ func TestWorkspaceSwitchingLiveRoleScopeAndRevocationPG(t *testing.T) {
 	var ownerID, memberID, adminID int64
 	_ = pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, session_version, created_at)
 		VALUES ('owner@ex.test', 'h', 'host', 1, 1, '2026-01-01T00:00:00Z') RETURNING id`).Scan(&ownerID)
+	_, _ = pool.Exec(ctx, `INSERT INTO billing_account (owner_user_id, status, plan, payment_method, founder, updated_at)
+		VALUES ($1, 'active', 'ultra', 'card', 0, '2026-12-01T00:00:00Z')`, ownerID)
 	_ = pool.QueryRow(ctx, `INSERT INTO user_account (username, email, password_hash, role, active, session_version, created_at)
 		VALUES ('member@ex.test', 'member@ex.test', 'h', 'host', 1, 1, '2026-01-01T00:00:00Z') RETURNING id`).Scan(&memberID)
 	_ = pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, session_version, created_at)
@@ -105,8 +110,20 @@ func TestWorkspaceSwitchingLiveRoleScopeAndRevocationPG(t *testing.T) {
 	if err != nil || h == nil {
 		t.Fatalf("Load switched member failed: h=%+v err=%v", h, err)
 	}
-	if h.Account.ID != memberID || h.Workspace.ID != ownerID || h.WorkspaceRole != "reception" || !h.CanAccessApartment(101) || h.CanAccessApartment(202) {
+	if h.Account.ID != memberID || h.Workspace.ID != ownerID || !h.Delegated || h.WorkspaceRole != "reception" || !h.CanAccessApartment(101) || h.CanAccessApartment(202) {
 		t.Fatalf("unexpected switched host: %+v", h)
+	}
+
+	// 1b. Disabling UBYHOST_PMS_ENABLED immediately drops delegated access on the existing cookie!
+	offEnv := func(k string) string {
+		if k == "UBYHOST_SECRET_KEY" {
+			return secret
+		}
+		return "0"
+	}
+	hOff, err := Load(ctx, pool, memberToken, now, offEnv)
+	if err != nil || hOff.Delegated || hOff.Workspace.ID != memberID || hOff.WorkspaceRole != "owner" {
+		t.Fatalf("with PMS off, delegated cookie must fail closed to own workspace: %+v err=%v", hOff, err)
 	}
 
 	// 2. Role & scope update takes effect IMMEDIATELY in the SAME existing cookie!

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/envguard"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
@@ -59,6 +60,7 @@ type Host struct {
 	Workspace            Account
 	Impersonating        bool
 	ImpersonationExpired bool
+	Delegated            bool // true when a team member is switched into another owner's workspace via "ws"
 	Payload              map[string]any
 	WorkspaceBilling     *BillingInfo
 	WorkspaceRole        string  // "owner" (default) or manager|reception|cleaner|read_only
@@ -279,26 +281,30 @@ func Load(ctx context.Context, db *pgxpool.Pool, token string, now time.Time, ge
 		}
 		return h, nil
 	}
-	// Team workspace switching ("ws" claim): resolve active membership fresh on
-	// every request so role/scope updates and revocations take effect immediately.
+	// Team workspace switching ("ws" claim): requires UBYHOST_PMS_ENABLED=1 and
+	// an active PMS-capable target workspace, re-verified fresh on every request
+	// so disabling PMS, updating role/scope, or revoking access takes effect immediately.
 	wsTarget, _ := intOf(payload["ws"])
-	if wsTarget > 0 && wsTarget != account.ID {
-		var role, scopeJSON string
+	if wsTarget > 0 && wsTarget != account.ID && billing.PMSEnabled(getenv) {
+		var role, scopeJSON, wsPlan, wsStatus string
 		var ws Account
-		err := db.QueryRow(ctx, `SELECT wm.role, wm.property_scope_json, u.id, u.username, u.role, u.session_version
+		err := db.QueryRow(ctx, `SELECT wm.role, wm.property_scope_json, u.id, u.username, u.role, u.session_version,
+				COALESCE(b.plan, ''), COALESCE(b.status, '')
 			FROM workspace_member wm
 			JOIN user_account u ON u.id = wm.owner_user_id AND u.active = 1
+			LEFT JOIN billing_account b ON b.owner_user_id = u.id
 			WHERE wm.owner_user_id = $1 AND wm.member_user_id = $2 AND wm.status = 'active'`,
-			wsTarget, account.ID).Scan(&role, &scopeJSON, &ws.ID, &ws.Username, &ws.Role, &ws.SessionVersion)
-		if err == nil {
+			wsTarget, account.ID).Scan(&role, &scopeJSON, &ws.ID, &ws.Username, &ws.Role, &ws.SessionVersion, &wsPlan, &wsStatus)
+		if err == nil && billing.ResolveCapabilities(wsPlan, wsStatus, ws.Username, getenv).HasPMS {
 			var allowed []int64
 			if strings.TrimSpace(scopeJSON) != "" {
 				_ = json.Unmarshal([]byte(scopeJSON), &allowed)
 			}
 			h.Workspace = ws
+			h.Delegated = true
 			h.WorkspaceRole = role
 			h.AllowedApartmentIDs = allowed
-		} else if !errors.Is(err, pgx.ErrNoRows) {
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			var pgErr *pgconn.PgError
 			if !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
 				return nil, err

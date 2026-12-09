@@ -453,6 +453,10 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok || !d.csrfOK(w, r, at) {
 		return
 	}
+	if !billing.PMSEnabled(d.getenv) {
+		http.NotFound(w, r)
+		return
+	}
 	if h.Impersonating {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
@@ -476,6 +480,14 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Printf("team switch membership: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		var wsUser, wsPlan, wsStatus string
+		if err := d.Pool.QueryRow(r.Context(), `SELECT u.username, COALESCE(b.plan, ''), COALESCE(b.status, '')
+			FROM user_account u LEFT JOIN billing_account b ON b.owner_user_id = u.id
+			WHERE u.id = $1 AND u.active = 1`, targetWS).Scan(&wsUser, &wsPlan, &wsStatus); err != nil ||
+			!billing.ResolveCapabilities(wsPlan, wsStatus, wsUser, d.getenv).HasPMS {
+			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 	}
