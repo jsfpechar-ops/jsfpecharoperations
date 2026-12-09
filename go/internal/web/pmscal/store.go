@@ -15,8 +15,10 @@ const providerChannex = "channex"
 
 // Apartment is one property the signed-in workspace owns.
 type Apartment struct {
-	ID   int64
-	Name string
+	ID            int64
+	Name          string
+	CategoryID    int64
+	CategoryTitle string
 }
 
 // DayState is the stored or submitted state of one night on the default rate plan.
@@ -89,7 +91,10 @@ type PGStore struct {
 var _ CalendarStore = (*PGStore)(nil)
 
 func (s *PGStore) Apartments(ctx context.Context, ownerID int64) ([]Apartment, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, internal_name FROM apartment WHERE owner_user_id = $1 AND archived_at IS NULL ORDER BY id`, ownerID)
+	rows, err := s.Pool.Query(ctx, `SELECT a.id, a.internal_name, COALESCE(a.space_category_id, 0), COALESCE(c.title, '')
+		FROM apartment a
+		LEFT JOIN pms_space_category c ON c.id = a.space_category_id AND c.owner_user_id = a.owner_user_id
+		WHERE a.owner_user_id = $1 AND a.archived_at IS NULL ORDER BY a.id`, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +102,7 @@ func (s *PGStore) Apartments(ctx context.Context, ownerID int64) ([]Apartment, e
 	var out []Apartment
 	for rows.Next() {
 		var a Apartment
-		if err := rows.Scan(&a.ID, &a.Name); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.CategoryID, &a.CategoryTitle); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

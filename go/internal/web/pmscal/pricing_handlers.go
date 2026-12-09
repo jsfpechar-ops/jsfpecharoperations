@@ -22,7 +22,10 @@ type pricingPageData struct {
 	Plans      []pms.DerivedRatePlan
 	Rules      []pms.PricingRule
 	Notice     string
+	Tab        string
 }
+
+var pricingTabs = []string{"categories", "plans", "rules"}
 
 func (d CalendarDeps) pricingCSRF(w http.ResponseWriter, r *http.Request, at time.Time) bool {
 	if d.CSRF != nil {
@@ -43,7 +46,7 @@ func pricingFail(w http.ResponseWriter, what string, err error) {
 func (d CalendarDeps) renderPricing(w http.ResponseWriter, r *http.Request, h *session.Host, data pricingPageData, at time.Time) {
 	page := layout.Page{
 		Title:    calendarCatalog.T(hostweb.Lang(r), "pmscal.pricing.title", nil),
-		Nav:      "apartments",
+		Nav:      "calendar",
 		BodyKind: "detail",
 		V2:       true,
 		Status:   http.StatusOK,
@@ -76,7 +79,12 @@ func PricingPageHandler(deps CalendarDeps) http.HandlerFunc {
 		}
 		owner := sc.host.Workspace.ID
 		ps := &pms.PGStore{Pool: deps.Pool}
-		data := pricingPageData{Apartments: sc.apts}
+		data := pricingPageData{Apartments: sc.apts, Tab: "categories"}
+		for _, t := range pricingTabs {
+			if r.URL.Query().Get("tab") == t {
+				data.Tab = t
+			}
+		}
 		var err error
 		if data.Categories, err = ps.ListSpaceCategories(r.Context(), owner); err != nil {
 			pricingFail(w, "categories", err)
@@ -280,7 +288,7 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "create rate plan", err)
 			return
 		}
-		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
+		http.Redirect(w, r, "/calendar/pricing?tab=plans&notice=saved", http.StatusSeeOther)
 	}
 }
 
@@ -370,7 +378,7 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "create rule", err)
 			return
 		}
-		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
+		http.Redirect(w, r, "/calendar/pricing?tab=rules&notice=saved", http.StatusSeeOther)
 	}
 }
 
@@ -408,7 +416,7 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "delete rule", err)
 			return
 		}
-		http.Redirect(w, r, "/calendar/pricing?notice=deleted", http.StatusSeeOther)
+		http.Redirect(w, r, "/calendar/pricing?tab=rules&notice=deleted", http.StatusSeeOther)
 	}
 }
 
@@ -453,7 +461,7 @@ func PricingCategoryPostHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "create category", err)
 			return
 		}
-		http.Redirect(w, r, "/calendar/pricing?saved=1", http.StatusSeeOther)
+		http.Redirect(w, r, "/calendar/pricing?tab=categories&saved=1", http.StatusSeeOther)
 	}
 }
 
@@ -516,6 +524,6 @@ func PricingUnitCategoryPostHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "assign category", err)
 			return
 		}
-		http.Redirect(w, r, "/calendar/pricing?saved=1", http.StatusSeeOther)
+		http.Redirect(w, r, "/calendar/pricing?tab=categories&saved=1", http.StatusSeeOther)
 	}
 }

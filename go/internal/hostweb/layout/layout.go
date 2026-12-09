@@ -1017,6 +1017,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			{"/calendar", "calendar-days", "nav.calendar", p.Nav == "calendar"},
 			{"/reservations", "users", "nav.stays", v.StaysNav},
 			{"/apartments", "house", "nav.properties", v.PropertiesNav},
+			{"/channels", "external-link", "nav.channels", p.Nav == "channels"},
 			{"/cleaning", "sparkles", "nav.cleaning", p.Nav == "cleaning"},
 			{"/stay-fees", "receipt-text", "nav.stay_fees", p.Nav == "stay_fees"},
 		}

@@ -1,6 +1,8 @@
-/* Ultra calendar and ARI editor (brief 2138). Tokens only, light mode, no raw colours. */
+/* Ultra calendar and ARI editor (brief 2138, Mews-grade timeline 2158). Tokens only, light mode, no raw colours. */
 
 .pmscal { display: grid; gap: var(--space-4); }
+
+.pmscal [hidden] { display: none !important; }
 
 .pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
 
@@ -37,18 +39,20 @@
 
 .pmscal-layout, .pmscal-main { display: grid; gap: var(--space-4); min-width: 0; }
 
-.pmscal-panel { align-self: start; }
-
 .pmscal-main h2, .pmscal-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-md); color: var(--ink); }
 
-/* Desktop timeline: day cells in a grid, 1024px and up only. */
-.pmscal-desktop { display: none; overflow-x: auto; }
+/* Desktop timeline: 1024px and up. clip keeps the sticky date header working on page scroll. */
+.pmscal-desktop { display: none; overflow-x: clip; }
 
-.pmscal-timeline {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-  gap: var(--space-1);
-}
+.pmscal-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+
+.pmscal-toolbar .pmscal-field { margin-bottom: 0; min-width: 10rem; }
+
+.pmscal-toolbar-search { flex: 1 1 14rem; max-width: 22rem; }
+
+.pmscal-range { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-range span + span { margin: 0 var(--space-1); }
 
 .pmscal-cell {
   display: grid;
@@ -64,7 +68,11 @@
 
 .pmscal-cell.is-blocked { background: var(--surface-2); color: var(--muted); }
 
-.pmscal-cell-date { color: var(--muted); }
+.pmscal-cell.is-weekend { background: var(--canvas-subtle); }
+
+.pmscal-cell.is-today { box-shadow: inset 0 2px 0 var(--brand); }
+
+.pmscal-cell.is-selected { background: var(--blue-bg); border-color: var(--blue); }
 
 /* Booking compliance dots: green verified, amber check, coral action needed. */
 .pmscal-dot {
@@ -111,14 +119,23 @@
 
 .pmscal-day:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-/* Unified timeline: one row per apartment, 14 day columns, booking bars overlay the nightly prices. */
-.pmscal-nav { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-3); }
+/* Unified timeline: sticky date header, category groups, one row per apartment, bars overlay nightly prices. */
+.pmscal-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
-.pmscal-row { display: grid; grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); gap: var(--space-2); align-items: stretch; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.pmscal-row { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr); gap: var(--space-2); align-items: stretch; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
 
-.pmscal-row-head { padding-top: 0; font-size: var(--text-xs); color: var(--muted); }
+.pmscal-row-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  margin: 0;
+  padding: var(--space-2) 0;
+  background: var(--surface);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
 
-.pmscal-row-name { align-self: center; font-size: var(--text-sm); color: var(--ink); }
+.pmscal-row-name { align-self: center; min-width: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
 
 .pmscal-row-name a { color: var(--ink); text-decoration: none; }
 
@@ -132,11 +149,42 @@
 
 .pmscal-bars { pointer-events: none; align-content: start; }
 
-.pmscal-cell { align-content: end; min-height: 4.25rem; text-decoration: none; }
+.pmscal-cell { align-content: end; min-height: 3.5rem; text-decoration: none; }
 
 .pmscal-cell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-.pmscal-bar { grid-row: 1; pointer-events: auto; align-self: start; min-width: 0; margin-top: var(--space-1); font-size: var(--text-xs); }
+.pmscal-cell-date { display: grid; justify-items: center; gap: 0; padding: var(--space-1) 0; border-radius: var(--control-radius); }
+
+.pmscal-cell-date.is-weekend { background: var(--canvas-subtle); }
+
+.pmscal-cell-date.is-today { box-shadow: inset 0 2px 0 var(--brand); color: var(--ink); }
+
+.pmscal-cell-num { font-size: var(--text-sm); color: var(--ink); }
+
+.pmscal-cell-wd { font-size: var(--text-xs); }
+
+.pmscal-group + .pmscal-group { margin-top: var(--space-2); }
+
+.pmscal-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pmscal-group-head::-webkit-details-marker { display: none; }
+
+.pmscal-group-count { padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-secondary); font-size: var(--text-xs); font-weight: 400; }
+
+.pmscal-bar { grid-row: 1; pointer-events: auto; align-self: start; position: relative; min-width: 0; margin-top: var(--space-1); font-size: var(--text-xs); }
 
 .pmscal-at-0 { grid-column-start: 1; } .pmscal-at-1 { grid-column-start: 2; } .pmscal-at-2 { grid-column-start: 3; }
 .pmscal-at-3 { grid-column-start: 4; } .pmscal-at-4 { grid-column-start: 5; } .pmscal-at-5 { grid-column-start: 6; }
@@ -150,6 +198,8 @@
 .pmscal-span-10 { grid-column-end: span 10; } .pmscal-span-11 { grid-column-end: span 11; } .pmscal-span-12 { grid-column-end: span 12; }
 .pmscal-span-13 { grid-column-end: span 13; } .pmscal-span-14 { grid-column-end: span 14; }
 
+.pmscal-bar-detail { position: relative; min-width: 0; }
+
 .pmscal-bar-detail > summary {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2);
   min-width: 0; cursor: pointer; list-style: none;
@@ -159,7 +209,18 @@
 }
 
 .pmscal-bar-detail > summary::-webkit-details-marker,
+.pmscal-bar-detail > summary::marker,
 .pmscal-bar-detail > summary::after { display: none; content: none; }
+
+.pmscal-bar.is-airbnb .pmscal-bar-detail > summary { background: var(--pink-bg); border-left-color: var(--pink); }
+
+.pmscal-bar.is-booking .pmscal-bar-detail > summary { background: var(--blue-bg); border-left-color: var(--blue); }
+
+.pmscal-bar.is-expedia .pmscal-bar-detail > summary { background: var(--indigo-bg); border-left-color: var(--indigo); }
+
+.pmscal-bar.is-direct .pmscal-bar-detail > summary { background: var(--green-bg); border-left-color: var(--green); }
+
+.pmscal-bar.is-other .pmscal-bar-detail > summary { background: var(--gray-bg); border-left-color: var(--gray); }
 
 .pmscal-bar-text { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
 
@@ -167,7 +228,16 @@
 
 .pmscal-badge { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-secondary); font-size: var(--text-xs); flex: 0 0 auto; }
 
-.pmscal-bar-drawer { display: grid; gap: var(--space-2); min-width: 14rem; padding: var(--space-3); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); }
+/* Floating popover: opening a stay bar never changes the row height. */
+.pmscal-bar-detail[open] > .pmscal-bar-drawer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-popover);
+  margin-top: var(--space-1);
+}
+
+.pmscal-bar-drawer { display: grid; gap: var(--space-2); min-width: 14rem; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-popover); }
 
 .pmscal-bar-drawer a { color: var(--ink); }
 
@@ -188,6 +258,20 @@
 
 .pmscal-rule { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 
+.pmscal-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.pmscal-tabs a[aria-current="page"] { border-color: var(--brand); color: var(--ink); font-weight: 600; }
+
+.pmscal-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); color: var(--ink); }
+
+.pmscal-table th, .pmscal-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+
+.pmscal-table thead th { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+
+.pmscal-table tbody th { font-weight: 600; }
+
+.pmscal-table .pmscal-input { min-width: 12rem; }
+
 /* Honest outbox badge: queued until the worker pushes the change to Channex. */
 .pmscal-sync { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
 
@@ -195,11 +279,46 @@
 
 .pmscal-sync.is-queued strong { color: var(--warn); }
 
+/* ARI editor: a slide-over drawer, closed until a cell, a phone day or "Edit rates" opens it (or #pmscal-ari is targeted). */
+.pmscal-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-popover);
+  width: min(24rem, 100%);
+  margin: 0;
+  overflow-y: auto;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 150ms ease, visibility 150ms ease;
+}
+
+.pmscal-panel.is-open, .pmscal-panel:target { transform: none; visibility: visible; }
+
+.pmscal-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+.pmscal-selection { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface-2); }
+
+.pmscal-selection > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-2); }
+
+.pmscal-selection dt { color: var(--muted); font-size: var(--text-sm); }
+
+.pmscal-selection dd { margin: 0; color: var(--ink); font-weight: 600; font-size: var(--text-sm); }
+
+@media (max-width: 767px) {
+  .pmscal-table thead { display: none; }
+  .pmscal-table, .pmscal-table tbody, .pmscal-table tr, .pmscal-table th, .pmscal-table td { display: block; width: 100%; }
+  .pmscal-table tr { margin-bottom: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--surface); }
+  .pmscal-table th, .pmscal-table td { padding: var(--space-1) 0; border: 0; overflow-wrap: anywhere; }
+  .pmscal-table td + td { margin-top: var(--space-3); }
+  .pmscal-table .pmscal-input { min-width: 0; }
+}
+
 @media (min-width: 1024px) {
   .pmscal-desktop { display: block; }
   .pmscal-phone { display: none; }
-}
-
-@media (min-width: 1440px) {
-  .pmscal-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 }

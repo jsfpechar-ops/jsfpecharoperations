@@ -1,17 +1,27 @@
-{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261208-1">{{end}}
+{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261209-1">{{end}}
 {{define "channels"}}
 <section class="ui-section">
+  <p class="ui-sub"><a href="{{.HubPath}}">{{t "channels.nav.all"}}</a> / <a href="{{.BackPath}}">{{.ApartmentName}}</a></p>
   {{if .Notice}}
   <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   <div class="ui-card" data-channels-status-card>
     <h2>{{t "channels.status.heading"}}</h2>
+    <ul class="ui-channels-pills" aria-label="{{t "channels.kv.channels"}}">
+      <li>Booking.com</li>
+      <li>Airbnb</li>
+      <li>Vrbo</li>
+    </ul>
     <dl class="ui-dl">
       <div><dt>{{t "channels.kv.apartment"}}</dt><dd>{{.ApartmentName}}</dd></div>
       <div><dt>{{t "channels.kv.channels"}}</dt><dd>{{t "channels.kv.channels_value"}}</dd></div>
       <div><dt>{{t "channels.kv.last_sync"}}</dt><dd>{{if .LastSync}}{{.LastSync}}{{else}}{{t "channels.kv.never"}}{{end}}</dd></div>
     </dl>
     <p><strong>{{t .StatusKey}}</strong></p>
+    <h3>{{t "channels.progress.heading"}}</h3>
+    <ol class="ui-channels-steps" data-channels-progress>
+      {{range .Steps}}<li class="ui-channels-step{{if .Done}} on{{end}}">{{t .LabelKey}}</li>{{end}}
+    </ol>
     <div class="ui-actions">
       <form method="post" action="{{.ConnectPath}}">
         <input type="hidden" name="_csrf" value="{{csrf}}">

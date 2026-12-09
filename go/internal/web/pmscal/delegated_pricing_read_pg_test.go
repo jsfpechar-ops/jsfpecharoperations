@@ -100,39 +100,45 @@ func TestDelegatedPricingReadModelScopesRulesPG(t *testing.T) {
 
 	// Delegated member scoped to [aptAllowed].
 	memberTok := session.Sign(secret, map[string]any{"uid": memberID, "sv": int64(1), "iat": now.Unix(), "ws": ownerID}, now)
-	req := httptest.NewRequest(http.MethodGet, "/calendar/pricing", nil)
-	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: memberTok})
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("delegated GET /calendar/pricing status = %d, want 200", rec.Code)
+	get := func(tok, target string) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: tok})
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s status = %d, want 200", target, rec.Code)
+		}
+		return rec.Body.String()
 	}
-	body := rec.Body.String()
-	if !strings.Contains(body, "Allowed Property Rule") || !strings.Contains(body, "Allowed Flat") {
-		t.Fatalf("delegated response missing authorized property/rule")
+
+	catBody := get(memberTok, "/calendar/pricing?tab=categories")
+	if !strings.Contains(catBody, "Allowed Flat") {
+		t.Fatalf("delegated categories tab missing authorized flat")
+	}
+	if strings.Contains(catBody, "Excluded Flat") {
+		t.Fatalf("delegated categories tab leaked excluded flat")
+	}
+
+	ruleBody := get(memberTok, "/calendar/pricing?tab=rules")
+	if !strings.Contains(ruleBody, "Allowed Property Rule") {
+		t.Fatalf("delegated rules tab missing authorized rule")
 	}
 	for _, forbidden := range []string{"Excluded Secret Rule", "2027-04-01", "2027-04-10", "Excluded Flat", "Workspace Wide Rule", "2027-05-01"} {
-		if strings.Contains(body, forbidden) {
-			t.Fatalf("delegated response leaked out-of-scope token %q", forbidden)
+		if strings.Contains(ruleBody, forbidden) {
+			t.Fatalf("delegated rules tab leaked out-of-scope token %q", forbidden)
 		}
 	}
 
-	// Workspace owner still sees all three rules.
+	// Workspace owner still sees all three rules on the rules tab.
 	ownerTok, err := session.IssueSession(secret, ownerID, 1, session.IssueOptions{}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ownerReq := httptest.NewRequest(http.MethodGet, "/calendar/pricing", nil)
-	ownerReq.AddCookie(&http.Cookie{Name: session.CookieName, Value: ownerTok})
-	ownerRec := httptest.NewRecorder()
-	handler.ServeHTTP(ownerRec, ownerReq)
-	if ownerRec.Code != http.StatusOK {
-		t.Fatalf("owner GET /calendar/pricing status = %d, want 200", ownerRec.Code)
-	}
-	ownerBody := ownerRec.Body.String()
+	ownerBody := get(ownerTok, "/calendar/pricing?tab=rules")
 	for _, want := range []string{"Allowed Property Rule", "Excluded Secret Rule", "Workspace Wide Rule"} {
 		if !strings.Contains(ownerBody, want) {
-			t.Fatalf("owner response missing expected rule %q", want)
+			t.Fatalf("owner rules tab missing expected rule %q", want)
 		}
 	}
 }

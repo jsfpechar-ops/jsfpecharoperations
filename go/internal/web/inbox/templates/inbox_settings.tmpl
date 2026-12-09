@@ -6,7 +6,17 @@
   <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
 
-	{{if .CanManageShared}}
+  <nav class="inbox-tabs" aria-label="{{t "inbox.settings.tabs.label"}}">
+    {{if .CanManageShared}}
+    <a class="inbox-tab" href="/inbox/settings?tab=leon" aria-current="{{if eq .Tab "leon"}}page{{else}}false{{end}}">{{t "inbox.settings.tab.leon"}}</a>
+    {{end}}
+    <a class="inbox-tab" href="/inbox/settings?tab=journey" aria-current="{{if eq .Tab "journey"}}page{{else}}false{{end}}">{{t "inbox.settings.tab.journey"}}</a>
+    {{if .CanManageShared}}
+    <a class="inbox-tab" href="/inbox/settings?tab=guide" aria-current="{{if eq .Tab "guide"}}page{{else}}false{{end}}">{{t "inbox.settings.tab.guide"}}</a>
+    {{end}}
+  </nav>
+
+  {{if and .CanManageShared (eq .Tab "leon")}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
       <h2>{{t "inbox.settings.leon.heading"}}</h2>
@@ -45,6 +55,7 @@
   </div>
   {{end}}
 
+  {{if eq .Tab "journey"}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
       <h2>{{t "inbox.settings.journey.heading"}}</h2>
@@ -80,8 +91,9 @@
     <p class="inbox-empty">{{t "inbox.settings.journey.empty"}}</p>
     {{end}}
   </div>
+  {{end}}
 
-  {{if .CanManageShared}}
+  {{if and .CanManageShared (eq .Tab "guide")}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
       <h2>{{t "inbox.settings.guide.heading"}}</h2>
@@ -100,7 +112,7 @@
           <span class="inbox-thread-meta">{{.Topic}} · {{.Visibility}}</span>
         </div>
         <div class="inbox-guide-actions">
-          <a class="ui-btn ui-btn-quiet" href="/inbox/settings?edit_card={{.ID}}">{{t "inbox.settings.guide.edit"}}</a>
+          <a class="ui-btn ui-btn-quiet" href="/inbox/settings?tab=guide&amp;edit_card={{.ID}}">{{t "inbox.settings.guide.edit"}}</a>
           <form method="post" action="/inbox/settings/guide/{{.ID}}/delete">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <button class="ui-btn ui-btn-quiet inbox-btn-danger" type="submit">{{t "inbox.settings.guide.delete"}}</button>
@@ -150,7 +162,7 @@
       </label>
       <div class="inbox-form-actions">
         <button class="ui-btn ui-btn-secondary" type="submit">{{t "inbox.save.submit"}}</button>
-        {{if .EditCard}}<a class="ui-btn ui-btn-quiet" href="/inbox/settings">{{t "inbox.settings.guide.cancel"}}</a>{{end}}
+        {{if .EditCard}}<a class="ui-btn ui-btn-quiet" href="/inbox/settings?tab=guide">{{t "inbox.settings.guide.cancel"}}</a>{{end}}
       </div>
     </form>
   </div>

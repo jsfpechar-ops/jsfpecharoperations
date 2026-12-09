@@ -1,4 +1,4 @@
-{{define "pricing.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261209-1">{{end}}
+{{define "pricing.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261209-2">{{end}}
 {{define "pricing.secondary"}}<a class="ui-btn ui-btn-secondary" href="/calendar">{{t "pmscal.pricing.back"}}</a>{{end}}
 {{define "pricing"}}
 <section class="ui-section ui-page-narrow pmscal">
@@ -11,6 +11,13 @@
     <p class="ui-sub">{{t "pmscal.empty.body"}}</p>
   </div>
   {{else}}
+  <nav class="pmscal-tabs" aria-label="{{t "pmscal.pricing.tabs.label"}}">
+    <a class="ui-btn ui-btn-secondary" href="/calendar/pricing?tab=categories"{{if eq .Tab "categories"}} aria-current="page"{{end}}>{{t "pmscal.pricing.tab.categories"}}</a>
+    <a class="ui-btn ui-btn-secondary" href="/calendar/pricing?tab=plans"{{if eq .Tab "plans"}} aria-current="page"{{end}}>{{t "pmscal.pricing.tab.plans"}}</a>
+    <a class="ui-btn ui-btn-secondary" href="/calendar/pricing?tab=rules"{{if eq .Tab "rules"}} aria-current="page"{{end}}>{{t "pmscal.pricing.tab.rules"}}</a>
+  </nav>
+
+  {{if eq .Tab "categories"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
       <h2>{{t "pmscal.pricing.categories.heading"}}</h2>
@@ -36,24 +43,44 @@
         <button class="ui-btn ui-btn-primary" type="submit">{{t "pmscal.pricing.category.save"}}</button>
       </div>
     </form>
-    {{range .Apartments}}
-    <form method="post" action="/calendar/pricing/unit-category">
-      <input type="hidden" name="_csrf" value="{{csrf}}">
-      <input type="hidden" name="apartment_id" value="{{.ID}}">
-      <div class="pmscal-field">
-        <label class="pmscal-label" for="pmscal-assign-{{.ID}}">{{.Name}}</label>
-        <select id="pmscal-assign-{{.ID}}" class="pmscal-input" name="category_id">
-          <option value="">{{t "pmscal.pricing.assign.none"}}</option>
-          {{range $.Categories}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
-        </select>
-      </div>
-      <div class="ui-actions">
-        <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.pricing.assign.save"}}</button>
-      </div>
-    </form>
-    {{end}}
+    <div hidden>
+      {{range .Apartments}}
+      <form id="pmscal-assign-{{.ID}}" method="post" action="/calendar/pricing/unit-category">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="apartment_id" value="{{.ID}}">
+      </form>
+      {{end}}
+    </div>
+    <table class="pmscal-table">
+      <thead>
+        <tr>
+          <th scope="col">{{t "pmscal.pricing.assign.col_property"}}</th>
+          <th scope="col">{{t "pmscal.pricing.assign.col_category"}}</th>
+          <th scope="col"><span class="ui-sub">{{t "pmscal.pricing.assign.col_action"}}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range $apt := .Apartments}}
+        <tr>
+          <th scope="row">{{$apt.Name}}</th>
+          <td>
+            <label class="pmscal-label" for="pmscal-assign-{{$apt.ID}}-select">{{$apt.Name}}</label>
+            <select id="pmscal-assign-{{$apt.ID}}-select" class="pmscal-input" name="category_id" form="pmscal-assign-{{$apt.ID}}">
+              <option value=""{{if eq $apt.CategoryID 0}} selected{{end}}>{{t "pmscal.pricing.assign.none"}}</option>
+              {{range $.Categories}}<option value="{{.ID}}"{{if eq .ID $apt.CategoryID}} selected{{end}}>{{.Title}}</option>{{end}}
+            </select>
+          </td>
+          <td>
+            <button class="ui-btn ui-btn-secondary" type="submit" form="pmscal-assign-{{$apt.ID}}">{{t "pmscal.pricing.assign.save"}}</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
   </div>
+  {{end}}
 
+  {{if eq .Tab "plans"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
       <h2>{{t "pmscal.pricing.plans.heading"}}</h2>
@@ -106,7 +133,9 @@
       </div>
     </form>
   </div>
+  {{end}}
 
+  {{if eq .Tab "rules"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
       <h2>{{t "pmscal.pricing.rules.heading"}}</h2>
@@ -183,6 +212,7 @@
       </div>
     </form>
   </div>
+  {{end}}
   {{end}}
 </section>
 {{end}}

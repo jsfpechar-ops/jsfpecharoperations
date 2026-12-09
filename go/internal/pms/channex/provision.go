@@ -60,7 +60,7 @@ func (c *Client) CreateRoomType(ctx context.Context, rt pms.RoomType) (pms.RoomT
 	method, path := upsertTarget("/api/v1/room_types", rt.ID)
 	body := map[string]any{"room_type": map[string]any{
 		"property_id": rt.PropertyID, "title": rt.Title, "count_of_rooms": rt.Count,
-		"occ_adults": rt.MaxAdults, "default_occupancy": rt.MaxAdults,
+		"occ_adults": rt.MaxAdults, "occ_children": 0, "occ_infants": 0, "default_occupancy": rt.MaxAdults,
 	}}
 	var env envelope
 	if err := c.do(ctx, method, path, nil, body, &env); err != nil {

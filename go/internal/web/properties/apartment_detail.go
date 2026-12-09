@@ -82,6 +82,7 @@ type detailView struct {
 	Status     int // 0 is 200; a refused save sends 400
 	A          *detailApt
 	Base       string
+	HasPMS     bool
 	Address    string // address_text
 	AddressSub bool   // prop_addr.strip()
 
@@ -261,7 +262,7 @@ func (s *Pages) apartmentDetail(w http.ResponseWriter, r *http.Request) {
 		hostweb.NotFoundPage(w, r)
 		return
 	}
-	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose"}
+	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, s.getenv)}
 	settings := onboarding.PoolSettings(s.pool)
 	// _property_copy_form_context: copying is a first-time step.
 	stored, err := onboarding.Load(ctx, settings, a.ID)

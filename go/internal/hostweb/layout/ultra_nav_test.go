@@ -27,7 +27,7 @@ func TestUltraNavHiddenWithoutPMS(t *testing.T) {
 
 func TestUltraSideNavOrderAndBadge(t *testing.T) {
 	got := UltraSideNav(true, 4)
-	want := []string{"Today", "Inbox", "Calendar", "Stays", "Properties", "Cleaning", "Stay fees"}
+	want := []string{"Today", "Inbox", "Calendar", "Stays", "Properties", "Channels", "Cleaning", "Stay fees"}
 	if !reflect.DeepEqual(labels(got), want) {
 		t.Fatalf("labels = %v, want %v", labels(got), want)
 	}

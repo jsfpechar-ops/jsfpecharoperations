@@ -7,6 +7,30 @@
   var textarea = root.querySelector("#inbox-reply-body");
   var initialBody = textarea ? textarea.value : "";
 
+  var msgs = root.querySelector(".inbox-msgs");
+  if (msgs) msgs.scrollTop = msgs.scrollHeight;
+
+  var search = root.querySelector("[data-inbox-search]");
+  if (search) {
+    search.addEventListener("input", function () {
+      var q = search.value.trim().toLowerCase();
+      root.querySelectorAll(".inbox-list .inbox-thread").forEach(function (link) {
+        var item = link.closest("li");
+        if (item) item.hidden = q !== "" && link.textContent.toLowerCase().indexOf(q) === -1;
+      });
+    });
+  }
+
+  var insertBtn = root.querySelector("[data-insert-url]");
+  if (insertBtn && textarea) {
+    insertBtn.addEventListener("click", function () {
+      var link = insertBtn.getAttribute("data-insert-url") || "";
+      var sep = textarea.value && !/\s$/.test(textarea.value) ? " " : "";
+      textarea.value = textarea.value + sep + link;
+      textarea.focus();
+    });
+  }
+
   if (composer && textarea) {
     textarea.addEventListener("keydown", function (ev) {
       if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter" && !textarea.disabled) {

@@ -121,6 +121,7 @@ nav.admin
 nav.ask_havel
 nav.booking_sites
 nav.calendar
+nav.channels
 nav.cleaning
 nav.guide
 nav.inbox
