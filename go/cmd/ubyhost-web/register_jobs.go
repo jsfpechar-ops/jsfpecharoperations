@@ -39,7 +39,7 @@ func skipPaymentJobIfRetired(getenv func(string) string, kind string) bool {
 }
 
 // jobIntervals are the schedule intervals (minutes) that cap a retry backoff.
-var jobIntervals = map[string]int{"billing_snapshot": 24 * 60, "stripe_sweep": 24 * 60, "ical": 60, "push": 1, "posthog": 15, "meta_capi": 10, "deadlines": 30}
+var jobIntervals = map[string]int{"billing_snapshot": 24 * 60, "stripe_sweep": 24 * 60, "ical": 15, "push": 1, "posthog": 15, "meta_capi": 10, "deadlines": 30}
 
 // jobHandlers maps each lane-J job kind to its handler.
 func jobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {

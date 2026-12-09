@@ -59,13 +59,25 @@ func prague(t *testing.T) *time.Location {
 	return loc
 }
 
+// defaultPlan pins the ical poll to 60 minutes, the value the Python golden was
+// written with. The Go default is 15; TestGoDefaultICalPollIsFifteenMinutes checks it.
 func defaultPlan(t *testing.T) []Trigger {
 	t.Helper()
-	plan, err := Plan(func(string) (string, bool) { return "", false })
+	plan, err := Plan(lookup(map[string]string{"UBYHOST_ICAL_POLL_MINUTES": "60"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return plan
+}
+
+func TestGoDefaultICalPollIsFifteenMinutes(t *testing.T) {
+	plan, err := Plan(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := byKind(t, plan, "ical").Every; got != 15*time.Minute {
+		t.Fatalf("ical default every %v, want 15m", got)
+	}
 }
 
 // The Go plan has Python's kinds, order, trigger types and arguments.

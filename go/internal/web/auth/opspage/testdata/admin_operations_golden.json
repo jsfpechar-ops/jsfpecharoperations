@@ -1915,6 +1915,7 @@
     "UBYHOST_AI_FEATURES": "havel",
     "UBYHOST_AI_MONTHLY_USD_HAVEL": "0",
     "UBYHOST_DOOR_CODES": "true",
+    "UBYHOST_ICAL_POLL_MINUTES": "60",
     "UBYHOST_TTLOCK_MONTHLY_CALLS": "40000"
    },
    "lang": "vi",
