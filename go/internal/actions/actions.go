@@ -889,10 +889,19 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		return zero, err
 	}
 
+	if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+		return zero, err
+	}
+	daySet := map[string]struct{}{}
+	nowUTC := time.Now().UTC()
+	pms.CollectNightRange(daySet, clean.DateFrom, clean.DateTo, nowUTC.Format(time.DateOnly))
+	if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, "channex", daySet, nowUTC); err != nil {
+		return zero, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return zero, err
 	}
-	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{clean.DateFrom, clean.DateTo}}, time.Now().UTC())
 	aptRef := aptID
 	resRef := resID
 	_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{

@@ -15,6 +15,7 @@ import (
 var (
 	ErrFiledStayLocked  = errors.New("pms: a guest on this reservation was already sent or accepted by UbyPort and the stay cannot move")
 	ErrUnitOverlap      = errors.New("pms: target unit has an overlapping active reservation")
+	ErrUnitBlocked      = errors.New("pms: target unit is blocked on one or more stay dates")
 	ErrReservationMoved = errors.New("pms: reservation changed unit during reassignment, retry")
 )
 
@@ -238,23 +239,12 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 	if len(daySet) == 0 {
 		return nil
 	}
-	var extPropID, extRoomTypeID string
-	err := tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id
-		FROM pms_property_map WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = $3`,
-		ownerID, apartmentID, provider).Scan(&extPropID, &extRoomTypeID)
-	if errors.Is(err, pgx.ErrNoRows) || extPropID == "" || extRoomTypeID == "" {
+	extPropID, extRoomTypeID, err := resolveCanonicalInventoryTargetTx(ctx, tx, ownerID, apartmentID, provider)
+	if err != nil {
+		return err
+	}
+	if extPropID == "" || extRoomTypeID == "" {
 		return nil
-	}
-	if err != nil {
-		return err
-	}
-
-	catPropID, catRoomTypeID, err := pooledRoomTypeTx(ctx, tx, ownerID, apartmentID)
-	if err != nil {
-		return err
-	}
-	if catPropID != "" && catRoomTypeID != "" {
-		extPropID, extRoomTypeID = catPropID, catRoomTypeID
 	}
 
 	today := now.UTC().Format(time.DateOnly)
@@ -289,6 +279,44 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 		return err
 	}
 	return enqueueARIOutboxTx(ctx, tx, ownerID, apartmentID, ariKindAvail, payload, now)
+}
+
+// resolveCanonicalInventoryTargetTx resolves the Channex property and room type
+// for apartmentID. For pooled units it checks the space category and any mapped
+// sibling in that category even when apartmentID has no direct pms_property_map
+// row; for standalone units it falls back to apartmentID's own property map.
+func resolveCanonicalInventoryTargetTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64, provider string) (string, string, error) {
+	catPropID, catRoomTypeID, err := pooledRoomTypeTx(ctx, tx, ownerID, apartmentID)
+	if err != nil {
+		return "", "", err
+	}
+	if catPropID != "" && catRoomTypeID != "" {
+		return catPropID, catRoomTypeID, nil
+	}
+	var sibProp, sibRoom string
+	err = tx.QueryRow(ctx, `SELECT pm.external_property_id, pm.external_room_type_id
+		FROM apartment a
+		JOIN apartment sib ON sib.space_category_id = a.space_category_id
+		  AND sib.owner_user_id = a.owner_user_id AND sib.archived_at IS NULL
+		JOIN pms_property_map pm ON pm.apartment_id = sib.id
+		  AND pm.owner_user_id = a.owner_user_id AND pm.provider = $3
+		WHERE a.id = $1 AND a.owner_user_id = $2 AND a.space_category_id IS NOT NULL
+		  AND pm.external_property_id <> '' AND pm.external_room_type_id <> ''
+		ORDER BY sib.id ASC LIMIT 1`, apartmentID, ownerID, provider).Scan(&sibProp, &sibRoom)
+	if err == nil && sibProp != "" && sibRoom != "" {
+		return sibProp, sibRoom, nil
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", err
+	}
+	var extPropID, extRoomTypeID string
+	err = tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id
+		FROM pms_property_map WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = $3`,
+		ownerID, apartmentID, provider).Scan(&extPropID, &extRoomTypeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	return extPropID, extRoomTypeID, err
 }
 
 // pooledRoomTypeTx returns the Channex property and room type that a Space
@@ -365,6 +393,17 @@ func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, res
 // payloads, writes an audit row with actor_user_id, and re-enqueues availability
 // for both units in one transaction.
 func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, targetApartmentID, actorUserID int64, actorUsername string, now time.Time) error {
+	return AssignReservationUnitScoped(ctx, pool, ownerID, reservationID, targetApartmentID, actorUserID, actorUsername, nil, now)
+}
+
+// AssignReservationUnitScoped moves a reservation to targetApartmentID while
+// atomically validating current source scope, target scope, active target unit,
+// calendar blocks, unit overlap, filing claim/state, and category accounting
+// transfer inside one transaction.
+func AssignReservationUnitScoped(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, targetApartmentID, actorUserID int64, actorUsername string, allowedAptIDs []int64, now time.Time) error {
+	if !allowedInScope(allowedAptIDs, &targetApartmentID) {
+		return ErrForbidden
+	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -383,16 +422,21 @@ func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, own
 	if err != nil {
 		return err
 	}
+	if !allowedInScope(allowedAptIDs, &fromApartmentID) {
+		return ErrForbidden
+	}
 	if fromApartmentID == targetApartmentID && curAssignState == "assigned" {
 		return nil
 	}
 	var targetOwned bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM apartment WHERE id = $1 AND owner_user_id = $2 AND active = 1 AND archived_at IS NULL)`,
-		targetApartmentID, ownerID).Scan(&targetOwned); err != nil {
-		return err
-	}
-	if !targetOwned {
+	var targetCatID *int64
+	err = tx.QueryRow(ctx, `SELECT true, space_category_id FROM apartment WHERE id = $1 AND owner_user_id = $2 AND active = 1 AND archived_at IS NULL`,
+		targetApartmentID, ownerID).Scan(&targetOwned, &targetCatID)
+	if errors.Is(err, pgx.ErrNoRows) || !targetOwned {
 		return ErrNotFound
+	}
+	if err != nil {
+		return err
 	}
 
 	// Acquire inventory locks first, then shared per-guest filing locks (exact
@@ -417,6 +461,9 @@ func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, own
 	if currentApartmentID != fromApartmentID {
 		return ErrReservationMoved
 	}
+	if !allowedInScope(allowedAptIDs, &currentApartmentID) {
+		return ErrForbidden
+	}
 
 	// Expire stale submission claims (same 5-minute TTL as ubyport.ClaimSendable)
 	// before checking for in-flight claims or sent/accepted guests.
@@ -440,6 +487,18 @@ func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, own
 		return ErrFiledStayLocked
 	}
 
+	var blocked bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM property_calendar_day
+		WHERE owner_user_id = $1 AND apartment_id = $2
+		  AND availability = 0 AND day >= $3 AND day < $4
+	)`, ownerID, targetApartmentID, dateFrom, dateTo).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return ErrUnitBlocked
+	}
+
 	var overlap bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM reservation
 		WHERE apartment_id = $1 AND id <> $2 AND unit_assignment_state = 'assigned'
@@ -455,13 +514,16 @@ func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, own
 	updatedNano := now.UTC().Format(time.RFC3339Nano)
 	// Guarantee reservation.updated_at strictly changes even if now matches the
 	// previous timestamp, so any pre-move ubyport.ClaimBuilt payload is rejected.
+	// Also transfer space_category_id to targetCatID so cross-category moves
+	// never double-count the reservation across two pools.
 	if _, err := tx.Exec(ctx, `UPDATE reservation
 		SET apartment_id = $2,
+		    space_category_id = $5,
 		    assigned_unit_at = $3,
 		    unit_assignment_state = 'assigned',
 		    updated_at = CASE WHEN updated_at = $4 THEN $4 || '#m' ELSE $4 END
 		WHERE id = $1`,
-		reservationID, targetApartmentID, nowStr, updatedNano); err != nil {
+		reservationID, targetApartmentID, nowStr, updatedNano, targetCatID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE inbox_thread

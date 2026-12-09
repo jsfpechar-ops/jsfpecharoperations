@@ -207,13 +207,16 @@ func AssignUnitHandler(deps CalendarDeps) http.HandlerFunc {
 		if !deps.csrfOK(w, r, at) {
 			return
 		}
-		err = pms.AssignReservationUnitWithActor(r.Context(), deps.Pool, sc.host.Workspace.ID, resID, target.ID, sc.host.Account.ID, sc.host.Account.Username, at)
+		err = pms.AssignReservationUnitScoped(r.Context(), deps.Pool, sc.host.Workspace.ID, resID, target.ID, sc.host.Account.ID, sc.host.Account.Username, sc.host.AllowedApartmentIDs, at)
 		switch {
 		case err == nil:
+		case errors.Is(err, pms.ErrForbidden):
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
 		case errors.Is(err, pms.ErrNotFound):
 			http.NotFound(w, r)
 			return
-		case errors.Is(err, pms.ErrUnitOverlap), errors.Is(err, pms.ErrFiledStayLocked), errors.Is(err, pms.ErrReservationMoved):
+		case errors.Is(err, pms.ErrUnitOverlap), errors.Is(err, pms.ErrUnitBlocked), errors.Is(err, pms.ErrFiledStayLocked), errors.Is(err, pms.ErrReservationMoved):
 			http.Error(w, "Conflict", http.StatusConflict)
 			return
 		default:

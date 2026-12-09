@@ -322,9 +322,41 @@ func (s *PGStore) CreateSpaceCategory(ctx context.Context, rec SpaceCategory) (i
 }
 
 // SetApartmentSpaceCategory assigns or clears (categoryID nil) an apartment's
-// category. Both the apartment and the category must belong to ownerID.
+// category atomically with inventory locking and availability outbox enqueueing
+// for both the previous and target pools across the sellable horizon.
 func (s *PGStore) SetApartmentSpaceCategory(ctx context.Context, ownerID, apartmentID int64, categoryID *int64) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE apartment SET space_category_id = $3::bigint
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := lockApartmentKeyTx(ctx, tx, apartmentID); err != nil {
+		return err
+	}
+	var prevCatID *int64
+	if err := tx.QueryRow(ctx, `SELECT space_category_id FROM apartment WHERE id = $1 AND owner_user_id = $2`,
+		apartmentID, ownerID).Scan(&prevCatID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	cats := make([]int64, 0, 2)
+	if prevCatID != nil {
+		cats = append(cats, *prevCatID)
+	}
+	if categoryID != nil && (prevCatID == nil || *prevCatID != *categoryID) {
+		cats = append(cats, *categoryID)
+	}
+	sort.Slice(cats, func(i, j int) bool { return cats[i] < cats[j] })
+	for _, c := range cats {
+		if err := LockSpaceCategoryTx(ctx, tx, c); err != nil {
+			return err
+		}
+	}
+
+	tag, err := tx.Exec(ctx, `UPDATE apartment SET space_category_id = $3::bigint
 		WHERE id = $2::bigint AND owner_user_id = $1::bigint
 		  AND ($3::bigint IS NULL OR EXISTS (SELECT 1 FROM pms_space_category c
 			WHERE c.id = $3::bigint AND c.owner_user_id = $1::bigint))`,
@@ -335,7 +367,30 @@ func (s *PGStore) SetApartmentSpaceCategory(ctx context.Context, ownerID, apartm
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return nil
+
+	now := time.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	daySet := make(map[string]struct{}, PricingRecalcHorizonDays)
+	for i := 0; i < PricingRecalcHorizonDays; i++ {
+		daySet[today.AddDate(0, 0, i).Format(time.DateOnly)] = struct{}{}
+	}
+	if err := EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, apartmentID, "channex", daySet, now); err != nil {
+		return err
+	}
+	if prevCatID != nil && (categoryID == nil || *prevCatID != *categoryID) {
+		var prevSibling int64
+		err := tx.QueryRow(ctx, `SELECT id FROM apartment
+			WHERE owner_user_id = $1 AND space_category_id = $2 AND active = 1 AND archived_at IS NULL
+			ORDER BY id ASC LIMIT 1`, ownerID, *prevCatID).Scan(&prevSibling)
+		if err == nil && prevSibling > 0 {
+			if err := EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, prevSibling, "channex", daySet, now); err != nil {
+				return err
+			}
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *PGStore) ListRatePlans(ctx context.Context, ownerID, apartmentID int64) ([]DerivedRatePlan, error) {
