@@ -158,7 +158,11 @@ func (s *PGStore) ResolveProperty(ctx context.Context, provider, externalPropert
 	if err != nil {
 		return PropertyRef{}, false, err
 	}
-	return PropertyRef{OwnerUserID: rec.OwnerUserID, ApartmentID: rec.ApartmentID}, true, nil
+	return PropertyRef{
+		OwnerUserID:        rec.OwnerUserID,
+		ApartmentID:        rec.ApartmentID,
+		ExternalRoomTypeID: rec.ExternalRoomTypeID,
+	}, true, nil
 }
 
 func (s *PGStore) RecordUnmappedRevision(ctx context.Context, provider string, rev BookingRevision, at time.Time) error {
@@ -305,12 +309,30 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 	}
 
 	// Acquire the shared per-guest filing advisory locks (matching ical.lockStayGuests
-	// and ubyport.ClaimSendable) before checking submit_state IN ('sent', 'accepted').
+	// and ubyport.ClaimSendable) before checking in-flight submission claims and
+	// submit_state IN ('sent', 'accepted').
 	filedConflict := in.FiledConflict
 	exceptionsToWrite := append([]ExceptionDraft{}, in.Exceptions...)
 	if !isNew {
 		if err := lockStayGuestsTx(ctx, tx, resID); err != nil {
 			return err
+		}
+		// Expire stale submission claims (same 5-minute TTL as ubyport.ClaimSendable)
+		// before checking for an active in-flight filing claim.
+		cutoff := float64(nowTime.UnixNano())/1e9 - submissionClaimTTLSeconds
+		if _, err := tx.Exec(ctx, `DELETE FROM public.submission_claim WHERE claimed_at < $1`, cutoff); err != nil {
+			return err
+		}
+		var claimInFlight bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM public.guest g
+			JOIN public.submission_claim sc ON sc.guest_id = g.id
+			WHERE g.reservation_id = $1
+		)`, resID).Scan(&claimInFlight); err != nil {
+			return err
+		}
+		if claimInFlight {
+			return ErrFilingClaimInFlight
 		}
 	}
 	if !isNew && !filedConflict && (isCancel || strings.EqualFold(rev.Status, "modified")) {
@@ -431,6 +453,15 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 				SET last_revision_id = $2, last_revision_at = $3,
 				    guest_country_iso = COALESCE(NULLIF($4, ''), guest_country_iso), updated_at = $5
 				WHERE reservation_id = $1`, resID, rev.ID, revStamp, country, now)
+		}
+		if err == nil {
+			var threadApt any
+			if nextAssignState == "assigned" {
+				threadApt = nextAptID
+			}
+			_, err = tx.Exec(ctx, `UPDATE inbox_thread SET apartment_id = $2, updated_at = $3
+				WHERE owner_user_id = $1 AND reservation_id = $4`,
+				in.OwnerUserID, threadApt, now, resID)
 		}
 		if err == nil && isCancel && prevStatus != "cancelled" {
 			cancelledNow = true

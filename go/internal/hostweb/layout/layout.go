@@ -227,7 +227,14 @@ func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64, all
 	var err error
 	if len(allowedAptIDs) > 0 {
 		err = pool.QueryRow(ctx,
-			`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true AND apartment_id = ANY($2)`,
+			`SELECT COUNT(*) FROM inbox_thread t
+			 LEFT JOIN public.reservation r ON r.id = t.reservation_id
+			 WHERE t.owner_user_id = $1 AND t.is_closed = false AND t.needs_host = true
+			   AND (CASE
+			          WHEN t.reservation_id IS NOT NULL THEN
+			            CASE WHEN r.unit_assignment_state = 'assigned' THEN r.apartment_id ELSE NULL END
+			          ELSE t.apartment_id
+			        END) = ANY($2)`,
 			ownerID, allowedAptIDs,
 		).Scan(&n)
 	} else {

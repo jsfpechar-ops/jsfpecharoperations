@@ -464,6 +464,12 @@ func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, own
 		reservationID, targetApartmentID, nowStr, updatedNano); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `UPDATE inbox_thread
+		SET apartment_id = $2, updated_at = $3
+		WHERE owner_user_id = $1 AND reservation_id = $4`,
+		ownerID, targetApartmentID, nowStr, reservationID); err != nil {
+		return err
+	}
 	var actorIDArg any
 	if actorUserID > 0 {
 		actorIDArg = actorUserID

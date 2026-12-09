@@ -36,14 +36,24 @@ func (s PGStore) UpsertFromProviderWithCount(ctx context.Context, ownerID int64,
 	isInquiry := strings.TrimSpace(t.BookingID) == ""
 
 	var resID *int64
+	effectiveAptID := aptID
 	if !isInquiry {
-		var foundID int64
+		var foundID, resAptID int64
+		var assignState string
 		if err := s.Pool.QueryRow(ctx,
-			`SELECT reservation_id FROM reservation_external_source
-			 WHERE owner_user_id = $1 AND provider = $2 AND external_booking_id = $3`,
+			`SELECT src.reservation_id, r.apartment_id, r.unit_assignment_state
+			 FROM reservation_external_source src
+			 JOIN public.reservation r ON r.id = src.reservation_id
+			 WHERE src.owner_user_id = $1 AND src.provider = $2 AND src.external_booking_id = $3`,
 			ownerID, provider, t.BookingID,
-		).Scan(&foundID); err == nil && foundID > 0 {
+		).Scan(&foundID, &resAptID, &assignState); err == nil && foundID > 0 {
 			resID = &foundID
+			if assignState == "assigned" {
+				v := resAptID
+				effectiveAptID = &v
+			} else {
+				effectiveAptID = nil
+			}
 		}
 	}
 
@@ -54,7 +64,10 @@ func (s PGStore) UpsertFromProviderWithCount(ctx context.Context, ownerID int64,
 	last_message_at, created_at, updated_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 ON CONFLICT (owner_user_id, provider, external_thread_id) DO UPDATE SET
-	apartment_id = COALESCE(inbox_thread.apartment_id, excluded.apartment_id),
+	apartment_id = CASE
+		WHEN COALESCE(inbox_thread.reservation_id, excluded.reservation_id) IS NOT NULL THEN excluded.apartment_id
+		ELSE COALESCE(inbox_thread.apartment_id, excluded.apartment_id)
+	END,
 	reservation_id = COALESCE(inbox_thread.reservation_id, excluded.reservation_id),
 	channel_name = CASE WHEN excluded.channel_name <> '' THEN excluded.channel_name ELSE inbox_thread.channel_name END,
 	guest_display_name = CASE WHEN excluded.guest_display_name <> '' THEN excluded.guest_display_name ELSE inbox_thread.guest_display_name END,
@@ -64,7 +77,7 @@ ON CONFLICT (owner_user_id, provider, external_thread_id) DO UPDATE SET
 	last_message_at = GREATEST(inbox_thread.last_message_at, excluded.last_message_at),
 	updated_at = excluded.updated_at
 RETURNING id`,
-		ownerID, aptID, resID, provider, t.ID, t.OTAName, t.Title, isInquiry, t.IsClosed, needsHost, latestAt, now,
+		ownerID, effectiveAptID, resID, provider, t.ID, t.OTAName, t.Title, isInquiry, t.IsClosed, needsHost, latestAt, now,
 	).Scan(&threadID)
 	if err != nil {
 		return 0, 0, err
@@ -127,8 +140,12 @@ ON CONFLICT (owner_user_id, thread_id, external_message_id) WHERE external_messa
 // Channex emits message_thread_booking_assigned.
 func (s PGStore) LinkByExternalBooking(ctx context.Context, ownerID int64, provider, externalThreadID, externalBookingID, now string) (bool, error) {
 	tag, err := s.Pool.Exec(ctx, `UPDATE inbox_thread t
-SET reservation_id = src.reservation_id, is_inquiry = false, updated_at = $5
+SET reservation_id = src.reservation_id,
+    apartment_id = CASE WHEN r.unit_assignment_state = 'assigned' THEN r.apartment_id ELSE NULL END,
+    is_inquiry = false,
+    updated_at = $5
 FROM reservation_external_source src
+JOIN public.reservation r ON r.id = src.reservation_id
 WHERE t.owner_user_id = $1 AND t.provider = $2 AND t.external_thread_id = $3
   AND t.reservation_id IS NULL
   AND src.owner_user_id = $1 AND src.provider = $2 AND src.external_booking_id = $4`,

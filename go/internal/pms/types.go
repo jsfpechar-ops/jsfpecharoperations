@@ -11,7 +11,9 @@ var (
 	ErrNotFound         = errors.New("pms: not found")
 	ErrForbidden        = errors.New("pms: forbidden")
 	ErrUpstream         = errors.New("pms: upstream error")
-	ErrUnmappedProperty = errors.New("pms: unmapped external property")
+	ErrUnmappedProperty        = errors.New("pms: unmapped external property")
+	ErrFilingClaimInFlight     = errors.New("pms: ubyport filing claim in flight; retry revision after filing completes")
+	ErrUnsupportedRoomTopology = errors.New("pms: unsupported multi-room or mismatched room-type revision; quarantined for operator review")
 )
 
 // Provider is the contract every PMS adapter implements. Callers depend on this

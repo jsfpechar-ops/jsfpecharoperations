@@ -296,11 +296,15 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 			slog.Warn("pms message upsert failed", "thread_id", t.ID, "error", err)
 			return err
 		}
+		var eventAptID int64
+		if thr, terr := inboxStore.GetThread(ctx, pm.OwnerUserID, tid); terr == nil && thr.ApartmentID != nil {
+			eventAptID = *thr.ApartmentID
+		}
 		unread, _ := inboxStore.CountUnread(ctx, pm.OwnerUserID)
 		sharedInboxBroker.Publish(pm.OwnerUserID, inbox.Event{
 			Type:        "thread_updated",
 			ThreadID:    tid,
-			ApartmentID: aptID,
+			ApartmentID: eventAptID,
 			Unread:      unread,
 		})
 		if newGuestMsgs > 0 && autoDraft != nil {

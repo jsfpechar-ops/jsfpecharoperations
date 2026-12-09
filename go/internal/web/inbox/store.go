@@ -121,21 +121,27 @@ type SettingsStore interface {
 	SavePropertyJourneySettings(ctx context.Context, ownerID int64, items []PropertyJourneySetting, at string) error
 }
 
-const threadColumns = `id, apartment_id, reservation_id, provider, external_thread_id, channel_name,
-guest_display_name, is_inquiry, needs_host, last_message_at`
+const effectiveThreadApartmentExpr = `CASE
+	WHEN t.reservation_id IS NOT NULL THEN
+		CASE WHEN r.unit_assignment_state = 'assigned' THEN r.apartment_id ELSE NULL END
+	ELSE t.apartment_id
+END`
+
+const threadColumns = `t.id, ` + effectiveThreadApartmentExpr + `, t.reservation_id, t.provider, t.external_thread_id, t.channel_name,
+t.guest_display_name, t.is_inquiry, t.needs_host, t.last_message_at`
 
 // threadFilters maps a validated filter name to its WHERE suffix. Callers never
 // pass SQL text; they pass one of these keys.
 var threadFilters = map[string]string{
-	"needs_me":  ` AND needs_host = true`,
+	"needs_me":  ` AND t.needs_host = true`,
 	"all":       ``,
-	"inquiries": ` AND is_inquiry = true`,
+	"inquiries": ` AND t.is_inquiry = true`,
 }
 
 var (
-	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false`
-	sqlListThreadsSuffix = ` ORDER BY last_message_at DESC, id DESC LIMIT 200`
-	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread WHERE owner_user_id = $1 AND id = $2`
+	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread t LEFT JOIN public.reservation r ON r.id = t.reservation_id WHERE t.owner_user_id = $1 AND t.is_closed = false`
+	sqlListThreadsSuffix = ` ORDER BY t.last_message_at DESC, t.id DESC LIMIT 200`
+	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread t LEFT JOIN public.reservation r ON r.id = t.reservation_id WHERE t.owner_user_id = $1 AND t.id = $2`
 	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
 FROM (
 	SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, created_at
@@ -144,9 +150,15 @@ FROM (
 ) recent ORDER BY created_at ASC, id ASC`
 	sqlGetMessage = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
 FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3`
-	sqlLinkThread = `UPDATE inbox_thread SET reservation_id = $3, is_inquiry = false, updated_at = $4
-WHERE owner_user_id = $1 AND id = $2 AND reservation_id IS NULL
-AND EXISTS (SELECT 1 FROM public.reservation r JOIN public.apartment a ON a.id = r.apartment_id WHERE r.id = $3 AND a.owner_user_id = $1)`
+	sqlLinkThread = `UPDATE inbox_thread t
+SET reservation_id = r.id,
+    apartment_id = CASE WHEN r.unit_assignment_state = 'assigned' THEN r.apartment_id ELSE NULL END,
+    is_inquiry = false,
+    updated_at = $4
+FROM public.reservation r
+JOIN public.apartment a ON a.id = r.apartment_id
+WHERE t.owner_user_id = $1 AND t.id = $2 AND t.reservation_id IS NULL
+  AND r.id = $3 AND a.owner_user_id = $1`
 	sqlTransition = `UPDATE inbox_message SET state = $4::text,
 sent_at = CASE WHEN $4::text = 'sent' THEN $5::text ELSE sent_at END
 WHERE owner_user_id = $1 AND id = $2 AND state = $3`
@@ -325,7 +337,10 @@ func (s *PGStore) CountUnreadScoped(ctx context.Context, ownerID int64, allowedA
 	}
 	var n int
 	err := s.Pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true AND apartment_id = ANY($2)`,
+		`SELECT COUNT(*) FROM inbox_thread t
+		 LEFT JOIN public.reservation r ON r.id = t.reservation_id
+		 WHERE t.owner_user_id = $1 AND t.is_closed = false AND t.needs_host = true
+		   AND (`+effectiveThreadApartmentExpr+`) = ANY($2)`,
 		ownerID, allowedAptIDs,
 	).Scan(&n)
 	return n, err
