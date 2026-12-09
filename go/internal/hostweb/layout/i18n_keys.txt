@@ -32,6 +32,7 @@ copy.failure
 copy.manual
 csv.export_stays
 dashboard.last_synced
+dashboard.sync_calendars
 data.export_csv_cancel
 data.export_csv_download
 data.export_csv_help

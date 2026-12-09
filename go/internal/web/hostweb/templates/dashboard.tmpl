@@ -1,5 +1,5 @@
 {{define "dashboard.title"}}{{end}}
-{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261209-2134">{{end}}
+{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261209-sync2144"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261209-2134">{{end}}
 {{define "dashboard"}}
 {{- $d := . -}}
 {{if not $d.Apartments}}
@@ -10,6 +10,7 @@
 {{- if $d.Cal.ShowPicker}}
 <div class="head ov-head cal-index-head cal-mobile-only">
   <h1 class="hl"><span>{{t "calendar.index.title"}}</span></h1>
+{{if $d.FeedCount}}<div class="head-actions">{{sync_calendars_button "/?cal_view=auto"}}</div>{{end}}
 </div>
 <div class="cal-prop-index cal-mobile-only" data-cal-prop-index>
   {{- range $d.Cal.IndexCards}}
@@ -20,7 +21,7 @@
   {{- end}}
 </div>
 <div class="cal-desk-shell cal-tablet-up">
-  <div class="head ov-head"><div><div class="ov-title-row"><h1 class="hl"><span>{{t "nav.calendar"}}</span></h1></div></div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
+  <div class="head ov-head"><div><div class="ov-title-row"><h1 class="hl"><span>{{t "nav.calendar"}}</span></h1></div></div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a>{{if $d.FeedCount}}{{sync_calendars_button "/?cal_view=auto"}}{{end}}<a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
   {{template "dash.calendar_widget" $d}}
 </div>
 {{- else}}
@@ -34,7 +35,7 @@
     {{- if $d.Cal.PropertyName}}<h1 class="hl"><span>{{property_identity $d.Cal.PropertyID $d.Cal.PropertyName false}}</span></h1>
     {{- else}}<h1 class="hl"><span>{{t "nav.calendar"}}</span></h1>{{end}}
   </div>
-</div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a><a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
+</div><div class="head-actions"><a class="btn ghost" href="/cleaning">{{t "nav.cleaning"}}</a>{{if $d.FeedCount}}{{sync_calendars_button "/?cal_view=auto"}}{{end}}<a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
 {{template "dash.calendar_widget" $d}}
 {{- end}}
 {{- else}}
@@ -52,7 +53,7 @@
     </p>
   </div>
 </div>
-<a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div>
+<div class="head-actions dash-actions">{{if $d.FeedCount}}{{sync_calendars_button "/"}}{{end}}<a class="btn" href="/reservations?new=1" data-calendar-add data-cal-create-type="stay">{{t "stays.add_stay"}}</a></div></div>
 
 {{template "dash.celebration" $d}}
 {{- if $d.HasPMS}}
