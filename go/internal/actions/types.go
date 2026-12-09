@@ -35,11 +35,43 @@ const (
 
 // Actor identifies the authenticated principal and channel invoking an action.
 // Every action scopes all database reads and writes to OwnerUserID.
+// For team members acting inside an owner's workspace, ActorUserID holds the
+// real user ID, ActorRole holds the team RBAC role, and AllowedApartmentIDs
+// restricts property access (empty/nil = all properties).
 type Actor struct {
-	Type          string `json:"type"`
-	OwnerUserID   int64  `json:"owner_user_id"`
-	ActorUsername string `json:"actor_username,omitempty"`
-	GrantID       string `json:"grant_id,omitempty"`
+	Type                string  `json:"type"`
+	OwnerUserID         int64   `json:"owner_user_id"`
+	ActorUserID         int64   `json:"actor_user_id,omitempty"`
+	ActorUsername       string  `json:"actor_username,omitempty"`
+	ActorRole           string  `json:"actor_role,omitempty"`
+	AllowedApartmentIDs []int64 `json:"allowed_apartment_ids,omitempty"`
+	GrantID             string  `json:"grant_id,omitempty"`
+}
+
+func (a Actor) effectiveRole() string {
+	if a.ActorRole == "" {
+		return "owner"
+	}
+	return a.ActorRole
+}
+
+func (a Actor) effectiveActorUserID() int64 {
+	if a.ActorUserID > 0 {
+		return a.ActorUserID
+	}
+	return a.OwnerUserID
+}
+
+func (a Actor) canAccessApartment(aptID int64) bool {
+	if len(a.AllowedApartmentIDs) == 0 {
+		return true
+	}
+	for _, id := range a.AllowedApartmentIDs {
+		if id == aptID {
+			return true
+		}
+	}
+	return false
 }
 
 // ActionError is a structured, localized error with a fixed machine-readable code.

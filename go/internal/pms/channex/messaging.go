@@ -219,10 +219,21 @@ func (c *Client) SendThreadMessage(ctx context.Context, threadID, body string) e
 	return err
 }
 
+// SendBookingMessageWithID sends a booking-level OTA message with zero retries
+// and returns Channex's message ID so callers can reconcile delivery durably.
+func (c *Client) SendBookingMessageWithID(ctx context.Context, bookingID, body string) (string, error) {
+	path := "/api/v1/bookings/" + url.PathEscape(bookingID) + "/messages"
+	var env envelope
+	if err := c.doNoRetry(ctx, http.MethodPost, path, nil, map[string]any{"message": map[string]any{"message": body}}, &env); err != nil {
+		return "", err
+	}
+	return env.Data.ID, nil
+}
+
 // SendBookingMessage uses doNoRetry to avoid duplicate OTA guest messages.
 func (c *Client) SendBookingMessage(ctx context.Context, bookingID, body string) error {
-	path := "/api/v1/bookings/" + url.PathEscape(bookingID) + "/messages"
-	return c.doNoRetry(ctx, http.MethodPost, path, nil, map[string]any{"message": map[string]any{"message": body}}, nil)
+	_, err := c.SendBookingMessageWithID(ctx, bookingID, body)
+	return err
 }
 
 func (c *Client) ListReviews(ctx context.Context, propertyID string) ([]pms.Review, error) {

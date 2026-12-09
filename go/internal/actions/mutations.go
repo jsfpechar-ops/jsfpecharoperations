@@ -17,6 +17,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -69,9 +70,13 @@ func writeActionAudit(ctx context.Context, pool *pgxpool.Pool, actor Actor, acti
 	if pool == nil {
 		return
 	}
+	var actorUserID any
+	if id := actor.effectiveActorUserID(); id > 0 {
+		actorUserID = id
+	}
 	_, _ = pool.Exec(ctx,
-		`INSERT INTO audit (at, actor, action, detail, owner_user_id) VALUES ($1, $2, $3, $4, $5)`,
-		utcStamp(now), actionAuditActor(actor), actionName, actionAuditDetail(detail, actor), actor.OwnerUserID,
+		`INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+		utcStamp(now), actionAuditActor(actor), actionName, actionAuditDetail(detail, actor), actor.OwnerUserID, actorUserID,
 	)
 }
 
@@ -105,6 +110,9 @@ type StayMutationData struct {
 // UpdateStay updates an owned stay with dry-run support, audit, and outbox event.
 func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateStayInput, dryRun bool) (Result[StayMutationData], error) {
 	if err := ValidateExtendedActor(actor); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	if in.ReservationID <= 0 {
@@ -141,6 +149,9 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	if err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	data := StayMutationData{ReservationID: in.ReservationID, ApartmentID: aptID, PropertyName: aptName, Status: status}
 	if dryRun {
 		return Result[StayMutationData]{DryRun: true, Summary: fmt.Sprintf("Dry run: update stay #%d (%s)", in.ReservationID, aptName), Data: data}, nil
@@ -169,7 +180,17 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	if in.Note != nil {
 		addSet("host_note", strings.TrimSpace(*in.Note))
 	}
-	if _, err := pool.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", args...); err != nil {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if in.DateFrom != "" || in.DateTo != "" {
+		if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+			return Result[StayMutationData]{}, err
+		}
+	}
+	if _, err := tx.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", args...); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	if in.DateFrom != "" || in.DateTo != "" {
@@ -180,7 +201,16 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 		if in.DateTo != "" {
 			newTo = in.DateTo
 		}
-		_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}, {newFrom, newTo}}, now)
+		daySet := map[string]struct{}{}
+		today := now.UTC().Format(time.DateOnly)
+		pms.CollectNightRange(daySet, oldFrom, oldTo, today)
+		pms.CollectNightRange(daySet, newFrom, newTo, today)
+		if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, "channex", daySet, now); err != nil {
+			return Result[StayMutationData]{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Result[StayMutationData]{}, err
 	}
 	writeActionAudit(ctx, pool, actor, "action_update_stay", fmt.Sprintf("reservation=%d property=%d", in.ReservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
@@ -195,6 +225,9 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 // CancelStay cancels an owned stay, writing audit + domain_outbox event.
 func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservationID int64, dryRun bool) (Result[StayMutationData], error) {
 	if err := ValidateExtendedActor(actor); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	if reservationID <= 0 {
@@ -217,6 +250,9 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 	if err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	data := StayMutationData{ReservationID: reservationID, ApartmentID: aptID, PropertyName: aptName, Status: "cancelled"}
 	if dryRun {
 		return Result[StayMutationData]{DryRun: true, Summary: fmt.Sprintf("Dry run: cancel stay #%d (%s)", reservationID, aptName), Data: data}, nil
@@ -225,14 +261,29 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 	if err := ical.ExpireOnCancel(ctx, pool, reservationID); err != nil {
 		return Result[StayMutationData]{}, err
 	}
-	if _, err := pool.Exec(ctx,
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if _, err := tx.Exec(ctx,
 		`UPDATE reservation SET status = 'cancelled', updated_at = $3
 		 WHERE id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)`,
 		reservationID, actor.OwnerUserID, utcStamp(now),
 	); err != nil {
 		return Result[StayMutationData]{}, err
 	}
-	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}}, now)
+	daySet := map[string]struct{}{}
+	pms.CollectNightRange(daySet, oldFrom, oldTo, now.UTC().Format(time.DateOnly))
+	if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, "channex", daySet, now); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	writeActionAudit(ctx, pool, actor, "action_cancel_stay", fmt.Sprintf("reservation=%d property=%d", reservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
 		OwnerUserID: actor.OwnerUserID, EventType: agentruntime.EventStayCancelled,

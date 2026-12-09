@@ -254,6 +254,14 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 	}
 	m.mu.Unlock()
 	obs.DefaultMetrics.WritePrometheus(&b)
+	if m.webPool != nil && strings.TrimSpace(os.Getenv("UBYHOST_PMS_ENABLED")) == "1" {
+		pmsCtx, cancelPMS := context.WithTimeout(context.Background(), 2*time.Second)
+		snap, err := obs.CollectPMSSnapshot(pmsCtx, m.webPool, time.Now())
+		cancelPMS()
+		if err == nil {
+			obs.WritePMSMetrics(&b, snap)
+		}
+	}
 	webSnap, hasWeb := obs.SnapshotPool(m.webPool)
 	bgSnap, hasBg := obs.SnapshotPool(m.bgPool)
 	if hasWeb || hasBg {

@@ -80,13 +80,51 @@ func (c *Client) CreateRatePlan(ctx context.Context, rp pms.RatePlan) (pms.RateP
 		"options": []rateOption{{Occupancy: rp.Occupancy, IsPrimary: true}},
 	}}
 	var env envelope
-	if err := c.do(ctx, method, path, nil, body, &env); err != nil {
+	var err error
+	if rp.ID == "" {
+		// Unkeyed POST creation must never auto-retry on transport/timeout errors
+		// to avoid creating duplicate upstream rate plans.
+		err = c.doNoRetry(ctx, method, path, nil, body, &env)
+	} else {
+		err = c.do(ctx, method, path, nil, body, &env)
+	}
+	if err != nil {
 		return pms.RatePlan{}, err
 	}
 	if rp.ID == "" {
 		rp.ID = env.Data.ID
 	}
 	return rp, nil
+}
+
+// ListRatePlans fetches the provider's existing rate plans for one property so
+// callers can reconcile before retrying POST creation and validate manual IDs.
+func (c *Client) ListRatePlans(ctx context.Context, propertyID string) ([]pms.RatePlan, error) {
+	var resp struct {
+		Data []struct {
+			ID         string `json:"id"`
+			Attributes struct {
+				PropertyID string `json:"property_id"`
+				RoomTypeID string `json:"room_type_id"`
+				Title      string `json:"title"`
+				Currency   string `json:"currency"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/v1/rate_plans?filter[property_id]="+url.QueryEscape(propertyID), nil, nil, &resp); err != nil {
+		return nil, err
+	}
+	out := make([]pms.RatePlan, 0, len(resp.Data))
+	for _, d := range resp.Data {
+		out = append(out, pms.RatePlan{
+			ID:         d.ID,
+			PropertyID: d.Attributes.PropertyID,
+			RoomTypeID: d.Attributes.RoomTypeID,
+			Title:      d.Attributes.Title,
+			Currency:   d.Attributes.Currency,
+		})
+	}
+	return out, nil
 }
 
 // InstallApplication activates a Channex application (such as "channex_messages")

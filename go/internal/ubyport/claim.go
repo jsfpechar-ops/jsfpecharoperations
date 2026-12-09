@@ -69,19 +69,24 @@ func ClaimSendable(ctx context.Context, pool *pgxpool.Pool, pairs []ClaimPair) (
 
 	claimed := map[int64]bool{}
 	for _, p := range pairs {
-		var state, stayFrom, stayTo, gUpd, dFrom, dTo, rUpd string
+		var state, stayFrom, stayTo, gUpd, dFrom, dTo, rUpd, assignState string
 		var archived, manual *string
 		err := tx.QueryRow(ctx,
 			`SELECT g.submit_state, g.archived_at, g.manual_filed_at,
 			        COALESCE(g.stay_from,''), COALESCE(g.stay_to,''), COALESCE(g.updated_at,''),
-			        COALESCE(r.date_from,''), COALESCE(r.date_to,''), COALESCE(r.updated_at,'')
+			        COALESCE(r.date_from,''), COALESCE(r.date_to,''), COALESCE(r.updated_at,''),
+			        COALESCE(r.unit_assignment_state, 'assigned')
 			   FROM guest g JOIN reservation r ON r.id = g.reservation_id WHERE g.id = $1`, p.GuestID,
-		).Scan(&state, &archived, &manual, &stayFrom, &stayTo, &gUpd, &dFrom, &dTo, &rUpd)
+		).Scan(&state, &archived, &manual, &stayFrom, &stayTo, &gUpd, &dFrom, &dTo, &rUpd, &assignState)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
 		if err != nil {
 			return "", nil, err
+		}
+		// Never file a guest whose pooled stay has not yet been assigned to a physical unit.
+		if assignState != "assigned" {
+			continue
 		}
 		// Python tests these for truth, so an empty string counts as not set.
 		if truthy(archived) || truthy(manual) || state != p.SubmitState {

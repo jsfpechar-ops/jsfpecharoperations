@@ -139,7 +139,7 @@ jobs:
           UBYHOST_ENABLE_SCHEDULER: "0"
           UBYHOST_SHOTS_DIR: ${{ runner.temp }}/go-shots
           UBYHOST_TEST_DATABASE_URL: postgresql://postgres:ubyhost@127.0.0.1:5432/ubyhost_test
-        run: python -m pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs --junitxml=/tmp/go-layout-lint.xml
+        run: python -m pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py tests/test_ultra_pages_layout_lint_browser.py -q -rs --junitxml=/tmp/go-layout-lint.xml
 
       - name: Test report
         id: report

@@ -3,8 +3,10 @@ package inbox
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -13,32 +15,73 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
-// GatewayDrafter implements Drafter via the in-process Go AI Gateway + Leon
-// Inbox prompt/validator pipeline, enforcing canonical Guide publication
-// (boolean apartment.guide_published = true) and audience visibility
+// GatewayDrafter implements Drafter and MetaDrafter via the in-process Go AI
+// Gateway + Leon Inbox prompt/validator pipeline, enforcing canonical Guide
+// publication (boolean apartment.guide_published = true), audience visibility
 // ('everyone' for inquiries; 'everyone'/'booked' only for currently active
-// reservations), surfacing DB errors instead of swallowing them.
+// reservations), and live non-PII <stay_context> from Postgres.
 type GatewayDrafter struct {
-	GW   *aigateway.Gateway
-	Pool *pgxpool.Pool
+	GW     *aigateway.Gateway
+	Pool   *pgxpool.Pool
+	Getenv func(string) string
+	Now    func() time.Time
+}
+
+func (d GatewayDrafter) getenv(k string) string {
+	if d.Getenv != nil {
+		return d.Getenv(k)
+	}
+	return os.Getenv(k)
+}
+
+func (d GatewayDrafter) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
 }
 
 // Draft generates a grounded Leon reply draft for thread t.
 func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs []Message) (Draft, error) {
+	meta, err := d.DraftWithMeta(ctx, ownerID, t, msgs)
+	if err != nil {
+		return Draft{}, err
+	}
+	return meta.Draft, nil
+}
+
+// DraftWithMeta generates a grounded Leon reply draft along with its full
+// validated verdict, merged cards, used card IDs, and workspace tone.
+func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thread, msgs []Message) (DraftMeta, error) {
 	if d.GW == nil || !d.GW.Enabled(ai.LeonFeature) {
-		return Draft{}, fmt.Errorf("inbox: leon gateway disabled")
+		return DraftMeta{}, fmt.Errorf("inbox: leon gateway disabled")
 	}
 	hasEligibleBooking, err := d.isEligibleBooking(ctx, ownerID, t)
 	if err != nil {
-		return Draft{}, fmt.Errorf("inbox: reservation eligibility check: %w", err)
+		return DraftMeta{}, fmt.Errorf("inbox: reservation eligibility check: %w", err)
 	}
 	wsCards, propCards, tone, err := d.loadContext(ctx, ownerID, t.ApartmentID, hasEligibleBooking)
 	if err != nil {
-		return Draft{}, fmt.Errorf("inbox: load guide context: %w", err)
+		return DraftMeta{}, fmt.Errorf("inbox: load guide context: %w", err)
 	}
 	merged := ai.MergeWorkspaceAndPropertyCards(wsCards, propCards)
+
 	stay := ai.InboxStayContext{Channel: t.Channel}
-	system := ai.LeonInboxSystemBlocks(wsCards, propCards, t.Channel, stay, tone)
+	propName := t.Channel
+	if d.Pool != nil && hasEligibleBooking {
+		sd, serr := LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, d.now())
+		if serr != nil {
+			return DraftMeta{}, fmt.Errorf("inbox: load stay context: %w", serr)
+		}
+		if sd.HasStay {
+			stay = sd.PromptContext(t.Channel)
+			if sd.ApartmentName != "" {
+				propName = sd.ApartmentName
+			}
+		}
+	}
+
+	system := ai.LeonInboxSystemBlocks(wsCards, propCards, propName, stay, tone)
 
 	var history []anthropic.Message
 	var lastGuest string
@@ -53,15 +96,18 @@ func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs
 			history = append(history, anthropic.Message{Role: role, Content: ai.LeonUserTurn(lastGuest, "")})
 			continue
 		}
+		if strings.TrimSpace(m.Body) == "" {
+			continue
+		}
 		history = append(history, anthropic.Message{Role: role, Content: m.Body})
 	}
 	if len(history) == 0 {
-		return Draft{}, fmt.Errorf("inbox: no guest messages to draft from")
+		return DraftMeta{}, fmt.Errorf("inbox: no guest messages to draft from")
 	}
 	key := "inbox:" + strconv.FormatInt(ownerID, 10)
 	raw, err := d.GW.Structured().Call(ctx, ai.LeonFeature, system, history, ai.LeonSchema(), &key, ai.LeonMaxTokens)
 	if err != nil {
-		return Draft{}, err
+		return DraftMeta{}, err
 	}
 	v := ai.LeonValidate(raw, merged, lastGuest)
 	sources := make([]string, 0, len(v.Sources))
@@ -69,10 +115,17 @@ func (d GatewayDrafter) Draft(ctx context.Context, ownerID int64, t Thread, msgs
 		sources = append(sources, "c"+strconv.FormatInt(id, 10))
 	}
 	// Never copy internal host_summary escalations into a guest-sendable draft body!
-	if v.Kind != "answer" || v.Reason != "" {
-		return Draft{Body: "", Kind: v.Kind, Sources: sources}, nil
+	draftBody := ""
+	if v.Kind == "answer" && v.Reason == "" {
+		draftBody = strings.TrimSpace(v.Text)
 	}
-	return Draft{Body: strings.TrimSpace(v.Text), Kind: v.Kind, Sources: sources}, nil
+	return DraftMeta{
+		Draft:       Draft{Body: draftBody, Kind: v.Kind, Sources: sources},
+		Verdict:     v,
+		MergedCards: merged,
+		UsedCardIDs: v.Sources,
+		Tone:        tone,
+	}, nil
 }
 
 // isEligibleBooking verifies that the thread's linked reservation currently

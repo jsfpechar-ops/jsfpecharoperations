@@ -1,0 +1,43 @@
+groups:
+  - name: ubyhost-pms
+    rules:
+      - alert: PMSOldestUnackedRevisionOver10Min
+        expr: ubyhost_pms_oldest_unacked_revision_age_seconds > 600
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PMS revision unacknowledged for more than 10 minutes"
+          description: "The oldest unacknowledged Channex revision is older than 600 s. Channex drops unacknowledged revisions after about 30 minutes; act before that cliff."
+      - alert: PMSARIOutboxFailed
+        expr: ubyhost_pms_ari_outbox_failed > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PMS ARI outbox has failed rows"
+          description: "At least one ARI push failed and is not retried automatically. Check pms doctor and the outbox state."
+      - alert: PMSWebhookInboxFailed
+        expr: ubyhost_pms_webhook_inbox_failed > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PMS webhook inbox has failed rows"
+          description: "At least one Channex webhook could not be processed. Check the webhook inbox and replay or fix the cause."
+      - alert: PMSInboxUnknownOutcome
+        expr: ubyhost_pms_inbox_unknown_outcome_total > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Guest message send has an unknown outcome"
+          description: "A guest message send did not confirm. An operator must mark it sent or failed on /admin/pms."
+      - alert: PMSJourneyUnknownOutcome
+        expr: ubyhost_pms_journey_unknown_outcome_total > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OTA check-in journey send has an unknown outcome"
+          description: "An automated OTA check-in journey send did not confirm. An operator must mark it sent or failed on /admin/pms."

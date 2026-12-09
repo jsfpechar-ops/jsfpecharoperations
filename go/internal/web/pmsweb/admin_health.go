@@ -48,8 +48,33 @@ type AdminHealthRow struct {
 	Healthy            bool
 }
 
+// AdminUnmappedRow groups open unmapped revisions by provider property. It holds
+// no booking, guest or message field.
+type AdminUnmappedRow struct {
+	ExternalPropertyID string
+	Count              int
+	OldestAge          string
+}
+
+// AdminUnknownSendRow identifies an outbound send whose outcome is unknown. It holds
+// IDs and an age only: never the message body, recipient or guest name.
+type AdminUnknownSendRow struct {
+	MessageID   int64
+	ThreadID    int64
+	OwnerUserID int64
+	Age         string
+}
+
 type AdminHealthData struct {
-	Rows []AdminHealthRow
+	Rows           []AdminHealthRow
+	Notice         string
+	UnmappedGroups []AdminUnmappedRow
+	UnknownSends   []AdminUnknownSendRow
+}
+
+var adminNoticeKeys = map[string]string{
+	"replayed": "admin.pms.notice.replayed",
+	"resolved": "admin.pms.notice.resolved",
 }
 
 // AdminHealthSource reads one row per connected workspace. The Pool implementation is the default.
@@ -97,7 +122,19 @@ func AdminHealthHandler(deps AdminHealthDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		data := AdminHealthData{Rows: rows}
+		data := AdminHealthData{Rows: rows, Notice: adminNotice(r)}
+		if deps.Pool != nil {
+			if data.UnmappedGroups, err = loadUnmappedGroups(r.Context(), deps.Pool, at); err != nil {
+				log.Printf("admin pms unmapped: %v", err)
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+			if data.UnknownSends, err = loadUnknownSends(r.Context(), deps.Pool, at); err != nil {
+				log.Printf("admin pms unknown sends: %v", err)
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+		}
 		if deps.Render != nil {
 			err = deps.Render(w, r, h, data)
 		} else {
@@ -190,4 +227,72 @@ func oldestRevisionAge(received *string, at time.Time, failed int) (string, bool
 	}
 	hours := max(0, int(at.Sub(t).Hours()))
 	return strconv.Itoa(hours) + " h", failed == 0 && hours < adminStaleHours
+}
+
+func adminAgeLabel(ts string, at time.Time) string {
+	t, err := time.Parse(time.RFC3339Nano, ts)
+	if err != nil {
+		return "-"
+	}
+	return strconv.Itoa(max(0, int(at.Sub(t).Hours()))) + " h"
+}
+
+func adminNotice(r *http.Request) string {
+	key, ok := adminNoticeKeys[r.URL.Query().Get("notice")]
+	if !ok {
+		return ""
+	}
+	return adminCatalog.T(hostweb.Lang(r), key, nil)
+}
+
+const adminUnmappedSQL = `SELECT external_property_id, count(*), min(received_at)
+	FROM pms_unmapped_revision WHERE resolved_at IS NULL
+	GROUP BY external_property_id ORDER BY external_property_id`
+
+func loadUnmappedGroups(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([]AdminUnmappedRow, error) {
+	rows, err := pool.Query(ctx, adminUnmappedSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdminUnmappedRow{}
+	for rows.Next() {
+		var row AdminUnmappedRow
+		var count int64
+		var oldest string
+		if err := rows.Scan(&row.ExternalPropertyID, &count, &oldest); err != nil {
+			return nil, err
+		}
+		row.Count = int(count)
+		row.OldestAge = adminAgeLabel(oldest, at)
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+const staleSendingThreshold = 2 * time.Minute
+
+const adminUnknownSendsSQL = `SELECT id, thread_id, owner_user_id, created_at FROM inbox_message
+	WHERE state = 'unknown_outcome'
+	   OR (state = 'sending' AND created_at::timestamptz <= $1::timestamptz)
+	ORDER BY created_at ASC LIMIT 50`
+
+func loadUnknownSends(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([]AdminUnknownSendRow, error) {
+	cutoff := at.UTC().Add(-staleSendingThreshold).Format(time.RFC3339)
+	rows, err := pool.Query(ctx, adminUnknownSendsSQL, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdminUnknownSendRow{}
+	for rows.Next() {
+		var row AdminUnknownSendRow
+		var created string
+		if err := rows.Scan(&row.MessageID, &row.ThreadID, &row.OwnerUserID, &created); err != nil {
+			return nil, err
+		}
+		row.Age = adminAgeLabel(created, at)
+		out = append(out, row)
+	}
+	return out, rows.Err()
 }

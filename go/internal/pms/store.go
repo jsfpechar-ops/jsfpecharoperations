@@ -21,6 +21,10 @@ type PGStore struct {
 
 	claimOnce sync.Once
 	autoClaim string
+
+	// beforeRecalcApartment is an unexported test hook invoked inside a pricing
+	// recalculation transaction right before recalculating one apartment.
+	beforeRecalcApartment func(ctx context.Context, apartmentID int64) error
 }
 
 func (s *PGStore) claimID() string {

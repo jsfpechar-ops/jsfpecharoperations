@@ -45,8 +45,9 @@ type RevisionFetcher interface {
 }
 
 type PropertyRef struct {
-	OwnerUserID int64
-	ApartmentID int64
+	OwnerUserID        int64
+	ApartmentID        int64
+	ExternalRoomTypeID string
 }
 
 type PropertyResolver interface {
@@ -135,6 +136,21 @@ func (b *BookingIngestor) ProcessRevision(ctx context.Context, rev BookingRevisi
 	if acked {
 		return nil
 	}
+	if reason := unsupportedRoomTopologyReason(ref, rev); reason != "" {
+		if b.Unmapped != nil {
+			if rerr := b.Unmapped.RecordUnmappedRevision(ctx, b.ProviderName, rev, b.now()); rerr != nil {
+				return rerr
+			}
+		} else if rec, ok := b.Writer.(UnmappedRecorder); ok {
+			if rerr := rec.RecordUnmappedRevision(ctx, b.ProviderName, rev, b.now()); rerr != nil {
+				return rerr
+			}
+		}
+		if b.Exceptions != nil {
+			_ = b.Exceptions.RaiseException(ctx, ref.OwnerUserID, "pms_unsupported_room_topology", "critical", reason)
+		}
+		return fmt.Errorf("%w: %s (revision_id=%s)", ErrUnsupportedRoomTopology, reason, rev.ID)
+	}
 	if err := b.persist(ctx, ref, rev); err != nil {
 		return err
 	}
@@ -142,6 +158,27 @@ func (b *BookingIngestor) ProcessRevision(ctx context.Context, rev BookingRevisi
 		return err
 	}
 	return b.Writer.MarkAcked(ctx, ref.OwnerUserID, rev.ID, b.now())
+}
+
+// unsupportedRoomTopologyReason validates that a provider revision fits the
+// supported single-room / mapped room-type pilot topology before any local
+// booking write or provider ACK.
+func unsupportedRoomTopologyReason(ref PropertyRef, rev BookingRevision) string {
+	if len(rev.Rooms) > 1 {
+		return fmt.Sprintf("booking %s contains %d rooms; multi-room revisions require operator resolution", rev.BookingID, len(rev.Rooms))
+	}
+	for _, rm := range rev.Rooms {
+		if ref.ExternalRoomTypeID != "" && rm.RoomTypeID != "" && rm.RoomTypeID != ref.ExternalRoomTypeID {
+			return fmt.Sprintf("booking %s room_type_id=%s does not match mapped room_type_id=%s", rev.BookingID, rm.RoomTypeID, ref.ExternalRoomTypeID)
+		}
+		if rm.CheckIn != "" && rev.ArrivalDate != "" && rm.CheckIn != rev.ArrivalDate {
+			return fmt.Sprintf("booking %s room checkin %s differs from booking arrival %s", rev.BookingID, rm.CheckIn, rev.ArrivalDate)
+		}
+		if rm.CheckOut != "" && rev.DepartureDate != "" && rm.CheckOut != rev.DepartureDate {
+			return fmt.Sprintf("booking %s room checkout %s differs from booking departure %s", rev.BookingID, rm.CheckOut, rev.DepartureDate)
+		}
+	}
+	return ""
 }
 
 // persist writes the booking and its exceptions. Masked contact is flagged with

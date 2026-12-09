@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type fakeClock struct {
@@ -200,6 +202,28 @@ func TestTriggerRejectsInvalidOwnerAndMissingRun(t *testing.T) {
 	}
 	if got := calls.Load(); got != 0 {
 		t.Fatalf("Run called %d times, want 0", got)
+	}
+}
+
+func TestTriggerOwnerBackgroundSyncGuards(t *testing.T) {
+	t.Cleanup(ResetDefaultBgSyncerForTest)
+	getenv := func(string) string { return "" }
+	if TriggerOwnerBackgroundSync(nil, getenv, 1, nil) {
+		t.Fatal("nil pool must not start bg sync")
+	}
+	if TriggerOwnerBackgroundSync(nil, getenv, 0, nil) || TriggerOwnerBackgroundSync(nil, getenv, -3, nil) {
+		t.Fatal("invalid owner must not start bg sync")
+	}
+	disabled := func(k string) string {
+		if k == "UBYHOST_DISABLE_BG_SYNC" {
+			return "1"
+		}
+		return ""
+	}
+	// Non-nil pool is never queried when the disable flag is set.
+	stubPool := new(pgxpool.Pool)
+	if TriggerOwnerBackgroundSync(stubPool, disabled, 42, nil) {
+		t.Fatal("UBYHOST_DISABLE_BG_SYNC must block bg sync")
 	}
 }
 

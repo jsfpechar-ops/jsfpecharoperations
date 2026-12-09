@@ -1,0 +1,159 @@
+{{define "inbox_settings.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261209-1">{{end}}
+{{define "inbox_settings.secondary"}}<a class="ui-btn ui-btn-secondary" href="{{.BackHref}}">{{t "inbox.thread.back"}}</a>{{end}}
+{{define "inbox_settings"}}
+<section class="ui-page-narrow inbox-settings">
+  {{if .Notice}}
+  <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+
+	{{if .CanManageShared}}
+  <div class="ui-section-card">
+    <div class="inbox-section-head">
+      <h2>{{t "inbox.settings.leon.heading"}}</h2>
+      <details class="inbox-help">
+        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
+        <p>{{t "inbox.settings.leon.help"}}</p>
+      </details>
+    </div>
+    <form class="inbox-settings-form" method="post" action="{{.LeonSavePath}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <label class="inbox-field">
+        <span>{{t "inbox.settings.tone.label"}}</span>
+        <select name="tone">
+          <option value="friendly"{{if eq .Tone "friendly"}} selected{{end}}>{{t "inbox.settings.tone.friendly"}}</option>
+          <option value="formal"{{if eq .Tone "formal"}} selected{{end}}>{{t "inbox.settings.tone.formal"}}</option>
+        </select>
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.settings.czech.label"}}</span>
+        <select name="czech_addressing">
+          <option value="vykani"{{if eq .CzechAddressing "vykani"}} selected{{end}}>{{t "inbox.settings.czech.vykani"}}</option>
+          <option value="tykani"{{if eq .CzechAddressing "tykani"}} selected{{end}}>{{t "inbox.settings.czech.tykani"}}</option>
+        </select>
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.settings.level.label"}}</span>
+        <select name="auto_reply_level">
+          <option value="1"{{if eq .AutoReplyLevel 1}} selected{{end}}>{{t "inbox.settings.level.draft"}}</option>
+          <option value="2"{{if eq .AutoReplyLevel 2}} selected{{end}}>{{t "inbox.settings.level.autopilot"}}</option>
+        </select>
+      </label>
+      <div class="inbox-form-actions">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "inbox.save.submit"}}</button>
+      </div>
+    </form>
+  </div>
+  {{end}}
+
+  <div class="ui-section-card">
+    <div class="inbox-section-head">
+      <h2>{{t "inbox.settings.journey.heading"}}</h2>
+      <details class="inbox-help">
+        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
+        <p>{{t "inbox.settings.journey.help"}}</p>
+      </details>
+    </div>
+    {{if .Properties}}
+    <form class="inbox-settings-form" method="post" action="{{.JourneySavePath}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      {{range .Properties}}
+      <div class="inbox-journey-row">
+        <div class="inbox-journey-prop">
+          <strong>{{.ApartmentName}}</strong>
+          {{if not .ChatEnabled}}<span class="inbox-pill">{{t "inbox.settings.journey.chat_off"}}</span>{{end}}
+        </div>
+        <label class="inbox-check">
+          <input type="checkbox" name="welcome_{{.ApartmentID}}" value="1"{{if .AutoWelcomeEnabled}} checked{{end}}>
+          <span>{{t "inbox.settings.journey.welcome"}}</span>
+        </label>
+        <label class="inbox-check">
+          <input type="checkbox" name="reminder_{{.ApartmentID}}" value="1"{{if .AutoReminderEnabled}} checked{{end}}>
+          <span>{{t "inbox.settings.journey.reminder"}}</span>
+        </label>
+      </div>
+      {{end}}
+      <div class="inbox-form-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "inbox.save.submit"}}</button>
+      </div>
+    </form>
+    {{else}}
+    <p class="inbox-empty">{{t "inbox.settings.journey.empty"}}</p>
+    {{end}}
+  </div>
+
+  {{if .CanManageShared}}
+  <div class="ui-section-card">
+    <div class="inbox-section-head">
+      <h2>{{t "inbox.settings.guide.heading"}}</h2>
+      <details class="inbox-help">
+        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
+        <p>{{t "inbox.settings.guide.help"}}</p>
+      </details>
+    </div>
+
+    {{if .GuideCards}}
+    <ul class="inbox-guide-list">
+      {{range .GuideCards}}
+      <li class="inbox-guide-row">
+        <div class="inbox-guide-copy">
+          <strong>{{.Title}}</strong>
+          <span class="inbox-thread-meta">{{.Topic}} · {{.Visibility}}</span>
+        </div>
+        <div class="inbox-guide-actions">
+          <a class="ui-btn ui-btn-quiet" href="/inbox/settings?edit_card={{.ID}}">{{t "inbox.settings.guide.edit"}}</a>
+          <form method="post" action="/inbox/settings/guide/{{.ID}}/delete">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <button class="ui-btn ui-btn-quiet inbox-btn-danger" type="submit">{{t "inbox.settings.guide.delete"}}</button>
+          </form>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="inbox-empty">{{t "inbox.settings.guide.empty"}}</p>
+    {{end}}
+
+    <form class="inbox-settings-form inbox-guide-form" method="post" action="{{.GuideSavePath}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      {{with .EditCard}}<input type="hidden" name="card_id" value="{{.ID}}">{{end}}
+      <h3>{{if .EditCard}}{{t "inbox.settings.guide.edit_heading"}}{{else}}{{t "inbox.settings.guide.add_heading"}}{{end}}</h3>
+      <label class="inbox-field">
+        <span>{{t "inbox.save.topic"}}</span>
+        <select name="topic">
+          {{$cur := ""}}{{with .EditCard}}{{$cur = .Topic}}{{end}}
+          {{range .Topics}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.settings.guide.visibility"}}</span>
+        <select name="visibility">
+          {{$vis := "booked"}}{{with .EditCard}}{{$vis = .Visibility}}{{end}}
+          <option value="booked"{{if eq $vis "booked"}} selected{{end}}>{{t "inbox.settings.guide.vis_booked"}}</option>
+          <option value="everyone"{{if eq $vis "everyone"}} selected{{end}}>{{t "inbox.settings.guide.vis_everyone"}}</option>
+        </select>
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.save.title"}}</span>
+        <input type="text" name="title" required maxlength="120" value="{{with .EditCard}}{{.Title}}{{end}}">
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.save.location"}}</span>
+        <input type="text" name="location" maxlength="500" value="{{with .EditCard}}{{.Location}}{{end}}">
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.save.steps"}}</span>
+        <textarea name="steps" rows="4" required maxlength="4000">{{with .EditCard}}{{.Steps}}{{end}}</textarea>
+      </label>
+      <label class="inbox-field">
+        <span>{{t "inbox.save.watch_out"}}</span>
+        <input type="text" name="watch_out" maxlength="500" value="{{with .EditCard}}{{.WatchOut}}{{end}}">
+      </label>
+      <div class="inbox-form-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "inbox.save.submit"}}</button>
+        {{if .EditCard}}<a class="ui-btn ui-btn-quiet" href="/inbox/settings">{{t "inbox.settings.guide.cancel"}}</a>{{end}}
+      </div>
+    </form>
+  </div>
+  {{end}}
+</section>
+{{end}}

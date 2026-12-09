@@ -2,7 +2,8 @@ package main
 
 // Channex PMS wiring: signed durable webhook intake + background worker
 // draining ARI pushes, durable pms_webhook_inbox events, booking feed polls,
-// and periodic message/review reconciliation. Dormant unless UBYHOST_PMS_ENABLED=1.
+// automated OTA guest check-in journey messages, async Leon auto-drafting, and
+// periodic message/review reconciliation. Dormant unless UBYHOST_PMS_ENABLED=1.
 
 import (
 	"context"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
@@ -27,8 +29,10 @@ const (
 	pmsProviderName      = "channex"
 	pmsDefaultBaseURL    = "https://staging.channex.io"
 	pmsARIInterval       = 5 * time.Second
+	pmsJourneyInterval   = 5 * time.Minute
 	pmsFeedInterval      = 15 * time.Minute
 	pmsReconcileInterval = 30 * time.Minute
+	pmsDriftInterval     = 1 * time.Hour
 	pmsARIPerMinute      = 20
 )
 
@@ -84,6 +88,22 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 	store := &pms.PGStore{Pool: pool}
 	client := &channex.Client{BaseURL: baseURL, APIKey: apiKey}
 	inboxStore := inbox.PGStore{Pool: pool}
+	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
+	autoDraft := &inbox.AutoDrafter{
+		Store:          &inboxStore,
+		Drafter:        inbox.GatewayDrafter{GW: gw, Pool: pool, Getenv: os.Getenv, Now: time.Now},
+		Sender:         client,
+		SecondVerifier: inbox.SecondModelVerifier(gw),
+		Broker:         sharedInboxBroker,
+		Now:            time.Now,
+	}
+	journey := &pms.JourneyRunner{
+		Pool:         pool,
+		Sender:       client,
+		ProviderName: pmsProviderName,
+		PublicBase:   os.Getenv("UBYHOST_PUBLIC_BASE_URL"),
+		Now:          time.Now,
+	}
 	reviewSvc := reviews.Service{
 		Store: reviews.PGStore{Pool: pool},
 		Raise: func(ctx context.Context, in exceptions.RaiseInput, at time.Time) (int64, error) {
@@ -109,12 +129,50 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 	return func(ctx context.Context) {
 		ariTick := time.NewTicker(pmsARIInterval)
 		feedTick := time.NewTicker(pmsFeedInterval)
-		recTick := time.NewTicker(pmsReconcileInterval)
 		defer ariTick.Stop()
 		defer feedTick.Stop()
-		defer recTick.Stop()
+
+		journeyEvents := make(chan struct{}, 1)
+		signalJourney := func() {
+			select {
+			case journeyEvents <- struct{}{}:
+			default:
+			}
+		}
+
+		// Run bulk non-urgent reconciliation (drift, message/review sync, journeys)
+		// on a dedicated background goroutine so slow provider walks or journey
+		// sends never stall booking webhook draining or revision ACKs.
+		go func() {
+			journeyTick := time.NewTicker(pmsJourneyInterval)
+			recTick := time.NewTicker(pmsReconcileInterval)
+			driftTick := time.NewTicker(pmsDriftInterval)
+			defer journeyTick.Stop()
+			defer recTick.Stop()
+			defer driftTick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-journeyEvents:
+					runPMSJourneys(ctx, journey)
+				case <-journeyTick.C:
+					runPMSJourneys(ctx, journey)
+				case <-recTick.C:
+					reconcilePMSMessagesAndReviews(ctx, store, client, inboxStore, autoDraft, reviewSvc)
+				case <-driftTick.C:
+					rep, err := pms.ReconcileARIDrift(ctx, pool, client, pmsProviderName, time.Now(), 30)
+					if err != nil {
+						slog.Warn("pms ari drift reconcile failed", "error", err)
+					} else if rep.DriftedDays > 0 || rep.Errors > 0 {
+						slog.Info("pms ari drift reconcile", "checked", rep.CheckedProperties, "drifted_days", rep.DriftedDays, "enqueued", rep.EnqueuedPushes, "errors", rep.Errors)
+					}
+				}
+			}
+		}()
+
 		// Immediately drain any persisted webhooks left over across a restart.
-		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
+		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 		for {
 			select {
 			case <-ctx.Done():
@@ -123,16 +181,29 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				if err := ari.Drain(ctx); err != nil {
 					slog.Error("pms ari drain failed", "error", err)
 				}
-				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 			case <-feedTick.C:
 				_ = pollPMSFeed(ctx, ingest)
-			case <-recTick.C:
-				reconcilePMSMessagesAndReviews(ctx, store, client, inboxStore, reviewSvc)
+				signalJourney()
 			case <-pmsEvents:
-				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, reviewSvc)
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 			}
 		}
 	}, nil
+}
+
+func runPMSJourneys(ctx context.Context, journey *pms.JourneyRunner) {
+	if journey == nil {
+		return
+	}
+	sent, failed, err := journey.ProcessPendingJourneys(ctx)
+	if err != nil {
+		slog.Warn("pms journey sweep failed", "error", err)
+		return
+	}
+	if sent > 0 || failed > 0 {
+		slog.Info("pms journey sweep", "sent", sent, "failed", failed)
+	}
 }
 
 func drainPMSWebhooks(
@@ -141,6 +212,8 @@ func drainPMSWebhooks(
 	client *channex.Client,
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
+	autoDraft *inbox.AutoDrafter,
+	signalJourney func(),
 	reviewSvc reviews.Service,
 ) {
 	items, err := store.ClaimPendingWebhooks(ctx, time.Now(), 25)
@@ -154,7 +227,7 @@ func drainPMSWebhooks(
 			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, 8, "malformed_payload", time.Now())
 			continue
 		}
-		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, reviewSvc); err != nil {
+		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc); err != nil {
 			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, it.Attempts+1, "processing_error", time.Now())
 			continue
 		}
@@ -169,11 +242,13 @@ func handlePMSWebhookEvent(
 	client *channex.Client,
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
+	autoDraft *inbox.AutoDrafter,
+	signalJourney func(),
 	reviewSvc reviews.Service,
 ) error {
 	switch ev.Event {
 	case "message", "message_thread_booking_assigned":
-		return syncPMSMessages(ctx, ev, store, client, inboxStore)
+		return syncPMSMessages(ctx, ev, store, client, inboxStore, autoDraft)
 	case "review", "updated_review":
 		return syncPMSReviews(ctx, ev, store, client, reviewSvc)
 	case "ari":
@@ -184,13 +259,25 @@ func handlePMSWebhookEvent(
 			if err != nil {
 				return err
 			}
-			return ingest.ProcessRevision(ctx, rev)
+			if err := ingest.ProcessRevision(ctx, rev); err != nil {
+				return err
+			}
+			if signalJourney != nil {
+				signalJourney()
+			}
+			return nil
 		}
-		return pollPMSFeed(ctx, ingest)
+		if err := pollPMSFeed(ctx, ingest); err != nil {
+			return err
+		}
+		if signalJourney != nil {
+			signalJourney()
+		}
+		return nil
 	}
 }
 
-func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, reviewSvc reviews.Service) {
+func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter, reviewSvc reviews.Service) {
 	rows, err := store.Pool.Query(ctx, `SELECT external_property_id FROM pms_property_map WHERE provider = $1 AND status = 'active' AND chat_enabled = true`, pmsProviderName)
 	if err != nil {
 		return
@@ -199,13 +286,13 @@ func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, cli
 	for rows.Next() {
 		var propID string
 		if rows.Scan(&propID) == nil && propID != "" {
-			_ = syncPMSMessages(ctx, pms.WebhookEvent{Event: "message", PropertyID: propID}, store, client, inboxStore)
+			_ = syncPMSMessages(ctx, pms.WebhookEvent{Event: "message", PropertyID: propID}, store, client, inboxStore, autoDraft)
 			_ = syncPMSReviews(ctx, pms.WebhookEvent{Event: "review", PropertyID: propID}, store, client, reviewSvc)
 		}
 	}
 }
 
-func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore) error {
+func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter) error {
 	if ev.PropertyID == "" {
 		return nil
 	}
@@ -231,9 +318,24 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 		if err != nil {
 			return err
 		}
-		if _, err := inboxStore.UpsertFromProvider(ctx, pm.OwnerUserID, &aptID, pmsProviderName, t, msgs, now); err != nil {
+		tid, newGuestMsgs, err := inboxStore.UpsertFromProviderWithCount(ctx, pm.OwnerUserID, &aptID, pmsProviderName, t, msgs, now)
+		if err != nil {
 			slog.Warn("pms message upsert failed", "thread_id", t.ID, "error", err)
 			return err
+		}
+		var eventAptID int64
+		if thr, terr := inboxStore.GetThread(ctx, pm.OwnerUserID, tid); terr == nil && thr.ApartmentID != nil {
+			eventAptID = *thr.ApartmentID
+		}
+		unread, _ := inboxStore.CountUnread(ctx, pm.OwnerUserID)
+		sharedInboxBroker.Publish(pm.OwnerUserID, inbox.Event{
+			Type:        "thread_updated",
+			ThreadID:    tid,
+			ApartmentID: eventAptID,
+			Unread:      unread,
+		})
+		if newGuestMsgs > 0 && autoDraft != nil {
+			autoDraft.TriggerAsync(ctx, pm.OwnerUserID, tid)
 		}
 	}
 	return nil
