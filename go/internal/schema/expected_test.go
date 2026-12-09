@@ -1,10 +1,14 @@
 package schema
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestLoadExpected(t *testing.T) {
@@ -151,5 +155,106 @@ func TestRunRefusesBeforeConnecting(t *testing.T) {
 		if err := Run(t.Context(), c, os.Stdout); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
+	}
+}
+
+func TestExpectedSchemaMatchesMigrations(t *testing.T) {
+	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("UBYHOST_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	name := "ubyhost_go_schema_" + strings.ReplaceAll(time.Now().Format("150405.000000000"), ".", "")
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatalf("admin connect: %v", err)
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close(ctx)
+		t.Fatalf("create db: %v", err)
+	}
+	admin.Close(ctx)
+	t.Cleanup(func() {
+		c, err := pgx.Connect(context.Background(), base)
+		if err != nil {
+			return
+		}
+		defer c.Close(context.Background())
+		_, _ = c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+	})
+
+	cfg, err := pgx.ParseConfig(base)
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
+	}
+	cfg.Database = name
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("connect test db: %v", err)
+	}
+	defer conn.Close(ctx)
+
+	dir := filepath.Join("..", "..", "..", "migrations_pg")
+	versions, err := Files(dir)
+	if err != nil {
+		t.Fatalf("list migrations: %v", err)
+	}
+	for _, v := range versions {
+		path, err := fileFor(dir, v)
+		if err != nil {
+			t.Fatalf("fileFor %d: %v", v, err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		if v == 1 {
+			up := string(raw)
+			if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+				up = up[i+len("-- +goose Up"):]
+			}
+			if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+				up = up[:i]
+			}
+			if _, err := conn.Exec(ctx, up); err != nil {
+				t.Fatalf("exec %s: %v", filepath.Base(path), err)
+			}
+			continue
+		}
+		stmts, err := UpStatements(string(raw))
+		if err != nil {
+			t.Fatalf("parse %s: %v", filepath.Base(path), err)
+		}
+		for _, s := range stmts {
+			if _, err := conn.Exec(ctx, s); err != nil {
+				t.Fatalf("exec %s: %v", filepath.Base(path), err)
+			}
+		}
+	}
+
+	expected, err := LoadExpected()
+	if err != nil {
+		t.Fatalf("LoadExpected: %v", err)
+	}
+	actual, err := ReadActual(ctx, conn)
+	if err != nil {
+		t.Fatalf("ReadActual: %v", err)
+	}
+	status := Compare(expected, actual)
+	if !status.Current {
+		for table, wantCols := range expected.Tables {
+			gotCols := actual.Tables[table]
+			if len(wantCols) != len(gotCols) {
+				t.Errorf("table %s: expected %d cols, got %d", table, len(wantCols), len(gotCols))
+				continue
+			}
+			for i, w := range wantCols {
+				g := gotCols[i]
+				if w != g {
+					t.Errorf("table %s col %d: expected %+v, got %+v", table, i, w, g)
+				}
+			}
+		}
+		t.Fatalf("expected_schema.json does not match migrations_pg: %+v", status)
 	}
 }
