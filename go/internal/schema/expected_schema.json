@@ -632,6 +632,11 @@
     "name": "guide_published",
     "not_null": true,
     "type": "boolean"
+   },
+   {
+    "name": "space_category_id",
+    "not_null": false,
+    "type": "bigint"
    }
   ],
   "apartment_slug": [
@@ -3806,6 +3811,21 @@
     "name": "lead_reduced_changes",
     "not_null": true,
     "type": "bigint"
+   },
+   {
+    "name": "assigned_unit_at",
+    "not_null": false,
+    "type": "text"
+   },
+   {
+    "name": "space_category_id",
+    "not_null": false,
+    "type": "bigint"
+   },
+   {
+    "name": "unit_assignment_state",
+    "not_null": true,
+    "type": "text"
    }
   ],
   "reservation_claim": [
