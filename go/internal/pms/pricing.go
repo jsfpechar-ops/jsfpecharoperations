@@ -420,17 +420,129 @@ func (s *PGStore) DeletePricingRule(ctx context.Context, ownerID, ruleID int64) 
 	return nil
 }
 
+// PricingRecalcHorizonDays covers the full 365-day sellable calendar window.
+const PricingRecalcHorizonDays = 365
+
+func allowedInScope(allowed []int64, aptID *int64) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	if aptID == nil {
+		return false
+	}
+	for _, id := range allowed {
+		if id == *aptID {
+			return true
+		}
+	}
+	return false
+}
+
+// UpsertPricingRuleScoped inserts or updates a pricing rule while atomically
+// authorizing BOTH the existing rule's property scope (on update) and the new
+// target property scope inside one transaction. Returns the saved rule ID and
+// the previous apartment_id (nil for workspace-wide or on insert).
+func (s *PGStore) UpsertPricingRuleScoped(ctx context.Context, rec PricingRule, allowedAptIDs []int64) (int64, *int64, error) {
+	if !allowedInScope(allowedAptIDs, rec.ApartmentID) {
+		return 0, nil, ErrForbidden
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var prevAptID *int64
+	if rec.ID > 0 {
+		err = tx.QueryRow(ctx, `SELECT apartment_id FROM pms_pricing_rule
+			WHERE id = $1 AND owner_user_id = $2 FOR UPDATE`, rec.ID, rec.OwnerUserID).Scan(&prevAptID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, nil, ErrNotFound
+		}
+		if err != nil {
+			return 0, nil, err
+		}
+		if !allowedInScope(allowedAptIDs, prevAptID) {
+			return 0, nil, ErrForbidden
+		}
+	}
+
+	var id int64
+	if rec.ID == 0 {
+		err = tx.QueryRow(ctx, `INSERT INTO pms_pricing_rule (owner_user_id, apartment_id, title, rule_kind,
+			channel_code, date_from, date_to, days_of_week, adjustment_bps, adjustment_minor, priority, enabled,
+			created_at, updated_at)
+			SELECT $1::bigint, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text,
+				$9::integer, $10::bigint, $11::integer, $12::boolean, $13::text, $13::text
+			WHERE $2::bigint IS NULL OR EXISTS (SELECT 1 FROM apartment WHERE id = $2::bigint AND owner_user_id = $1::bigint)
+			RETURNING id`,
+			rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.RuleKind, rec.ChannelCode, rec.DateFrom, rec.DateTo,
+			rec.DaysOfWeek, rec.AdjustmentBps, rec.AdjustmentMinor, rec.Priority, rec.Enabled, rec.CreatedAt).Scan(&id)
+	} else {
+		err = tx.QueryRow(ctx, `UPDATE pms_pricing_rule SET apartment_id = $2::bigint, title = $3::text,
+			rule_kind = $4::text, channel_code = $5::text, date_from = $6::text, date_to = $7::text,
+			days_of_week = $8::text, adjustment_bps = $9::integer, adjustment_minor = $10::bigint,
+			priority = $11::integer, enabled = $12::boolean, updated_at = $13::text
+			WHERE id = $14::bigint AND owner_user_id = $1::bigint
+				AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM apartment WHERE id = $2::bigint AND owner_user_id = $1::bigint))
+			RETURNING id`,
+			rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.RuleKind, rec.ChannelCode, rec.DateFrom, rec.DateTo,
+			rec.DaysOfWeek, rec.AdjustmentBps, rec.AdjustmentMinor, rec.Priority, rec.Enabled, rec.UpdatedAt, rec.ID).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, ErrNotFound
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, nil, err
+	}
+	return id, prevAptID, nil
+}
+
+// DeletePricingRuleScoped atomically authorizes and deletes one pricing rule,
+// requiring workspace-wide permission (empty allowedAptIDs) to delete a
+// workspace-wide rule (apartment_id IS NULL). Returns the deleted rule's
+// apartment_id so callers recalculate the exact affected scope.
+func (s *PGStore) DeletePricingRuleScoped(ctx context.Context, ownerID, ruleID int64, allowedAptIDs []int64) (*int64, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var prevAptID *int64
+	err = tx.QueryRow(ctx, `SELECT apartment_id FROM pms_pricing_rule
+		WHERE id = $1 AND owner_user_id = $2 FOR UPDATE`, ruleID, ownerID).Scan(&prevAptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !allowedInScope(allowedAptIDs, prevAptID) {
+		return nil, ErrForbidden
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM pms_pricing_rule WHERE id = $1 AND owner_user_id = $2`, ruleID, ownerID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return prevAptID, nil
+}
+
 // RecalculatePricingRules recomputes derived & channel-specific rate plans across
-// the next horizonDays (default 30) for either one apartment or every mapped
-// apartment of ownerID, upserting property_calendar_day and enqueueing compressed
-// pms_ari_outbox restriction payloads. Call after creating a plan or creating,
-// editing, or deleting a pricing rule.
+// the full sellable horizon (default 365 days) for either one apartment or every
+// mapped apartment of ownerID, upserting property_calendar_day and enqueueing
+// compressed pms_ari_outbox restriction payloads.
 func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, apartmentID *int64, provider string, now time.Time, horizonDays int) error {
 	if s == nil || s.Pool == nil {
 		return nil
 	}
 	if horizonDays <= 0 {
-		horizonDays = 30
+		horizonDays = PricingRecalcHorizonDays
 	}
 	var aptIDs []int64
 	if apartmentID != nil && *apartmentID > 0 {

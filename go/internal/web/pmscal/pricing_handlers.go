@@ -225,7 +225,7 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 			return
 		}
 		aptRef := parent.ApartmentID
-		if err := ps.RecalculatePricingRules(r.Context(), owner, &aptRef, providerChannex, at, 30); err != nil {
+		if err := ps.RecalculatePricingRules(r.Context(), owner, &aptRef, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
 			pricingFail(w, "recalculate after plan create", err)
 			return
 		}
@@ -306,17 +306,36 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 			UpdatedAt:     now,
 		}
 		ps := &pms.PGStore{Pool: deps.Pool}
-		if _, err := ps.UpsertPricingRule(r.Context(), rec); err != nil {
-			if errors.Is(err, pms.ErrNotFound) {
-				http.NotFound(w, r)
-				return
-			}
+		_, prevAptID, err := ps.UpsertPricingRuleScoped(r.Context(), rec, sc.host.AllowedApartmentIDs)
+		switch {
+		case err == nil:
+		case errors.Is(err, pms.ErrForbidden):
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		case errors.Is(err, pms.ErrNotFound):
+			http.NotFound(w, r)
+			return
+		default:
 			pricingFail(w, "create rule", err)
 			return
 		}
-		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, aptID, providerChannex, at, 30); err != nil {
-			pricingFail(w, "recalculate after rule save", err)
-			return
+		// Recalculate full 365-day sellable window across BOTH previous and new property scopes.
+		if ruleID > 0 && (prevAptID == nil || aptID == nil) {
+			if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, nil, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
+				pricingFail(w, "recalculate after rule scope change", err)
+				return
+			}
+		} else {
+			if ruleID > 0 && prevAptID != nil && aptID != nil && *prevAptID != *aptID {
+				if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, prevAptID, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
+					pricingFail(w, "recalculate previous property after rule move", err)
+					return
+				}
+			}
+			if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, aptID, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
+				pricingFail(w, "recalculate after rule save", err)
+				return
+			}
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
 	}
@@ -343,23 +362,12 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			return
 		}
 		ps := &pms.PGStore{Pool: deps.Pool}
-		var affectedApt *int64
-		rules, lerr := ps.ListPricingRules(r.Context(), sc.host.Workspace.ID)
-		if lerr == nil {
-			for _, rl := range rules {
-				if rl.ID == ruleID {
-					affectedApt = rl.ApartmentID
-					break
-				}
-			}
-		}
-		if affectedApt != nil && !sc.host.CanAccessApartment(*affectedApt) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
-			return
-		}
-		err = ps.DeletePricingRule(r.Context(), sc.host.Workspace.ID, ruleID)
+		affectedApt, err := ps.DeletePricingRuleScoped(r.Context(), sc.host.Workspace.ID, ruleID, sc.host.AllowedApartmentIDs)
 		switch {
 		case err == nil:
+		case errors.Is(err, pms.ErrForbidden):
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
 		case errors.Is(err, pms.ErrNotFound):
 			http.NotFound(w, r)
 			return
@@ -367,7 +375,7 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "delete rule", err)
 			return
 		}
-		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, affectedApt, providerChannex, at, 30); err != nil {
+		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, affectedApt, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
 			pricingFail(w, "recalculate after rule delete", err)
 			return
 		}
