@@ -5,27 +5,27 @@ import (
 	"time"
 )
 
-func pmsOn(key string) string {
-	if key == "UBYHOST_PMS_ENABLED" {
-		return "1"
-	}
-	return ""
+func trialEnv(vals map[string]string) func(string) string {
+	return func(key string) string { return vals[key] }
 }
+
+var pmsOn = trialEnv(map[string]string{"UBYHOST_PMS_ENABLED": "1"})
+
+var ultraPublicOn = trialEnv(map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_PUBLIC": "1"})
 
 func TestResolveCapabilitiesAtFailsClosed(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	future := now.AddDate(0, 0, UltraTrialDays).Format(time.RFC3339)
-	past := now.Add(-time.Second).Format(time.RFC3339)
 	cases := []struct {
 		name, plan, status, end string
 		want                    bool
 	}{
-		{"trialing ultra inside window", "ultra", "trialing", future, true},
-		{"trialing ultra expired", "ultra", "trialing", past, false},
+		{"trialing ultra inside window", "ultra", "trialing", "2026-12-23", true},
+		{"trialing ultra on its last day", "ultra", "trialing", "2026-12-09", true},
+		{"trialing ultra expired yesterday", "ultra", "trialing", "2026-12-08", false},
 		{"trialing ultra without end", "ultra", "trialing", "", false},
 		{"active ultra", "ultra", "active", "", true},
-		{"canceled ultra", "ultra", "canceled", future, false},
-		{"paused ultra", "ultra", "paused", future, false},
+		{"canceled ultra", "ultra", "canceled", "2026-12-23", false},
+		{"paused ultra", "ultra", "paused", "2026-12-23", false},
 		{"active standard keeps no PMS", "standard", "active", "", false},
 	}
 	for _, tc := range cases {
@@ -40,12 +40,15 @@ func TestResolveCapabilitiesAtFailsClosed(t *testing.T) {
 
 func TestUltraTrialWindowIsFourteenDays(t *testing.T) {
 	start := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	end := start.AddDate(0, 0, UltraTrialDays)
-	if TrialExpired("trialing", end.Add(-time.Second).Format(time.RFC3339), start) {
-		t.Fatal("trial expired one second before day 14")
+	gotStart, end := UltraTrialWindow(start)
+	if gotStart != "2026-12-09" || end != "2026-12-23" {
+		t.Fatalf("window = %s..%s, want 2026-12-09..2026-12-23", gotStart, end)
 	}
-	if !TrialExpired("trialing", end.Format(time.RFC3339), end) {
-		t.Fatal("trial still open at day 14")
+	if TrialExpired("trialing", end, start.AddDate(0, 0, UltraTrialDays)) {
+		t.Fatal("trial expired on its last day")
+	}
+	if !TrialExpired("trialing", end, start.AddDate(0, 0, UltraTrialDays+1)) {
+		t.Fatal("trial still open the day after its last day")
 	}
 }
 
@@ -55,5 +58,37 @@ func TestTrialExpiredIgnoresNonTrialing(t *testing.T) {
 		if TrialExpired(status, "", now) {
 			t.Fatalf("status %q treated as trial expiry", status)
 		}
+	}
+}
+
+func TestUltraTrialOffered(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	acc := func(plan, status string) *BillingAccount {
+		return &BillingAccount{Plan: plan, Status: status, TrialEndsAt: "2026-12-23"}
+	}
+	pilot := trialEnv(map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_PUBLIC": "1",
+		"UBYHOST_PMS_EMAILS": "host@example.test"})
+	cases := []struct {
+		name   string
+		acc    *BillingAccount
+		getenv func(string) string
+		want   bool
+	}{
+		{"core active offered", acc("standard", "active"), ultraPublicOn, true},
+		{"core trialing offered", acc("standard", "trialing"), ultraPublicOn, true},
+		{"already ultra not offered", acc("ultra", "active"), ultraPublicOn, false},
+		{"canceled not offered", acc("standard", "canceled"), ultraPublicOn, false},
+		{"no account not offered", nil, ultraPublicOn, false},
+		{"public flag off not offered", acc("standard", "active"), pmsOn, false},
+		{"pms flag off not offered", acc("standard", "active"),
+			trialEnv(map[string]string{"UBYHOST_ULTRA_PUBLIC": "1"}), false},
+		{"pilot host already has PMS not offered", acc("standard", "active"), pilot, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := UltraTrialOffered(tc.acc, "host@example.test", now, tc.getenv); got != tc.want {
+				t.Fatalf("UltraTrialOffered = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
