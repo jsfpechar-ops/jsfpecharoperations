@@ -73,7 +73,7 @@
 {{end}}
 {{if .CanChange}}
 {{sec_head (t "billing.change.title") "" (ui_tip "tip-billing-change" (t "billing.change.apartments_note"))}}
-{{if not .IsMax}}
+{{if and (not .IsMax) (not .IsUltra)}}
 <div class="ui-upgrade-card">
   <h3 class="ui-upgrade-name">{{t "billing.plan.name.max"}}</h3>
   <p class="ui-upgrade-price">{{.UpgradePerLine}}</p>
@@ -82,6 +82,9 @@
 </div>
 {{else}}
 {{change_open csrf "plan" "standard"}}<div class="ui-form-actions">{{ui_button (t "billing.change.to_plan" "plan" (t "billing.plan.name.standard")) "secondary" (kv "type" "submit")}}</div></form>
+{{end}}
+{{if and .UltraEligible (not .IsUltra)}}
+{{change_open csrf "plan" "ultra"}}<div class="ui-form-actions">{{ui_button (t "billing.change.to_plan" "plan" (t "billing.plan.name.ultra")) "secondary" (kv "type" "submit")}}</div></form>
 {{end}}
 {{if eq .Interval "month"}}
 {{change_open csrf "billing_interval" "year"}}

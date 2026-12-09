@@ -39,6 +39,30 @@ func UltraPublicEnabled(getenv func(string) string) bool {
 	return strings.TrimSpace(getenv("UBYHOST_ULTRA_PUBLIC")) == "1"
 }
 
+// EligiblePlans returns the plans that a workspace may select in checkout or
+// switch to via plan change. Standard and Max are always eligible; Ultra is
+// eligible only when UBYHOST_ULTRA_PUBLIC=1, or during gated pilot when
+// UBYHOST_PMS_ENABLED=1 and the workspace is allowlisted in UBYHOST_PMS_EMAILS
+// or already holds an Ultra plan.
+func EligiblePlans(acc *BillingAccount, username string, getenv func(string) string) []string {
+	ultraOK := UltraPublicEnabled(getenv) ||
+		(PMSEnabled(getenv) && (inPilotList(username, getenv("UBYHOST_PMS_EMAILS")) || (acc != nil && acc.Plan == "ultra")))
+	if ultraOK {
+		return []string{"standard", "max", "ultra"}
+	}
+	return []string{"standard", "max"}
+}
+
+// PlanEligible reports whether plan is in EligiblePlans for the given workspace.
+func PlanEligible(plan string, acc *BillingAccount, username string, getenv func(string) string) bool {
+	for _, p := range EligiblePlans(acc, username, getenv) {
+		if p == plan {
+			return true
+		}
+	}
+	return false
+}
+
 func inPilotList(email, list string) bool {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {

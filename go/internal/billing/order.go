@@ -96,9 +96,14 @@ func ICOOK(ico string) bool {
 }
 
 // ReadForm is billing_order.read_form: the posted order and its errors as
-// {field: copy key}. The email check is ubyport.NormaliseEmail, which the
-// ubyport golden tests keep equal to mail.normalise_email.
+// {field: copy key}. It accepts standard/max only; call ReadFormForPlans with
+// billing.EligiblePlans when checking Ultra launch/pilot eligibility.
 func ReadForm(form map[string]string) (OrderValues, map[string]string) {
+	return ReadFormForPlans(form, Plans)
+}
+
+// ReadFormForPlans validates the posted order against an explicit eligible plan list.
+func ReadFormForPlans(form map[string]string, eligible []string) (OrderValues, map[string]string) {
 	v := OrderValues{
 		Plan:            form["plan"],
 		BillingInterval: form["billing_interval"],
@@ -113,7 +118,7 @@ func ReadForm(form map[string]string) (OrderValues, map[string]string) {
 		BuyerEmail:      pyStrip(form["buyer_email"]),
 	}
 	errs := map[string]string{}
-	if !contains(AllPlans, v.Plan) {
+	if !contains(eligible, v.Plan) {
 		errs["plan"] = "billing.order.error.plan"
 	}
 	if !contains(Intervals, v.BillingInterval) {
