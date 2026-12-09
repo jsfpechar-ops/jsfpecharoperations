@@ -299,6 +299,9 @@
     <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="{{if .HasPMS}}/calendar{{else}}/?cal_view=auto{{end}}" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
     <a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
     <a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>
+    {{- if .HasPMS}}
+    <a class="nav{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>
+    {{- end}}
     <a class="nav{{if eq .Nav "cleaning"}} on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
@@ -440,6 +443,7 @@
     <span class="ui-sheet-handle" aria-hidden="true"></span>
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
+      {{- if .HasPMS}}<a class="ui-menu-item" href="/channels" data-ultra-more-channels>{{icon "external-link" 16}}{{t "nav.channels"}}</a>{{- end}}
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
       {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
       {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}

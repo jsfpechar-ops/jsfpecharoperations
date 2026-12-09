@@ -1,4 +1,10 @@
 /* Channels pages: the Channex embed frame, OTA pills, onboarding steps and the portfolio table. Tokens only, light mode, no raw colours. */
+.ui-channels-frame,
+[data-channels-status-card],
+.ui-channels-table {
+  max-width: 1440px;
+  width: 100%;
+}
 .ui-channels-frame {
   display: block;
   width: 100%;
