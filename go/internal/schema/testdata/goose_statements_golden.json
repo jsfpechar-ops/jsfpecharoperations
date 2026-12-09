@@ -486,6 +486,11 @@
    "ok": [
     "fc49975d638fd3acb798b293be40caa192313416b30910038c768e50437ecc43"
    ]
+  },
+  "00038_havel_action_approval.sql": {
+   "ok": [
+    "06462fd242144c38d26424e6038a12220ce1512075828d1a159b8163babd3153"
+   ]
   }
  },
  "goose": [

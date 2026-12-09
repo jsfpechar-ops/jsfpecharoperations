@@ -44,7 +44,7 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 	}
 	for _, want := range []string{
 		"list_properties", "search_stays", "get_invoice_readiness",
-		"propose_action_plan", "confirm_action_plan", "cancel_action_plan",
+		"propose_action_plan", "get_action_plan_status", "cancel_action_plan",
 		"list_guest_questions", "list_property_guide_cards",
 		"list_exceptions", "get_zero_touch_summary", "check_filing_readiness",
 		"calculate_ubyport_deadline", "check_reporting_duty",
@@ -54,6 +54,10 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 		if !names[want] {
 			t.Errorf("missing tool %q in MCP tools/list", want)
 		}
+	}
+
+	if names["confirm_action_plan"] {
+		t.Fatal("confirm_action_plan must not be listed in MCP tools/list")
 	}
 
 	// 3b. Deterministic public Czech compliance tools work without a DB pool
@@ -80,10 +84,19 @@ func TestMCPInitializeToolsResourcesPromptsAndTier3Block(t *testing.T) {
 		t.Fatalf("Tier-3 file_ubyport must be blocked via MCP: %s", raw)
 	}
 
-	// 5. confirm_action_plan refuses without confirm=true
-	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"confirm_action_plan","arguments":{"proposal_id":"hp_abc","confirm":false}}}`))
-	if !strings.Contains(string(raw), `"isError":true`) || !strings.Contains(string(raw), "explicit human confirmation") {
+	// 5. confirm_action_plan is refused even with confirm=true
+	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"confirm_action_plan","arguments":{"proposal_id":"hp_abc","confirm":true}}}`))
+	if !strings.Contains(string(raw), `"isError":true`) || !strings.Contains(string(raw), "mcp_confirm_disabled") {
 		t.Fatalf("confirm=false must be rejected: %s", raw)
+	}
+
+	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":40,"method":"tools/call","params":{"name":"cancel_action_plan","arguments":{"proposal_id":"hp_abc","confirm":true}}}`))
+	if !strings.Contains(string(raw), `"isError":true`) {
+		t.Fatalf("cancel_action_plan must reject unknown fields: %s", raw)
+	}
+	raw, _ = srv.HandleRPC(context.Background(), 1, []byte(`{"jsonrpc":"2.0","id":41,"method":"tools/call","params":{"name":"get_action_plan_status","arguments":{"proposal_id":"hp_abc"}}}`))
+	if !strings.Contains(string(raw), "proposal not found") {
+		t.Fatalf("get_action_plan_status without a store must report not found: %s", raw)
 	}
 
 	// 6. resources/list & prompts/list & prompts/get
