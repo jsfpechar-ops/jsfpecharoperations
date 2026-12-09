@@ -218,14 +218,19 @@ func loadStayFees(ctx context.Context, pool *pgxpool.Pool, yearMonth, startStr s
 }
 
 func loadUbyPort(ctx context.Context, pool *pgxpool.Pool, ownerID int64, start, next string, apartmentIDs []int64, st *MonthlyStatement) error {
+	// Align with ubyport/sweep.go canonical reportability: exclude demo stays,
+	// explicit not_required rows, and non-reportable Czech citizens (CZ/CZE)
+	// unless already filed.
 	var reportable, reported int64
 	err := pool.QueryRow(ctx, `SELECT
-		COUNT(g.id) FILTER (WHERE g.submit_state <> 'not_required'),
+		COUNT(g.id) FILTER (WHERE g.submit_state <> 'not_required'
+			AND (g.submit_state IN ('sent', 'accepted') OR UPPER(COALESCE(g.nationality, '')) NOT IN ('CZ', 'CZE'))),
 		COUNT(g.id) FILTER (WHERE g.submit_state IN ('sent', 'accepted'))
 		FROM guest g
 		JOIN reservation r ON r.id = g.reservation_id
 		JOIN apartment a ON a.id = r.apartment_id
 		WHERE a.owner_user_id = $1 AND a.active = 1 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND COALESCE(r.source, '') <> 'demo'
 		  AND g.archived_at IS NULL
 		  AND r.date_from::date < $3::date AND r.date_to::date > $2::date
 		  AND ($4::bigint[] IS NULL OR a.id = ANY($4::bigint[]))`,

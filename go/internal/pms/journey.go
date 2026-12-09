@@ -183,18 +183,27 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 }
 
 func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, base string, now time.Time) (bool, error) {
-	// Reconfirm reservation eligibility right before claiming and sending so
-	// cancelled, archived, or unassigned stays never send a placeholder link.
-	var eligible bool
-	if err := j.Pool.QueryRow(ctx, `SELECT EXISTS (
-		SELECT 1 FROM reservation
-		WHERE id = $1 AND status = 'active' AND archived_at IS NULL AND unit_assignment_state = 'assigned'
-	)`, c.ReservationID).Scan(&eligible); err != nil {
-		return false, err
-	}
-	if !eligible {
+	// Reconfirm reservation eligibility AND refresh the current assigned apartment
+	// and link key right before claiming/sending so a unit move after candidate
+	// selection never sends a stale or placeholder link.
+	var curAptID int64
+	var curAptName, curLinkKey string
+	err := j.Pool.QueryRow(ctx, `SELECT r.apartment_id, COALESCE(a.internal_name, ''),
+		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, ''))
+		FROM reservation r
+		JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = $2
+		WHERE r.id = $1 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND r.unit_assignment_state = 'assigned' AND a.archived_at IS NULL`,
+		c.ReservationID, c.OwnerUserID).Scan(&curAptID, &curAptName, &curLinkKey)
+	if errors.Is(err, pgx.ErrNoRows) || curLinkKey == "" {
 		return false, nil
 	}
+	if err != nil {
+		return false, err
+	}
+	c.ApartmentID = curAptID
+	c.ApartmentName = curAptName
+	c.LinkKey = curLinkKey
 
 	lang := JourneyLangForCountry(c.GuestCountryISO)
 	checkInURL := fmt.Sprintf("%s/l/%s/%d", base, c.LinkKey, c.ReservationID)
@@ -203,7 +212,7 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 
 	// Atomic at-most-once claim before contacting Channex.
 	var rowID int64
-	err := j.Pool.QueryRow(ctx, `INSERT INTO pms_journey_message (
+	err = j.Pool.QueryRow(ctx, `INSERT INTO pms_journey_message (
 		owner_user_id, reservation_id, apartment_id, provider, external_booking_id,
 		kind, lang, state, external_message_id, last_error, created_at, sent_at
 	) VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', '', '', $8, NULL)

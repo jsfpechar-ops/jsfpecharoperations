@@ -262,13 +262,17 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 				return a.SecondVerifier(vctx, ownerID, text)
 			},
 		)
-		if dec.Allowed && a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
+		if dec.Allowed {
 			var won bool
 			var claimErr error
-			if claimer, ok := a.Store.(DraftEditClaimer); ok {
-				won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", atStr)
-			} else {
-				won, claimErr = a.Store.TransitionMessageState(ctx, ownerID, draftID, "draft", "sending", atStr)
+			if claimer, ok := a.Store.(AutoReplyClaimer); ok {
+				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, atStr)
+			} else if a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
+				if claimer, ok := a.Store.(DraftEditClaimer); ok {
+					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", atStr)
+				} else {
+					won, claimErr = a.Store.TransitionMessageState(ctx, ownerID, draftID, "draft", "sending", atStr)
+				}
 			}
 			if claimErr == nil && won {
 				outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

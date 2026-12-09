@@ -95,6 +95,10 @@ type DraftEditClaimer interface {
 	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error)
 }
 
+type AutoReplyClaimer interface {
+	ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error)
+}
+
 type HostReplyCreator interface {
 	InsertHostReplySending(ctx context.Context, ownerID, threadID int64, body, at string) (int64, bool, error)
 }
@@ -218,6 +222,68 @@ func (s *PGStore) HasUnresolvedSend(ctx context.Context, ownerID, threadID int64
 		WHERE owner_user_id = $1 AND thread_id = $2 AND state IN ('sending', 'unknown_outcome')
 	)`, ownerID, threadID).Scan(&has)
 	return has, err
+}
+
+// ClaimAutoReplyForSend atomically verifies inside the per-thread inbox_send
+// advisory lock that (1) workspace_leon_settings.auto_reply_level is still 2,
+// (2) expectedGuestMsgID is still the latest guest message with no subsequent
+// sent host reply, and (3) no sending/unknown_outcome send exists, before
+// transitioning messageID from 'draft' to 'sending'.
+func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('inbox_send'), $1::int4)`, int32(threadID)); err != nil {
+		return false, err
+	}
+	var level int
+	err = tx.QueryRow(ctx, `SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`, ownerID).Scan(&level)
+	if err != nil || level != 2 {
+		return false, nil
+	}
+	var latestGuestID int64
+	if err := tx.QueryRow(ctx, `SELECT COALESCE((
+		SELECT id FROM inbox_message
+		WHERE owner_user_id = $1 AND thread_id = $2 AND sender = 'guest'
+		ORDER BY created_at DESC, id DESC LIMIT 1
+	), 0)`, ownerID, threadID).Scan(&latestGuestID); err != nil {
+		return false, err
+	}
+	if latestGuestID == 0 || latestGuestID != expectedGuestMsgID {
+		return false, nil
+	}
+	var hostRepliedAfter bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM inbox_message
+		WHERE owner_user_id = $1 AND thread_id = $2 AND sender = 'host' AND state = 'sent'
+		  AND id > $3
+	)`, ownerID, threadID, expectedGuestMsgID).Scan(&hostRepliedAfter); err != nil {
+		return false, err
+	}
+	if hostRepliedAfter {
+		return false, nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE inbox_message
+		SET state = 'sending', created_at = $4::text
+		WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3 AND state = 'draft'
+		  AND NOT EXISTS (
+		      SELECT 1 FROM inbox_message other
+		      WHERE other.owner_user_id = $1 AND other.thread_id = $2
+		        AND other.state IN ('sending', 'unknown_outcome')
+		  )`, ownerID, threadID, messageID, at)
+	if err != nil {
+		return false, fmt.Errorf("inbox claim auto-reply for send: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return false, nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ClaimDraftForSend atomically updates the edited draft body (when non-empty)

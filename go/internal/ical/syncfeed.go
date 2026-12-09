@@ -674,19 +674,23 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 	if err := checkDoubleBookings(ctx, pool, getenv, feed.ApartmentID); err != nil {
 		log.Printf("ical_double_booking_check_failed apartment_id=%d: %v", feed.ApartmentID, err)
 	}
-	syncICalPMSAvailability(ctx, pool, feed.ApartmentID, pmsTouched)
+	if err := syncICalPMSAvailability(ctx, pool, feed.ApartmentID, pmsTouched); err != nil {
+		log.Printf("ical_pms_availability_sync_failed apartment_id=%d: %v", feed.ApartmentID, err)
+		delete(feedUpdate, "body_sha256")
+		delete(feedUpdate, "etag")
+		delete(feedUpdate, "last_modified")
+		_ = updateRow(ctx, pool, "ical_feed", feed.ID, feedUpdate)
+	}
 	return stats, nil
 }
 
-func syncICalPMSAvailability(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, ranges [][2]string) {
+func syncICalPMSAvailability(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, ranges [][2]string) error {
 	if pool == nil || len(ranges) == 0 {
-		return
+		return nil
 	}
 	var ownerID int64
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(owner_user_id, 0) FROM apartment WHERE id = $1`, apartmentID).Scan(&ownerID); err != nil || ownerID <= 0 {
-		return
+		return err
 	}
-	if err := pms.SyncApartmentAvailability(ctx, pool, ownerID, apartmentID, "channex", ranges, time.Now().UTC()); err != nil {
-		log.Printf("ical_pms_availability_sync_failed apartment_id=%d: %v", apartmentID, err)
-	}
+	return pms.SyncApartmentAvailability(ctx, pool, ownerID, apartmentID, "channex", ranges, time.Now().UTC())
 }

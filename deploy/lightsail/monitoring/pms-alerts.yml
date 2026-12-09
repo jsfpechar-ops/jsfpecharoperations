@@ -33,3 +33,11 @@ groups:
         annotations:
           summary: "Guest message send has an unknown outcome"
           description: "A guest message send did not confirm. An operator must mark it sent or failed on /admin/pms."
+      - alert: PMSJourneyUnknownOutcome
+        expr: ubyhost_pms_journey_unknown_outcome_total > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OTA check-in journey send has an unknown outcome"
+          description: "An automated OTA check-in journey send did not confirm. An operator must mark it sent or failed on /admin/pms."

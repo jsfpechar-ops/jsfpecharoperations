@@ -1,6 +1,7 @@
 package pmscal
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -184,11 +185,14 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 		if currency == "" {
 			currency = "CZK"
 		}
-		// Validate manually provided external_rate_plan_id against existing bindings
-		// and property mapping before storing or targeting outbox pushes.
+		type ratePlanLister interface {
+			ListRatePlans(ctx context.Context, propertyID string) ([]pms.RatePlan, error)
+		}
+		// Validate manually provided external_rate_plan_id against existing bindings,
+		// property mapping, and (when provider supports listing) upstream property/room.
 		if extPlanID != "" {
-			if pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex); merr != nil ||
-				pm.ExternalPropertyID == "" || pm.ExternalRoomTypeID == "" {
+			pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex)
+			if merr != nil || pm.ExternalPropertyID == "" || pm.ExternalRoomTypeID == "" {
 				http.Error(w, "Bad Request", http.StatusBadRequest)
 				return
 			}
@@ -204,23 +208,54 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 				http.Error(w, "Conflict", http.StatusConflict)
 				return
 			}
+			if lister, ok := deps.Provider.(ratePlanLister); ok {
+				existing, lerr := lister.ListRatePlans(r.Context(), pm.ExternalPropertyID)
+				if lerr != nil {
+					pricingFail(w, "verify external rate plan", lerr)
+					return
+				}
+				matched := false
+				for _, rp := range existing {
+					if rp.ID == extPlanID && (rp.RoomTypeID == "" || rp.RoomTypeID == pm.ExternalRoomTypeID) {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					http.Error(w, "Bad Request", http.StatusBadRequest)
+					return
+				}
+			}
 		}
 		// Connect UI-created plans to a provider rate plan when mapped and not explicitly given.
+		// Reconcile against existing upstream plans before POSTing to avoid duplicates on retry.
 		if extPlanID == "" && deps.Provider != nil {
 			if pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex); merr == nil &&
 				pm.ExternalPropertyID != "" && pm.ExternalRoomTypeID != "" {
-				created, cerr := deps.Provider.CreateRatePlan(r.Context(), pms.RatePlan{
-					PropertyID: pm.ExternalPropertyID,
-					RoomTypeID: pm.ExternalRoomTypeID,
-					Title:      title,
-					Currency:   currency,
-					Occupancy:  2,
-				})
-				if cerr != nil {
-					pricingFail(w, "provider create rate plan", cerr)
-					return
+				if lister, ok := deps.Provider.(ratePlanLister); ok {
+					if existing, lerr := lister.ListRatePlans(r.Context(), pm.ExternalPropertyID); lerr == nil {
+						for _, rp := range existing {
+							if rp.RoomTypeID == pm.ExternalRoomTypeID && strings.EqualFold(strings.TrimSpace(rp.Title), title) {
+								extPlanID = rp.ID
+								break
+							}
+						}
+					}
 				}
-				extPlanID = created.ID
+				if extPlanID == "" {
+					created, cerr := deps.Provider.CreateRatePlan(r.Context(), pms.RatePlan{
+						PropertyID: pm.ExternalPropertyID,
+						RoomTypeID: pm.ExternalRoomTypeID,
+						Title:      title,
+						Currency:   currency,
+						Occupancy:  2,
+					})
+					if cerr != nil {
+						pricingFail(w, "provider create rate plan", cerr)
+						return
+					}
+					extPlanID = created.ID
+				}
 			}
 		}
 		now := at.UTC().Format(time.RFC3339)

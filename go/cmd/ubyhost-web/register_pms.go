@@ -132,9 +132,17 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		defer ariTick.Stop()
 		defer feedTick.Stop()
 
+		journeyEvents := make(chan struct{}, 1)
+		signalJourney := func() {
+			select {
+			case journeyEvents <- struct{}{}:
+			default:
+			}
+		}
+
 		// Run bulk non-urgent reconciliation (drift, message/review sync, journeys)
-		// on a dedicated background goroutine so slow provider walks never stall
-		// booking webhook draining or revision ACKs.
+		// on a dedicated background goroutine so slow provider walks or journey
+		// sends never stall booking webhook draining or revision ACKs.
 		go func() {
 			journeyTick := time.NewTicker(pmsJourneyInterval)
 			recTick := time.NewTicker(pmsReconcileInterval)
@@ -146,6 +154,8 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				select {
 				case <-ctx.Done():
 					return
+				case <-journeyEvents:
+					runPMSJourneys(ctx, journey)
 				case <-journeyTick.C:
 					runPMSJourneys(ctx, journey)
 				case <-recTick.C:
@@ -162,7 +172,7 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		}()
 
 		// Immediately drain any persisted webhooks left over across a restart.
-		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc)
+		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 		for {
 			select {
 			case <-ctx.Done():
@@ -171,11 +181,12 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				if err := ari.Drain(ctx); err != nil {
 					slog.Error("pms ari drain failed", "error", err)
 				}
-				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc)
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 			case <-feedTick.C:
 				_ = pollPMSFeed(ctx, ingest)
+				signalJourney()
 			case <-pmsEvents:
-				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc)
+				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc)
 			}
 		}
 	}, nil
@@ -202,7 +213,7 @@ func drainPMSWebhooks(
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
 	autoDraft *inbox.AutoDrafter,
-	journey *pms.JourneyRunner,
+	signalJourney func(),
 	reviewSvc reviews.Service,
 ) {
 	items, err := store.ClaimPendingWebhooks(ctx, time.Now(), 25)
@@ -216,7 +227,7 @@ func drainPMSWebhooks(
 			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, 8, "malformed_payload", time.Now())
 			continue
 		}
-		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc); err != nil {
+		if err := handlePMSWebhookEvent(ctx, ev, store, client, ingest, inboxStore, autoDraft, signalJourney, reviewSvc); err != nil {
 			_ = store.RetryOrFailWebhook(ctx, it.ID, it.LeaseToken, it.Attempts+1, "processing_error", time.Now())
 			continue
 		}
@@ -232,7 +243,7 @@ func handlePMSWebhookEvent(
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
 	autoDraft *inbox.AutoDrafter,
-	journey *pms.JourneyRunner,
+	signalJourney func(),
 	reviewSvc reviews.Service,
 ) error {
 	switch ev.Event {
@@ -251,13 +262,17 @@ func handlePMSWebhookEvent(
 			if err := ingest.ProcessRevision(ctx, rev); err != nil {
 				return err
 			}
-			runPMSJourneys(ctx, journey)
+			if signalJourney != nil {
+				signalJourney()
+			}
 			return nil
 		}
 		if err := pollPMSFeed(ctx, ingest); err != nil {
 			return err
 		}
-		runPMSJourneys(ctx, journey)
+		if signalJourney != nil {
+			signalJourney()
+		}
 		return nil
 	}
 }

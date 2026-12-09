@@ -180,7 +180,17 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	if in.Note != nil {
 		addSet("host_note", strings.TrimSpace(*in.Note))
 	}
-	if _, err := pool.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", args...); err != nil {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if in.DateFrom != "" || in.DateTo != "" {
+		if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+			return Result[StayMutationData]{}, err
+		}
+	}
+	if _, err := tx.Exec(ctx, "UPDATE reservation SET "+strings.Join(sets, ", ")+" WHERE id = $1", args...); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	if in.DateFrom != "" || in.DateTo != "" {
@@ -191,7 +201,16 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 		if in.DateTo != "" {
 			newTo = in.DateTo
 		}
-		_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}, {newFrom, newTo}}, now)
+		daySet := map[string]struct{}{}
+		today := now.UTC().Format(time.DateOnly)
+		pms.CollectNightRange(daySet, oldFrom, oldTo, today)
+		pms.CollectNightRange(daySet, newFrom, newTo, today)
+		if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, "channex", daySet, now); err != nil {
+			return Result[StayMutationData]{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Result[StayMutationData]{}, err
 	}
 	writeActionAudit(ctx, pool, actor, "action_update_stay", fmt.Sprintf("reservation=%d property=%d", in.ReservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
@@ -242,14 +261,29 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 	if err := ical.ExpireOnCancel(ctx, pool, reservationID); err != nil {
 		return Result[StayMutationData]{}, err
 	}
-	if _, err := pool.Exec(ctx,
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if _, err := tx.Exec(ctx,
 		`UPDATE reservation SET status = 'cancelled', updated_at = $3
 		 WHERE id = $1 AND apartment_id IN (SELECT id FROM apartment WHERE owner_user_id = $2)`,
 		reservationID, actor.OwnerUserID, utcStamp(now),
 	); err != nil {
 		return Result[StayMutationData]{}, err
 	}
-	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{oldFrom, oldTo}}, now)
+	daySet := map[string]struct{}{}
+	pms.CollectNightRange(daySet, oldFrom, oldTo, now.UTC().Format(time.DateOnly))
+	if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, "channex", daySet, now); err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	writeActionAudit(ctx, pool, actor, "action_cancel_stay", fmt.Sprintf("reservation=%d property=%d", reservationID, aptID), now)
 	_, _ = agentruntime.Publish(ctx, pool, agentruntime.Event{
 		OwnerUserID: actor.OwnerUserID, EventType: agentruntime.EventStayCancelled,

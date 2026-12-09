@@ -428,20 +428,23 @@ func AssignReservationUnitScoped(ctx context.Context, pool *pgxpool.Pool, ownerI
 	if fromApartmentID == targetApartmentID && curAssignState == "assigned" {
 		return nil
 	}
+
+	// Acquire inventory locks first, then shared per-guest filing locks (exact
+	// lock hierarchy used by pg_adapters.UpsertFromRevision -> zero deadlocks).
+	// Read target eligibility and current space_category_id UNDER the inventory
+	// lock so a concurrent archive or category move cannot leave stale accounting.
+	if err := lockInventoryApartmentsTx(ctx, tx, fromApartmentID, targetApartmentID); err != nil {
+		return err
+	}
 	var targetOwned bool
 	var targetCatID *int64
-	err = tx.QueryRow(ctx, `SELECT true, space_category_id FROM apartment WHERE id = $1 AND owner_user_id = $2 AND active = 1 AND archived_at IS NULL`,
+	err = tx.QueryRow(ctx, `SELECT true, space_category_id FROM apartment
+		WHERE id = $1 AND owner_user_id = $2 AND active = 1 AND archived_at IS NULL FOR SHARE`,
 		targetApartmentID, ownerID).Scan(&targetOwned, &targetCatID)
 	if errors.Is(err, pgx.ErrNoRows) || !targetOwned {
 		return ErrNotFound
 	}
 	if err != nil {
-		return err
-	}
-
-	// Acquire inventory locks first, then shared per-guest filing locks (exact
-	// lock hierarchy used by pg_adapters.UpsertFromRevision -> zero deadlocks).
-	if err := lockInventoryApartmentsTx(ctx, tx, fromApartmentID, targetApartmentID); err != nil {
 		return err
 	}
 	if err := lockStayGuestsTx(ctx, tx, reservationID); err != nil {

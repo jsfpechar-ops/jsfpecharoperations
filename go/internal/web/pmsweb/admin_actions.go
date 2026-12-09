@@ -30,6 +30,12 @@ const adminResolveSendSQL = `UPDATE inbox_message
 	  AND (state = 'unknown_outcome' OR (state = 'sending' AND created_at::timestamptz <= $4::timestamptz))
 	RETURNING owner_user_id`
 
+const adminResolveJourneySQL = `UPDATE pms_journey_message
+	SET state = $2, sent_at = CASE WHEN $2 = 'sent' THEN $3 ELSE sent_at END
+	WHERE id = $1
+	  AND (state = 'unknown_outcome' OR (state = 'sending' AND created_at::timestamptz <= $4::timestamptz))
+	RETURNING owner_user_id`
+
 // AdminActionDeps wires the POST actions. Nil CSRF uses the production token check.
 type AdminActionDeps struct {
 	Pool   *pgxpool.Pool
@@ -90,11 +96,12 @@ func AdminResolveSendHandler(deps AdminActionDeps) http.HandlerFunc {
 		}
 		messageID, err := strconv.ParseInt(r.PostFormValue("message_id"), 10, 64)
 		resolution := r.PostFormValue("resolution")
-		if err != nil || messageID <= 0 || (resolution != "sent" && resolution != "failed") {
+		kind := strings.TrimSpace(r.PostFormValue("kind"))
+		if err != nil || messageID <= 0 || (resolution != "sent" && resolution != "failed") || (kind != "" && kind != "inbox" && kind != "journey") {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
 		}
-		err = resolveUnknownSend(r.Context(), deps.Pool, h, messageID, resolution, at)
+		err = resolveUnknownSendByKind(r.Context(), deps.Pool, h, kind, messageID, resolution, at)
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "Conflict", http.StatusConflict)
 			return
@@ -111,21 +118,36 @@ func AdminResolveSendHandler(deps AdminActionDeps) http.HandlerFunc {
 // resolveUnknownSend updates the send and writes its audit row in one transaction.
 // It returns pgx.ErrNoRows when the message is not in unknown_outcome.
 func resolveUnknownSend(ctx context.Context, pool *pgxpool.Pool, h *session.Host, messageID int64, resolution string, at time.Time) error {
+	return resolveUnknownSendByKind(ctx, pool, h, "inbox", messageID, resolution, at)
+}
+
+func resolveUnknownSendByKind(ctx context.Context, pool *pgxpool.Pool, h *session.Host, kind string, messageID int64, resolution string, at time.Time) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	nowStr := at.UTC().Format(time.RFC3339)
-	staleCutoff := at.UTC().Add(-staleSendingThreshold).Format(time.RFC3339)
+	staleCutoff := at.UTC().Add(-2 * time.Minute).Format(time.RFC3339)
+	query := adminResolveSendSQL
+	auditAction := "pms_unknown_send_resolved"
+	if kind == "journey" {
+		query = adminResolveJourneySQL
+		auditAction = "pms_unknown_journey_resolved"
+	}
 	var ownerID int64
-	if err := tx.QueryRow(ctx, adminResolveSendSQL, messageID, resolution, nowStr, staleCutoff).Scan(&ownerID); err != nil {
+	if err := tx.QueryRow(ctx, query, messageID, resolution, nowStr, staleCutoff).Scan(&ownerID); err != nil {
 		return err
 	}
+	var actorID any
+	if h.Account.ID > 0 {
+		actorID = h.Account.ID
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id)
-		VALUES ($1, $2, 'pms_unknown_send_resolved', $3, $4, $5)`,
-		nowStr, h.Account.Username, fmt.Sprintf("message=%d resolution=%s", messageID, resolution),
-		ownerID, h.Account.ID); err != nil {
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		nowStr, h.Account.Username, auditAction,
+		fmt.Sprintf("message=%d resolution=%s", messageID, resolution),
+		ownerID, actorID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
