@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -336,6 +337,94 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 	return step, nil
 }
 
+var copilotEditableFields = map[string]map[string]bool{
+	"create_stay":           {"date_from": true, "date_to": true, "summary": true, "guests": true, "guest_email": true, "note": true},
+	"update_stay":           {"date_from": true, "date_to": true, "summary": true, "guests": true, "guest_email": true, "note": true},
+	"create_cleaning":       {"date_from": true, "start_time": true, "end_time": true},
+	"prepare_invoice_draft": {"stay_price": true, "buyer_name": true, "buyer_ico": true, "buyer_email": true, "note": true},
+}
+
+func splitOverrideKey(k string) (int, string, bool) {
+	if !strings.HasPrefix(k, "step_") {
+		return 0, k, k != ""
+	}
+	rest := strings.TrimPrefix(k, "step_")
+	i := strings.IndexByte(rest, '_')
+	if i <= 0 {
+		return 0, "", false
+	}
+	n, err := strconv.Atoi(rest[:i])
+	if err != nil || n < 0 || rest[i+1:] == "" {
+		return 0, "", false
+	}
+	return n, rest[i+1:], true
+}
+
+// ValidateAndMergeOverrides rejects any override that targets a missing step or a
+// field outside that step type's editable allowlist, then merges the rest.
+func ValidateAndMergeOverrides(steps []HavelProposalStep, overrides map[string]string) ([]HavelProposalStep, error) {
+	for k := range overrides {
+		if k == "_csrf" {
+			continue
+		}
+		idx, field, ok := splitOverrideKey(k)
+		if !ok || idx >= len(steps) || !copilotEditableFields[steps[idx].Type][field] {
+			return nil, fmt.Errorf("invalid_override: %s", k)
+		}
+	}
+	out := make([]HavelProposalStep, len(steps))
+	for i, s := range steps {
+		out[i] = s
+		out[i].Params = mergeStepOverridesForType(s.Type, s.Params, overrides, i)
+	}
+	return out, nil
+}
+
+// copilotImmutableTargetKeys are identity fields no override may change; the host
+// approves the canonical targets stored on the proposal.
+var copilotImmutableTargetKeys = map[string]bool{
+	"property_id": true, "apartment_id": true, "reservation_id": true, "stay_id": true,
+	"cleaning_id": true, "type": true, "tier": true, "owner_user_id": true,
+}
+
+// mergeStepOverridesForType applies only the fields in the step type's editable allowlist
+// and re-normalizes the merged params.
+func mergeStepOverridesForType(stepType string, base map[string]any, overrides map[string]string, stepIdx int) map[string]any {
+	allowed := copilotEditableFields[stepType]
+	filtered := make(map[string]string, len(overrides))
+	for k, v := range overrides {
+		idx, field, ok := splitOverrideKey(k)
+		if !ok || idx != stepIdx || !allowed[field] {
+			continue
+		}
+		filtered[k] = v
+	}
+	return normalizeStepParams(stepType, mergeStepOverrides(base, filtered, stepIdx))
+}
+
+// verifyServerApproval refuses execution unless the server-recorded approval binds the
+// proposal's current owner, revision and steps and has not expired.
+func verifyServerApproval(ownerID int64, p *HavelActionProposal, now time.Time) (string, error) {
+	if p.ApprovedByUserID <= 0 || p.ApprovalDigest == "" || p.ApprovalExpiresAt == "" {
+		return "approval_missing", errors.New("approval_missing")
+	}
+	expiresAt, err := time.Parse(time.RFC3339, p.ApprovalExpiresAt)
+	if err != nil {
+		return "approval_missing", errors.New("approval_missing")
+	}
+	if now.After(expiresAt) {
+		return "approval_expired", errors.New("approval_expired")
+	}
+	if p.OwnerUserID != 0 && p.OwnerUserID != ownerID {
+		return "approval_mismatch", errors.New("approval_mismatch")
+	}
+	want, err := CanonicalProposalDigest(ownerID, p.Revision, p.Steps)
+	if err != nil || want != p.ApprovalDigest {
+		return "approval_mismatch", errors.New("approval_mismatch")
+	}
+	return "", nil
+}
+
 // ExecuteActionProposal executes all steps of a claimed Action Plan atomically
 // per step, supporting cross-step chaining (e.g. from_step_1 -> invoice draft).
 func ExecuteActionProposal(ctx context.Context, pool *pgxpool.Pool, ownerID int64, p *HavelActionProposal, overrides map[string]string, publicBase string, now time.Time) ([]HavelStepResult, string, bool) {
@@ -345,6 +434,14 @@ func ExecuteActionProposal(ctx context.Context, pool *pgxpool.Pool, ownerID int6
 // ExecuteActionProposalWithConfirm enforces the Property Trust Ladder gate
 // before executing each step of an Action Plan.
 func ExecuteActionProposalWithConfirm(ctx context.Context, pool *pgxpool.Pool, ownerID int64, p *HavelActionProposal, overrides map[string]string, publicBase string, now time.Time, explicitConfirm bool) ([]HavelStepResult, string, bool) {
+	// Raw overrides are refused here: the host's edits must be merged and approved before
+	// claiming, so the executed steps are exactly the approved ones.
+	if len(overrides) > 0 {
+		return []HavelStepResult{{Type: "approval", OK: false, Error: "approval_mismatch"}}, "", false
+	}
+	if code, err := verifyServerApproval(ownerID, p, now); err != nil {
+		return []HavelStepResult{{Type: "approval", OK: false, Error: code}}, "", false
+	}
 	results := make([]HavelStepResult, 0, len(p.Steps))
 	stepResIDs := map[int]int64{}
 	navigateTo := ""
@@ -352,7 +449,7 @@ func ExecuteActionProposalWithConfirm(ctx context.Context, pool *pgxpool.Pool, o
 	ts := copilotTS(now)
 
 	for i, step := range p.Steps {
-		params := mergeStepOverrides(step.Params, overrides, i)
+		params := mergeStepOverrides(step.Params, nil, i)
 		// Resolve cross-step reservation_id reference (e.g. "from_step_1").
 		if ref := argStr(params, "reservation_id"); strings.HasPrefix(ref, "from_step_") {
 			if n, err := strconv.Atoi(strings.TrimPrefix(ref, "from_step_")); err == nil && stepResIDs[n] > 0 {
@@ -756,6 +853,9 @@ func mergeStepOverrides(base map[string]any, overrides map[string]string, stepId
 			continue
 		}
 		if field == "_csrf" {
+			continue
+		}
+		if copilotImmutableTargetKeys[field] {
 			continue
 		}
 		val := strings.TrimSpace(v)

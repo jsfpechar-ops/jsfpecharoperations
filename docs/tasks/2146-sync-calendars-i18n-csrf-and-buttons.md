@@ -1,4 +1,4 @@
-# Brief 2144 — Fix `dashboard.sync_calendars` i18n, CSRF on sync form, and Calendar/Dashboard Sync buttons
+# Brief 2146 — Fix `dashboard.sync_calendars` i18n, CSRF on sync form, and Calendar/Dashboard Sync buttons
 
 Status: done
 
@@ -42,4 +42,4 @@ Fix the raw `dashboard.sync_calendars` i18n key rendered on the Calendars page, 
 If any unrelated golden fixture changes or requires layout redesign.
 
 ## 9. Report
-Write `docs/tasks/2144-report.md`.
+Write `docs/tasks/2146-report.md`.

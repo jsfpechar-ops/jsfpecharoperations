@@ -3,11 +3,11 @@
 Updated: 2026-12-09.
 
 ## Done (11-25 to 12-09)
-- Calendar sync UX & freshness (2144–2145): fixed `dashboard.sync_calendars` i18n + `_csrf` on sync button, added Sync button to Dashboard & Calendar, lowered default `UBYHOST_ICAL_POLL_MINUTES` to 15m, added 5m-debounced background sync on login/Dashboard/Calendar.
-- Havel Copilot (2131–2132): `propose_action_plan`, real `sync_calendars`/`update_property_notes`, `update_stay`, loop fallback, JS stream fixes; `read_guard.py` off by default.
-- Python retired (`App/` deleted, 2120); agentic wiring (2119); Havel UX (2104) + Spine 00031/webhooks (2118); Observability Phases 1–2 (`go/internal/obs`, 2111–2116).
-- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908`), `/cenik`, `/signup`→`/welcome`, wizard+QR PDF, Launchpad, Go `actions`/Havel/MCP.
-- Go cutover PR #1319 (2040–2085); email i18n (`00029`), TTLock (`00025`), stay journey (2097), check-in auto-filing (2091–2096), Comfy UX (#1335), PDFs (2098–2103).
+- Calendar sync (2145–2146): `dashboard.sync_calendars` i18n + `_csrf`, Dashboard/Calendar sync buttons, 15m poll default, 5m-debounced bg sync.
+- Havel Copilot (2131–2132): `propose_action_plan`, real actions, loop fallback, JS stream fixes.
+- Python retired (`App/` deleted, 2120); agentic wiring (2119); Havel UX (2104) + Spine 00031 (2118); Observability 1–2 (`go/internal/obs`, 2111–2116).
+- Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): `/cenik`, `/signup`→`/welcome`, wizard+QR, Launchpad, Go `actions`/Havel/MCP.
+- Go cutover PR #1319 (2040–2085); email i18n, TTLock, stay journey, check-in auto-filing, Comfy UX (#1335), PDFs (2091–2103).
 
 ## Production
 - Go-only (`ubyhost-go`/`ubyhost-go-b` blue/green, Caddy, PG 17 goose 31, WAL-G 7d PITR, 14/14 jobs).
@@ -15,6 +15,7 @@ Updated: 2026-12-09.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
+- Havel/Leon/MCP readiness (`2144`–`2147`, commit `1dbdbb06`): [`2144`](../tasks/2144-mcp-approval-boundary.md) (MCP approval boundary) implemented & in review; follow-ons `2145` (recoverable Havel execution), `2146` (Leon guest chat & Inbox), `2147` (read-only MCP pilot & model spend). MCP mutations & Leon auto-send stay gated.
 - White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Tracks A–C (`2133`–`2143`, migrations `00032`–`00035`) built & in review (Channex v1, Leon Inbox AI, Inbox/Calendar/Reviews/Admin/`/ultra`, UX mockups); shell/dashboard wiring + UX gate next.
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 cleared with 2120.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.

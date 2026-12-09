@@ -285,7 +285,8 @@ func TestHavelCreateStayConfirmInsertsSummaryAndClearsOverrides(t *testing.T) {
 		"step_0_guest_email": "",
 		"step_0_note":        "",
 	}
-	results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, overrides, "", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), true)
+	havelApproveForTest(t, 1, &proposal, overrides, time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), true)
 	if !ok || len(results) != 1 || !results[0].OK {
 		t.Fatalf("confirm failed: ok=%v results=%+v", ok, results)
 	}
@@ -595,7 +596,8 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 		}
 		form["step_0_date_to"] = "2026-12-12"
 		proposal := HavelActionProposal{ID: "prop-dateonly-form", Tier: 1, Steps: []HavelProposalStep{step}}
-		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, form, "", ts, true)
+		havelApproveForTest(t, 1, &proposal, form, ts)
+		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)
 		if !ok || len(results) != 1 || !results[0].OK {
 			t.Fatalf("confirm failed: ok=%v results=%+v", ok, results)
 		}
@@ -613,7 +615,8 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 			"step_0_note":        "",
 			"step_0_guest_email": "",
 		}
-		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, overrides, "", ts, true)
+		havelApproveForTest(t, 1, &proposal, overrides, ts)
+		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)
 		if !ok || len(results) != 1 || !results[0].OK {
 			t.Fatalf("confirm failed: ok=%v results=%+v", ok, results)
 		}
@@ -629,7 +632,8 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 		}
 		proposal := HavelActionProposal{ID: "prop-dateonly-clear", Tier: 1, Steps: []HavelProposalStep{step}}
 		overrides := map[string]string{"step_0_date_to": "2026-12-12", "step_0_summary": "", "step_0_note": "", "step_0_guest_email": ""}
-		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, overrides, "", ts, true)
+		havelApproveForTest(t, 1, &proposal, overrides, ts)
+		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)
 		if !ok || len(results) != 1 || !results[0].OK {
 			t.Fatalf("confirm failed: ok=%v results=%+v", ok, results)
 		}
