@@ -52,6 +52,7 @@ under the GDPR storage-limitation principle, also a ceiling.
 | PostHog person profile | PostHog Cloud EU | host account deleted | until the host account is deleted; the operator deletes the person in PostHog by hand within 30 days — **LAWYER REVIEW** | manual deletion in PostHog (**People**, search the e-mail, **Delete person**) | Legitimate interest — **LAWYER REVIEW** |
 | PMS revision log (Channex booking revision ID, status, receipt time) | `pms_revision_log` | revision received | 30 days after receipt | `retention.PurgePMSData` (standalone helper; not yet in the nightly run, so rows are kept until it is wired) | Contract — **LAWYER REVIEW** |
 | PMS ARI outbox (rate and availability pushes) | `pms_ari_outbox` | push row created | `synced` and `failed` rows 30 days after creation | `retention.PurgePMSData` (not yet in the nightly run) | Contract — **LAWYER REVIEW** |
+| Smart Pricing price snapshot (computed nightly price per apartment and night; no guest data) | `pms_autoprice_snapshot` | price computed | 90 days after `computed_at` | `retention.PurgePMSData` (not yet in the nightly run) | Operational, no personal data |
 | Closed non-stay inquiry threads (Channex messages) | `inbox_thread`, `inbox_message` (cascade) | last message | 180 days after the last message, closed inquiries without a reservation | `retention.PurgePMSData` (not yet in the nightly run) | **LAWYER REVIEW** (basis not yet set) |
 
 ## Cleaning operational data
