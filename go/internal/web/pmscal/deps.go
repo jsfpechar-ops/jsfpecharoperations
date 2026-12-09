@@ -84,12 +84,17 @@ type calendarPageData struct {
 	Notice       string
 	ErrorKey     string
 
-	Timeline      []TimelineRow
-	TimelineDays  []timelineDay
-	TimelineStart string
-	PrevStart     string
-	NextStart     string
-	TodayStart    string
+	SelectedName       string
+	Timeline           []TimelineRow
+	Groups             []TimelineGroup
+	TimelineCategories []timelineCategory
+	TimelineDays       []timelineDay
+	TimelineStart      string
+	PrevStart          string
+	NextStart          string
+	TodayStart         string
+	RangeStart         string
+	RangeEnd           string
 }
 
 func (d CalendarDeps) now() time.Time {
@@ -134,7 +139,7 @@ func (d CalendarDeps) respond(w http.ResponseWriter, r *http.Request, h *session
 	} else {
 		page := layout.Page{
 			Title:    calendarCatalog.T(hostweb.Lang(r), "pmscal.title", nil),
-			Nav:      "apartments",
+			Nav:      "calendar",
 			BodyKind: "detail",
 			V2:       true,
 			Status:   status,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -29,16 +30,28 @@ type TimelineBar struct {
 // TimelineSegment places a bar on the day grid. StartCol and Span are day offsets from the window start.
 type TimelineSegment struct {
 	TimelineBar
-	StartCol int
-	Span     int
+	StartCol     int
+	Span         int
+	ChannelClass string
 }
 
 // TimelineRow is one owned apartment on the multi-property timeline.
 type TimelineRow struct {
-	ApartmentID int64
-	Name        string
-	Segments    []TimelineSegment
-	Prices      []int64
+	ApartmentID   int64
+	Name          string
+	CategoryID    int64
+	CategoryTitle string
+	Segments      []TimelineSegment
+	Prices        []int64
+}
+
+// TimelineGroup collects the timeline rows of one space category. Other marks the
+// uncategorised group, which is rendered last.
+type TimelineGroup struct {
+	CategoryID int64
+	Title      string
+	Other      bool
+	Rows       []TimelineRow
 }
 
 // TimelineStore is optionally implemented by PGStore to load every owned stay in one query.
@@ -79,6 +92,45 @@ func (s *PGStore) LoadTimelineBars(ctx context.Context, ownerID int64, from, to 
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+// channelClass maps a channel badge to the CSS class that colours its stay bar.
+func channelClass(badge string) string {
+	switch badge {
+	case "ABB":
+		return "is-airbnb"
+	case "BDC":
+		return "is-booking"
+	case "EXP":
+		return "is-expedia"
+	case "Direct":
+		return "is-direct"
+	default:
+		return "is-other"
+	}
+}
+
+// GroupTimeline groups rows by space category, sorted by category title with the
+// uncategorised group last. Rows keep their order inside each group.
+func GroupTimeline(rows []TimelineRow) []TimelineGroup {
+	var groups []TimelineGroup
+	index := map[int64]int{}
+	for _, r := range rows {
+		i, ok := index[r.CategoryID]
+		if !ok {
+			i = len(groups)
+			index[r.CategoryID] = i
+			groups = append(groups, TimelineGroup{CategoryID: r.CategoryID, Title: r.CategoryTitle, Other: r.CategoryID == 0})
+		}
+		groups[i].Rows = append(groups[i].Rows, r)
+	}
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].Other != groups[j].Other {
+			return groups[j].Other
+		}
+		return groups[i].Title < groups[j].Title
+	})
+	return groups
 }
 
 // channelBadge maps a reservation OTA name or source to the badge shown on the timeline.
@@ -130,7 +182,7 @@ func BuildTimeline(apts []Apartment, bars []TimelineBar, from time.Time, days in
 	index := make(map[int64]int, len(apts))
 	for _, a := range apts {
 		index[a.ID] = len(rows)
-		rows = append(rows, TimelineRow{ApartmentID: a.ID, Name: a.Name})
+		rows = append(rows, TimelineRow{ApartmentID: a.ID, Name: a.Name, CategoryID: a.CategoryID, CategoryTitle: a.CategoryTitle})
 	}
 	for _, b := range bars {
 		i, ok := index[b.ApartmentID]
@@ -148,7 +200,7 @@ func BuildTimeline(apts []Apartment, bars []TimelineBar, from time.Time, days in
 		if end <= start {
 			continue
 		}
-		rows[i].Segments = append(rows[i].Segments, TimelineSegment{TimelineBar: b, StartCol: start, Span: end - start})
+		rows[i].Segments = append(rows[i].Segments, TimelineSegment{TimelineBar: b, StartCol: start, Span: end - start, ChannelClass: channelClass(b.Channel)})
 	}
 	return rows
 }
