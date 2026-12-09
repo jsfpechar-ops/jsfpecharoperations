@@ -321,6 +321,10 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			host = h
 			hw.NoteSession(r.Context(), host.Payload, getenv, at)
 		}
+		if host.Delegated && !host.Impersonating && !hw.DelegatedRouteAllowed(r.Method, r.URL.Path, host.RoleOrOwner()) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
 		r, cancelShell := layout.PreloadShell(r, layout.Env{Pool: pool, Getenv: getenv, Now: at}, host)
 		defer cancelShell()
 		today := stays.PragueToday(at)

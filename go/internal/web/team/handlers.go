@@ -432,7 +432,11 @@ func (d TeamDeps) TeamAcceptPostHandler(w http.ResponseWriter, r *http.Request) 
 	_, err := d.store().AcceptInvite(r.Context(), token, h.Account.ID, h.Account.Username, at)
 	switch {
 	case err == nil:
-		redirect(w, r, "/")
+		if h.Delegated && !h.Impersonating {
+			redirect(w, r, hostweb.DelegatedLandingPath(h.RoleOrOwner()))
+		} else {
+			redirect(w, r, "/")
+		}
 	case errors.Is(err, teamcore.ErrInviteWrongAccount):
 		http.Error(w, "Forbidden", http.StatusForbidden)
 	case errors.Is(err, teamcore.ErrInviteInvalid), errors.Is(err, teamcore.ErrInviteExpired), errors.Is(err, teamcore.ErrMemberExists):
@@ -471,8 +475,9 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		targetWS = parsed
 	}
+	landing := "/"
 	if targetWS != 0 && targetWS != h.Account.ID {
-		_, _, _, err := d.store().ActorRole(r.Context(), targetWS, h.Account.ID)
+		role, _, _, err := d.store().ActorRole(r.Context(), targetWS, h.Account.ID)
 		if errors.Is(err, teamcore.ErrNotMember) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
@@ -490,6 +495,7 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
+		landing = hostweb.DelegatedLandingPath(role)
 	}
 	secret, err := secure.LoadSecret(d.getenv)
 	if err != nil {
@@ -520,5 +526,5 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		Secure:   d.getenv("UBYHOST_SECURE_COOKIES") == "1",
 	})
-	redirect(w, r, "/")
+	redirect(w, r, landing)
 }

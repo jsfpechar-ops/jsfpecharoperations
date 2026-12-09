@@ -78,6 +78,23 @@ func ReadOnlyOpen(path string) bool {
 	return readOnlyOpenPaths.MatchString(path)
 }
 
+// DelegatedLandingPath returns the default authorized landing route for a
+// delegated team member based on their workspace role. Every built-in role
+// holds PermCalendarRead and lands on the property-scoped /calendar view;
+// roles without calendar access fall back to /statements, /inbox, or /menu.
+func DelegatedLandingPath(role string) string {
+	switch {
+	case team.Can(role, team.PermCalendarRead):
+		return "/calendar"
+	case team.Can(role, team.PermStatementsRead):
+		return "/statements"
+	case team.Can(role, team.PermInboxWrite):
+		return "/inbox"
+	default:
+		return "/menu"
+	}
+}
+
 // DelegatedRouteAllowed enforces central default-deny for delegated team
 // workspace sessions (h.Delegated == true). Only routes that enforce role
 // permissions and property scope are explicitly allowed; every owner-only

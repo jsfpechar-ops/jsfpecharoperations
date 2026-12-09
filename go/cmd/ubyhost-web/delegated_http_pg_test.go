@@ -60,6 +60,35 @@ func TestDelegatedSessionsFullMuxHTTPPG(t *testing.T) {
 		VALUES ($1, 'Permitted Apt', 1, 'perm-tok', '2026-01-01T00:00:00Z') RETURNING id`, ownerID).Scan(&apt1)
 	_ = pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, created_at)
 		VALUES ($1, 'Forbidden Apt', 1, 'forb-tok', '2026-01-01T00:00:00Z') RETURNING id`, ownerID).Scan(&apt2)
+	var mgrOwnApt int64
+	_ = pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, created_at)
+		VALUES ($1, 'Manager Own Apt', 1, 'mgrown-tok', '2026-01-01T00:00:00Z') RETURNING id`, mgrID).Scan(&mgrOwnApt)
+
+	today := now.Format(time.DateOnly)
+	checkout := now.AddDate(0, 0, 3).Format(time.DateOnly)
+	var res1, res2 int64
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary, status, declared_guests, created_at, updated_at)
+		VALUES ($1, 'direct', 'uid-allowed', $2, $3, 'Allowed Guest Alice', 'active', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z') RETURNING id`,
+		apt1, today, checkout).Scan(&res1); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary, status, declared_guests, created_at, updated_at)
+		VALUES ($1, 'booking', 'uid-secret', $2, $3, 'Secret Guest Bob', 'active', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z') RETURNING id`,
+		apt2, today, checkout).Scan(&res2); err != nil {
+		t.Fatal(err)
+	}
+	// Seed an open alert and an unread inbox thread on Forbidden Apt to prove
+	// the shared shell never leaks forbidden property names or badges either.
+	if _, err := pool.Exec(ctx, `INSERT INTO alert (owner_user_id, level, kind, apartment_id, reservation_id, dedupe_key, message, detail, created_at)
+		VALUES ($1, 'warning', 'guest_missing', $2, $3, 'forb-alert', 'Secret Alert Forbidden Apt', 'Secret detail Bob', '2026-12-01T00:00:00Z')`,
+		ownerID, apt2, res2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO inbox_thread (owner_user_id, apartment_id, reservation_id, provider, external_thread_id, channel_name, guest_display_name, is_inquiry, is_closed, needs_host, last_message_at, created_at, updated_at)
+		VALUES ($1, $2, $3, 'channex', 'thr-secret', 'BDC', 'Secret Guest Bob', false, false, true, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`,
+		ownerID, apt2, res2); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO workspace_member (
 		owner_user_id, member_user_id, email, display_name, role, property_scope_json,
 		invite_token_hash, status, invited_by_user_id, invited_at, accepted_at, updated_at
@@ -107,24 +136,102 @@ func TestDelegatedSessionsFullMuxHTTPPG(t *testing.T) {
 		return rec
 	}
 
-	switchViaHTTP := func(uid int64) *http.Cookie {
+	switchViaHTTP := func(uid int64) (*http.Cookie, string) {
 		t.Helper()
 		baseCk := &http.Cookie{Name: session.CookieName, Value: session.Sign(secret, map[string]any{"uid": uid, "sv": int64(1), "iat": now.Unix()}, now)}
 		rec := reqAs(baseCk, http.MethodPost, "/team/switch", url.Values{"workspace_id": {strconv.FormatInt(ownerID, 10)}})
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("POST /team/switch uid=%d = %d body=%q, want 303", uid, rec.Code, rec.Body.String())
 		}
+		loc := rec.Header().Get("Location")
 		for _, c := range rec.Result().Cookies() {
 			if c.Name == session.CookieName {
-				return c
+				return c, loc
 			}
 		}
 		t.Fatalf("POST /team/switch did not set %s cookie", session.CookieName)
-		return nil
+		return nil, ""
 	}
 
-	roCookie := switchViaHTTP(roID)
-	mgrCookie := switchViaHTTP(mgrID)
+	roCookie, roLoc := switchViaHTTP(roID)
+	mgrCookie, mgrLoc := switchViaHTTP(mgrID)
+
+	// Round-3 P0: workspace switch redirects delegated users to /calendar, NOT /!
+	if roLoc != "/calendar" {
+		t.Fatalf("read_only POST /team/switch Location = %q, want /calendar", roLoc)
+	}
+	if mgrLoc != "/calendar" {
+		t.Fatalf("manager POST /team/switch Location = %q, want /calendar", mgrLoc)
+	}
+
+	// Follow the real switch redirect for the scoped manager: only Permitted Apt
+	// and Allowed Guest Alice appear; Forbidden Apt, Secret Guest Bob, and the
+	// forbidden alert / inbox badge must NOT appear anywhere in the HTML.
+	landed := reqAs(mgrCookie, http.MethodGet, mgrLoc, nil)
+	if landed.Code != http.StatusOK {
+		t.Fatalf("scoped manager GET %s = %d, want 200", mgrLoc, landed.Code)
+	}
+	landedBody := landed.Body.String()
+	if !strings.Contains(landedBody, "Permitted Apt") || !strings.Contains(landedBody, "Allowed Guest Alice") {
+		t.Fatalf("scoped manager landing page missing permitted property/stay")
+	}
+	for _, secretStr := range []string{"Forbidden Apt", "Secret Guest Bob", "Secret Alert Forbidden Apt", "data-inbox-badge"} {
+		if strings.Contains(landedBody, secretStr) {
+			t.Fatalf("scoped manager landing page leaked %q", secretStr)
+		}
+	}
+
+	// Direct visits to the owner-wide dashboard GET / (and /?cal_view=auto)
+	// with the delegated session must be denied (403) and leak no owner data.
+	for _, dashPath := range []string{"/", "/?cal_view=auto"} {
+		rec := reqAs(mgrCookie, http.MethodGet, dashPath, nil)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("delegated manager GET %s = %d, want 403", dashPath, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "Forbidden Apt") || strings.Contains(rec.Body.String(), "Secret Guest Bob") {
+			t.Fatalf("delegated manager GET %s leaked owner data", dashPath)
+		}
+	}
+	if rec := reqAs(roCookie, http.MethodGet, "/", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("delegated read_only GET / = %d, want 403", rec.Code)
+	}
+
+	// Workspace owner visiting GET / directly still receives 200 OK with both properties.
+	ownerCk := &http.Cookie{Name: session.CookieName, Value: session.Sign(secret, map[string]any{"uid": ownerID, "sv": int64(1), "iat": now.Unix()}, now)}
+	ownerDash := reqAs(ownerCk, http.MethodGet, "/", nil)
+	if ownerDash.Code != http.StatusOK {
+		t.Fatalf("owner GET / = %d, want 200", ownerDash.Code)
+	}
+	if !strings.Contains(ownerDash.Body.String(), "Permitted Apt") || !strings.Contains(ownerDash.Body.String(), "Forbidden Apt") {
+		t.Fatalf("owner GET / missing own workspace properties")
+	}
+
+	// Returning to the manager's own workspace (workspace_id=0) redirects to /
+	// and following that redirect shows the manager's own dashboard (200 OK).
+	retRec := reqAs(mgrCookie, http.MethodPost, "/team/switch", url.Values{"workspace_id": {"0"}})
+	if retRec.Code != http.StatusSeeOther || retRec.Header().Get("Location") != "/" {
+		t.Fatalf("return POST /team/switch = %d loc=%q, want 303 /", retRec.Code, retRec.Header().Get("Location"))
+	}
+	var returnedCk *http.Cookie
+	for _, c := range retRec.Result().Cookies() {
+		if c.Name == session.CookieName {
+			returnedCk = c
+		}
+	}
+	if returnedCk == nil {
+		t.Fatalf("return POST /team/switch did not issue session cookie")
+	}
+	ownDash := reqAs(returnedCk, http.MethodGet, "/", nil)
+	if ownDash.Code != http.StatusOK {
+		t.Fatalf("returned manager GET / = %d, want 200", ownDash.Code)
+	}
+	ownDashBody := ownDash.Body.String()
+	if !strings.Contains(ownDashBody, "Manager Own Apt") {
+		t.Fatalf("returned manager GET / missing own property")
+	}
+	if strings.Contains(ownDashBody, "Forbidden Apt") || strings.Contains(ownDashBody, "Permitted Apt") {
+		t.Fatalf("returned manager GET / leaked owner workspace properties")
+	}
 
 	// 1. Read-only delegated member DENIED (403) on billing, stays, exports, settings!
 	for _, tc := range []struct {

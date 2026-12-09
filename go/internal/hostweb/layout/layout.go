@@ -219,15 +219,23 @@ func shellParallelErrors(errs ...error) error {
 // loadInboxUnread counts open inbox threads awaiting host attention for one
 // workspace. If the inbox_thread table does not yet exist in a stripped test
 // schema (SQLSTATE 42P01), it returns 0 cleanly without breaking the shell.
-func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (int, error) {
+func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64, allowedAptIDs []int64) (int, error) {
 	if pool == nil {
 		return 0, nil
 	}
 	var n int
-	err := pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true`,
-		ownerID,
-	).Scan(&n)
+	var err error
+	if len(allowedAptIDs) > 0 {
+		err = pool.QueryRow(ctx,
+			`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true AND apartment_id = ANY($2)`,
+			ownerID, allowedAptIDs,
+		).Scan(&n)
+	} else {
+		err = pool.QueryRow(ctx,
+			`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true`,
+			ownerID,
+		).Scan(&n)
+	}
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
@@ -301,6 +309,16 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 			cancel()
 			return
 		}
+		if host.Delegated && len(host.AllowedApartmentIDs) > 0 {
+			scoped := make([]alertRow, 0, len(alerts))
+			for _, a := range alerts {
+				if (a.ApartmentID != nil && host.CanAccessApartment(*a.ApartmentID)) ||
+					(a.ApartmentID == nil && a.stayApartmentID != nil && host.CanAccessApartment(*a.stayApartmentID)) {
+					scoped = append(scoped, a)
+				}
+			}
+			alerts = scoped
+		}
 		shown := alerts
 		if r.URL.Path != "/" {
 			shown, _ = shellSlice(shown)
@@ -332,7 +350,7 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			inboxUnread, errInbox = loadInboxUnread(qCtx, env.Pool, host.Workspace.ID)
+			inboxUnread, errInbox = loadInboxUnread(qCtx, env.Pool, host.Workspace.ID, host.AllowedApartmentIDs)
 			if errInbox != nil {
 				cancel()
 			}
@@ -359,7 +377,11 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		}
 		s.HavelState = havelLimitState(env.Getenv, counts, aiMultiplier(billingOn(env.Getenv), acct))
 	}
-	s.PropertyCount = int(count)
+	if host.Delegated && len(host.AllowedApartmentIDs) > 0 {
+		s.PropertyCount = len(host.AllowedApartmentIDs)
+	} else {
+		s.PropertyCount = int(count)
+	}
 	s.WorkspaceName = name
 	if s.WorkspaceName == "" {
 		s.WorkspaceName = host.Workspace.Username
