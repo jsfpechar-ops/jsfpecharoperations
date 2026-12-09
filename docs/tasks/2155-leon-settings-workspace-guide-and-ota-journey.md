@@ -1,7 +1,7 @@
-# 2146: Leon Inbox Settings UI, Workspace-Default Guide Editor & Automated OTA Guest Check-In Journey (Phase M1b)
+# 2155: Leon Inbox Settings UI, Workspace-Default Guide Editor & Automated OTA Guest Check-In Journey (Phase M1b)
 
 Status: done
-Depends on: 2145 | Base commit: 0dd1ce1bf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
+Depends on: 2154 | Base commit: 0dd1ce1bf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
@@ -58,4 +58,4 @@ python3 scripts/context_lint.py 2>&1 | tail -20
 
 ## 9. Report
 
-Written in `docs/tasks/2146-report.md`.
+Written in `docs/tasks/2155-report.md`.

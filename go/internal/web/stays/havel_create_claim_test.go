@@ -67,6 +67,14 @@ func TestHavelCreateStayStartClaimEnqueuesOutbox(t *testing.T) {
 	ai.AfterCreateStayClaim = func(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, apartmentID int64, aptName, email string, partySize int, at time.Time) (bool, error) {
 		return startClaimAfterHavelCreateStayEnv(ctx, pool, ownerID, reservationID, apartmentID, aptName, email, partySize, at, getenv)
 	}
+	p.Revision = 1
+	digest, err := ai.CanonicalProposalDigest(ownerID, p.Revision, p.Steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ApprovedByUserID = ownerID
+	p.ApprovalExpiresAt = now.Add(time.Hour).UTC().Format(time.RFC3339)
+	p.ApprovalDigest = digest
 	results, _, allOK := ai.ExecuteActionProposal(ctx, pool, ownerID, p, nil, "https://ubyhost.example", now)
 	if !allOK || len(results) != 1 || !results[0].OK {
 		t.Fatalf("execute: allOK=%v results=%+v", allOK, results)

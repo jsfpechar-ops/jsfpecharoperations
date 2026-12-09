@@ -6,9 +6,17 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 type memTokenStore struct {
@@ -241,10 +249,14 @@ func TestMCPHTTPHandler(t *testing.T) {
 	for _, tool := range listResp.Result.Tools {
 		seen[tool.Name] = true
 	}
-	for _, name := range []string{"list_properties", "search_stays", "propose_action_plan", "confirm_action_plan", "cancel_action_plan"} {
+	for _, name := range []string{"list_properties", "search_stays", "propose_action_plan", "get_action_plan_status", "cancel_action_plan"} {
 		if !seen[name] {
 			t.Errorf("tools/list missing required tool %q", name)
 		}
+	}
+
+	if seen["confirm_action_plan"] {
+		t.Fatal("confirm_action_plan must not be listed in tools/list")
 	}
 
 	// 7. JSON-RPC error codes
@@ -264,7 +276,7 @@ func TestMCPHTTPHandler(t *testing.T) {
 	checkRPCError("unknown method", `{"jsonrpc":"2.0","id":4,"method":"unknown/method"}`, ErrCodeMethodNotFound)
 
 	// 8. tools/call validation error returns MCP tool content with isError=true
-	recCall := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"confirm_action_plan","arguments":{"proposal_id":"hp_test","confirm":false}}}`)
+	recCall := post(h.ServeHTTP, rawToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"confirm_action_plan","arguments":{"proposal_id":"hp_test","confirm":true}}}`)
 	var callResp struct {
 		Result struct {
 			Content []TextContent `json:"content"`
@@ -276,6 +288,200 @@ func TestMCPHTTPHandler(t *testing.T) {
 	}
 	if !callResp.Result.IsError || len(callResp.Result.Content) != 1 {
 		t.Fatalf("unexpected tools/call validation result: %+v", callResp)
+	}
+}
+
+// mcpTestPool makes a throwaway database with the goose Up sections of
+// migrations_pg applied; skipped when UBYHOST_TEST_DATABASE_URL is unset.
+func mcpTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("UBYHOST_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	name := "ubyhost_go_mcp_" + strings.ReplaceAll(time.Now().Format("150405.000000000"), ".", "")
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal("admin connect failed")
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close(ctx)
+		t.Fatal(err)
+	}
+	admin.Close(ctx)
+	t.Cleanup(func() {
+		c, err := pgx.Connect(context.Background(), base)
+		if err != nil {
+			t.Errorf("admin connect for cleanup failed")
+			return
+		}
+		defer c.Close(context.Background())
+		if _, err := c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop test database: %v", err)
+		}
+	})
+	cfg, err := pgxpool.ParseConfig(base)
+	if err != nil {
+		t.Fatal("bad UBYHOST_TEST_DATABASE_URL")
+	}
+	cfg.ConnConfig.Database = name
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	files, _ := filepath.Glob("../../../migrations_pg/*.sql")
+	if len(files) == 0 {
+		t.Fatal("no migrations found")
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up := string(raw)
+		if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+			up = up[i+len("-- +goose Up"):]
+		}
+		if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+			up = up[:i]
+		}
+		if _, err := pool.Exec(ctx, up); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	return pool
+}
+
+func TestMCPActionPlanBoundaryDB(t *testing.T) {
+	pool := mcpTestPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	if _, err := pool.Exec(ctx, `INSERT INTO user_account (id, username, password_hash, role, created_at, email, display_name) VALUES
+		(1, 'owner_a', 'x', 'host', '2026-01-01', 'a@example.test', 'Owner A'),
+		(2, 'owner_b', 'x', 'host', '2026-01-01', 'b@example.test', 'Owner B')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO billing_account (owner_user_id, status, plan, updated_at) VALUES (1, 'active', 'max', '2026-12-01'), (2, 'active', 'max', '2026-12-01')`); err != nil {
+		t.Fatal(err)
+	}
+
+	store := PGTokenStore{Pool: pool}
+	tokenA, _, err := GenerateTokenWithStore(ctx, store, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenB, _, err := GenerateTokenWithStore(ctx, store, 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pending, err := ai.CopilotStore{Pool: pool}.SaveProposal(ctx, ai.HavelActionProposal{
+		OwnerUserID: 1, Tier: 1, Summary: "Plan",
+		Steps: []ai.HavelProposalStep{{
+			Type: "create_stay", Tier: 1, Title: "Create stay",
+			Params: map[string]any{"property_id": int64(11), "date_from": "2026-12-10", "date_to": "2026-12-12", "guests": int64(2)},
+		}},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := pending.ID
+
+	getenv := func(k string) string {
+		switch k {
+		case "UBYHOST_MCP_ENABLED", "UBYHOST_BILLING_ENABLED":
+			return "1"
+		}
+		return ""
+	}
+	srv := &Server{Pool: pool, PublicBase: "https://app.ubyhost.test", Now: func() time.Time { return now }}
+	h := HTTPHandler{Server: srv, Getenv: getenv, Tokens: store}
+
+	call := func(token, body string) (int, string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	toolCall := func(token, name, args string) (bool, string) {
+		t.Helper()
+		code, body := call(token, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+name+`","arguments":`+args+`}}`)
+		if code != http.StatusOK {
+			t.Fatalf("%s: status %d body=%s", name, code, body)
+		}
+		var resp struct {
+			Result struct {
+				Content []TextContent `json:"content"`
+				IsError bool          `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatal(err)
+		}
+		text := ""
+		if len(resp.Result.Content) > 0 {
+			text = resp.Result.Content[0].Text
+		}
+		return resp.Result.IsError, text
+	}
+	proposalStatus := func() string {
+		t.Helper()
+		var s string
+		if err := pool.QueryRow(ctx, `SELECT status FROM havel_action_proposal WHERE id = $1`, pid).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	isErr, text := toolCall(tokenA, "confirm_action_plan", `{"proposal_id":"`+pid+`","confirm":true}`)
+	if !isErr || !strings.Contains(text, "mcp_confirm_disabled") {
+		t.Fatalf("confirm_action_plan must be refused: isError=%v text=%s", isErr, text)
+	}
+	if st := proposalStatus(); st != "pending" {
+		t.Fatalf("status after MCP confirm = %q, want pending", st)
+	}
+
+	isErr, text = toolCall(tokenA, "get_action_plan_status", `{"proposal_id":"`+pid+`"}`)
+	if isErr {
+		t.Fatalf("owner A status must succeed: %s", text)
+	}
+	var statusResp struct {
+		Status   string `json:"status"`
+		Revision int64  `json:"revision"`
+	}
+	if err := json.Unmarshal([]byte(text), &statusResp); err != nil {
+		t.Fatal(err)
+	}
+	if statusResp.Status != "pending" || statusResp.Revision != 1 {
+		t.Fatalf("owner A status = %+v, want pending revision 1", statusResp)
+	}
+
+	isErr, text = toolCall(tokenB, "get_action_plan_status", `{"proposal_id":"`+pid+`"}`)
+	if !isErr || !strings.Contains(text, "proposal not found") {
+		t.Fatalf("owner B status on owner A proposal must be not found: isError=%v text=%s", isErr, text)
+	}
+	isErr, text = toolCall(tokenB, "cancel_action_plan", `{"proposal_id":"`+pid+`"}`)
+	if isErr || !strings.Contains(text, `"cancelled":false`) {
+		t.Fatalf("owner B cancel on owner A proposal must return cancelled false: isError=%v text=%s", isErr, text)
+	}
+	if st := proposalStatus(); st != "pending" {
+		t.Fatalf("status after owner B attempts = %q, want pending", st)
+	}
+
+	if err := RevokeTokenWithStore(ctx, store, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := call(tokenA, `{"jsonrpc":"2.0","id":9,"method":"ping"}`); code != http.StatusUnauthorized {
+		t.Fatalf("revoked owner A token status = %d body=%s, want 401", code, body)
+	}
+	if st := proposalStatus(); st != "pending" {
+		t.Fatalf("status after token revoke = %q, want pending", st)
 	}
 }
 

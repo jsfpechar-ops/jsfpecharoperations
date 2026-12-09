@@ -3457,3 +3457,24 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
   // Forms stay full page loads: Turbo must not submit them.
   if (window.Turbo) window.Turbo.config.forms.mode = "off";
 })();
+
+(function () {
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || !form.matches || !form.matches(".sync-cta-form")) return;
+    var btn = form.querySelector(".sync-btn");
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.classList.add("is-syncing");
+  });
+  var releaseSyncButtons = function () {
+    document.querySelectorAll(".sync-btn.is-syncing").forEach(function (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.classList.remove("is-syncing");
+    });
+  };
+  window.addEventListener("pageshow", releaseSyncButtons);
+  document.addEventListener("turbo:before-cache", releaseSyncButtons);
+})();

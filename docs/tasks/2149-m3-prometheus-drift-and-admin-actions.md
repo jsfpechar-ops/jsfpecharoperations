@@ -1,7 +1,7 @@
 # 2149: Prometheus PMS Gauges, Grafana Alerts, Hourly ARI Drift & /admin/pms Actions (Phase M3.2–M3.3)
 
 Status: done
-Depends on: 2146 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
+Depends on: 2155 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective

@@ -3,7 +3,9 @@ package ai
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -20,6 +22,8 @@ const (
 	HavelThreadRetentionDays = 30
 	// HavelProposalTTL is how long an unconfirmed Action Plan remains valid.
 	HavelProposalTTL = 2 * time.Hour
+	// HavelApprovalTTL is how long a host's recorded approval stays valid before execution.
+	HavelApprovalTTL = 5 * time.Minute
 	// HavelMaxThreadList is how many recent threads appear in the drawer switcher.
 	HavelMaxThreadList = 25
 )
@@ -74,18 +78,24 @@ type HavelStepResult struct {
 
 // HavelActionProposal is a server-stored, owner-scoped, single-use action plan.
 type HavelActionProposal struct {
-	ID          string              `json:"id"`
-	ThreadID    *int64              `json:"thread_id,omitempty"`
-	OwnerUserID int64               `json:"-"`
-	Tier        int                 `json:"tier"`
-	Status      string              `json:"status"` // pending | confirmed | cancelled | expired | failed
-	Summary     string              `json:"summary"`
-	Steps       []HavelProposalStep `json:"steps"`
-	Results     []HavelStepResult   `json:"results,omitempty"`
-	NavigateTo  string              `json:"navigate_to,omitempty"`
-	CreatedAt   string              `json:"created_at"`
-	ExpiresAt   string              `json:"expires_at"`
-	ExecutedAt  string              `json:"executed_at,omitempty"`
+	ID                string              `json:"id"`
+	ThreadID          *int64              `json:"thread_id,omitempty"`
+	OwnerUserID       int64               `json:"-"`
+	Tier              int                 `json:"tier"`
+	Status            string              `json:"status"` // pending | confirmed | cancelled | expired | failed
+	Summary           string              `json:"summary"`
+	Steps             []HavelProposalStep `json:"steps"`
+	Results           []HavelStepResult   `json:"results,omitempty"`
+	NavigateTo        string              `json:"navigate_to,omitempty"`
+	CreatedAt         string              `json:"created_at"`
+	ExpiresAt         string              `json:"expires_at"`
+	ExecutedAt        string              `json:"executed_at,omitempty"`
+	Revision          int64               `json:"revision"`
+	CanonicalDigest   string              `json:"-"`
+	ApprovedByUserID  int64               `json:"-"`
+	ApprovedAt        string              `json:"approved_at,omitempty"`
+	ApprovalExpiresAt string              `json:"-"`
+	ApprovalDigest    string              `json:"-"`
 }
 
 // CopilotStore wraps Postgres persistence for Havel Copilot threads and proposals.
@@ -279,6 +289,12 @@ func (s CopilotStore) SaveProposal(ctx context.Context, p HavelActionProposal, n
 		p.ID = randomProposalID()
 	}
 	p.Status = "pending"
+	p.Revision = 1
+	digest, err := CanonicalProposalDigest(p.OwnerUserID, p.Revision, p.Steps)
+	if err != nil {
+		return HavelActionProposal{}, err
+	}
+	p.CanonicalDigest = digest
 	p.CreatedAt = copilotTS(now)
 	p.ExpiresAt = copilotTS(now.Add(HavelProposalTTL))
 	stepsRaw, err := json.Marshal(p.Steps)
@@ -287,9 +303,9 @@ func (s CopilotStore) SaveProposal(ctx context.Context, p HavelActionProposal, n
 	}
 	if s.Available(ctx) {
 		_, err = s.Pool.Exec(ctx,
-			`INSERT INTO havel_action_proposal (id, thread_id, owner_user_id, tier, status, summary, steps_json, result_json, created_at, expires_at)
-			 VALUES ($1, $2, $3, $4, 'pending', $5, $6, '{}', $7, $8)`,
-			p.ID, p.ThreadID, p.OwnerUserID, p.Tier, p.Summary, string(stepsRaw), p.CreatedAt, p.ExpiresAt,
+			`INSERT INTO havel_action_proposal (id, thread_id, owner_user_id, tier, status, summary, steps_json, result_json, created_at, expires_at, revision, canonical_digest)
+			 VALUES ($1, $2, $3, $4, 'pending', $5, $6, '{}', $7, $8, $9, $10)`,
+			p.ID, p.ThreadID, p.OwnerUserID, p.Tier, p.Summary, string(stepsRaw), p.CreatedAt, p.ExpiresAt, p.Revision, p.CanonicalDigest,
 		)
 		if err != nil {
 			return HavelActionProposal{}, err
@@ -308,10 +324,11 @@ func (s CopilotStore) GetProposal(ctx context.Context, ownerID int64, proposalID
 	var execAt *string
 	p.OwnerUserID = ownerID
 	err := s.Pool.QueryRow(ctx,
-		`SELECT id, thread_id, tier, status, summary, steps_json, result_json, created_at, expires_at, executed_at
+		`SELECT id, thread_id, tier, status, summary, steps_json, result_json, created_at, expires_at, executed_at, revision, canonical_digest, COALESCE(approved_by_user_id, 0), COALESCE(approved_at, ''), COALESCE(approval_expires_at, ''), COALESCE(approval_digest, '')
 		 FROM havel_action_proposal WHERE id = $1 AND owner_user_id = $2`,
 		proposalID, ownerID,
-	).Scan(&p.ID, &p.ThreadID, &p.Tier, &p.Status, &p.Summary, &stepsRaw, &resRaw, &p.CreatedAt, &p.ExpiresAt, &execAt)
+	).Scan(&p.ID, &p.ThreadID, &p.Tier, &p.Status, &p.Summary, &stepsRaw, &resRaw, &p.CreatedAt, &p.ExpiresAt, &execAt,
+		&p.Revision, &p.CanonicalDigest, &p.ApprovedByUserID, &p.ApprovedAt, &p.ApprovalExpiresAt, &p.ApprovalDigest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -335,34 +352,79 @@ func (s CopilotStore) GetProposal(ctx context.Context, ownerID int64, proposalID
 	return &p, nil
 }
 
-// ClaimProposal atomically transitions a pending, non-expired proposal to
-// confirmed so double-clicks cannot execute the same plan twice.
-func (s CopilotStore) ClaimProposal(ctx context.Context, ownerID int64, proposalID string, now time.Time) (*HavelActionProposal, error) {
+// ClaimApprovedProposal records the host's approval of the merged steps and moves a
+// pending, non-expired proposal at the expected revision to confirmed in one statement.
+// It returns nil when nothing matched (wrong owner, stale revision, or already claimed).
+func (s CopilotStore) ClaimApprovedProposal(ctx context.Context, ownerID, approvingUserID int64, proposalID string, expectedRevision int64, mergedSteps []HavelProposalStep, approvalDigest string, now time.Time) (*HavelActionProposal, error) {
 	if !s.Available(ctx) {
 		return nil, errors.New("proposals unavailable")
 	}
+	if approvingUserID <= 0 {
+		return nil, errors.New("approval_missing")
+	}
+	digest, err := CanonicalProposalDigest(ownerID, expectedRevision, mergedSteps)
+	if err != nil {
+		return nil, err
+	}
+	if digest != approvalDigest {
+		return nil, errors.New("approval_mismatch")
+	}
+	stepsRaw, err := json.Marshal(mergedSteps)
+	if err != nil {
+		return nil, err
+	}
 	ts := copilotTS(now)
-	var stepsRaw string
+	approvalExpiresAt := copilotTS(now.Add(HavelApprovalTTL))
 	var p HavelActionProposal
-	p.ID = proposalID
-	p.OwnerUserID = ownerID
-	p.Status = "confirmed"
-	p.ExecutedAt = ts
-	err := s.Pool.QueryRow(ctx,
+	err = s.Pool.QueryRow(ctx,
 		`UPDATE havel_action_proposal
-		 SET status = 'confirmed', executed_at = $3
-		 WHERE id = $1 AND owner_user_id = $2 AND status = 'pending' AND expires_at >= $3
-		 RETURNING thread_id, tier, summary, steps_json, created_at, expires_at`,
-		proposalID, ownerID, ts,
-	).Scan(&p.ThreadID, &p.Tier, &p.Summary, &stepsRaw, &p.CreatedAt, &p.ExpiresAt)
+		 SET status = 'confirmed', executed_at = $4, steps_json = $5, canonical_digest = $6,
+		     approved_by_user_id = $7, approved_at = $4, approval_expires_at = $8, approval_digest = $6
+		 WHERE id = $1 AND owner_user_id = $2 AND status = 'pending' AND revision = $3 AND expires_at >= $4
+		 RETURNING thread_id, tier, summary, created_at, expires_at`,
+		proposalID, ownerID, expectedRevision, ts, string(stepsRaw), digest, approvingUserID, approvalExpiresAt,
+	).Scan(&p.ThreadID, &p.Tier, &p.Summary, &p.CreatedAt, &p.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	_ = json.Unmarshal([]byte(stepsRaw), &p.Steps)
+	p.ID = proposalID
+	p.OwnerUserID = ownerID
+	p.Status = "confirmed"
+	p.Revision = expectedRevision
+	p.Steps = mergedSteps
+	p.ExecutedAt = ts
+	p.CanonicalDigest = digest
+	p.ApprovedByUserID = approvingUserID
+	p.ApprovedAt = ts
+	p.ApprovalExpiresAt = approvalExpiresAt
+	p.ApprovalDigest = digest
 	return &p, nil
+}
+
+// CanonicalProposalDigest binds an approval to owner, revision and the ordered
+// step types and params; any later change to them yields a different digest.
+func CanonicalProposalDigest(ownerID int64, revision int64, steps []HavelProposalStep) (string, error) {
+	type canonStep struct {
+		Type   string         `json:"type"`
+		Params map[string]any `json:"params"`
+	}
+	cs := make([]canonStep, 0, len(steps))
+	for _, s := range steps {
+		cs = append(cs, canonStep{Type: s.Type, Params: s.Params})
+	}
+	raw, err := json.Marshal(struct {
+		Owner    int64       `json:"owner_user_id"`
+		Revision int64       `json:"revision"`
+		Steps    []canonStep `json:"steps"`
+	}{ownerID, revision, cs})
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // FinishProposal records execution outcomes (and status "failed" if any step failed).

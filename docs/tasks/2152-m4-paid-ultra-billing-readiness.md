@@ -1,17 +1,17 @@
 # 2152: Paid Ultra Self-Serve Billing Readiness (Phase M4.3)
 
 Status: done
-Depends on: 2146 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
+Depends on: 2155 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
 
-Add `"ultra"` to `go/internal/billing/engine.go` (`Plans`) alongside migration `00040`'s `billing_account_plan_check` update so self-serve Ultra plan ordering and upgrades work end-to-end in Postgres once the owner confirms final CZK bands and sets `UBYHOST_ULTRA_PUBLIC=1`, while keeping all existing `standard`/`max` golden tests 100% green and `UBYHOST_ULTRA_PUBLIC=0` dark by default.
+Add `"ultra"` to `go/internal/billing/engine.go` (`Plans`) alongside migration `00041`'s `billing_account_plan_check` update so self-serve Ultra plan ordering and upgrades work end-to-end in Postgres once the owner confirms final CZK bands and sets `UBYHOST_ULTRA_PUBLIC=1`, while keeping all existing `standard`/`max` golden tests 100% green and `UBYHOST_ULTRA_PUBLIC=0` dark by default.
 
 ## 2. Context
 
 `go/internal/billing/quote.go` already supports `"ultra"` (indicative bands 300/260/230 CZK/mo).
-`migrations_pg/00040_pms_m4_team_rbac_and_ultra_billing.sql` already widens `billing_account_plan_check` to `('standard', 'max', 'ultra')`.
+`migrations_pg/00041_pms_m4_team_rbac_and_ultra_billing.sql` already widens `billing_account_plan_check` to `('standard', 'max', 'ultra')`.
 
 ## 3. Files
 

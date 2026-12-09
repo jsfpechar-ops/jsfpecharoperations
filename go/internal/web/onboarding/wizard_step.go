@@ -165,7 +165,7 @@ func (s *wizardServer) wizardBuildView(ctx context.Context, r *http.Request, c *
 		Entities:      c.Entities,
 		OperatorFirst: wizardOperatorFirstName(lang, a, c.Entities),
 		SweepMinutes:  wizardEnvInt(s.getenv, "UBYHOST_SUBMIT_SWEEP_MINUTES", 10),
-		PollMinutes:   wizardEnvInt(s.getenv, "UBYHOST_ICAL_POLL_MINUTES", 60),
+		PollMinutes:   wizardEnvInt(s.getenv, "UBYHOST_ICAL_POLL_MINUTES", 15),
 		LockAvailable: c.LockAvailable,
 		DoorBuffer:    wizardDoorCodeBuffer,
 		Facts:         c.Facts,

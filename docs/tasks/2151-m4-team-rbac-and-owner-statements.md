@@ -1,7 +1,7 @@
 # 2151: Team Accounts & Property-Scoped RBAC (/team) + Owner Monthly Performance Statements (/statements) (Phase M4.1–M4.2)
 
 Status: done
-Depends on: 2146 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
+Depends on: 2155 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
@@ -10,7 +10,7 @@ Deliver agency-scale multi-user Team Accounts with property-scoped RBAC (`owner`
 
 ## 2. Context
 
-Migration `00040_pms_m4_team_rbac_and_ultra_billing.sql` (`workspace_member` table) is ALREADY applied.
+Migration `00041_pms_m4_team_rbac_and_ultra_billing.sql` (`workspace_member` table) is ALREADY applied.
 Design rules (`docs/design/design-system.md`):
 - Tokens only (`static/tokens.css`), ZERO raw hex/rgb/hsl, ZERO `<style>` or `style=""`, ZERO em dashes, at most 1 `ui-btn-primary` per page, `ui-page-narrow` + `ui-section-card` for `/team`, clean responsive cards-on-phone/table-on-desktop for `/statements`, CS & EN i18n parity.
 - Security: every route checks login + `HasPMS` (404 when off/non-Ultra) + CSRF on POST + strict `owner_user_id` tenant scoping; invite tokens are 32-byte crypto/rand stored ONLY as SHA-256 hex in `invite_token_hash`; every mutation writes an `audit` row with actor username and `owner_user_id`.

@@ -366,7 +366,7 @@ func capitalize(s string) string {
 // and the guest PIN line are every host's, scoped to the workspace.
 func loadTechnical(ctx context.Context, d deps, h *session.Host, r *http.Request, _ time.Time, p *pageData) error {
 	owner := h.Workspace.ID
-	v := &technicalData{IsAdmin: h.Account.Role == "admin", PollMinutes: envInt(d.getenv, "UBYHOST_ICAL_POLL_MINUTES", 60),
+	v := &technicalData{IsAdmin: h.Account.Role == "admin", PollMinutes: envInt(d.getenv, "UBYHOST_ICAL_POLL_MINUTES", 15),
 		SweepMinutes: envInt(d.getenv, "UBYHOST_SUBMIT_SWEEP_MINUTES", 10)}
 	v.Deployment = capitalize(strings.ToLower(orDefault(d.getenv("UBYHOST_DEPLOYMENT"), "local")))
 	env := strings.ToLower(orDefault(d.getenv("UBYHOST_UBYPORT_ENV"), "mock"))
