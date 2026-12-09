@@ -432,11 +432,7 @@ func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Req
 		h.writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found"})
 		return
 	}
-	expiresAt, perr := time.Parse(time.RFC3339, proposal.ExpiresAt)
-	if proposal.Status != "pending" || perr != nil || c.at.After(expiresAt) {
-		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
-		return
-	}
+	owner := c.h.Account.ID
 	if revision != 0 && revision != proposal.Revision {
 		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "revision_mismatch"})
 		return
@@ -446,38 +442,86 @@ func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Req
 		h.writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_override"})
 		return
 	}
-	approvalDigest, err := CanonicalProposalDigest(c.h.Account.ID, proposal.Revision, mergedSteps)
+	approvalDigest, err := CanonicalProposalDigest(owner, proposal.Revision, mergedSteps)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "approval_failed"})
 		return
 	}
-	claimed, err := store.ClaimApprovedProposal(r.Context(), c.h.Account.ID, c.h.Account.ID, pid, proposal.Revision, mergedSteps, approvalDigest, c.at)
-	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
-		return
+
+	finish := func(p *HavelActionProposal) {
+		results, navTo, allOK := ExecuteActionProposal(
+			r.Context(), h.deps.Pool, owner, p, nil,
+			hostweb.PublicBase(c.env.Getenv), c.at,
+		)
+		finalStatus := "confirmed"
+		if !allOK {
+			finalStatus = "failed"
+		}
+		if err := store.FinishProposal(r.Context(), owner, pid, finalStatus, results, navTo); err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "finish_failed", "proposal_id": pid})
+			return
+		}
+		h.writeJSON(w, http.StatusOK, map[string]any{
+			"ok":          allOK,
+			"status":      finalStatus,
+			"proposal_id": pid,
+			"results":     results,
+			"navigate_to": navTo,
+		})
 	}
-	if claimed == nil {
+
+	switch proposal.Status {
+	case "pending":
+		expiresAt, perr := time.Parse(time.RFC3339, proposal.ExpiresAt)
+		if perr != nil || c.at.After(expiresAt) {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
+			return
+		}
+		claimed, err := store.ClaimApprovedProposal(r.Context(), owner, owner, pid, proposal.Revision, mergedSteps, approvalDigest, c.at)
+		if err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
+			return
+		}
+		if claimed == nil {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
+			return
+		}
+		finish(claimed)
+	case "executing":
+		if approvalDigest != proposal.ApprovalDigest {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "approval_mismatch"})
+			return
+		}
+		if proposal.ExecutionLeaseUntil >= copilotTS(c.at) {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_in_progress"})
+			return
+		}
+		claimed, err := store.ReclaimStaleExecution(r.Context(), owner, pid, proposal.Revision, proposal.ApprovalDigest, c.at)
+		if err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
+			return
+		}
+		if claimed == nil {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_in_progress"})
+			return
+		}
+		finish(claimed)
+	case "confirmed", "failed":
+		if approvalDigest != proposal.ApprovalDigest {
+			h.writeJSON(w, http.StatusConflict, map[string]any{"error": "approval_mismatch"})
+			return
+		}
+		h.writeJSON(w, http.StatusOK, map[string]any{
+			"ok":          proposal.Status == "confirmed",
+			"status":      proposal.Status,
+			"proposal_id": pid,
+			"results":     proposal.Results,
+			"navigate_to": proposal.NavigateTo,
+			"recovered":   true,
+		})
+	default:
 		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
-		return
 	}
-
-	results, navTo, allOK := ExecuteActionProposal(
-		r.Context(), h.deps.Pool, c.h.Account.ID, claimed, nil,
-		hostweb.PublicBase(c.env.Getenv), c.at,
-	)
-	finalStatus := "confirmed"
-	if !allOK {
-		finalStatus = "failed"
-	}
-	_ = store.FinishProposal(r.Context(), c.h.Account.ID, pid, finalStatus, results, navTo)
-
-	h.writeJSON(w, http.StatusOK, map[string]any{
-		"ok":          allOK,
-		"status":      finalStatus,
-		"proposal_id": pid,
-		"results":     results,
-		"navigate_to": navTo,
-	})
 }
 
 func (h copilotHandlers) cancelActionHandler(w http.ResponseWriter, r *http.Request) {

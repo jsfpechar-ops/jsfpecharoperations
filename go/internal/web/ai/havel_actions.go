@@ -524,12 +524,14 @@ func (d HavelDeps) HavelConfirmActionHandler(w http.ResponseWriter, r *http.Requ
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"ok":             true,
-			"reservation_id": res.Data.ReservationID,
-			"summary":        res.Summary,
-			"message":        c.t("havel.action.created_stay", nil),
-			"audit_written":  res.AuditWritten,
-			"url":            fmt.Sprintf("/reservations/%d", res.Data.ReservationID),
+			"ok":                       true,
+			"reservation_id":           res.Data.ReservationID,
+			"summary":                  res.Summary,
+			"message":                  c.t("havel.action.created_stay", nil),
+			"audit_written":            res.AuditWritten,
+			"availability_sync_status": res.Data.AvailabilitySyncStatus,
+			"availability_sync_error":  res.Data.AvailabilitySyncError,
+			"url":                      fmt.Sprintf("/reservations/%d", res.Data.ReservationID),
 		})
 		return
 	}

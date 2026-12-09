@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -52,6 +54,80 @@ func TestRunIdempotentReplaysPerOwnerAndKey(t *testing.T) {
 	v3, rep3, err := RunIdempotent(context.Background(), store, actorB, "create_stay", "req-abc", time.Hour, now.Add(time.Minute), fn)
 	if err != nil || rep3 || v3 != 200 || calls != 2 {
 		t.Fatalf("cross-tenant isolation failed: v=%d rep=%v calls=%d err=%v", v3, rep3, calls, err)
+	}
+}
+
+type failingCompleteStore struct {
+	*MemoryIdempotencyStore
+}
+
+func (f failingCompleteStore) Complete(_ context.Context, _ int64, _, _ string, _ []byte, _ time.Time) error {
+	return errors.New("outbox write failed")
+}
+
+func TestRunIdempotentConcurrentCallersExecuteOnce(t *testing.T) {
+	store := NewMemoryIdempotencyStore()
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	actor := Actor{Type: ActorHavel, OwnerUserID: 7}
+	if _, _, err := store.Acquire(context.Background(), actor, "create_stay", "key-live", now, now.Add(time.Minute), now.Add(time.Hour)); err != nil {
+		t.Fatalf("seed reservation: %v", err)
+	}
+	var calls atomic.Int32
+	fn := func(_ context.Context) (int, error) {
+		calls.Add(1)
+		return 1, nil
+	}
+	_, rep, err := RunIdempotent(context.Background(), store, actor, "create_stay", "key-live", time.Hour, now, fn)
+	if !errors.Is(err, ErrIdempotencyInProgress) || rep || calls.Load() != 0 {
+		t.Fatalf("live lease must block execution: rep=%v calls=%d err=%v", rep, calls.Load(), err)
+	}
+}
+
+func TestRunIdempotentCompleteErrorIsReturned(t *testing.T) {
+	store := failingCompleteStore{NewMemoryIdempotencyStore()}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	actor := Actor{Type: ActorHavel, OwnerUserID: 7}
+	_, _, err := RunIdempotent(context.Background(), store, actor, "create_stay", "key-complete", time.Hour, now,
+		func(_ context.Context) (int, error) { return 5, nil })
+	if err == nil || err.Error() != "outbox write failed" {
+		t.Fatalf("complete error must propagate, got %v", err)
+	}
+}
+
+func TestRunIdempotentFailedFnReleasesReservation(t *testing.T) {
+	store := NewMemoryIdempotencyStore()
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	actor := Actor{Type: ActorHavel, OwnerUserID: 7}
+	calls := 0
+	fn := func(_ context.Context) (int, error) {
+		calls++
+		if calls == 1 {
+			return 0, errors.New("boom")
+		}
+		return 42, nil
+	}
+	if _, _, err := RunIdempotent(context.Background(), store, actor, "create_stay", "key-retry", time.Hour, now, fn); err == nil {
+		t.Fatal("first call must return fn error")
+	}
+	v, rep, err := RunIdempotent(context.Background(), store, actor, "create_stay", "key-retry", time.Hour, now.Add(time.Second), fn)
+	if err != nil || rep || v != 42 || calls != 2 {
+		t.Fatalf("retry after failure must re-execute: v=%d rep=%v calls=%d err=%v", v, rep, calls, err)
+	}
+}
+
+func TestMemoryIdempotencyIsolatesLargeOwnerIDs(t *testing.T) {
+	store := NewMemoryIdempotencyStore()
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	ownerA := Actor{Type: ActorHavel, OwnerUserID: 1114112}
+	ownerB := Actor{Type: ActorHavel, OwnerUserID: 1114113}
+	if _, _, err := RunIdempotent(context.Background(), store, ownerA, "create_stay", "same", time.Hour, now,
+		func(_ context.Context) (int, error) { return 100, nil }); err != nil {
+		t.Fatalf("owner A: %v", err)
+	}
+	v, rep, err := RunIdempotent(context.Background(), store, ownerB, "create_stay", "same", time.Hour, now,
+		func(_ context.Context) (int, error) { return 200, nil })
+	if err != nil || rep || v != 200 {
+		t.Fatalf("owner B must not replay owner A: v=%d rep=%v err=%v", v, rep, err)
 	}
 }
 
