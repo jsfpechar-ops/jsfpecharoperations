@@ -1,11 +1,12 @@
-{{define "inbox.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261209-1"><script src="/static/pms-inbox.js?v=20261209-1" defer></script>{{end}}
+{{define "inbox.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261209-2"><script src="/static/pms-inbox.js?v=20261209-2" defer></script>{{end}}
 {{define "inbox.secondary"}}<a class="ui-btn ui-btn-secondary" href="{{.SettingsHref}}">{{t "inbox.settings.link"}}</a>{{end}}
 {{define "inbox"}}
 <section class="ui-section" data-inbox-root data-events-url="{{.EventsURL}}"{{with .Active}} data-thread-id="{{.ID}}"{{end}}>
   {{if .Notice}}
   <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
-  <div class="inbox{{if .Active}} inbox--detail{{end}}">
+  {{if or .Threads .Active}}
+  <div class="inbox{{if .Active}} inbox--detail{{else}} inbox--idle{{end}}">
     <aside class="inbox-list" aria-label="{{t "inbox.list.heading"}}">
       <div class="inbox-search-wrap">
         <input class="inbox-search" type="search" data-inbox-search placeholder="{{t "inbox.list.search"}}" aria-label="{{t "inbox.list.search"}}">
@@ -43,6 +44,7 @@
       {{with .Active}}
       <div class="inbox-thread-head">
         <a class="ui-btn ui-btn-quiet inbox-back" href="/inbox">{{t "inbox.thread.back"}}</a>
+        <span class="inbox-avatar" aria-hidden="true">{{.Initials}}</span>
         <div class="inbox-thread-title">
           <h2>{{.Guest}}</h2>
           <span class="inbox-pill">{{.Channel}}{{if .Inquiry}} · {{t "inbox.list.inquiry"}}{{end}}</span>
@@ -144,6 +146,7 @@
       {{end}}
     </section>
 
+    {{if .Active}}
     <aside class="inbox-rail" aria-label="{{t "inbox.rail.heading"}}">
       <div class="inbox-rail-body">
         <h3>{{t "inbox.rail.heading"}}</h3>
@@ -175,6 +178,10 @@
         {{end}}
       </div>
     </aside>
+    {{end}}
   </div>
+  {{else}}
+  {{template "inbox.empty" .}}
+  {{end}}
 </section>
 {{end}}
