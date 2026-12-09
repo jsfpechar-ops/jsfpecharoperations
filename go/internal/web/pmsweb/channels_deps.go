@@ -73,16 +73,25 @@ type ChannelsDeps struct {
 
 // channelsPageData matches the fields read by templates/channels.tmpl.
 type channelsPageData struct {
-	ApartmentName string
-	LastSync      string
-	StatusKey     string
-	ConnectPath   string
-	SyncPath      string
-	BackPath      string
-	HubPath       string
-	FrameURL      string
-	Notice        string
-	Steps         []channelsStep
+	ApartmentName  string
+	LastSync       string
+	StatusKey      string
+	ConnectPath    string
+	SyncPath       string
+	BackPath       string
+	HubPath        string
+	FrameURL       string
+	Notice         string
+	Steps          []channelsStep
+	Pills          []channelsPill
+	NeedsReconnect bool
+}
+
+// channelsPill is one Live Sync Health pill: a label plus its state badge.
+type channelsPill struct {
+	LabelKey   string
+	StateKey   string
+	BadgeClass string
 }
 
 type channelsScope struct {

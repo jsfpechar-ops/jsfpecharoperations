@@ -28,7 +28,39 @@ type channelsStep struct {
 	Done     bool
 }
 
-var channelsStepKeys = []string{"channels.step.provision", "channels.step.connect", "channels.step.map", "channels.step.live"}
+var channelsStepKeys = []string{"channels.step.connect", "channels.step.import", "channels.step.confirm", "channels.step.live"}
+
+const (
+	channelsBadgeOff     = "ui-badge ui-badge-neutral"
+	channelsBadgeOK      = "ui-badge ui-badge-done"
+	channelsBadgeWaiting = "ui-badge ui-badge-attention"
+)
+
+// channelsPills reports the four Live Sync Health pills for one apartment. Reviews stays
+// unconfirmed until the provider exposes a review-activation status.
+func channelsPills(mapped, chatEnabled bool) []channelsPill {
+	pill := func(labelKey, stateKey, badge string) channelsPill {
+		return channelsPill{LabelKey: labelKey, StateKey: stateKey, BadgeClass: badge}
+	}
+	if !mapped {
+		return []channelsPill{
+			pill("channels.pill.bookings", "channels.pill.off", channelsBadgeOff),
+			pill("channels.pill.prices", "channels.pill.off", channelsBadgeOff),
+			pill("channels.pill.chat", "channels.pill.off", channelsBadgeOff),
+			pill("channels.pill.reviews", "channels.pill.off", channelsBadgeOff),
+		}
+	}
+	chat := pill("channels.pill.chat", "channels.pill.waiting", channelsBadgeWaiting)
+	if chatEnabled {
+		chat = pill("channels.pill.chat", "channels.pill.ok", channelsBadgeOK)
+	}
+	return []channelsPill{
+		pill("channels.pill.bookings", "channels.pill.ok", channelsBadgeOK),
+		pill("channels.pill.prices", "channels.pill.ok", channelsBadgeOK),
+		chat,
+		pill("channels.pill.reviews", "channels.pill.unknown", channelsBadgeOff),
+	}
+}
 
 func channelsSteps(done int) []channelsStep {
 	out := make([]channelsStep, 0, len(channelsStepKeys))
