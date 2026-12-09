@@ -7,6 +7,9 @@ func TestDefaultLeonAutonomyPolicy(t *testing.T) {
 	if p.Autopilot {
 		t.Fatal("default must be Suggest mode, not Autopilot")
 	}
+	if p.Confidence != "strict" || p.QuietStart != "22:00" || p.QuietEnd != "07:30" {
+		t.Fatalf("defaults = %q %q %q", p.Confidence, p.QuietStart, p.QuietEnd)
+	}
 	want := map[LeonTopic]LeonTopicSetting{
 		LeonTopicWifiCheckIn: LeonAutoSend,
 		LeonTopicHouseRules:  LeonAutoSend,
@@ -32,10 +35,29 @@ func TestLegacyAutonomyPolicyMapsLevel(t *testing.T) {
 }
 
 func TestComplaintsStayEscalateWhenStoredAsAutoSend(t *testing.T) {
-	p := DefaultLeonAutonomyPolicy()
-	p.Topics[LeonTopicComplaints] = LeonAutoSend
+	p := DefaultLeonAutonomyPolicy().WithTopic(LeonTopicComplaints, LeonAutoSend)
 	if got := p.Setting(LeonTopicComplaints); got != LeonEscalate {
 		t.Fatalf("complaints setting = %s, want escalate", got)
+	}
+}
+
+func TestWithTopicCopiesAndLeavesOriginal(t *testing.T) {
+	base := DefaultLeonAutonomyPolicy()
+	changed := base.WithTopic(LeonTopicWifiCheckIn, LeonSuggest)
+	if got := changed.Setting(LeonTopicWifiCheckIn); got != LeonSuggest {
+		t.Fatalf("changed wifi = %s, want suggest", got)
+	}
+	if got := base.Setting(LeonTopicWifiCheckIn); got != LeonAutoSend {
+		t.Fatalf("original wifi mutated to %s", got)
+	}
+}
+
+func TestParseLeonTopicSetting(t *testing.T) {
+	if _, ok := ParseLeonTopicSetting("auto_send"); !ok {
+		t.Fatal("auto_send rejected")
+	}
+	if _, ok := ParseLeonTopicSetting("always"); ok {
+		t.Fatal("unknown setting accepted")
 	}
 }
 
@@ -50,9 +72,7 @@ func TestTopicReasonMatrix(t *testing.T) {
 	heating := LeonCard{ID: 20, Kind: "heating", Title: "Heating"}
 	cards := []LeonCard{l2WifiCard, l2RulesCard, l2ArrivalCode, heating}
 	with := func(topic LeonTopic, s LeonTopicSetting) LeonAutonomyPolicy {
-		p := DefaultLeonAutonomyPolicy()
-		p.Topics[topic] = s
-		return p
+		return DefaultLeonAutonomyPolicy().WithTopic(topic, s)
 	}
 	cases := []struct {
 		name string
@@ -67,7 +87,11 @@ func TestTopicReasonMatrix(t *testing.T) {
 		{"house rules auto-send", DefaultLeonAutonomyPolicy(), "The heater is on the wall.", []int64{20}, ""},
 		{"unmapped house rules card stays not safe", DefaultLeonAutonomyPolicy(), "Shoes off at the door.", []int64{2}, "topic_not_safe"},
 		{"arrival card with PIN blocked", DefaultLeonAutonomyPolicy(), "Use the keypad.", []int64{4}, "arrival_code"},
-		{"reply text with 4+ digits blocked", DefaultLeonAutonomyPolicy(), "Your code is 8842.", []int64{1}, "arrival_code"},
+		{"door code in reply blocked", DefaultLeonAutonomyPolicy(), "The door code is 4821.", []int64{1}, "arrival_code"},
+		{"keypad PIN on house rules card blocked", DefaultLeonAutonomyPolicy(), "Keypad PIN 4821", []int64{20}, "arrival_code"},
+		{"code word with 4 digits blocked", DefaultLeonAutonomyPolicy(), "Your code is 8842.", []int64{1}, "arrival_code"},
+		{"wifi password digits allowed", DefaultLeonAutonomyPolicy(), "The Wi-Fi password is Blue88421903.", []int64{1}, ""},
+		{"tram line digits allowed", DefaultLeonAutonomyPolicy(), "Take tram 2212 from the stop.", []int64{20}, ""},
 		{"short digits allowed", DefaultLeonAutonomyPolicy(), "Floor 3, door 12.", []int64{1}, ""},
 		{"unknown card", DefaultLeonAutonomyPolicy(), "Park on the street.", []int64{99}, "unknown_card"},
 	}

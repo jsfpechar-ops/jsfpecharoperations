@@ -23,7 +23,7 @@ type settingsPageData struct {
 	CanManageShared bool
 	Tone            string
 	CzechAddressing string
-	AutoReplyLevel  int
+	Policy          leonPolicyForm
 	Properties      []PropertyJourneySetting
 	GuideCards      []WorkspaceGuideCard
 	EditCard        *WorkspaceGuideCard
@@ -113,12 +113,22 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 		}
 		owner := h.Workspace.ID
 		canManageShared := len(h.AllowedApartmentIDs) == 0
+		lps, isPolicy := deps.store().(LeonPolicyStore)
+		if !isPolicy {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		var policy ai.LeonAutonomyPolicy
 		var tone ai.WorkspaceLeonTone
 		var cards []WorkspaceGuideCard
 		var err error
 		if canManageShared {
 			if tone, err = ss.GetLeonSettings(r.Context(), owner); err != nil {
 				serverError(w, "settings load leon", err)
+				return
+			}
+			if policy, err = lps.GetLeonPolicy(r.Context(), owner, nil); err != nil {
+				serverError(w, "settings load leon policy", err)
 				return
 			}
 			if cards, err = ss.ListWorkspaceGuideCards(r.Context(), owner); err != nil {
@@ -155,7 +165,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			CanManageShared: canManageShared,
 			Tone:            tone.Tone,
 			CzechAddressing: tone.CzechAddressing,
-			AutoReplyLevel:  tone.AutoReplyLevel,
+			Policy:          newLeonPolicyForm(policy),
 			Properties:      props,
 			GuideCards:      cards,
 			EditCard:        editCard,
@@ -189,10 +199,19 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 			redirectSettingsNotice(w, r, "invalid")
 			return
 		}
-		level, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("auto_reply_level")))
-		if err != nil || (level != 1 && level != 2) {
+		policy, ok := parseLeonPolicyForm(r)
+		if !ok {
 			redirectSettingsNotice(w, r, "invalid")
 			return
+		}
+		lps, isPolicy := deps.store().(LeonPolicyStore)
+		if !isPolicy {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		level := 1
+		if policy.Autopilot {
+			level = 2
 		}
 		cfg := ai.WorkspaceLeonTone{
 			Tone:            tone,
@@ -201,6 +220,10 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 		}
 		if err := ss.SaveLeonSettings(r.Context(), h.Workspace.ID, cfg, stamp(at)); err != nil {
 			serverError(w, "settings save leon", err)
+			return
+		}
+		if err := lps.SaveLeonPolicy(r.Context(), h.Workspace.ID, nil, policy, stamp(at)); err != nil {
+			serverError(w, "settings save leon policy", err)
 			return
 		}
 		redirectSettingsNotice(w, r, "settings_saved")

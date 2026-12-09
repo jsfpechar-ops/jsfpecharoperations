@@ -51,4 +51,5 @@ func registerWebInboxRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) 
 	mux.Handle("POST /inbox/{id}/reply", m.wrap("/inbox/{id}/reply", inbox.InboxReplyHandler(deps)))
 	mux.Handle("POST /inbox/{id}/draft", m.wrap("/inbox/{id}/draft", inbox.InboxDraftHandler(deps)))
 	mux.Handle("POST /inbox/{id}/teach", m.wrap("/inbox/{id}/teach", inbox.InboxTeachHandler(deps)))
+	mux.Handle("POST /inbox/{id}/correct", m.wrap("/inbox/{id}/correct", inbox.InboxCorrectHandler(deps)))
 }

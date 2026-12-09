@@ -81,6 +81,13 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 		}
 	}
 
+	policy := ai.LegacyAutonomyPolicy(tone.AutoReplyLevel)
+	if d.Pool != nil {
+		if policy, err = loadEffectiveLeonPolicy(ctx, d.Pool, ownerID, t.ApartmentID); err != nil {
+			return DraftMeta{}, err
+		}
+	}
+
 	system := ai.LeonInboxSystemBlocks(wsCards, propCards, propName, stay, tone)
 
 	var history []anthropic.Message
@@ -125,6 +132,7 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 		MergedCards: merged,
 		UsedCardIDs: v.Sources,
 		Tone:        tone,
+		Policy:      policy,
 	}, nil
 }
 
