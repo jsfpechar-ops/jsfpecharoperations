@@ -1,6 +1,6 @@
 # 2144: MCP approval boundary and strict Havel browser confirmation
 
-Status: todo
+Status: done
 
 ## 1. Objective
 Remove MCP's ability to confirm or execute an Action Plan using a caller-supplied `confirm=true` boolean, harden Havel browser confirmation against malformed/oversized/unknown/tampered inputs, and bind server-recorded human approval to owner, approving user, canonical target and parameters, proposal revision, and expiry.
@@ -29,6 +29,7 @@ Remove MCP's ability to confirm or execute an Action Plan using a caller-supplie
 - `go/internal/web/ai/havel_copilot_threads.go`
 - `go/internal/web/ai/havel_copilot_exec_test.go`
 - `go/internal/web/ai/havel_copilot_approval_test.go` (new)
+- `go/internal/web/stays/havel_create_claim_test.go` (update test fixture to attach valid server approval)
 
 ## 4. Steps
 1. **Schema migration (`migrations_pg/00038_havel_action_approval.sql`)**
@@ -104,8 +105,8 @@ Remove MCP's ability to confirm or execute an Action Plan using a caller-supplie
 ## 6. Commands
 From `go/`:
 ```bash
-go test ./internal/mcp/... ./internal/web/ai/... -count=1 2>&1 | tail -30
-go vet ./internal/mcp/... ./internal/web/ai/... 2>&1 | tail -30
+go test ./internal/mcp/... ./internal/web/ai/... ./internal/web/stays/... -count=1 2>&1 | tail -30
+go vet ./internal/mcp/... ./internal/web/ai/... ./internal/web/stays/... 2>&1 | tail -30
 ```
 
 ## 7. Acceptance
