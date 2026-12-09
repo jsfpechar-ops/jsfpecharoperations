@@ -1,0 +1,170 @@
+package layout
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+)
+
+func layoutBadgePool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("UBYHOST_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	name := fmt.Sprintf("ubyhost_go_layout_badge_%d", time.Now().UnixNano())
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close(ctx)
+		t.Fatal(err)
+	}
+	admin.Close(ctx)
+	t.Cleanup(func() {
+		c, err := pgx.Connect(context.Background(), base)
+		if err != nil {
+			return
+		}
+		defer c.Close(context.Background())
+		_, _ = c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+	})
+	cfg, err := pgxpool.ParseConfig(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.Database = name
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	files, _ := filepath.Glob("../../../../migrations_pg/*.sql")
+	sort.Strings(files)
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up := string(raw)
+		if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+			up = up[i+len("-- +goose Up"):]
+		}
+		if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+			up = up[:i]
+		}
+		if _, err := pool.Exec(ctx, up); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	return pool
+}
+
+func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
+	pool := layoutBadgePool(t)
+	ctx := context.Background()
+
+	var ownerID, otherID int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ('ultra-badge@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+	).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ('other-badge@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+	).Scan(&otherID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2 open needs_host threads for owner, 1 closed needs_host, 1 open needs_host=false, 1 other owner.
+	for i, tc := range []struct {
+		owner  int64
+		closed bool
+		needs  bool
+	}{
+		{ownerID, false, true},
+		{ownerID, false, true},
+		{ownerID, true, true},
+		{ownerID, false, false},
+		{otherID, false, true},
+	} {
+		if _, err := pool.Exec(ctx, `INSERT INTO inbox_thread (
+			owner_user_id, provider, external_thread_id, channel_name, guest_display_name,
+			is_inquiry, is_closed, needs_host, last_message_at, created_at, updated_at
+		) VALUES ($1, 'channex', $2, 'ABB', 'Guest', false, $3, $4, '2026-12-09T10:00:00Z', '2026-12-09T10:00:00Z', '2026-12-09T10:00:00Z')`,
+			tc.owner, fmt.Sprintf("thr-%d", i), tc.closed, tc.needs); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	h := &session.Host{
+		Account:          session.Account{ID: ownerID, Username: "ultra-badge@example.com", Role: "host"},
+		Workspace:        session.Account{ID: ownerID, Username: "ultra-badge@example.com", Role: "host"},
+		WorkspaceBilling: &session.BillingInfo{Loaded: true, Plan: "ultra", Status: "active"},
+		Payload:          map[string]any{},
+	}
+	pmsEnv := func(k string) string {
+		switch k {
+		case "UBYHOST_PMS_ENABLED":
+			return "1"
+		case "UBYHOST_SECRET_KEY":
+			return "test-secret-key-for-layout-badge-render"
+		}
+		return ""
+	}
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	sh, err := loadShell(ctx, httptest.NewRequest(http.MethodGet, "/inbox", nil), Env{Pool: pool, Getenv: pmsEnv, Now: now}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sh.InboxUnread != 2 {
+		t.Fatalf("InboxUnread = %d, want 2", sh.InboxUnread)
+	}
+
+	// Render V2 view and verify InboxBadge="2" appears in desktop sidebar and phone tabbar.
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/inbox", nil)
+	if err := Render(w, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, h, Page{Title: "Inbox", Nav: "inbox", V2: true}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `<span class="badge" data-inbox-badge>2</span>`) || !strings.Contains(body, `<span class="n" data-inbox-badge>2</span>`) {
+		t.Fatalf("rendered V2 shell missing live InboxBadge=2")
+	}
+
+	// Render non-V2 view and verify InboxBadge="2" also appears in ui-sidebar & ui-tabbar.
+	w1 := httptest.NewRecorder()
+	if err := Render(w1, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, h, Page{Title: "Inbox", Nav: "inbox", V2: false}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	body1 := w1.Body.String()
+	if !strings.Contains(body1, `<span class="ui-nav-count">2</span>`) || !strings.Contains(body1, `<span class="ui-nav-count" data-inbox-badge>2</span>`) {
+		t.Fatalf("rendered non-V2 shell missing live InboxBadge=2")
+	}
+
+	// Standard/Max without PMS must keep InboxUnread=0 and zero badge.
+	offEnv := func(string) string { return "" }
+	shOff, err := loadShell(ctx, httptest.NewRequest(http.MethodGet, "/reservations", nil), Env{Pool: pool, Getenv: offEnv, Now: now}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shOff.InboxUnread != 0 {
+		t.Fatalf("InboxUnread with PMS off = %d, want 0", shOff.InboxUnread)
+	}
+}

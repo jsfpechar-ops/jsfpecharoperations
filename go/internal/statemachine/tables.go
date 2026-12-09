@@ -113,6 +113,13 @@ var Tables = map[string]map[string][]string{
 		"pushing": {"failed", "pending", "synced"},
 		"synced":  {},
 	},
+	"pms_journey_message.state": {
+		"<none>":          {"sending"},
+		"failed":          {},
+		"sending":         {"failed", "sent", "unknown_outcome"},
+		"sent":            {},
+		"unknown_outcome": {"failed", "sent"},
+	},
 	"pms_property_map.status": {
 		"<none>":  {"pending"},
 		"active":  {"error", "paused"},

@@ -21,6 +21,10 @@ func TestAllowed(t *testing.T) {
 		{"reservation_claim.state", "claimed", "provisional", false},
 		{"push_outbox.state", "sent", "failed", false},
 		{"guide_import.status", "done", "used", true},
+		{"pms_journey_message.state", NoRow, "sending", true},
+		{"pms_journey_message.state", "sending", "sent", true},
+		{"pms_journey_message.state", "sending", "unknown_outcome", true},
+		{"pms_journey_message.state", "sent", "sending", false},
 		{"no_such.machine", "a", "b", false},
 		{"guest.submit_state", "no_such_state", "sent", false},
 		{"guest.submit_state", "", "pending", false},
@@ -34,8 +38,8 @@ func TestAllowed(t *testing.T) {
 
 func TestMachines(t *testing.T) {
 	names := Machines()
-	if len(names) != 17 {
-		t.Fatalf("Machines() has %d names, want 17: %v", len(names), names)
+	if len(names) != 18 {
+		t.Fatalf("Machines() has %d names, want 18: %v", len(names), names)
 	}
 	if !sort.StringsAreSorted(names) {
 		t.Errorf("Machines() is not sorted: %v", names)

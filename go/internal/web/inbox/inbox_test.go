@@ -95,6 +95,9 @@ func TestCSRFRejectsPOST(t *testing.T) {
 // "sent". A second submit finds it claimed and never reaches the provider.
 func TestSendCallsProviderAfterClaimOnce(t *testing.T) {
 	st := fixtureStore()
+	// Clear the fixture's pre-existing in-flight message 3 so the unresolved-send
+	// lock is not active when testing normal draft claim & send.
+	_, _ = st.TransitionMessageState(context.Background(), ownerID, 3, "sending", "sent", "2026-12-08T19:00:00Z")
 	sender := &probeSender{st: st}
 	d := testDeps(st, sender, "ultra")
 	rec := serve(d, http.MethodPost, "/inbox/1/send", sendForm("2"))
@@ -196,15 +199,20 @@ func TestI18nParityAndNoDashes(t *testing.T) {
 var hexColor = regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`)
 
 func TestTemplateAndCSSRules(t *testing.T) {
-	tmpl, err := inboxTemplateFS.ReadFile("templates/inbox.tmpl")
-	if err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"templates/inbox.tmpl", "templates/inbox_settings.tmpl"} {
+		tmpl, err := inboxTemplateFS.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(tmpl)
+		if strings.Contains(src, "<style") || strings.Contains(src, " style=") || hexColor.MatchString(src) {
+			t.Errorf("%s has an inline style or a raw hex color", name)
+		}
+		checkNoDashes(t, name, src)
+		if n := strings.Count(src, "ui-btn-primary"); n > 1 {
+			t.Errorf("%s has %d ui-btn-primary, want at most 1", name, n)
+		}
 	}
-	src := string(tmpl)
-	if strings.Contains(src, "<style") || strings.Contains(src, " style=") || hexColor.MatchString(src) {
-		t.Error("template has an inline style or a raw hex color")
-	}
-	checkNoDashes(t, "template", src)
 	css, err := os.ReadFile("../../../../static/pms-inbox.css")
 	if err != nil {
 		t.Fatal(err)

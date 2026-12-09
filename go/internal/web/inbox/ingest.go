@@ -7,11 +7,16 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
-// UpsertFromProvider persists a provider thread and its messages idempotently,
-// determining needs_host from the chronologically latest message regardless of
-// API iteration order (newest-first vs oldest-first), and linking reservation_id
-// immediately when the thread already carries a booking relationship.
+// UpsertFromProvider persists a provider thread and its messages idempotently.
 func (s PGStore) UpsertFromProvider(ctx context.Context, ownerID int64, aptID *int64, provider string, t pms.MessageThread, msgs []pms.Message, now string) (int64, error) {
+	id, _, err := s.UpsertFromProviderWithCount(ctx, ownerID, aptID, provider, t, msgs, now)
+	return id, err
+}
+
+// UpsertFromProviderWithCount persists a provider thread and its messages
+// idempotently, returning both the thread ID and the count of genuinely newly
+// inserted guest messages (so auto-drafting triggers ONLY on fresh guest turns).
+func (s PGStore) UpsertFromProviderWithCount(ctx context.Context, ownerID int64, aptID *int64, provider string, t pms.MessageThread, msgs []pms.Message, now string) (int64, int, error) {
 	latestAt := t.LastMessageReceivedAt
 	latestSender := ""
 	for _, m := range msgs {
@@ -62,8 +67,10 @@ RETURNING id`,
 		ownerID, aptID, resID, provider, t.ID, t.OTAName, t.Title, isInquiry, t.IsClosed, needsHost, latestAt, now,
 	).Scan(&threadID)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
+
+	newGuestMsgs := 0
 	for _, m := range msgs {
 		sender := "host"
 		if strings.EqualFold(m.Sender, "guest") {
@@ -99,7 +106,7 @@ RETURNING id`,
 				continue
 			}
 		}
-		_, err := s.Pool.Exec(ctx, `INSERT INTO inbox_message (
+		tag, err := s.Pool.Exec(ctx, `INSERT INTO inbox_message (
 	thread_id, owner_user_id, external_message_id, sender, body, state,
 	leon_kind, leon_sources_json, leon_upset, leon_host_summary, last_error, created_at, sent_at
 ) VALUES ($1, $2, $3, $4, $5, 'sent', '', '[]', false, '', '', $6, $6)
@@ -107,10 +114,13 @@ ON CONFLICT (owner_user_id, thread_id, external_message_id) WHERE external_messa
 			threadID, ownerID, m.ID, sender, m.Body, created,
 		)
 		if err != nil {
-			return threadID, err
+			return threadID, newGuestMsgs, err
+		}
+		if sender == "guest" && tag.RowsAffected() == 1 {
+			newGuestMsgs++
 		}
 	}
-	return threadID, nil
+	return threadID, newGuestMsgs, nil
 }
 
 // LinkByExternalBooking associates an inquiry thread with its reservation once

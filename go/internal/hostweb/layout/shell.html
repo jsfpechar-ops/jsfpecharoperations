@@ -294,7 +294,7 @@
   <nav class="side-nav" aria-label="{{t "a11y.main_navigation"}}">
     <a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{if .HasPMS}}{{t "nav.today"}}{{else}}{{t "nav.overview"}}{{end}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>
     {{- if .HasPMS}}
-    <a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}>{{icon "mail" 18}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="badge">{{.InboxBadge}}</span>{{end}}</a>
+    <a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 18}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="badge" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
     {{- end}}
     <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="{{if .HasPMS}}/calendar{{else}}/?cal_view=auto{{end}}" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
     <a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
@@ -338,7 +338,7 @@
 <nav class="tabs" aria-label="{{t "a11y.main_navigation"}}">
   <a class="tab{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 22}}{{t "nav.today"}}{{if .NavBadge}}<span class="n">{{.NavBadge}}</span>{{end}}</a>
   {{- if .HasPMS}}
-  <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}>{{icon "mail" 22}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="n">{{.InboxBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 22}}{{t "nav.inbox"}}{{if .InboxBadge}}<span class="n" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
   <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
   <a class="tab{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 22}}{{t "nav.stays"}}</a>
   {{- else}}
@@ -415,11 +415,19 @@
 
 {{define "layout.shell_tabbar"}}
 <nav class="ui-tabbar" aria-label="{{t "a11y.main_navigation"}}">
+  {{- if .HasPMS}}
+  <a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "layout-dashboard" 24}}</span><span>{{t "nav.today"}}</span>{{if .NavCount}}<span class="ui-nav-count">{{.NavCount}}</span>{{end}}</a>
+  <a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav><span class="ui-tabbar-ic">{{icon "mail" 24}}</span><span>{{t "nav.inbox"}}</span>{{if .InboxBadge}}<span class="ui-nav-count" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
+  <a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "calendar-days" 24}}</span><span>{{t "nav.calendar"}}</span></a>
+  <a href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "users" 24}}</span><span>{{t "nav.stays"}}</span></a>
+  <a href="/settings" data-sheet-open="more-sheet" data-no-skeleton aria-label="{{t "nav.more_menu"}}" {{if .MoreNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "ellipsis" 24}}</span><span>{{t "nav.more"}}</span></a>
+  {{- else}}
   <a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "layout-dashboard" 24}}</span><span>{{t "nav.overview"}}</span>{{if .NavCount}}<span class="ui-nav-count">{{.NavCount}}</span>{{end}}</a>
   <a href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "calendar-days" 24}}</span><span>{{t "nav.stays"}}</span></a>
   <a href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "house" 24}}</span><span>{{t "nav.properties"}}</span></a>
   <a href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "sparkles" 24}}</span><span>{{t "nav.cleaning"}}</span></a>
   <a href="/settings" data-sheet-open="more-sheet" data-no-skeleton aria-label="{{t "nav.more_menu"}}" {{if .MoreNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "ellipsis" 24}}</span><span>{{t "nav.more"}}</span></a>
+  {{- end}}
 </nav>
 <dialog id="more-sheet" class="ui-dialog" aria-label="{{t "nav.more"}}">
   <div class="ui-sheet">

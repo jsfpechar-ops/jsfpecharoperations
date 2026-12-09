@@ -9,11 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
+
+const maxReplyRunes = 4000
 
 func stamp(at time.Time) string {
 	return at.UTC().Format(time.RFC3339)
@@ -28,7 +31,8 @@ func serverError(w http.ResponseWriter, what string, err error) {
 	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }
 
-// renderThread draws the thread page with its messages and the thread list.
+// renderThread draws the thread page with its messages, thread list, and live
+// 5-step Czech compliance rail.
 func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *session.Host, t Thread, at time.Time, notice string) {
 	owner := h.Workspace.ID
 	msgs, err := d.store().ListMessages(r.Context(), owner, t.ID)
@@ -41,14 +45,21 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		serverError(w, "list", err)
 		return
 	}
+	sd, err := d.loadStay(r.Context(), owner, t, at)
+	if err != nil {
+		log.Printf("inbox stay details: %v", err)
+	}
 	data := pageData{
-		Notice:  noticeKey(notice),
-		Filter:  "all",
-		Filters: filterLinks("all"),
-		Threads: threadRows(threads, t.ID),
-		Active:  buildThreadView(t, msgs),
-		Topics:  ai.GuideTopics(),
-		Rail:    railSteps(),
+		Notice:       noticeKey(notice),
+		Filter:       "all",
+		Filters:      filterLinks("all"),
+		Threads:      threadRows(threads, t.ID),
+		Active:       buildThreadView(t, msgs),
+		Topics:       ai.GuideTopics(),
+		Stay:         stayRailFromDetails(sd),
+		Rail:         railStepsForStay(sd),
+		SettingsHref: "/inbox/settings",
+		EventsURL:    "/inbox/events",
 	}
 	d.respond(w, r, h, data, at)
 }
@@ -68,11 +79,13 @@ func InboxListHandler(deps InboxDeps) http.HandlerFunc {
 			return
 		}
 		data := pageData{
-			Notice:  noticeKey(r.URL.Query().Get("notice")),
-			Filter:  filter,
-			Filters: filterLinks(filter),
-			Threads: threadRows(threads, 0),
-			Rail:    railSteps(),
+			Notice:       noticeKey(r.URL.Query().Get("notice")),
+			Filter:       filter,
+			Filters:      filterLinks(filter),
+			Threads:      threadRows(threads, 0),
+			Rail:         railSteps(),
+			SettingsHref: "/inbox/settings",
+			EventsURL:    "/inbox/events",
 		}
 		deps.respond(w, r, h, data, at)
 	}
@@ -99,9 +112,70 @@ func InboxThreadHandler(deps InboxDeps) http.HandlerFunc {
 	}
 }
 
-// InboxSendHandler handles POST /inbox/{id}/send. The draft moves to sending
-// through a compare-and-set before the provider call, so a duplicate submit
-// finds the row already sending and never reaches the provider.
+func (d InboxDeps) hasUnresolvedSend(ctx context.Context, owner, tid int64) (bool, error) {
+	if chk, ok := d.store().(UnresolvedSendChecker); ok {
+		return chk.HasUnresolvedSend(ctx, owner, tid)
+	}
+	msgs, err := d.store().ListMessages(ctx, owner, tid)
+	if err != nil {
+		return false, err
+	}
+	for _, m := range msgs {
+		if m.State == "sending" || m.State == "unknown_outcome" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (d InboxDeps) deliverToProvider(ctx context.Context, owner int64, t Thread, msgID int64, body string, at time.Time) (string, error) {
+	// Persist outbound outcome on a detached context so a cancelled browser
+	// request right after provider acceptance cannot strand state='sending'.
+	outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancelOutcome()
+
+	var extMsgID string
+	var sendErr error
+	type idSender interface {
+		SendThreadMessageWithID(ctx context.Context, threadID, body string) (string, error)
+	}
+	if s, ok := d.Sender.(idSender); ok {
+		extMsgID, sendErr = s.SendThreadMessageWithID(ctx, t.ExternalID, body)
+	} else {
+		sendErr = d.Sender.SendThreadMessage(ctx, t.ExternalID, body)
+	}
+	if sendErr != nil {
+		log.Printf("inbox send: provider error on thread %d", t.ID)
+		nextState := "unknown_outcome"
+		if errors.Is(sendErr, pms.ErrForbidden) || errors.Is(sendErr, pms.ErrNotFound) {
+			nextState = "failed"
+		}
+		if _, terr := d.store().TransitionMessageState(outcomeCtx, owner, msgID, "sending", nextState, stamp(at)); terr != nil {
+			return "", terr
+		}
+		d.publish(outcomeCtx, owner, t.ID, "thread_updated")
+		return "failed", nil
+	}
+	var markErr error
+	if rec, ok := d.store().(MessageSentRecorder); ok && extMsgID != "" {
+		_, markErr = rec.MarkMessageSentWithID(outcomeCtx, owner, msgID, extMsgID, stamp(at))
+	} else {
+		_, markErr = d.store().TransitionMessageState(outcomeCtx, owner, msgID, "sending", "sent", stamp(at))
+	}
+	if markErr != nil {
+		return "", markErr
+	}
+	if clearer, ok := d.store().(NeedsHostClearer); ok {
+		_ = clearer.ClearNeedsHost(outcomeCtx, owner, t.ID, stamp(at))
+	}
+	d.publish(outcomeCtx, owner, t.ID, "message_sent")
+	return "sent", nil
+}
+
+// InboxSendHandler handles POST /inbox/{id}/send. Supports sending a Leon draft
+// as-is OR with inline host edits (`body` form field). The draft moves to
+// sending through an atomic compare-and-set before the provider call, so a
+// duplicate submit or an unresolved prior send can never double-send.
 func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
@@ -158,7 +232,37 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			redirectNotice(w, r, t.ID, "conflict")
 			return
 		}
-		won, err := deps.store().TransitionMessageState(r.Context(), owner, m.ID, m.State, "sending", stamp(at))
+
+		// Optional inline edit: if the host submitted a body field, validate it
+		// and persist the edited text atomically as part of claiming the draft.
+		bodyToSend := m.Body
+		editedBody := ""
+		if r.PostForm.Has("body") {
+			trimmed := strings.TrimSpace(r.PostFormValue("body"))
+			if trimmed == "" || utf8.RuneCountInString(trimmed) > maxReplyRunes {
+				redirectNotice(w, r, t.ID, "reply_invalid")
+				return
+			}
+			bodyToSend = trimmed
+			editedBody = trimmed
+		}
+
+		locked, err := deps.hasUnresolvedSend(r.Context(), owner, t.ID)
+		if err != nil {
+			serverError(w, "send lock check", err)
+			return
+		}
+		if locked {
+			redirectNotice(w, r, t.ID, "conflict")
+			return
+		}
+
+		var won bool
+		if claimer, ok := deps.store().(DraftEditClaimer); ok {
+			won, err = claimer.ClaimDraftForSend(r.Context(), owner, t.ID, m.ID, m.State, editedBody, stamp(at))
+		} else {
+			won, err = deps.store().TransitionMessageState(r.Context(), owner, m.ID, m.State, "sending", stamp(at))
+		}
 		if err != nil {
 			serverError(w, "send claim", err)
 			return
@@ -167,45 +271,65 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			redirectNotice(w, r, t.ID, "conflict")
 			return
 		}
-		// Persist outbound outcome on a detached context so a cancelled browser
-		// request right after provider acceptance cannot strand state='sending'.
-		outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
-		defer cancelOutcome()
 
-		var extMsgID string
-		var sendErr error
-		type idSender interface {
-			SendThreadMessageWithID(ctx context.Context, threadID, body string) (string, error)
-		}
-		if s, ok := deps.Sender.(idSender); ok {
-			extMsgID, sendErr = s.SendThreadMessageWithID(r.Context(), t.ExternalID, m.Body)
-		} else {
-			sendErr = deps.Sender.SendThreadMessage(r.Context(), t.ExternalID, m.Body)
-		}
-		if sendErr != nil {
-			log.Printf("inbox send: provider error on thread %d", t.ID)
-			nextState := "unknown_outcome"
-			if errors.Is(sendErr, pms.ErrForbidden) || errors.Is(sendErr, pms.ErrNotFound) {
-				nextState = "failed"
-			}
-			if _, terr := deps.store().TransitionMessageState(outcomeCtx, owner, m.ID, "sending", nextState, stamp(at)); terr != nil {
-				serverError(w, "send mark outcome", terr)
-				return
-			}
-			redirectNotice(w, r, t.ID, "failed")
+		notice, err := deps.deliverToProvider(r.Context(), owner, t, m.ID, bodyToSend, at)
+		if err != nil {
+			serverError(w, "send mark outcome", err)
 			return
 		}
-		var markErr error
-		if rec, ok := deps.store().(MessageSentRecorder); ok && extMsgID != "" {
-			_, markErr = rec.MarkMessageSentWithID(outcomeCtx, owner, m.ID, extMsgID, stamp(at))
-		} else {
-			_, markErr = deps.store().TransitionMessageState(outcomeCtx, owner, m.ID, "sending", "sent", stamp(at))
-		}
-		if markErr != nil {
-			serverError(w, "send mark sent", markErr)
+		redirectNotice(w, r, t.ID, notice)
+	}
+}
+
+// InboxReplyHandler handles POST /inbox/{id}/reply for free-text custom host
+// replies. Enforces the unresolved-send lock, doNoRetry provider delivery,
+// provider message ID persistence, and detached outcome persistence.
+func InboxReplyHandler(deps InboxDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := deps.now()
+		h, ok := deps.scope(w, r, at)
+		if !ok || !deps.csrfOK(w, r, at) {
 			return
 		}
-		redirectNotice(w, r, t.ID, "sent")
+		owner := h.Workspace.ID
+		id, ok := threadID(r)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		t, ok := deps.loadThread(w, r, owner, id)
+		if !ok {
+			return
+		}
+		if deps.Sender == nil {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		body := strings.TrimSpace(r.PostFormValue("body"))
+		if body == "" || utf8.RuneCountInString(body) > maxReplyRunes {
+			redirectNotice(w, r, t.ID, "reply_invalid")
+			return
+		}
+		creator, ok := deps.store().(HostReplyCreator)
+		if !ok {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		msgID, won, err := creator.InsertHostReplySending(r.Context(), owner, t.ID, body, stamp(at))
+		if err != nil {
+			serverError(w, "reply insert", err)
+			return
+		}
+		if !won {
+			redirectNotice(w, r, t.ID, "conflict")
+			return
+		}
+		notice, err := deps.deliverToProvider(r.Context(), owner, t, msgID, body, at)
+		if err != nil {
+			serverError(w, "reply mark outcome", err)
+			return
+		}
+		redirectNotice(w, r, t.ID, notice)
 	}
 }
 
@@ -266,6 +390,7 @@ func InboxDraftHandler(deps InboxDeps) http.HandlerFunc {
 			serverError(w, "insert draft", err)
 			return
 		}
+		deps.publish(r.Context(), owner, t.ID, "draft_ready")
 		redirectNotice(w, r, t.ID, "drafted")
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
@@ -102,7 +103,8 @@ func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv fu
 			return nil, nil
 		}
 	}
-	if r.Method == http.MethodPost && !h.Impersonating && !ReadOnlyOpen(r.URL.Path) && billingOn(getenv) {
+	enforcePausedPost := r.Method == http.MethodPost && !h.Impersonating && !ReadOnlyOpen(r.URL.Path) && billingOn(getenv)
+	if enforcePausedPost || billing.PMSEnabled(getenv) {
 		var bi session.BillingInfo
 		err := pool.QueryRow(ctx, pausedSQL, h.Workspace.ID).Scan(&bi.Status, &bi.Plan, &bi.TrialEndsAt, &bi.PeriodEnd)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -110,7 +112,7 @@ func Login(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, getenv fu
 		}
 		bi.Loaded = true
 		h.WorkspaceBilling = &bi
-		if bi.Status == "paused" {
+		if enforcePausedPost && bi.Status == "paused" {
 			http.Redirect(w, r, "/predplatne?paused=1", http.StatusSeeOther)
 			return nil, nil
 		}

@@ -1,16 +1,22 @@
 package inbox
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // pageData matches the fields read by templates/inbox.tmpl. Labels are i18n keys.
 type pageData struct {
-	Notice  string
-	Filter  string
-	Filters []filterLink
-	Threads []threadRow
-	Active  *threadView
-	Topics  []string
-	Rail    []railStep
+	Notice       string
+	Filter       string
+	Filters      []filterLink
+	Threads      []threadRow
+	Active       *threadView
+	Topics       []string
+	Stay         *stayRailView
+	Rail         []railStep
+	SettingsHref string
+	EventsURL    string
 }
 
 type filterLink struct {
@@ -29,17 +35,25 @@ type threadRow struct {
 }
 
 type threadView struct {
-	Guest     string
-	Messages  []msgView
-	Draft     *draftView
-	DraftPath string
-	TeachPath string
+	ID                int64
+	Guest             string
+	Channel           string
+	Inquiry           bool
+	Messages          []msgView
+	Draft             *draftView
+	HasUnresolvedSend bool
+	EscalationSummary string
+	EscalationUpset   bool
+	ReplyPath         string
+	DraftPath         string
+	TeachPath         string
 }
 
 type msgView struct {
 	Sender    string
 	SenderKey string
 	Body      string
+	State     string
 	Pills     []pillView
 }
 
@@ -60,21 +74,39 @@ type sourceChip struct {
 	Href string
 }
 
+type stayRailView struct {
+	ReservationID         int64
+	ApartmentName         string
+	DateRangeDisplay      string
+	Nights                int
+	GuestProgress         string
+	StayHref              string
+	CheckInURL            string
+	SameDayCheckoutBefore bool
+	SameDayCheckinAfter   bool
+}
+
 type railStep struct {
 	Key      string
+	Detail   string
 	State    string
 	StateKey string
 }
 
 var noticeKeys = map[string]string{
-	"sent":         "inbox.notice.sent",
-	"saved":        "inbox.notice.saved",
-	"drafted":      "inbox.notice.drafted",
-	"failed":       "inbox.notice.failed",
-	"unavailable":  "inbox.draft.unavailable",
-	"invalid":      "inbox.save.invalid",
-	"conflict":     "inbox.send.conflict",
-	"no_apartment": "inbox.save.no_apartment",
+	"sent":           "inbox.notice.sent",
+	"saved":          "inbox.notice.saved",
+	"drafted":        "inbox.notice.drafted",
+	"failed":         "inbox.notice.failed",
+	"unavailable":    "inbox.draft.unavailable",
+	"invalid":        "inbox.save.invalid",
+	"conflict":       "inbox.send.conflict",
+	"no_apartment":   "inbox.save.no_apartment",
+	"reply_invalid":  "inbox.reply.invalid",
+	"settings_saved": "inbox.settings.notice.saved",
+	"card_saved":     "inbox.settings.notice.card_saved",
+	"card_deleted":   "inbox.settings.notice.card_deleted",
+	"journey_saved":  "inbox.settings.notice.journey_saved",
 }
 
 var filterKeys = []struct{ Name, Label string }{
@@ -131,16 +163,32 @@ func threadRows(threads []Thread, currentID int64) []threadRow {
 }
 
 // buildThreadView shapes one thread for the page. The Leon draft is the newest
-// leon message still in draft or approved.
+// sendable leon answer still in draft or approved. Unresolved sending /
+// unknown_outcome messages lock new sends until confirmed.
 func buildThreadView(t Thread, msgs []Message) *threadView {
 	base := threadPath(t.ID)
 	v := &threadView{
+		ID:        t.ID,
 		Guest:     t.Guest,
+		Channel:   t.Channel,
+		Inquiry:   t.IsInquiry,
+		ReplyPath: base + "/reply",
 		DraftPath: base + "/draft",
 		TeachPath: base + "/teach",
 	}
 	for _, m := range msgs {
-		v.Messages = append(v.Messages, msgViewOf(m))
+		if m.State == "sending" || m.State == "unknown_outcome" {
+			v.HasUnresolvedSend = true
+		}
+		// Skip empty internal escalation rows from the guest transcript; surface
+		// their host summary in the calm escalation callout above the composer.
+		if m.Sender == "leon" && m.State == "draft" && m.LeonKind != "" && m.LeonKind != "answer" && strings.TrimSpace(m.Body) == "" {
+			if strings.TrimSpace(m.HostSummary) != "" {
+				v.EscalationSummary = m.HostSummary
+				v.EscalationUpset = m.Upset
+			}
+			continue
+		}
 		if isSendableDraft(m) {
 			v.Draft = &draftView{
 				ID:       m.ID,
@@ -148,7 +196,9 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 				Sources:  sourceChips(m.SourcesJSON),
 				SendPath: base + "/send",
 			}
+			continue
 		}
+		v.Messages = append(v.Messages, msgViewOf(m))
 	}
 	return v
 }
@@ -162,17 +212,23 @@ func isSendableDraft(m Message) bool {
 	if m.LeonKind != "" && m.LeonKind != "answer" {
 		return false
 	}
-	return len(m.Body) > 0
+	return len(strings.TrimSpace(m.Body)) > 0
 }
 
 func msgViewOf(m Message) msgView {
-	v := msgView{Sender: m.Sender, SenderKey: senderKeys[m.Sender], Body: m.Body}
+	v := msgView{Sender: m.Sender, SenderKey: senderKeys[m.Sender], Body: m.Body, State: m.State}
 	if m.Sender == "" {
 		v.Sender = "guest"
 		v.SenderKey = senderKeys["guest"]
 	}
 	if m.Upset {
 		v.Pills = append(v.Pills, pillView{Key: "inbox.pill.upset", Upset: true})
+	}
+	if m.State == "sending" || m.State == "unknown_outcome" {
+		v.Pills = append(v.Pills, pillView{Key: "inbox.pill.confirming"})
+	}
+	if m.State == "failed" {
+		v.Pills = append(v.Pills, pillView{Key: "inbox.pill.failed", Upset: true})
 	}
 	return v
 }
@@ -202,8 +258,25 @@ func validSourceID(id string) bool {
 	return true
 }
 
-// railSteps is the Stay and UbyPort compliance rail. Step states are not yet
-// derived from stay data, so every step shows as waiting.
+func stayRailFromDetails(sd StayDetails) *stayRailView {
+	if !sd.HasStay {
+		return nil
+	}
+	return &stayRailView{
+		ReservationID:         sd.ReservationID,
+		ApartmentName:         sd.ApartmentName,
+		DateRangeDisplay:      sd.DateRangeDisplay,
+		Nights:                sd.Nights,
+		GuestProgress:         sd.GuestProgress(),
+		StayHref:              sd.StayHref,
+		CheckInURL:            sd.PermanentCheckInURL,
+		SameDayCheckoutBefore: sd.SameDayCheckoutBefore,
+		SameDayCheckinAfter:   sd.SameDayCheckinAfter,
+	}
+}
+
+// railSteps returns the waiting 5-step Czech compliance rail when no stay is
+// selected or linked (e.g. inbox list or pre-booking Airbnb inquiry).
 func railSteps() []railStep {
 	keys := []string{"inbox.rail.step1", "inbox.rail.step2", "inbox.rail.step3", "inbox.rail.step4", "inbox.rail.step5"}
 	out := make([]railStep, 0, len(keys))
@@ -211,6 +284,78 @@ func railSteps() []railStep {
 		out = append(out, railStep{Key: k, State: "todo", StateKey: "inbox.rail.todo"})
 	}
 	return out
+}
+
+// railStepsForStay computes the live 5-step Czech compliance rail from Postgres
+// stay, guest, UbyPort, stay-fee, and TTLock/access state.
+func railStepsForStay(sd StayDetails) []railStep {
+	if !sd.HasStay {
+		return railSteps()
+	}
+
+	// Step 1: Guest registration form (X/Y)
+	step1 := railStep{Key: "inbox.rail.step1", Detail: sd.GuestProgress(), State: "todo", StateKey: "inbox.rail.todo"}
+	switch sd.CheckInFormStatus() {
+	case "complete":
+		step1.State, step1.StateKey = "done", "inbox.rail.done"
+	case "partial":
+		step1.State, step1.StateKey = "attention", "inbox.rail.partial"
+	default:
+		if sd.IsCheckInDayOrPast {
+			step1.State, step1.StateKey = "action", "inbox.rail.action"
+		}
+	}
+
+	// Step 2: Identity documents checked
+	step2 := railStep{Key: "inbox.rail.step2", State: "todo", StateKey: "inbox.rail.todo"}
+	if sd.FilledGuests > 0 && sd.VerifiedGuests >= sd.FilledGuests {
+		step2.State, step2.StateKey = "done", "inbox.rail.done"
+	} else if sd.VerifiedGuests > 0 {
+		step2.State, step2.StateKey = "attention", "inbox.rail.partial"
+	} else if sd.FilledGuests > 0 && sd.IsCheckInDayOrPast {
+		step2.State, step2.StateKey = "attention", "inbox.rail.attention"
+	}
+
+	// Step 3: UbyPort police report
+	step3 := railStep{Key: "inbox.rail.step3", State: "todo", StateKey: "inbox.rail.todo"}
+	switch {
+	case sd.FailedGuests > 0:
+		step3.State, step3.StateKey = "action", "inbox.rail.action"
+	case sd.ReportableGuests > 0 && sd.ReportedGuests >= sd.ReportableGuests:
+		step3.State, step3.StateKey = "done", "inbox.rail.done"
+	case sd.FilledGuests > 0 && sd.ReportableGuests == 0:
+		step3.State, step3.StateKey = "done", "inbox.rail.not_required"
+	case sd.ReportableGuests > 0 && sd.ReportedGuests > 0:
+		step3.State, step3.StateKey = "attention", "inbox.rail.partial"
+	case sd.ReportableGuests > 0 && sd.IsCheckInDayOrPast:
+		step3.State, step3.StateKey = "action", "inbox.rail.action"
+	}
+
+	// Step 4: Municipal stay fee recorded
+	step4 := railStep{Key: "inbox.rail.step4", State: "todo", StateKey: "inbox.rail.todo"}
+	switch {
+	case !sd.StayFeeRequired:
+		step4.State, step4.StateKey = "done", "inbox.rail.not_required"
+	case sd.StayFeeRecorded:
+		step4.State, step4.StateKey = "done", "inbox.rail.done"
+	case sd.StayFeeCollect && sd.FilledGuests > 0:
+		step4.State, step4.StateKey = "attention", "inbox.rail.attention"
+	}
+
+	// Step 5: Flat access handed over (TTLock or permanent code)
+	step5 := railStep{Key: "inbox.rail.step5", State: "todo", StateKey: "inbox.rail.todo"}
+	switch sd.DoorCodeState {
+	case "ready", "permanent":
+		step5.State, step5.StateKey = "done", "inbox.rail.done"
+	case "failed":
+		step5.State, step5.StateKey = "action", "inbox.rail.action"
+	case "pending":
+		if sd.IsCheckInDayOrPast {
+			step5.State, step5.StateKey = "attention", "inbox.rail.attention"
+		}
+	}
+
+	return []railStep{step1, step2, step3, step4, step5}
 }
 
 func threadPath(id int64) string {
