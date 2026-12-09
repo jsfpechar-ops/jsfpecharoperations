@@ -19,7 +19,7 @@ Remove MCP's ability to confirm or execute an Action Plan using a caller-supplie
   - `go/internal/web/ai/havel_copilot_threads.go:L51-L89,L277-L366` (`HavelProposalStep`, `HavelActionProposal`, `SaveProposal`, `GetProposal`, `ClaimProposal`).
   - `migrations_pg/00030_havel_copilot.sql:L38-L54` (`havel_action_proposal` schema).
 
-## 3. Permitted edit scope
+## 3. Files (permitted edit scope)
 - `migrations_pg/00038_havel_action_approval.sql` (new)
 - `go/internal/mcp/server.go`
 - `go/internal/mcp/server_test.go`
@@ -101,14 +101,14 @@ Remove MCP's ability to confirm or execute an Action Plan using a caller-supplie
 - `go/internal/mcp/http.go` (deferred to Brief 4)
 - Feature flags, env files, deploy scripts, or `main`.
 
-## 6. Focused regression checks
+## 6. Commands
 From `go/`:
 ```bash
 go test ./internal/mcp/... ./internal/web/ai/... -count=1 2>&1 | tail -30
 go vet ./internal/mcp/... ./internal/web/ai/... 2>&1 | tail -30
 ```
 
-## 7. Acceptance criteria
+## 7. Acceptance
 All tests in `./internal/mcp/...` and `./internal/web/ai/...` pass with 0 skipped DB tests, explicitly covering:
 1. **MCP caller supplying `confirm=true`**: `confirm_action_plan` is absent from `tools/list` and direct RPC call with `{"proposal_id": ..., "confirm": true}` returns `IsError: true` (`mcp_confirm_disabled`) while leaving the proposal `pending`.
 2. **Cross-owner references**: Owner B calling MCP `get_action_plan_status`, MCP `cancel_action_plan`, or browser `POST /havel/actions/{id}/confirm` on Owner A's proposal is rejected (`not found` / `404`) and Owner A's proposal remains `pending`.
@@ -120,21 +120,21 @@ All tests in `./internal/mcp/...` and `./internal/web/ai/...` pass with 0 skippe
 6. **Concurrent confirmation**: Two concurrent browser `POST /havel/actions/{id}/confirm` requests for the same pending proposal result in exactly one `200` execution and one `409 Conflict`.
 7. `gofmt` and `go vet` clean.
 
-## 8. Rollout gate
+### Rollout gate
 - Keep `UBYHOST_MCP_ENABLED` mutations disabled (MCP has read + propose + status + cancel only; no execution authority).
 - Keep `UBYHOST_HAVEL_ACTIONS` under owner control.
 - Do not enable any future MCP-triggered execution until Brief 2 (`2145`, recoverable execution) and Brief 4 (`2147`, read-only MCP pilot hardening) also pass.
 
-## 9. Recovery behavior
+### Recovery behavior
 - All request parsing, CSRF/auth, ownership, revision, and override-allowlist checks execute strictly **before** `ClaimApprovedProposal`. Any rejected request leaves the proposal in `pending` so the legitimate host can fix input and retry.
 - Crash/interruption recovery *after* claim is intentionally out of scope here and handled in Brief 2 (`2145`).
 
-## 10. Verification scope
+### Verification scope
 - **Inspected**: `go/internal/mcp/server.go`, `go/internal/web/ai/havel_copilot_handlers.go`, `go/internal/web/ai/havel_copilot_exec.go`, `go/internal/web/ai/havel_copilot_threads.go`, `migrations_pg/00030_havel_copilot.sql` at `1dbdbb06085e03892eb2b6995a50790a7a78c3bd`.
 - **Unverified until executor runs**: Live Postgres migration `00038` up/down, Go unit/DB tests under `go test ./internal/mcp/... ./internal/web/ai/...`, and live host UI Action Plan Card form submission fields.
 
-## 11. Stop and ask
+## 8. Stop and ask
 Stop if the host UI Action Plan Card template sends any hidden form field besides `_csrf` and the documented `step_<idx>_<field>` / unprefixed editable fields (check the template before rejecting unexpected keys).
 
-## 12. Report
+## 9. Report
 `docs/tasks/2144-report.md`.
