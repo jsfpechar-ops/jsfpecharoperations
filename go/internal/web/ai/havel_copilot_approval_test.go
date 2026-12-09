@@ -291,11 +291,11 @@ func TestHavelConfirmConcurrentRequestsExecuteOnce(t *testing.T) {
 	if st := havelProposalStatus(t, rig.pool, pid); st != "confirmed" {
 		t.Fatalf("proposal status %q after concurrent confirm, want confirmed", st)
 	}
-	var auditCount int
-	if err := rig.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit WHERE owner_user_id = 1`).Scan(&auditCount); err != nil {
+	var resCount int
+	if err := rig.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM reservation`).Scan(&resCount); err != nil {
 		t.Fatal(err)
 	}
-	if auditCount > 1 {
-		t.Fatalf("concurrent confirm executed more than once: audit count=%d", auditCount)
+	if resCount != 1 {
+		t.Fatalf("concurrent confirm created %d reservations, want 1", resCount)
 	}
 }
