@@ -208,6 +208,19 @@ func TestExpectedSchemaMatchesMigrations(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}
+		if v == 1 {
+			up := string(raw)
+			if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+				up = up[i+len("-- +goose Up"):]
+			}
+			if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+				up = up[:i]
+			}
+			if _, err := conn.Exec(ctx, up); err != nil {
+				t.Fatalf("exec %s: %v", filepath.Base(path), err)
+			}
+			continue
+		}
 		stmts, err := UpStatements(string(raw))
 		if err != nil {
 			t.Fatalf("parse %s: %v", filepath.Base(path), err)
