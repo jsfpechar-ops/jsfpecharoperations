@@ -395,6 +395,22 @@ func stepWebauthnChallenges(ctx context.Context, r *runner) (int, error) {
 	return n, err
 }
 
+// stepHostActionTokens purges off-app action tokens a day after they expire or
+// are used (global run only).
+func stepHostActionTokens(ctx context.Context, r *runner) (int, error) {
+	if r.owner != nil {
+		return 0, nil
+	}
+	cutoff := r.now.Add(-24 * time.Hour)
+	where := `expires_at < $1 OR (used_at IS NOT NULL AND used_at < $1)`
+	n, err := r.scalar(ctx, `SELECT COUNT(*) FROM host_action_token WHERE `+where, cutoff)
+	if err != nil || r.dry || n == 0 {
+		return n, err
+	}
+	_, err = r.exec(ctx, `DELETE FROM host_action_token WHERE `+where, cutoff)
+	return n, err
+}
+
 func stepDoorCodePins(ctx context.Context, r *runner) (int, error) {
 	if r.owner != nil {
 		return 0, nil
