@@ -371,3 +371,21 @@ containers start only when "monitoring" is in COMPOSE_PROFILES.
 | `OTEL_TRACES_SAMPLER_ARG` | head-sample ratio for routine HTTP when OTel is on; default `0.10`. UbyPort and `job.*` spans are always sampled (`go/internal/obs/otel.go`). |
 | `OTEL_SERVICE_NAME` | Tempo `service.name`; default `ubyhost-go`. |
 | `GRAFANA_TEMPO_URL` / `GRAFANA_TEMPO_USER` / `GRAFANA_TEMPO_TOKEN` | empty with OTel enabled: alloy cannot forward traces; tracing stays off until all three are set. |
+
+## White-label PMS (UbyHost Ultra / Channex)
+
+Gated white-label channel manager, unified OTA inbox, ARI calendar, and reviews
+engine backed by Channex WhiteLabel API v1 (`docs/plans/pms-whitelabel-channex-20261208.md`).
+All variables are forwarded as bare keys to `ubyhost-go` and `ubyhost-go-b` in
+`deploy/lightsail/docker-compose.yml`. Both feature flags default to dark (`0`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `UBYHOST_PMS_ENABLED` | `0` | Master switch (`1` enables Channex webhook intake, background ARI/feed/messaging worker, and Ultra host routes for eligible workspaces; `0` keeps everything dormant and returns `404`). |
+| `UBYHOST_PMS_EMAILS` | unset | Comma-separated pilot host email allowlist granted Ultra capabilities when `UBYHOST_PMS_ENABLED=1` (in addition to active/trialing `ultra` workspaces). |
+| `UBYHOST_ULTRA_PUBLIC` | `0` | `1` serves the public `GET /ultra` marketing page; `0` returns `404`. |
+| `CHANNEX_BASE_URL` | `https://staging.channex.io` | Channex API base URL (`https://staging.channex.io` on staging, `https://app.channex.io` in production). Also sets the `frame-src` origin for the embedded headless Channel iFrame. |
+| `CHANNEX_API_KEY` | unset | Channex master account API key (`user-api-key` header). Required for the background PMS worker, ARI outbox, channel provisioning, inbox sending, and `ubyhost-web pms doctor`. |
+| `CHANNEX_WEBHOOK_SECRET` | unset | Shared HMAC-SHA256 secret used to verify `x-hmac-signature-256` / `x-hmac-timestamp` on `POST /webhooks/channex`. |
+| `CHANNEX_USER_ID` | unset | Channex master account user UUID; incoming `ari` webhook events originating from this user ID are ignored to prevent echo loops. |
+
