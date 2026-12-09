@@ -1,0 +1,83 @@
+{{define "statements.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261209-1">{{end}}
+{{define "statements"}}
+<section class="ui-page-narrow agency-page agency-statements">
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "statements.filter.heading"}}</h2>
+      <details class="agency-help">
+        <summary aria-label="{{t "statements.help_label"}}">?</summary>
+        <p>{{t "statements.help"}}</p>
+      </details>
+    </div>
+    <form class="agency-form agency-filter" method="get" action="/statements">
+      <label class="agency-field">
+        <span>{{t "statements.field.month"}}</span>
+        <input type="month" name="month" value="{{.YearMonth}}" required>
+      </label>
+      <label class="agency-field">
+        <span>{{t "statements.field.apartment"}}</span>
+        <select name="apartment_id">
+          <option value="">{{t "statements.field.all"}}</option>
+          {{range .Apartments}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <div class="agency-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "statements.filter.submit"}}</button>
+        <a class="ui-btn ui-btn-primary" href="{{.CSVPath}}">{{t "statements.csv.download"}}</a>
+      </div>
+    </form>
+  </div>
+
+  {{if .Empty}}
+  <div class="ui-section-card">
+    <p class="agency-meta">{{t "statements.empty"}}</p>
+  </div>
+  {{else}}
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "statements.kpi.heading"}}</h2>
+    </div>
+    <dl class="agency-kpis">
+      <div class="agency-kpi"><dt>{{t "statements.kpi.occupancy"}}</dt><dd>{{printf "%.1f" .Stmt.OccupancyPercent}}%</dd></div>
+      <div class="agency-kpi"><dt>{{t "statements.kpi.nights"}}</dt><dd>{{.Stmt.BookedNights}}</dd></div>
+      <div class="agency-kpi"><dt>{{t "statements.kpi.available"}}</dt><dd>{{.Stmt.AvailableNights}}</dd></div>
+      <div class="agency-kpi"><dt>{{t "statements.kpi.compliance"}}</dt><dd>{{printf "%.1f" .Stmt.UbyPortCompliancePercent}}%</dd></div>
+      <div class="agency-kpi"><dt>{{t "statements.kpi.stay_fee_due"}}</dt><dd>{{.Stmt.StayFeeDueCZK}}</dd></div>
+      <div class="agency-kpi"><dt>{{t "statements.kpi.stay_fee_collected"}}</dt><dd>{{.Stmt.StayFeeCollectedCZK}}</dd></div>
+    </dl>
+  </div>
+
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "statements.channels.heading"}}</h2>
+    </div>
+    {{if .Stmt.Channels}}
+    <ul class="agency-rows">
+      {{range .Stmt.Channels}}
+      <li class="agency-row">
+        <strong>{{.Channel}}</strong>
+        <span>{{.Stays}} {{t "statements.channels.stays"}}</span>
+        <span>{{.Nights}} {{t "statements.channels.nights"}}</span>
+        <span>{{printf "%.1f" .SharePercent}}%</span>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="agency-meta">{{t "statements.channels.empty"}}</p>
+    {{end}}
+  </div>
+
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "statements.fees.heading"}}</h2>
+    </div>
+    <ul class="agency-rows">
+      <li class="agency-row"><span>{{t "statements.fees.filings"}}</span><strong>{{.Stmt.StayFeeFilings}}</strong></li>
+      <li class="agency-row"><span>{{t "statements.fees.estimated"}}</span><strong>{{.Stmt.StayFeeEstimatedApartments}}</strong></li>
+      <li class="agency-row"><span>{{t "statements.fees.reportable"}}</span><strong>{{.Stmt.UbyPortReportable}}</strong></li>
+      <li class="agency-row"><span>{{t "statements.fees.reported"}}</span><strong>{{.Stmt.UbyPortReported}}</strong></li>
+    </ul>
+  </div>
+  {{end}}
+</section>
+{{end}}

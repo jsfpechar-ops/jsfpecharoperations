@@ -113,7 +113,7 @@ func ReadForm(form map[string]string) (OrderValues, map[string]string) {
 		BuyerEmail:      pyStrip(form["buyer_email"]),
 	}
 	errs := map[string]string{}
-	if !contains(Plans, v.Plan) {
+	if !contains(AllPlans, v.Plan) {
 		errs["plan"] = "billing.order.error.plan"
 	}
 	if !contains(Intervals, v.BillingInterval) {

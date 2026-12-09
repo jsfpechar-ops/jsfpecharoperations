@@ -38,9 +38,11 @@ var Transitions = map[string][]string{
 	"paused":        {"active"},
 }
 
-// Plans is billing.PLANS, Intervals is billing.INTERVALS.
+// Plans is billing.PLANS (Standard/Max), Intervals is billing.INTERVALS.
+// AllPlans includes Ultra for self-serve ordering once UBYHOST_ULTRA_PUBLIC=1.
 var (
 	Plans     = []string{"standard", "max"}
+	AllPlans  = []string{"standard", "max", "ultra"}
 	Intervals = []string{"month", "year"}
 )
 
