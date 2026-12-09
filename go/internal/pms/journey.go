@@ -1,0 +1,272 @@
+package pms
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	JourneyKindWelcome     = "welcome"
+	JourneyKindReminder24h = "reminder_24h"
+	journeySweepLimit      = 50
+)
+
+// BookingMessageSender delivers one booking-scoped OTA message with zero retries
+// and returns the provider's message ID.
+type BookingMessageSender interface {
+	SendBookingMessageWithID(ctx context.Context, bookingID, body string) (string, error)
+}
+
+// JourneyRunner automates localized OTA welcome & T-24h check-in reminder
+// messages containing the guest's permanent UbyHost check-in URL. Delivery is
+// gated per property (pms_property_map.auto_welcome_enabled / auto_reminder_enabled)
+// and enforces at-most-once sending via pms_journey_message UNIQUE(reservation_id, kind).
+type JourneyRunner struct {
+	Pool         *pgxpool.Pool
+	Sender       BookingMessageSender
+	ProviderName string
+	PublicBase   string
+	Now          func() time.Time
+}
+
+func (j *JourneyRunner) now() time.Time {
+	if j.Now != nil {
+		return j.Now()
+	}
+	return time.Now()
+}
+
+type journeyCandidate struct {
+	OwnerUserID       int64
+	ReservationID     int64
+	ApartmentID       int64
+	ApartmentName     string
+	ExternalBookingID string
+	GuestCountryISO   string
+	LinkKey           string
+}
+
+// ProcessPendingJourneys sends due welcome and T-24h reminder messages across
+// all opted-in active properties. Each (reservation_id, kind) sends at most once.
+func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, failed int, err error) {
+	if j == nil || j.Pool == nil || j.Sender == nil {
+		return 0, 0, nil
+	}
+	base := strings.TrimRight(strings.TrimSpace(j.PublicBase), "/")
+	if base == "" {
+		return 0, 0, nil
+	}
+	now := j.now().UTC()
+	today := now.Format(time.DateOnly)
+	tomorrow := now.AddDate(0, 0, 1).Format(time.DateOnly)
+
+	welcomes, err := j.queryWelcomeCandidates(ctx, today, now)
+	if err != nil {
+		return 0, 0, fmt.Errorf("pms journey welcome query: %w", err)
+	}
+	for _, c := range welcomes {
+		ok, serr := j.sendOne(ctx, c, JourneyKindWelcome, base, now)
+		if serr != nil {
+			failed++
+			slog.Warn("pms journey welcome send failed", "reservation_id", c.ReservationID, "error", serr)
+			continue
+		}
+		if ok {
+			sent++
+		}
+	}
+
+	reminders, err := j.queryReminderCandidates(ctx, today, tomorrow)
+	if err != nil {
+		return sent, failed, fmt.Errorf("pms journey reminder query: %w", err)
+	}
+	for _, c := range reminders {
+		ok, serr := j.sendOne(ctx, c, JourneyKindReminder24h, base, now)
+		if serr != nil {
+			failed++
+			slog.Warn("pms journey reminder send failed", "reservation_id", c.ReservationID, "error", serr)
+			continue
+		}
+		if ok {
+			sent++
+		}
+	}
+
+	return sent, failed, nil
+}
+
+func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string, now time.Time) ([]journeyCandidate, error) {
+	cutoff := stamp(now.AddDate(0, 0, -7))
+	rows, err := j.Pool.Query(ctx, `SELECT
+		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
+		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
+		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
+	FROM reservation r
+	JOIN reservation_external_source src ON src.reservation_id = r.id
+	JOIN pms_property_map pm ON pm.apartment_id = r.apartment_id AND pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
+	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
+	WHERE src.provider = $1
+	  AND r.status = 'active'
+	  AND r.archived_at IS NULL
+	  AND r.date_to >= $2
+	  AND r.created_at::timestamptz >= $3::timestamptz
+	  AND pm.status = 'active'
+	  AND pm.chat_enabled = true
+	  AND pm.auto_welcome_enabled = true
+	  AND a.archived_at IS NULL
+	  AND COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) <> ''
+	  AND NOT EXISTS (
+	      SELECT 1 FROM pms_journey_message jm
+	      WHERE jm.reservation_id = r.id AND jm.kind = $4
+	  )
+	ORDER BY r.id ASC
+	LIMIT $5`, j.ProviderName, today, cutoff, JourneyKindWelcome, journeySweepLimit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
+}
+
+func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomorrow string) ([]journeyCandidate, error) {
+	rows, err := j.Pool.Query(ctx, `SELECT
+		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
+		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
+		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
+	FROM reservation r
+	JOIN reservation_external_source src ON src.reservation_id = r.id
+	JOIN pms_property_map pm ON pm.apartment_id = r.apartment_id AND pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
+	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
+	WHERE src.provider = $1
+	  AND r.status = 'active'
+	  AND r.archived_at IS NULL
+	  AND r.date_from >= $2
+	  AND r.date_from <= $3
+	  AND COALESCE(r.registration_completed_at, '') = ''
+	  AND (
+	      SELECT COUNT(*) FROM guest g
+	      WHERE g.reservation_id = r.id AND g.archived_at IS NULL
+	        AND (COALESCE(g.filled_at, '') <> '' OR g.submit_state IN ('ready', 'sending', 'sent', 'accepted', 'not_required'))
+	  ) < GREATEST(COALESCE(r.expected_guests_override, r.declared_guests, 1), 1)
+	  AND pm.status = 'active'
+	  AND pm.chat_enabled = true
+	  AND pm.auto_reminder_enabled = true
+	  AND a.archived_at IS NULL
+	  AND COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) <> ''
+	  AND NOT EXISTS (
+	      SELECT 1 FROM pms_journey_message jm
+	      WHERE jm.reservation_id = r.id AND jm.kind = $4
+	  )
+	ORDER BY r.date_from ASC, r.id ASC
+	LIMIT $5`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, journeySweepLimit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
+}
+
+func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, base string, now time.Time) (bool, error) {
+	lang := JourneyLangForCountry(c.GuestCountryISO)
+	checkInURL := fmt.Sprintf("%s/l/%s/%d", base, c.LinkKey, c.ReservationID)
+	body := JourneyMessageBody(kind, lang, c.ApartmentName, checkInURL)
+	nowStr := stamp(now)
+
+	// Atomic at-most-once claim before contacting Channex.
+	var rowID int64
+	err := j.Pool.QueryRow(ctx, `INSERT INTO pms_journey_message (
+		owner_user_id, reservation_id, apartment_id, provider, external_booking_id,
+		kind, lang, state, external_message_id, last_error, created_at, sent_at
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, 'sending', '', '', $8, NULL)
+	ON CONFLICT (reservation_id, kind) DO NOTHING
+	RETURNING id`,
+		c.OwnerUserID, c.ReservationID, c.ApartmentID, j.ProviderName, c.ExternalBookingID,
+		kind, lang, nowStr,
+	).Scan(&rowID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancelOutcome()
+
+	extID, sendErr := j.Sender.SendBookingMessageWithID(ctx, c.ExternalBookingID, body)
+	if sendErr != nil {
+		nextState := "unknown_outcome"
+		if errors.Is(sendErr, ErrForbidden) || errors.Is(sendErr, ErrNotFound) {
+			nextState = "failed"
+		}
+		_, _ = j.Pool.Exec(outcomeCtx, `UPDATE pms_journey_message
+			SET state = $2, last_error = $3
+			WHERE id = $1 AND state = 'sending'`,
+			rowID, nextState, sendErr.Error())
+		return false, sendErr
+	}
+
+	_, err = j.Pool.Exec(outcomeCtx, `UPDATE pms_journey_message
+		SET state = 'sent', external_message_id = $2, sent_at = $3, last_error = ''
+		WHERE id = $1 AND state = 'sending'`,
+		rowID, extID, nowStr)
+	if err != nil {
+		return false, err
+	}
+
+	stage := "ota_welcome_sent"
+	if kind == JourneyKindReminder24h {
+		stage = "ota_reminder_sent"
+	}
+	meta, _ := json.Marshal(map[string]any{"provider": j.ProviderName, "kind": kind, "lang": lang})
+	_, _ = j.Pool.Exec(outcomeCtx, `INSERT INTO stay_event (
+		owner_user_id, apartment_id, reservation_id, stage, actor_type, grant_id, meta_json, occurred_at
+	) VALUES ($1, $2, $3, $4, 'system', '', $5, $6)`,
+		c.OwnerUserID, c.ApartmentID, c.ReservationID, stage, string(meta), nowStr)
+
+	return true, nil
+}
+
+// JourneyLangForCountry returns "cs" for Czech/Slovak guests and "en" otherwise.
+func JourneyLangForCountry(countryISO string) string {
+	switch strings.ToUpper(strings.TrimSpace(countryISO)) {
+	case "CZ", "CZE", "SK", "SVK":
+		return "cs"
+	default:
+		return "en"
+	}
+}
+
+// JourneyMessageBody renders a concise, localized OTA message with the guest's
+// permanent UbyHost check-in link (zero em dashes).
+func JourneyMessageBody(kind, lang, apartmentName, checkInURL string) string {
+	prop := strings.TrimSpace(apartmentName)
+	if lang == "cs" {
+		if kind == JourneyKindReminder24h {
+			if prop != "" {
+				return fmt.Sprintf("Dobrý den, těšíme se na váš zítřejší příjezd do %s. Prosíme o dokončení online check-inu ještě před příjezdem přes tento odkaz: %s", prop, checkInURL)
+			}
+			return fmt.Sprintf("Dobrý den, těšíme se na váš zítřejší příjezd. Prosíme o dokončení online check-inu ještě před příjezdem přes tento odkaz: %s", checkInURL)
+		}
+		if prop != "" {
+			return fmt.Sprintf("Dobrý den, děkujeme za vaši rezervaci v %s. Aby byl váš příjezd rychlý a bez starostí, vyplňte prosím předem online check-in na tomto odkazu: %s", prop, checkInURL)
+		}
+		return fmt.Sprintf("Dobrý den, děkujeme za vaši rezervaci. Aby byl váš příjezd rychlý a bez starostí, vyplňte prosím předem online check-in na tomto odkazu: %s", checkInURL)
+	}
+	if kind == JourneyKindReminder24h {
+		if prop != "" {
+			return fmt.Sprintf("Hello, we look forward to welcoming you tomorrow at %s. Please complete your online check-in before arrival using this link: %s", prop, checkInURL)
+		}
+		return fmt.Sprintf("Hello, we look forward to welcoming you tomorrow. Please complete your online check-in before arrival using this link: %s", checkInURL)
+	}
+	if prop != "" {
+		return fmt.Sprintf("Hello, thank you for booking %s. For a smooth arrival, please complete your online check-in ahead of time using this link: %s", prop, checkInURL)
+	}
+	return fmt.Sprintf("Hello, thank you for your reservation. For a smooth arrival, please complete your online check-in ahead of time using this link: %s", checkInURL)
+}
