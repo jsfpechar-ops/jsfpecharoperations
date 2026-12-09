@@ -533,22 +533,176 @@ func (s *PGStore) DeletePricingRuleScoped(ctx context.Context, ownerID, ruleID i
 	return prevAptID, nil
 }
 
-// RecalculatePricingRules recomputes derived & channel-specific rate plans across
-// the full sellable horizon (default 365 days) for either one apartment or every
-// mapped apartment of ownerID, upserting property_calendar_day and enqueueing
-// compressed pms_ari_outbox restriction payloads.
-func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, apartmentID *int64, provider string, now time.Time, horizonDays int) error {
-	if s == nil || s.Pool == nil {
-		return nil
+// CreateDerivedRatePlanAndRecalculate atomically inserts a derived rate plan
+// and recalculates its apartment's 365-day derived rates and ARI outbox inside
+// one database transaction.
+func (s *PGStore) CreateDerivedRatePlanAndRecalculate(ctx context.Context, rec DerivedRatePlan, provider string, now time.Time, horizonDays int) (int64, error) {
+	kind := rec.Kind
+	if kind != RatePlanKindNonRefundable && kind != RatePlanKindDerived {
+		kind = RatePlanKindDerived
+	}
+	ch := strings.ToUpper(strings.TrimSpace(rec.ChannelCode))
+	if ch == "" {
+		ch = pricingChannelAll
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var id int64
+	err = tx.QueryRow(ctx, `INSERT INTO property_rate_plan (owner_user_id, apartment_id, title, currency,
+		external_rate_plan_id, base_price_minor, default_min_stay, is_default, created_at, updated_at,
+		parent_rate_plan_id, plan_kind, channel_code, derive_offset_bps, derive_offset_minor)
+		SELECT p.owner_user_id, p.apartment_id, $3::text, $4::text, $5::text, 0, 1, false, $6::text, $7::text,
+			p.id, $11::text, $12::text, $8::integer, $9::bigint
+		FROM property_rate_plan p
+		WHERE p.id = $10::bigint AND p.owner_user_id = $1::bigint AND p.apartment_id = $2::bigint
+			AND p.plan_kind = 'flexible'
+		RETURNING id`,
+		rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.Currency, rec.ExternalRatePlanID,
+		rec.CreatedAt, rec.UpdatedAt, rec.OffsetBps, rec.OffsetMinor, rec.ParentRatePlanID, kind, ch).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err := s.recalculateApartmentsTx(ctx, tx, rec.OwnerUserID, []int64{rec.ApartmentID}, provider, now, horizonDays); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// UpsertPricingRuleAndRecalculate atomically authorizes both the existing rule's
+// property scope (on update) and the new target property scope, persists the
+// rule mutation, and recomputes every affected apartment's derived calendar days
+// and ARI restriction outbox entries in a single PostgreSQL transaction. Any
+// failure rolls back both the rule change and all partial rate/outbox writes so
+// retries are safe and never leave stale OTA rates behind.
+func (s *PGStore) UpsertPricingRuleAndRecalculate(ctx context.Context, rec PricingRule, allowedAptIDs []int64, provider string, now time.Time, horizonDays int) (int64, error) {
+	if !allowedInScope(allowedAptIDs, rec.ApartmentID) {
+		return 0, ErrForbidden
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var prevAptID *int64
+	if rec.ID > 0 {
+		err = tx.QueryRow(ctx, `SELECT apartment_id FROM pms_pricing_rule
+			WHERE id = $1 AND owner_user_id = $2 FOR UPDATE`, rec.ID, rec.OwnerUserID).Scan(&prevAptID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrNotFound
+		}
+		if err != nil {
+			return 0, err
+		}
+		if !allowedInScope(allowedAptIDs, prevAptID) {
+			return 0, ErrForbidden
+		}
+	}
+
+	var id int64
+	if rec.ID == 0 {
+		err = tx.QueryRow(ctx, `INSERT INTO pms_pricing_rule (owner_user_id, apartment_id, title, rule_kind,
+			channel_code, date_from, date_to, days_of_week, adjustment_bps, adjustment_minor, priority, enabled,
+			created_at, updated_at)
+			SELECT $1::bigint, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text,
+				$9::integer, $10::bigint, $11::integer, $12::boolean, $13::text, $13::text
+			WHERE $2::bigint IS NULL OR EXISTS (SELECT 1 FROM apartment WHERE id = $2::bigint AND owner_user_id = $1::bigint)
+			RETURNING id`,
+			rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.RuleKind, rec.ChannelCode, rec.DateFrom, rec.DateTo,
+			rec.DaysOfWeek, rec.AdjustmentBps, rec.AdjustmentMinor, rec.Priority, rec.Enabled, rec.CreatedAt).Scan(&id)
+	} else {
+		err = tx.QueryRow(ctx, `UPDATE pms_pricing_rule SET apartment_id = $2::bigint, title = $3::text,
+			rule_kind = $4::text, channel_code = $5::text, date_from = $6::text, date_to = $7::text,
+			days_of_week = $8::text, adjustment_bps = $9::integer, adjustment_minor = $10::bigint,
+			priority = $11::integer, enabled = $12::boolean, updated_at = $13::text
+			WHERE id = $14::bigint AND owner_user_id = $1::bigint
+				AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM apartment WHERE id = $2::bigint AND owner_user_id = $1::bigint))
+			RETURNING id`,
+			rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.RuleKind, rec.ChannelCode, rec.DateFrom, rec.DateTo,
+			rec.DaysOfWeek, rec.AdjustmentBps, rec.AdjustmentMinor, rec.Priority, rec.Enabled, rec.UpdatedAt, rec.ID).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	var scopes []int64
+	if rec.ApartmentID == nil || (rec.ID > 0 && prevAptID == nil) {
+		scopes = nil // workspace-wide: recalculate every active mapped apartment
+	} else if rec.ID > 0 && prevAptID != nil && *prevAptID != *rec.ApartmentID {
+		scopes = []int64{*prevAptID, *rec.ApartmentID}
+	} else {
+		scopes = []int64{*rec.ApartmentID}
+	}
+	if err := s.recalculateApartmentsTx(ctx, tx, rec.OwnerUserID, scopes, provider, now, horizonDays); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// DeletePricingRuleAndRecalculate atomically authorizes and deletes one pricing
+// rule and recalculates all affected apartments' derived calendar days and ARI
+// outbox rows in a single PostgreSQL transaction. Any failure rolls back the
+// deletion so retries converge cleanly without leaving stale OTA rates.
+func (s *PGStore) DeletePricingRuleAndRecalculate(ctx context.Context, ownerID, ruleID int64, allowedAptIDs []int64, provider string, now time.Time, horizonDays int) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var prevAptID *int64
+	err = tx.QueryRow(ctx, `SELECT apartment_id FROM pms_pricing_rule
+		WHERE id = $1 AND owner_user_id = $2 FOR UPDATE`, ruleID, ownerID).Scan(&prevAptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !allowedInScope(allowedAptIDs, prevAptID) {
+		return ErrForbidden
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM pms_pricing_rule WHERE id = $1 AND owner_user_id = $2`, ruleID, ownerID); err != nil {
+		return err
+	}
+
+	var scopes []int64
+	if prevAptID != nil {
+		scopes = []int64{*prevAptID}
+	}
+	if err := s.recalculateApartmentsTx(ctx, tx, ownerID, scopes, provider, now, horizonDays); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *PGStore) recalculateApartmentsTx(ctx context.Context, tx pgx.Tx, ownerID int64, aptIDs []int64, provider string, now time.Time, horizonDays int) error {
+	if provider == "" {
+		provider = "channex"
 	}
 	if horizonDays <= 0 {
 		horizonDays = PricingRecalcHorizonDays
 	}
-	var aptIDs []int64
-	if apartmentID != nil && *apartmentID > 0 {
-		aptIDs = []int64{*apartmentID}
-	} else {
-		rows, err := s.Pool.Query(ctx, `SELECT apartment_id FROM pms_property_map
+
+	var targets []int64
+	if len(aptIDs) == 0 {
+		rows, err := tx.Query(ctx, `SELECT apartment_id FROM pms_property_map
 			WHERE owner_user_id = $1 AND provider = $2 AND status = 'active' ORDER BY apartment_id`,
 			ownerID, provider)
 		if err != nil {
@@ -560,14 +714,28 @@ func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, ap
 				rows.Close()
 				return err
 			}
-			aptIDs = append(aptIDs, id)
+			targets = append(targets, id)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
+	} else {
+		seen := make(map[int64]struct{}, len(aptIDs))
+		for _, id := range aptIDs {
+			if id <= 0 {
+				continue
+			}
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			targets = append(targets, id)
+		}
+		// Ascending apartment_id lock order prevents deadlocks across concurrent transactions.
+		sort.Slice(targets, func(i, j int) bool { return targets[i] < targets[j] })
 	}
-	if len(aptIDs) == 0 {
+	if len(targets) == 0 {
 		return nil
 	}
 
@@ -578,26 +746,24 @@ func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, ap
 	}
 	fromStr, toStr := dates[0], dates[len(dates)-1]
 
-	for _, aptID := range aptIDs {
-		tx, err := s.Pool.Begin(ctx)
-		if err != nil {
-			return err
+	for _, aptID := range targets {
+		if s.beforeRecalcApartment != nil {
+			if err := s.beforeRecalcApartment(ctx, aptID); err != nil {
+				return err
+			}
 		}
 		if err := LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
-			_ = tx.Rollback(ctx)
 			return err
 		}
 		var parentID int64
 		var defaultBase int64
-		err = tx.QueryRow(ctx, `SELECT id, base_price_minor FROM property_rate_plan
+		err := tx.QueryRow(ctx, `SELECT id, base_price_minor FROM property_rate_plan
 			WHERE owner_user_id = $1 AND apartment_id = $2 AND is_default ORDER BY id LIMIT 1`,
 			ownerID, aptID).Scan(&parentID, &defaultBase)
 		if errors.Is(err, pgx.ErrNoRows) {
-			_ = tx.Rollback(ctx)
 			continue
 		}
 		if err != nil {
-			_ = tx.Rollback(ctx)
 			return err
 		}
 		basePrices := make(map[string]int64, len(dates))
@@ -608,7 +774,6 @@ func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, ap
 			WHERE owner_user_id = $1 AND apartment_id = $2 AND rate_plan_id = $3
 			  AND day >= $4 AND day <= $5`, ownerID, aptID, parentID, fromStr, toStr)
 		if err != nil {
-			_ = tx.Rollback(ctx)
 			return err
 		}
 		for dRows.Next() {
@@ -616,23 +781,40 @@ func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, ap
 			var pm int64
 			if err := dRows.Scan(&d, &pm); err != nil {
 				dRows.Close()
-				_ = tx.Rollback(ctx)
 				return err
 			}
 			basePrices[d] = pm
 		}
 		dRows.Close()
 		if err := dRows.Err(); err != nil {
-			_ = tx.Rollback(ctx)
 			return err
 		}
 		if err := PropagateDerivedRatePlansTx(ctx, tx, ownerID, aptID, parentID, dates, basePrices, provider, now); err != nil {
-			_ = tx.Rollback(ctx)
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// RecalculatePricingRules recomputes derived & channel-specific rate plans across
+// the full sellable horizon (default 365 days) for either one apartment or every
+// mapped apartment of ownerID, upserting property_calendar_day and enqueueing
+// compressed pms_ari_outbox restriction payloads.
+func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, apartmentID *int64, provider string, now time.Time, horizonDays int) error {
+	if s == nil || s.Pool == nil {
+		return nil
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var scopes []int64
+	if apartmentID != nil && *apartmentID > 0 {
+		scopes = []int64{*apartmentID}
+	}
+	if err := s.recalculateApartmentsTx(ctx, tx, ownerID, scopes, provider, now, horizonDays); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

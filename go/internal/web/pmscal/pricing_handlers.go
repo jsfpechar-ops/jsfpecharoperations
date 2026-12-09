@@ -216,17 +216,12 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 			CreatedAt:          now,
 			UpdatedAt:          now,
 		}
-		if _, err := ps.CreateDerivedRatePlan(r.Context(), rec); err != nil {
+		if _, err := ps.CreateDerivedRatePlanAndRecalculate(r.Context(), rec, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
 			if errors.Is(err, pms.ErrNotFound) {
 				http.NotFound(w, r)
 				return
 			}
 			pricingFail(w, "create rate plan", err)
-			return
-		}
-		aptRef := parent.ApartmentID
-		if err := ps.RecalculatePricingRules(r.Context(), owner, &aptRef, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
-			pricingFail(w, "recalculate after plan create", err)
 			return
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
@@ -306,7 +301,7 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 			UpdatedAt:     now,
 		}
 		ps := &pms.PGStore{Pool: deps.Pool}
-		_, prevAptID, err := ps.UpsertPricingRuleScoped(r.Context(), rec, sc.host.AllowedApartmentIDs)
+		_, err := ps.UpsertPricingRuleAndRecalculate(r.Context(), rec, sc.host.AllowedApartmentIDs, providerChannex, at, pms.PricingRecalcHorizonDays)
 		switch {
 		case err == nil:
 		case errors.Is(err, pms.ErrForbidden):
@@ -318,24 +313,6 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 		default:
 			pricingFail(w, "create rule", err)
 			return
-		}
-		// Recalculate full 365-day sellable window across BOTH previous and new property scopes.
-		if ruleID > 0 && (prevAptID == nil || aptID == nil) {
-			if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, nil, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
-				pricingFail(w, "recalculate after rule scope change", err)
-				return
-			}
-		} else {
-			if ruleID > 0 && prevAptID != nil && aptID != nil && *prevAptID != *aptID {
-				if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, prevAptID, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
-					pricingFail(w, "recalculate previous property after rule move", err)
-					return
-				}
-			}
-			if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, aptID, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
-				pricingFail(w, "recalculate after rule save", err)
-				return
-			}
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
 	}
@@ -362,7 +339,7 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			return
 		}
 		ps := &pms.PGStore{Pool: deps.Pool}
-		affectedApt, err := ps.DeletePricingRuleScoped(r.Context(), sc.host.Workspace.ID, ruleID, sc.host.AllowedApartmentIDs)
+		err = ps.DeletePricingRuleAndRecalculate(r.Context(), sc.host.Workspace.ID, ruleID, sc.host.AllowedApartmentIDs, providerChannex, at, pms.PricingRecalcHorizonDays)
 		switch {
 		case err == nil:
 		case errors.Is(err, pms.ErrForbidden):
@@ -373,10 +350,6 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			return
 		default:
 			pricingFail(w, "delete rule", err)
-			return
-		}
-		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, affectedApt, providerChannex, at, pms.PricingRecalcHorizonDays); err != nil {
-			pricingFail(w, "recalculate after rule delete", err)
 			return
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=deleted", http.StatusSeeOther)
