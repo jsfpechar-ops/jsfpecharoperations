@@ -2197,7 +2197,7 @@
    },
    {
     "name": "apartment_id",
-    "not_null": true,
+    "not_null": false,
     "type": "bigint"
    },
    {
@@ -2264,6 +2264,11 @@
     "name": "updated_at",
     "not_null": true,
     "type": "text"
+   },
+   {
+    "name": "owner_user_id",
+    "not_null": false,
+    "type": "bigint"
    }
   ],
   "guide_photo": [
