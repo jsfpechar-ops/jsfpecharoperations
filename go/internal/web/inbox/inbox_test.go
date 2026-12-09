@@ -199,7 +199,7 @@ func TestI18nParityAndNoDashes(t *testing.T) {
 var hexColor = regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`)
 
 func TestTemplateAndCSSRules(t *testing.T) {
-	for _, name := range []string{"templates/inbox.tmpl", "templates/inbox_settings.tmpl"} {
+	for _, name := range []string{"templates/inbox.tmpl", "templates/inbox_empty.tmpl", "templates/inbox_settings.tmpl"} {
 		tmpl, err := inboxTemplateFS.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

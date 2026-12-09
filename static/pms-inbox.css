@@ -1,5 +1,13 @@
 /* Unified Inbox (Ultra). Tokens only, light mode, no raw colours. */
 .inbox-notice { margin-bottom: var(--space-3); }
+[data-inbox-root], .inbox { max-width: 1440px; width: 100%; margin-inline: auto; box-sizing: border-box; }
+.inbox-empty-card {
+  display: grid; justify-items: center; gap: var(--space-3); max-width: 36rem; margin: var(--space-6) auto; padding: var(--space-6);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: center;
+}
+.inbox-empty-card h2 { margin: 0; }
+.inbox-empty-card p { margin: 0; color: var(--ink-secondary); }
+.inbox-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
 .inbox { display: grid; gap: var(--space-3); grid-template-columns: 1fr; color: var(--ink); background: var(--bg); }
 .inbox-list, .inbox-main, .inbox-rail { min-width: 0; border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
 .inbox-list ul, .inbox-msgs, .inbox-pills, .inbox-sources, .inbox-filters, .inbox-guide-list { margin: 0; padding: 0; list-style: none; }
@@ -41,8 +49,11 @@
 }
 
 .inbox-main { padding: var(--space-4); }
-.inbox-thread-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
-.inbox-thread-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.inbox-thread-head {
+  display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-height: 4rem; margin-bottom: var(--space-4);
+  position: sticky; top: 0; z-index: 1; background: var(--surface);
+}
+.inbox-thread-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .inbox-thread-title h2 { margin: 0; }
 
 .inbox-callout {
@@ -55,15 +66,17 @@
 
 .inbox-msg {
   max-width: 78%; margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line-1); border-radius: var(--radius-lg); border-bottom-left-radius: var(--space-1);
-  background: var(--canvas-subtle); color: var(--ink);
+  border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-xs);
+  background: var(--surface); color: var(--ink);
 }
+.inbox-msgs { background: var(--canvas); }
 .inbox-msg--guest { margin-right: auto; }
 .inbox-msg--host, .inbox-msg--leon {
-  margin-left: auto; margin-right: 0; border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--space-1);
+  margin-left: auto; margin-right: 0; border-radius: var(--radius-lg) var(--radius-lg) var(--radius-xs) var(--radius-lg);
 }
-.inbox-msg--host { background: var(--brand-soft); border-color: var(--brand-soft); }
-.inbox-msg--leon { background: var(--indigo-bg); border-style: dashed; }
+.inbox-msg--host { background: var(--ink); border-color: var(--ink); color: var(--on-brand); }
+.inbox-msg--host .inbox-msg-meta { color: var(--on-brand); opacity: 0.8; }
+.inbox-msg--leon { background: var(--indigo-bg); border-color: var(--border); color: var(--ink); }
 .inbox-msg-meta { display: block; margin-bottom: var(--space-1); color: var(--muted); font-size: var(--text-sm); }
 .inbox-msg-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
@@ -213,10 +226,12 @@
 /* Desktop: three panes, with the compliance rail beside the chat. */
 @media (min-width: 1024px) {
   .inbox {
-    grid-template-columns: 300px minmax(0, 1fr) 280px; align-items: stretch; gap: 0;
+    grid-template-columns: 320px minmax(0, 1fr) 300px; align-items: stretch; gap: 0;
     height: calc(100vh - 150px); min-height: 540px; overflow: hidden;
     border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
   }
+  .inbox--idle { grid-template-columns: 320px minmax(0, 1fr); }
+  .inbox--idle .inbox-main { align-items: center; justify-content: center; }
   .inbox-list, .inbox-main, .inbox-rail { min-height: 0; overflow-y: auto; border: 0; border-radius: 0; }
   .inbox-list { border-right: 1px solid var(--line-1); }
   .inbox-rail { grid-column: auto; border-left: 1px solid var(--line-1); }

@@ -15,7 +15,10 @@
   </div>
   {{else}}
   {{if .NotConnected}}
-  <div class="ui-card"><p>{{t "pmscal.not_connected"}} <a href="/apartments/{{.ApartmentID}}/channels">{{t "pmscal.not_connected.link"}}</a></p></div>
+  <div class="pmscal-banner" role="status">
+    <p class="pmscal-banner-text">{{t "pmscal.not_connected"}}</p>
+    <a class="ui-btn ui-btn-secondary" href="/apartments/{{.ApartmentID}}/channels">{{t "pmscal.not_connected.link"}}</a>
+  </div>
   {{end}}
   <form method="get" action="/calendar" class="pmscal-switch">
     <label class="pmscal-label" for="pmscal-apt">{{t "pmscal.property.label"}}</label>
@@ -32,26 +35,28 @@
           <h2>{{t "pmscal.timeline.heading"}}</h2>
         </div>
         <div class="pmscal-toolbar">
-          <nav class="pmscal-nav" aria-label="{{t "pmscal.nav.label"}}">
-            <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.PrevStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.prev"}}</a>
-            <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.TodayStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.today"}}</a>
-            <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.NextStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.next"}}</a>
-          </nav>
-          <p class="pmscal-range"><span>{{.RangeStart}}</span> <span>{{t "pmscal.range.to"}}</span> <span>{{.RangeEnd}}</span></p>
+          <div class="pmscal-toolbar-start">
+            <nav class="pmscal-nav" aria-label="{{t "pmscal.nav.label"}}">
+              <a class="ui-btn ui-btn-secondary" aria-label="{{t "pmscal.nav.prev"}}" href="/calendar?start={{.PrevStart}}&amp;apartment_id={{.ApartmentID}}">&lsaquo;</a>
+              <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.TodayStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.today"}}</a>
+              <a class="ui-btn ui-btn-secondary" aria-label="{{t "pmscal.nav.next"}}" href="/calendar?start={{.NextStart}}&amp;apartment_id={{.ApartmentID}}">&rsaquo;</a>
+            </nav>
+            <p class="pmscal-range"><strong>{{.RangeStart}} - {{.RangeEnd}}</strong></p>
+          </div>
+          <div class="pmscal-toolbar-end">
           <div class="pmscal-field pmscal-toolbar-search">
-            <label class="pmscal-label" for="pmscal-search">{{t "pmscal.timeline.search.label"}}</label>
-            <input id="pmscal-search" class="pmscal-input" type="search" data-pmscal-search>
+            <input id="pmscal-search" class="pmscal-input" type="search" data-pmscal-search aria-label="{{t "pmscal.timeline.search.label"}}" placeholder="{{t "pmscal.timeline.search.label"}}">
           </div>
           {{if .TimelineCategories}}
           <div class="pmscal-field">
-            <label class="pmscal-label" for="pmscal-cat-filter">{{t "pmscal.timeline.filter.label"}}</label>
-            <select id="pmscal-cat-filter" class="pmscal-input" data-pmscal-filter>
+            <select id="pmscal-cat-filter" class="pmscal-input" data-pmscal-filter aria-label="{{t "pmscal.timeline.filter.label"}}">
               <option value="">{{t "pmscal.timeline.filter.all"}}</option>
               {{range .TimelineCategories}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
             </select>
           </div>
           {{end}}
           <a class="ui-btn ui-btn-secondary" href="#pmscal-ari" data-pmscal-open>{{t "pmscal.timeline.edit_rates"}}</a>
+          </div>
         </div>
         <div class="pmscal-row pmscal-row-head">
           <div class="pmscal-row-name">{{t "pmscal.timeline.property"}}</div>
@@ -66,6 +71,7 @@
           <summary class="pmscal-group-head">
             <span>{{if .Other}}{{t "pmscal.timeline.group_other"}}{{else}}{{.Title}}{{end}}</span>
             <span class="pmscal-group-count">{{len .Rows}}</span>
+            <span class="pmscal-group-chevron" aria-hidden="true"></span>
           </summary>
           {{range $row := .Rows}}
           <div class="pmscal-row" data-pmscal-row data-apt-id="{{$row.ApartmentID}}" data-apt-name="{{$row.Name}}" data-category="{{$row.CategoryID}}">
@@ -75,7 +81,7 @@
             <div class="pmscal-row-grid">
               <div class="pmscal-cells">
                 {{range $i, $p := $row.Prices}}{{$day := index $.TimelineDays $i}}
-                <a class="pmscal-cell{{if $day.IsWeekend}} is-weekend{{end}}{{if $day.IsToday}} is-today{{end}}" href="/calendar?apartment_id={{$row.ApartmentID}}&amp;start={{$.TimelineStart}}&amp;from={{$day.Date}}#pmscal-ari" data-apt-id="{{$row.ApartmentID}}" data-day="{{$day.Date}}">{{$p}}</a>
+                <a class="pmscal-cell{{if $day.IsWeekend}} is-weekend{{end}}{{if $day.IsToday}} is-today{{end}}" href="/calendar?apartment_id={{$row.ApartmentID}}&amp;start={{$.TimelineStart}}&amp;from={{$day.Date}}#pmscal-ari" data-apt-id="{{$row.ApartmentID}}" data-day="{{$day.Date}}">{{if $p}}{{$p}}{{else}}<span class="pmscal-none">-</span>{{end}}</a>
                 {{end}}
               </div>
               <div class="pmscal-bars">
@@ -122,7 +128,7 @@
         <h2>{{t "pmscal.month.heading"}}</h2>
         <ol class="pmscal-month">
           {{range .Days}}
-          <li><a class="pmscal-day{{if .Blocked}} is-blocked{{end}}" href="/calendar?apartment_id={{$.ApartmentID}}&amp;from={{.Date}}#pmscal-ari" data-apt-id="{{$.ApartmentID}}" data-day="{{.Date}}"><span>{{.Date}}</span><span>{{.PriceMajor}}</span></a></li>
+          <li><a class="pmscal-day{{if .Blocked}} is-blocked{{end}}" href="/calendar?apartment_id={{$.ApartmentID}}&amp;from={{.Date}}#pmscal-ari" data-apt-id="{{$.ApartmentID}}" data-day="{{.Date}}"><span>{{.Date}}</span><span>{{if .PriceMajor}}{{.PriceMajor}}{{else}}<span class="pmscal-none">-</span>{{end}}</span></a></li>
           {{end}}
         </ol>
       </div>

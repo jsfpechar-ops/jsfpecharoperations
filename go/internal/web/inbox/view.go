@@ -42,6 +42,7 @@ type threadRow struct {
 type threadView struct {
 	ID                int64
 	Guest             string
+	Initials          string
 	Channel           string
 	Inquiry           bool
 	Messages          []msgView
@@ -181,6 +182,7 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 	v := &threadView{
 		ID:        t.ID,
 		Guest:     t.Guest,
+		Initials:  guestInitials(t.Guest),
 		Channel:   t.Channel,
 		Inquiry:   t.IsInquiry,
 		ReplyPath: base + "/reply",
