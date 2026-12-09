@@ -3,9 +3,8 @@
 Updated: 2026-12-09.
 
 ## Done (11-25 to 12-09)
-- Ultra PMS M3.1 + M1 (2144–2146, `00038`): compose PMS env forwarding, live `InboxBadge`, unified host composer + inline Leon draft editing, live `<stay_context>` + 5-step Czech Compliance Rail + `[Copy guest link]`, SSE `/inbox/events`, auto-draft + Level 2 2nd-model autopilot, `/inbox/settings` (Leon + workspace Guide + OTA journey), and idempotent OTA welcome/T-24h journey.
-- Havel Copilot (2131–2132): `propose_action_plan`, real `sync_calendars`/`update_property_notes`/`update_stay`, loop fallback, JS stream fixes.
-- Python retired (`App/` deleted, 2120); agentic wiring (2119); Spine 00031/webhooks (2118); Observability Phases 1–2 (`go/internal/obs`, 2111–2116).
+- Ultra PMS M1–M4 (`2144`–`2152`, migrations `00038`–`00040`): compose env forwarding, Enterprise Inbox + Living Leon (composer, inline draft edit, live compliance rail, `InboxBadge`, SSE, Level 2 autopilot, `/inbox/settings`, OTA check-in journey), Unified Multi-Property Timeline `/calendar` + Multi-Unit Space Categories + Derived Pricing `/calendar/pricing`, Prometheus PMS gauges + Grafana alerts + hourly ARI drift + `/admin/pms` actions + permanent 11-route Chromium CI UX gate, Team RBAC `/team`, Owner Statements `/statements`, and Paid Ultra billing readiness (flags dark by default).
+- Havel Copilot (2131–2132); Python retired (`App/` deleted, 2120); Spine 00031/webhooks (2118); Observability Phases 1–2 (`go/internal/obs`, 2111–2116).
 - Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)); Go cutover PR #1319 (2040–2085); TTLock, stay journey, auto-filing, Comfy UX, PDFs.
 
 ## Production
@@ -14,7 +13,7 @@ Updated: 2026-12-09.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
-- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Phase M2 (Unified Multi-Property Timeline, Multi-Unit Space Categories, Derived Rate Plans) + Phase M3.2–M3.4 (Prometheus alerts, hourly ARI drift, permanent Ultra CI layout-lint) + Phase M4 (Team RBAC, Owner Statements, Paid Ultra Billing).
+- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Owner staging walkthrough + Channex live certification + confirm final Ultra CZK bands before enabling `UBYHOST_ULTRA_PUBLIC=1`.
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 cleared with 2120.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.
 - Entry code + guide ([plan](../plans/entry-code-external-guide.md)): runnable 2032, 2035, 1668, 1664. CI 1413-1415, README 1416.
