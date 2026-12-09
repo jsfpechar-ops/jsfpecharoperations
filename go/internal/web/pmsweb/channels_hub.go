@@ -36,9 +36,9 @@ const (
 	channelsBadgeWaiting = "ui-badge ui-badge-attention"
 )
 
-// channelsPills reports the four Live Sync Health pills for one apartment. Reviews stays
-// unconfirmed until the provider exposes a review-activation status.
-func channelsPills(mapped, chatEnabled bool) []channelsPill {
+// channelsPills reports the four Live Sync Health pills for one apartment. A reconnect
+// need marks bookings, prices and chat as waiting. Reviews follow an enabled chat channel.
+func channelsPills(mapped, chatEnabled, needsReconnect bool) []channelsPill {
 	pill := func(labelKey, stateKey, badge string) channelsPill {
 		return channelsPill{LabelKey: labelKey, StateKey: stateKey, BadgeClass: badge}
 	}
@@ -54,12 +54,17 @@ func channelsPills(mapped, chatEnabled bool) []channelsPill {
 	if chatEnabled {
 		chat = pill("channels.pill.chat", "channels.pill.ok", channelsBadgeOK)
 	}
-	return []channelsPill{
-		pill("channels.pill.bookings", "channels.pill.ok", channelsBadgeOK),
-		pill("channels.pill.prices", "channels.pill.ok", channelsBadgeOK),
-		chat,
-		pill("channels.pill.reviews", "channels.pill.unknown", channelsBadgeOff),
+	bookings := pill("channels.pill.bookings", "channels.pill.ok", channelsBadgeOK)
+	prices := pill("channels.pill.prices", "channels.pill.ok", channelsBadgeOK)
+	reviews := pill("channels.pill.reviews", "channels.pill.waiting", channelsBadgeWaiting)
+	if needsReconnect {
+		bookings = pill("channels.pill.bookings", "channels.pill.waiting", channelsBadgeWaiting)
+		prices = pill("channels.pill.prices", "channels.pill.waiting", channelsBadgeWaiting)
+		chat = pill("channels.pill.chat", "channels.pill.waiting", channelsBadgeWaiting)
+	} else if chatEnabled {
+		reviews = pill("channels.pill.reviews", "channels.pill.ok", channelsBadgeOK)
 	}
+	return []channelsPill{bookings, prices, chat, reviews}
 }
 
 func channelsSteps(done int) []channelsStep {

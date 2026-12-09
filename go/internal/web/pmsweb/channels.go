@@ -62,6 +62,7 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 	pm, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
 	mapped := err == nil
 	chat := mapped && pm.ChatEnabled
+	health := channex.HealthFromPropertyMap(pm, mapped)
 	status := "channels.status.not_connected"
 	done := 0
 	switch {
@@ -85,8 +86,8 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		BackPath:       base,
 		HubPath:        "/channels",
 		Steps:          channelsSteps(done),
-		Pills:          channelsPills(mapped, chat),
-		NeedsReconnect: status == "channels.status.messages_pending",
+		Pills:          channelsPills(mapped, chat, health.NeedsReconnect),
+		NeedsReconnect: health.NeedsReconnect,
 	}, nil
 }
 
