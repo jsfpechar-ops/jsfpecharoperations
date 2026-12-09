@@ -169,7 +169,8 @@ func CollectSendable(ctx context.Context, pool *pgxpool.Pool, aptID int64, o Col
 	rrows, err := pool.Query(ctx,
 		`SELECT id, COALESCE(date_from,''), COALESCE(date_to,''), COALESCE(registration_completed_at,''), COALESCE(source,''), COALESCE(updated_at,'')
 		   FROM reservation WHERE apartment_id = $1 AND status = 'active' AND archived_at IS NULL
-		   AND COALESCE(source, '') != 'demo'`, aptID)
+		   AND COALESCE(source, '') != 'demo'
+		   AND COALESCE(unit_assignment_state, 'assigned') = 'assigned'`, aptID)
 	if err != nil {
 		return nil, err
 	}
@@ -476,7 +477,7 @@ func LoadGuests(ctx context.Context, pool *pgxpool.Pool, scope GuestScope, decry
 		query += ` WHERE g.reservation_id = $1 AND g.archived_at IS NULL ORDER BY g.id`
 		args = []any{scope.ReservationID}
 	} else {
-		query += ` WHERE r.apartment_id = $1 AND r.status = 'active' AND r.archived_at IS NULL AND g.archived_at IS NULL`
+		query += ` WHERE r.apartment_id = $1 AND r.status = 'active' AND r.archived_at IS NULL AND g.archived_at IS NULL AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'`
 		args = []any{scope.ApartmentID}
 		if len(scope.OnlyGuestIDs) > 0 {
 			query += ` AND g.id = ANY($2)`
