@@ -21,6 +21,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	stmt "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/statements"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 //go:embed i18n.json
@@ -103,6 +104,10 @@ func (d StatementsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Ti
 		http.NotFound(w, r)
 		return nil, false
 	}
+	if !team.Can(h.RoleOrOwner(), team.PermStatementsRead) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
 	return h, true
 }
 
@@ -125,7 +130,7 @@ func loadApartments(ctx context.Context, pool *pgxpool.Pool, owner int64) ([]apt
 }
 
 // selection reads ?month= (default: this month) and ?apartment_id=. An apartment the owner does not have is a 404.
-func (d StatementsDeps) selection(w http.ResponseWriter, r *http.Request, at time.Time, owner int64) (string, *int64, []aptOption, bool) {
+func (d StatementsDeps) selection(w http.ResponseWriter, r *http.Request, at time.Time, h *session.Host) (string, *int64, []aptOption, bool) {
 	month := strings.TrimSpace(r.URL.Query().Get("month"))
 	if month == "" {
 		month = at.UTC().Format("2006-01")
@@ -134,11 +139,20 @@ func (d StatementsDeps) selection(w http.ResponseWriter, r *http.Request, at tim
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return "", nil, nil, false
 	}
-	apts, err := loadApartments(r.Context(), d.Pool, owner)
+	apts, err := loadApartments(r.Context(), d.Pool, h.Workspace.ID)
 	if err != nil {
 		log.Printf("statements apartments: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return "", nil, nil, false
+	}
+	if len(h.AllowedApartmentIDs) > 0 {
+		filtered := make([]aptOption, 0, len(apts))
+		for _, a := range apts {
+			if h.CanAccessApartment(a.ID) {
+				filtered = append(filtered, a)
+			}
+		}
+		apts = filtered
 	}
 	raw := strings.TrimSpace(r.URL.Query().Get("apartment_id"))
 	if raw == "" {
@@ -185,11 +199,19 @@ func (d StatementsDeps) StatementsPageHandler(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	month, aptID, apts, ok := d.selection(w, r, at, h.Workspace.ID)
+	month, aptID, apts, ok := d.selection(w, r, at, h)
 	if !ok {
 		return
 	}
-	st, err := stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, aptID)
+	var st stmt.MonthlyStatement
+	var err error
+	if aptID != nil {
+		st, err = stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, aptID)
+	} else if len(h.AllowedApartmentIDs) > 0 {
+		st, err = stmt.GenerateMonthlyStatementForApartments(r.Context(), d.Pool, h.Workspace.ID, month, h.AllowedApartmentIDs)
+	} else {
+		st, err = stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, nil)
+	}
 	if err != nil {
 		log.Printf("statements generate: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -216,11 +238,19 @@ func (d StatementsDeps) StatementsCSVHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	month, aptID, _, ok := d.selection(w, r, at, h.Workspace.ID)
+	month, aptID, _, ok := d.selection(w, r, at, h)
 	if !ok {
 		return
 	}
-	st, err := stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, aptID)
+	var st stmt.MonthlyStatement
+	var err error
+	if aptID != nil {
+		st, err = stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, aptID)
+	} else if len(h.AllowedApartmentIDs) > 0 {
+		st, err = stmt.GenerateMonthlyStatementForApartments(r.Context(), d.Pool, h.Workspace.ID, month, h.AllowedApartmentIDs)
+	} else {
+		st, err = stmt.GenerateMonthlyStatement(r.Context(), d.Pool, h.Workspace.ID, month, nil)
+	}
 	if err != nil {
 		log.Printf("statements csv generate: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

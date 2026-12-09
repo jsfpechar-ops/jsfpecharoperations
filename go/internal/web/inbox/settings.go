@@ -5,8 +5,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
@@ -33,10 +36,22 @@ func redirectSettingsNotice(w http.ResponseWriter, r *http.Request, notice strin
 // InboxSettingsPageHandler handles GET /inbox/settings: Leon Inbox preferences,
 // per-property automated OTA check-in journey toggles, and workspace-default
 // Guide cards (apartment_id IS NULL).
+func (d InboxDeps) settingsScope(w http.ResponseWriter, r *http.Request, at time.Time) (*session.Host, bool) {
+	h, ok := d.scope(w, r, at)
+	if !ok {
+		return nil, false
+	}
+	if !team.Can(h.RoleOrOwner(), team.PermPricingWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
+	return h, true
+}
+
 func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		h, ok := deps.scope(w, r, at)
+		h, ok := deps.settingsScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -95,7 +110,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		h, ok := deps.scope(w, r, at)
+		h, ok := deps.settingsScope(w, r, at)
 		if !ok || !deps.csrfOK(w, r, at) {
 			return
 		}
@@ -136,7 +151,7 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 func InboxJourneySettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		h, ok := deps.scope(w, r, at)
+		h, ok := deps.settingsScope(w, r, at)
 		if !ok || !deps.csrfOK(w, r, at) {
 			return
 		}
@@ -173,7 +188,7 @@ func InboxJourneySettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 func InboxWorkspaceGuidePostHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		h, ok := deps.scope(w, r, at)
+		h, ok := deps.settingsScope(w, r, at)
 		if !ok || !deps.csrfOK(w, r, at) {
 			return
 		}
@@ -233,7 +248,7 @@ func InboxWorkspaceGuidePostHandler(deps InboxDeps) http.HandlerFunc {
 func InboxWorkspaceGuideDeleteHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		h, ok := deps.scope(w, r, at)
+		h, ok := deps.settingsScope(w, r, at)
 		if !ok || !deps.csrfOK(w, r, at) {
 			return
 		}

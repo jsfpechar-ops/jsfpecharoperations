@@ -29,6 +29,7 @@ func registerWebAgencyRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool)
 	mux.Handle("POST /team/invite", m.wrap("/team/invite", teamDeps.TeamInviteHandler))
 	mux.Handle("POST /team/members/{id}/role", m.wrap("/team/members/{id}/role", teamDeps.TeamRoleHandler))
 	mux.Handle("POST /team/members/{id}/revoke", m.wrap("/team/members/{id}/revoke", teamDeps.TeamRevokeHandler))
+	mux.Handle("POST /team/switch", m.wrap("/team/switch", teamDeps.TeamSwitchHandler))
 	mux.Handle("GET /team/accept/{token}", m.wrap("/team/accept/{token}", teamDeps.TeamAcceptPageHandler))
 	mux.Handle("POST /team/accept/{token}", m.wrap("/team/accept/{token}", teamDeps.TeamAcceptPostHandler))
 

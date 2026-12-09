@@ -16,6 +16,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 // LoginFunc resolves the signed-in host. It returns (nil, nil) after writing a redirect.
@@ -128,6 +129,10 @@ func (d InboxDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (
 		http.NotFound(w, r)
 		return nil, false
 	}
+	if !team.Can(h.RoleOrOwner(), team.PermInboxWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
 	return h, true
 }
 
@@ -138,6 +143,31 @@ func threadID(r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+func (d InboxDeps) loadThreadForHost(w http.ResponseWriter, r *http.Request, h *session.Host, id int64) (Thread, bool) {
+	t, ok := d.loadThread(w, r, h.Workspace.ID, id)
+	if !ok {
+		return Thread{}, false
+	}
+	if len(h.AllowedApartmentIDs) > 0 && (t.ApartmentID == nil || !h.CanAccessApartment(*t.ApartmentID)) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return Thread{}, false
+	}
+	return t, true
+}
+
+func filterThreadsForHost(threads []Thread, h *session.Host) []Thread {
+	if len(h.AllowedApartmentIDs) == 0 {
+		return threads
+	}
+	out := make([]Thread, 0, len(threads))
+	for _, t := range threads {
+		if t.ApartmentID != nil && h.CanAccessApartment(*t.ApartmentID) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // loadThread returns the thread only when it belongs to owner. Any other case is a 404.

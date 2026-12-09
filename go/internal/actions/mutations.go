@@ -17,6 +17,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -69,9 +70,13 @@ func writeActionAudit(ctx context.Context, pool *pgxpool.Pool, actor Actor, acti
 	if pool == nil {
 		return
 	}
+	var actorUserID any
+	if id := actor.effectiveActorUserID(); id > 0 {
+		actorUserID = id
+	}
 	_, _ = pool.Exec(ctx,
-		`INSERT INTO audit (at, actor, action, detail, owner_user_id) VALUES ($1, $2, $3, $4, $5)`,
-		utcStamp(now), actionAuditActor(actor), actionName, actionAuditDetail(detail, actor), actor.OwnerUserID,
+		`INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+		utcStamp(now), actionAuditActor(actor), actionName, actionAuditDetail(detail, actor), actor.OwnerUserID, actorUserID,
 	)
 }
 
@@ -107,6 +112,9 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 	if err := ValidateExtendedActor(actor); err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	if in.ReservationID <= 0 {
 		return Result[StayMutationData]{}, &ActionError{Code: ErrInvalidInput, MessageCS: "Chybí ID pobytu.", MessageEN: "reservation_id is required.", Field: "reservation_id"}
 	}
@@ -139,6 +147,9 @@ func UpdateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in UpdateS
 		return Result[StayMutationData]{}, &ActionError{Code: ErrNotFound, MessageCS: "Pobyt nebyl nalezen.", MessageEN: "Stay not found."}
 	}
 	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	data := StayMutationData{ReservationID: in.ReservationID, ApartmentID: aptID, PropertyName: aptName, Status: status}
@@ -197,6 +208,9 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 	if err := ValidateExtendedActor(actor); err != nil {
 		return Result[StayMutationData]{}, err
 	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
+		return Result[StayMutationData]{}, err
+	}
 	if reservationID <= 0 {
 		return Result[StayMutationData]{}, &ActionError{Code: ErrInvalidInput, MessageCS: "Chybí ID pobytu.", MessageEN: "reservation_id is required.", Field: "reservation_id"}
 	}
@@ -215,6 +229,9 @@ func CancelStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, reservatio
 		return Result[StayMutationData]{}, &ActionError{Code: ErrNotFound, MessageCS: "Pobyt nebyl nalezen.", MessageEN: "Stay not found."}
 	}
 	if err != nil {
+		return Result[StayMutationData]{}, err
+	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
 		return Result[StayMutationData]{}, err
 	}
 	data := StayMutationData{ReservationID: reservationID, ApartmentID: aptID, PropertyName: aptName, Status: "cancelled"}

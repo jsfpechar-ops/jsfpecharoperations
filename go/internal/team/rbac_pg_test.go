@@ -106,8 +106,20 @@ func TestInviteAcceptUpdateRevokeLifecycle(t *testing.T) {
 		t.Fatalf("duplicate live invite: %v", err)
 	}
 
-	if _, err := s.AcceptInvite(ctx, raw, owner, "owner-team@example.com", testNow); !errors.Is(err, ErrInviteInvalid) {
+	if _, err := s.AcceptInvite(ctx, raw, owner, "owner-team@example.com", testNow); !errors.Is(err, ErrInviteWrongAccount) {
 		t.Fatalf("owner must not accept own invite: %v", err)
+	}
+	wrongUser := mkUser(t, pool, "stranger@example.com")
+	if _, err := s.AcceptInvite(ctx, raw, wrongUser, "stranger@example.com", testNow); !errors.Is(err, ErrInviteWrongAccount) {
+		t.Fatalf("wrong email account must be rejected: %v", err)
+	}
+	// Expired invite check (after 7-day InviteTTL).
+	if _, err := s.AcceptInvite(ctx, raw, invitee, "reception@example.com", testNow.Add(InviteTTL+time.Second)); !errors.Is(err, ErrInviteExpired) {
+		t.Fatalf("expired invite must be rejected: %v", err)
+	}
+	// Ensure invitee user's email matches the invited address before accepting.
+	if _, err := pool.Exec(ctx, `UPDATE user_account SET email = 'reception@example.com' WHERE id = $1`, invitee); err != nil {
+		t.Fatal(err)
 	}
 	m, err := s.AcceptInvite(ctx, raw, invitee, "reception-team@example.com", testNow)
 	if err != nil {

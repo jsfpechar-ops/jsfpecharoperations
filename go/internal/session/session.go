@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/envguard"
@@ -50,7 +51,9 @@ type BillingInfo struct {
 }
 
 // Host is the signed-in account and the workspace it acts in (current_user and
-// workspace_user, auth.py lines 311-339).
+// workspace_user, auth.py lines 311-339). For team members switched into an
+// owner's workspace via the "ws" session claim, WorkspaceRole and
+// AllowedApartmentIDs are freshly loaded from workspace_member on every request.
 type Host struct {
 	Account              Account
 	Workspace            Account
@@ -58,6 +61,30 @@ type Host struct {
 	ImpersonationExpired bool
 	Payload              map[string]any
 	WorkspaceBilling     *BillingInfo
+	WorkspaceRole        string  // "owner" (default) or manager|reception|cleaner|read_only
+	AllowedApartmentIDs  []int64 // nil/empty means all workspace properties
+}
+
+// RoleOrOwner returns the effective RBAC role for this request (default "owner").
+func (h *Host) RoleOrOwner() string {
+	if h == nil || h.WorkspaceRole == "" {
+		return "owner"
+	}
+	return h.WorkspaceRole
+}
+
+// CanAccessApartment reports whether apartmentID is within this session's
+// property scope (owners, admins, and unscoped members can access all).
+func (h *Host) CanAccessApartment(apartmentID int64) bool {
+	if h == nil || len(h.AllowedApartmentIDs) == 0 {
+		return true
+	}
+	for _, id := range h.AllowedApartmentIDs {
+		if id == apartmentID {
+			return true
+		}
+	}
+	return false
 }
 
 // orderedPayload marshals a payload with the Python key order, then the rest sorted.
@@ -232,25 +259,51 @@ func Load(ctx context.Context, db *pgxpool.Pool, token string, now time.Time, ge
 		}
 		return nil, nil
 	}
-	h := &Host{Account: account, Workspace: account, Payload: payload}
+	h := &Host{Account: account, Workspace: account, Payload: payload, WorkspaceRole: "owner"}
 	// "as" is honoured only for an admin (auth.py line 330).
 	target, _ := intOf(payload["as"])
-	if account.Role != "admin" || target == 0 {
+	if account.Role == "admin" && target != 0 {
+		if impersonationExpired(payload, now, getenv) {
+			// The admin is back in their own view (auth.py lines 331-334).
+			h.ImpersonationExpired = true
+			return h, nil
+		}
+		workspace, found, err := queryAccount(ctx, db,
+			`SELECT id, username, role, session_version FROM user_account WHERE id = $1 AND active = 1`, target)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			h.Workspace = workspace
+			h.Impersonating = workspace.ID != account.ID
+		}
 		return h, nil
 	}
-	if impersonationExpired(payload, now, getenv) {
-		// The admin is back in their own view (auth.py lines 331-334).
-		h.ImpersonationExpired = true
-		return h, nil
-	}
-	workspace, found, err := queryAccount(ctx, db,
-		`SELECT id, username, role, session_version FROM user_account WHERE id = $1 AND active = 1`, target)
-	if err != nil {
-		return nil, err
-	}
-	if found {
-		h.Workspace = workspace
-		h.Impersonating = workspace.ID != account.ID
+	// Team workspace switching ("ws" claim): resolve active membership fresh on
+	// every request so role/scope updates and revocations take effect immediately.
+	wsTarget, _ := intOf(payload["ws"])
+	if wsTarget > 0 && wsTarget != account.ID {
+		var role, scopeJSON string
+		var ws Account
+		err := db.QueryRow(ctx, `SELECT wm.role, wm.property_scope_json, u.id, u.username, u.role, u.session_version
+			FROM workspace_member wm
+			JOIN user_account u ON u.id = wm.owner_user_id AND u.active = 1
+			WHERE wm.owner_user_id = $1 AND wm.member_user_id = $2 AND wm.status = 'active'`,
+			wsTarget, account.ID).Scan(&role, &scopeJSON, &ws.ID, &ws.Username, &ws.Role, &ws.SessionVersion)
+		if err == nil {
+			var allowed []int64
+			if strings.TrimSpace(scopeJSON) != "" {
+				_ = json.Unmarshal([]byte(scopeJSON), &allowed)
+			}
+			h.Workspace = ws
+			h.WorkspaceRole = role
+			h.AllowedApartmentIDs = allowed
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
+				return nil, err
+			}
+		}
 	}
 	return h, nil
 }

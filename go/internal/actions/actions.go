@@ -16,6 +16,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -186,7 +187,7 @@ func ValidateActor(actor Actor) error {
 		}
 	}
 	switch actor.Type {
-	case ActorHost, ActorHavel, ActorMCP, ActorSystem:
+	case ActorHost, ActorHavel, ActorMCP, ActorSystem, ActorTeamMember:
 		return nil
 	default:
 		return &ActionError{
@@ -439,6 +440,9 @@ func ListArrivals(ctx context.Context, pool *pgxpool.Pool, actor Actor, daysAhea
 	if err := ValidateActor(actor); err != nil {
 		return zero, err
 	}
+	if err := requireActionPerm(actor, team.PermCalendarRead); err != nil {
+		return zero, err
+	}
 	if pool == nil {
 		return zero, &ActionError{Code: ErrInternal, MessageCS: "Databáze není dostupná.", MessageEN: "Database is unavailable."}
 	}
@@ -471,6 +475,9 @@ func ListArrivals(ctx context.Context, pool *pgxpool.Pool, actor Actor, daysAhea
 			&total,
 		); err != nil {
 			return zero, err
+		}
+		if !actor.canAccessApartment(item.ApartmentID) {
+			continue
 		}
 		if f, ok1 := parseISODate(item.DateFrom); ok1 {
 			if t, ok2 := parseISODate(item.DateTo); ok2 {
@@ -737,9 +744,35 @@ func DraftGuestMessage(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 
 // CreateStay validates ownership and dates, returning a dry-run preview when dryRun is true,
 // or creating a manual reservation and audit log entry when dryRun is false.
+func requireActionPerm(actor Actor, perm string) error {
+	if !team.Can(actor.effectiveRole(), perm) {
+		return &ActionError{
+			Code:      ErrForbidden,
+			MessageCS: "K této akci nemáte oprávnění.",
+			MessageEN: "You do not have permission for this action.",
+		}
+	}
+	return nil
+}
+
+func requireActionApartmentScope(actor Actor, aptID int64) error {
+	if !actor.canAccessApartment(aptID) {
+		return &ActionError{
+			Code:      ErrForbidden,
+			MessageCS: "Nemáte oprávnění k tomuto ubytování.",
+			MessageEN: "You do not have access to this property.",
+			Field:     "apartment_id",
+		}
+	}
+	return nil
+}
+
 func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateStayInput, dryRun bool) (Result[CreateStayData], error) {
 	var zero Result[CreateStayData]
 	if err := ValidateActor(actor); err != nil {
+		return zero, err
+	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
 		return zero, err
 	}
 	clean, nights, err := ValidateCreateStayInput(in)
@@ -762,6 +795,9 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		}
 	}
 	if err != nil {
+		return zero, err
+	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
 		return zero, err
 	}
 
@@ -843,8 +879,8 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	}
 
 	var actorUserID any
-	if actor.Type == ActorHost || actor.Type == ActorHavel {
-		actorUserID = actor.OwnerUserID
+	if actor.Type == ActorHost || actor.Type == ActorHavel || actor.Type == ActorTeamMember || actor.ActorUserID > 0 {
+		actorUserID = actor.effectiveActorUserID()
 	}
 	detail := formatAuditDetail(resID, aptID, clean.DateFrom, clean.DateTo, actor)
 	if _, err := tx.Exec(ctx, sqlInsertAudit,

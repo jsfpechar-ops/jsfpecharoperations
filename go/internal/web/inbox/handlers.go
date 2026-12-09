@@ -45,6 +45,7 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		serverError(w, "list", err)
 		return
 	}
+	threads = filterThreadsForHost(threads, h)
 	sd, err := d.loadStay(r.Context(), owner, t, at)
 	if err != nil {
 		log.Printf("inbox stay details: %v", err)
@@ -78,6 +79,7 @@ func InboxListHandler(deps InboxDeps) http.HandlerFunc {
 			serverError(w, "list", err)
 			return
 		}
+		threads = filterThreadsForHost(threads, h)
 		data := pageData{
 			Notice:       noticeKey(r.URL.Query().Get("notice")),
 			Filter:       filter,
@@ -104,7 +106,7 @@ func InboxThreadHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		t, ok := deps.loadThread(w, r, h.Workspace.ID, id)
+		t, ok := deps.loadThreadForHost(w, r, h, id)
 		if !ok {
 			return
 		}
@@ -189,7 +191,7 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		t, ok := deps.loadThread(w, r, owner, id)
+		t, ok := deps.loadThreadForHost(w, r, h, id)
 		if !ok {
 			return
 		}
@@ -297,7 +299,7 @@ func InboxReplyHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		t, ok := deps.loadThread(w, r, owner, id)
+		t, ok := deps.loadThreadForHost(w, r, h, id)
 		if !ok {
 			return
 		}
@@ -347,7 +349,7 @@ func InboxDraftHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		t, ok := deps.loadThread(w, r, owner, id)
+		t, ok := deps.loadThreadForHost(w, r, h, id)
 		if !ok {
 			return
 		}

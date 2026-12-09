@@ -19,6 +19,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	teamcore "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
@@ -359,7 +360,7 @@ func (d TeamDeps) TeamRoleHandler(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/team?notice=invalid")
 		return
 	}
-	err := d.store().UpdateRoleAndScope(r.Context(), h.Workspace.ID, id, r.PostFormValue("role"), ids, h.Account.Username, at)
+	err := d.store().UpdateRoleAndScopeByActor(r.Context(), h.Workspace.ID, id, r.PostFormValue("role"), ids, h.Account.ID, h.Account.Username, at)
 	switch {
 	case err == nil:
 		redirect(w, r, "/team?notice=updated")
@@ -385,7 +386,7 @@ func (d TeamDeps) TeamRevokeHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	found, err := d.store().Revoke(r.Context(), h.Workspace.ID, id, h.Account.Username, at)
+	found, err := d.store().RevokeByActor(r.Context(), h.Workspace.ID, id, h.Account.ID, h.Account.Username, at)
 	switch {
 	case err != nil:
 		log.Printf("team revoke: %v", err)
@@ -432,10 +433,80 @@ func (d TeamDeps) TeamAcceptPostHandler(w http.ResponseWriter, r *http.Request) 
 	switch {
 	case err == nil:
 		redirect(w, r, "/")
-	case errors.Is(err, teamcore.ErrInviteInvalid):
+	case errors.Is(err, teamcore.ErrInviteWrongAccount):
+		http.Error(w, "Forbidden", http.StatusForbidden)
+	case errors.Is(err, teamcore.ErrInviteInvalid), errors.Is(err, teamcore.ErrInviteExpired), errors.Is(err, teamcore.ErrMemberExists):
 		http.NotFound(w, r)
 	default:
 		log.Printf("team accept: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
+}
+
+// TeamSwitchHandler serves POST /team/switch so an accepted team member can
+// enter an owner's workspace (or return to their own with workspace_id=0).
+// Preserves admin impersonation rules and re-verifies active membership before
+// issuing the updated signed session cookie.
+func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
+	at := d.now()
+	h, ok := d.signIn(w, r, at)
+	if !ok || !d.csrfOK(w, r, at) {
+		return
+	}
+	if h.Impersonating {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	rawWS := strings.TrimSpace(r.PostFormValue("workspace_id"))
+	var targetWS int64
+	if rawWS != "" && rawWS != "0" {
+		parsed, err := strconv.ParseInt(rawWS, 10, 64)
+		if err != nil || parsed < 0 {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return
+		}
+		targetWS = parsed
+	}
+	if targetWS != 0 && targetWS != h.Account.ID {
+		_, _, _, err := d.store().ActorRole(r.Context(), targetWS, h.Account.ID)
+		if errors.Is(err, teamcore.ErrNotMember) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		if err != nil {
+			log.Printf("team switch membership: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+	}
+	secret, err := secure.LoadSecret(d.getenv)
+	if err != nil {
+		log.Printf("team switch secret: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	payload := map[string]any{}
+	for k, v := range h.Payload {
+		payload[k] = v
+	}
+	payload["uid"] = h.Account.ID
+	payload["sv"] = h.Account.SessionVersion
+	if _, hasIAT := payload["iat"]; !hasIAT {
+		payload["iat"] = at.Unix()
+	}
+	if targetWS == 0 || targetWS == h.Account.ID {
+		delete(payload, "ws")
+	} else {
+		payload["ws"] = targetWS
+	}
+	signed := session.Sign(secret, payload, at)
+	http.SetCookie(w, &http.Cookie{
+		Name:     session.CookieName,
+		Value:    signed,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   d.getenv("UBYHOST_SECURE_COOKIES") == "1",
+	})
+	redirect(w, r, "/")
 }

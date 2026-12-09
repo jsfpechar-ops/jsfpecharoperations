@@ -12,6 +12,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 const maxReplyBytes = 4000
@@ -39,6 +40,10 @@ func (d Deps) allowed(w http.ResponseWriter, r *http.Request, at time.Time) (*se
 	}
 	if !billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv).HasReviews {
 		http.NotFound(w, r)
+		return nil, false
+	}
+	if !team.Can(h.RoleOrOwner(), team.PermInboxWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
 		return nil, false
 	}
 	return h, true
