@@ -63,6 +63,25 @@
         <li class="inbox-msg inbox-msg--{{.Sender}}">
           <span class="inbox-msg-meta">{{t .SenderKey}}{{if .TimeLabel}} · <time>{{.TimeLabel}}</time>{{end}}</span>
           <p class="inbox-msg-body">{{.Body}}</p>
+          {{if .CorrectPath}}
+          <details class="inbox-teach-wrap inbox-correct">
+            <summary class="ui-btn ui-btn-quiet">{{t "inbox.correct.summary"}}</summary>
+            <form class="inbox-savebar" method="post" action="{{.CorrectPath}}">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              <h3>{{t "inbox.correct.heading"}}</h3>
+              <label>{{t "inbox.correct.topic.label"}}
+                <select name="guide_topic">{{range .Topics}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+              </label>
+              <label>{{t "inbox.correct.text.label"}}
+                <textarea name="correction" required maxlength="4000"></textarea>
+              </label>
+              <div class="inbox-form-actions">
+                <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="guide">{{t "inbox.correct.guide"}}</button>
+                <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="suggest">{{t "inbox.correct.suggest"}}</button>
+              </div>
+            </form>
+          </details>
+          {{end}}
           {{if .Pills}}
           <ul class="inbox-pills">
             {{range .Pills}}<li class="inbox-pill{{if .Upset}} inbox-pill--upset{{end}}">{{t .Key}}</li>{{end}}

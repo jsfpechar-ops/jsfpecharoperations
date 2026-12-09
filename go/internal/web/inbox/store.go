@@ -246,9 +246,14 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('inbox_send'), $1::int4)`, int32(threadID)); err != nil {
 		return false, err
 	}
-	var level int
-	err = tx.QueryRow(ctx, `SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`, ownerID).Scan(&level)
-	if err != nil || level != 2 {
+	var threadApartment *int64
+	if err := tx.QueryRow(ctx, `SELECT `+effectiveThreadApartmentExpr+` FROM inbox_thread t
+		LEFT JOIN public.reservation r ON r.id = t.reservation_id
+		WHERE t.id = $1 AND t.owner_user_id = $2`, threadID, ownerID).Scan(&threadApartment); err != nil {
+		return false, nil
+	}
+	policy, err := loadEffectiveLeonPolicy(ctx, tx, ownerID, threadApartment)
+	if err != nil || !policy.Autopilot {
 		return false, nil
 	}
 	var latestGuestID int64

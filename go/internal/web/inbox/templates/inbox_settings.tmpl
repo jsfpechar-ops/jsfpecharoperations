@@ -41,13 +41,58 @@
           <option value="tykani"{{if eq .CzechAddressing "tykani"}} selected{{end}}>{{t "inbox.settings.czech.tykani"}}</option>
         </select>
       </label>
-      <label class="inbox-field">
-        <span>{{t "inbox.settings.level.label"}}</span>
-        <select name="auto_reply_level">
-          <option value="1"{{if eq .AutoReplyLevel 1}} selected{{end}}>{{t "inbox.settings.level.draft"}}</option>
-          <option value="2"{{if eq .AutoReplyLevel 2}} selected{{end}}>{{t "inbox.settings.level.autopilot"}}</option>
-        </select>
-      </label>
+      <fieldset class="inbox-mode">
+        <legend>{{t "inbox.settings.mode.label"}}</legend>
+        <label class="inbox-check">
+          <input type="radio" name="mode" value="suggest"{{if not .Policy.Autopilot}} checked{{end}}>
+          <span>{{t "inbox.settings.mode.suggest"}}</span>
+        </label>
+        <label class="inbox-check">
+          <input type="radio" name="mode" value="autopilot"{{if .Policy.Autopilot}} checked{{end}}>
+          <span>{{t "inbox.settings.mode.autopilot"}}</span>
+        </label>
+        <p class="inbox-thread-meta">{{t "inbox.settings.mode.hint"}}</p>
+      </fieldset>
+      <h3>{{t "inbox.settings.matrix.heading"}}</h3>
+      <table class="inbox-matrix">
+        <tbody>
+          {{range .Policy.Matrix}}{{$row := .}}
+          <tr>
+            <th scope="row">{{t .LabelKey}}</th>
+            <td>
+              {{if .Locked}}
+              <span class="inbox-pill">{{t "inbox.settings.complaints.locked"}}</span>
+              {{else}}
+              <select name="topic_{{.Topic}}" aria-label="{{t .LabelKey}}">
+                {{range .Options}}<option value="{{.Value}}"{{if eq .Value $row.Current}} selected{{end}}>{{t .LabelKey}}</option>{{end}}
+              </select>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      <details class="inbox-advanced">
+        <summary>{{t "inbox.settings.advanced.summary"}}</summary>
+        <label class="inbox-field">
+          <span>{{t "inbox.settings.confidence.label"}}</span>
+          <select name="confidence">
+            <option value="strict"{{if eq .Policy.Confidence "strict"}} selected{{end}}>{{t "inbox.settings.confidence.strict"}}</option>
+            <option value="balanced"{{if eq .Policy.Confidence "balanced"}} selected{{end}}>{{t "inbox.settings.confidence.balanced"}}</option>
+          </select>
+        </label>
+        <fieldset class="inbox-quiet">
+          <legend>{{t "inbox.settings.quiet.label"}}</legend>
+          <label class="inbox-field">
+            <span>{{t "inbox.settings.quiet.from"}}</span>
+            <input type="time" name="quiet_start" required value="{{.Policy.QuietStart}}">
+          </label>
+          <label class="inbox-field">
+            <span>{{t "inbox.settings.quiet.to"}}</span>
+            <input type="time" name="quiet_end" required value="{{.Policy.QuietEnd}}">
+          </label>
+        </fieldset>
+      </details>
       <div class="inbox-form-actions">
         <button class="ui-btn ui-btn-primary" type="submit">{{t "inbox.save.submit"}}</button>
       </div>

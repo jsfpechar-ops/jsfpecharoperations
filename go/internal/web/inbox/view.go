@@ -3,6 +3,8 @@ package inbox
 import (
 	"strconv"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 // pageData matches the fields read by templates/inbox.tmpl. Labels are i18n keys.
@@ -62,6 +64,9 @@ type msgView struct {
 	State     string
 	Pills     []pillView
 	TimeLabel string
+	// CorrectPath and Topics are set only on Leon-sent messages that can be corrected.
+	CorrectPath string
+	Topics      []string
 }
 
 type pillView struct {
@@ -103,6 +108,7 @@ type railStep struct {
 var noticeKeys = map[string]string{
 	"sent":           "inbox.notice.sent",
 	"saved":          "inbox.notice.saved",
+	"corrected":      "inbox.notice.corrected",
 	"drafted":        "inbox.notice.drafted",
 	"failed":         "inbox.notice.failed",
 	"unavailable":    "inbox.draft.unavailable",
@@ -211,7 +217,12 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 			}
 			continue
 		}
-		v.Messages = append(v.Messages, msgViewOf(m))
+		mv := msgViewOf(m)
+		if m.Sender == "leon" && m.State == "sent" {
+			mv.CorrectPath = base + "/correct"
+			mv.Topics = ai.GuideTopics()
+		}
+		v.Messages = append(v.Messages, mv)
 	}
 	return v
 }
