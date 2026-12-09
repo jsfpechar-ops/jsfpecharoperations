@@ -34,8 +34,8 @@ func (d CalendarDeps) loadTimeline(ctx context.Context, sc calScope, start time.
 	data.PrevStart = start.AddDate(0, 0, -timelineWindowDays).Format(time.DateOnly)
 	data.NextStart = start.AddDate(0, 0, timelineWindowDays).Format(time.DateOnly)
 	data.TodayStart = utcDay(d.now()).Format(time.DateOnly)
-	data.RangeStart = start.Format("2 Jan 2006")
-	data.RangeEnd = end.Format("2 Jan 2006")
+	data.RangeStart = start.Format("02.01.2006")
+	data.RangeEnd = end.Format("02.01.2006")
 	today := data.TodayStart
 	seen := map[int64]bool{}
 	for _, a := range sc.apts {
