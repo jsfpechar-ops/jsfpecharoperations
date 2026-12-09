@@ -1,0 +1,6 @@
+/* UbyHost Ultra shell. Loaded only when the workspace has PMS (HasPMS). Light mode only. */
+.ultra-shell .main { max-width: 1440px; margin-inline: auto; }
+.ultra-shell .ultra-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.ultra-shell .ultra-group { display: block; font-size: 12px; color: var(--ink3); padding: 8px 12px 4px; }
+.ultra-shell .ultra-autopilot { display: inline-flex; align-items: center; gap: 6px; margin: 12px 12px 0; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 12px; color: var(--ink2, var(--ink3)); text-decoration: none; }
+.ultra-shell .ultra-autopilot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #2e7d32); }

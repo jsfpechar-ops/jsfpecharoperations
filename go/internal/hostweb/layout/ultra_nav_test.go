@@ -27,7 +27,7 @@ func TestUltraNavHiddenWithoutPMS(t *testing.T) {
 
 func TestUltraSideNavOrderAndBadge(t *testing.T) {
 	got := UltraSideNav(true, 4)
-	want := []string{"Today", "Inbox", "Calendar", "Stays", "Properties", "Channels", "Cleaning", "Stay fees"}
+	want := []string{"Today", "Messages", "Calendar", "Channels", "Properties"}
 	if !reflect.DeepEqual(labels(got), want) {
 		t.Fatalf("labels = %v, want %v", labels(got), want)
 	}
@@ -52,14 +52,14 @@ func TestUltraSideNavNoBadgeWhenZero(t *testing.T) {
 
 func TestUltraPhoneTabsFiveSlots(t *testing.T) {
 	got := UltraPhoneTabs(true)
-	want := []string{"Today", "Inbox", "Calendar", "Stays", "Menu"}
+	want := []string{"Today", "Messages", "Calendar", "Channels", "More"}
 	if !reflect.DeepEqual(labels(got), want) {
 		t.Fatalf("phone labels = %v, want %v", labels(got), want)
 	}
 }
 
 func TestUltraNavUsesTranslatorWithFallback(t *testing.T) {
-	cs := map[string]string{"nav.today": "Dnes", "nav.inbox": "Zprávy"}
+	cs := map[string]string{"nav.today": "Dnes", "nav.ultra_messages": "Zprávy"}
 	tr := func(k string) string { return cs[k] }
 	got := UltraSideNavWith(true, 0, tr)
 	if got[0].Label != "Dnes" || got[1].Label != "Zprávy" {

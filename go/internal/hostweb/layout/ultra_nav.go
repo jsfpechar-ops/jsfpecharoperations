@@ -11,21 +11,18 @@ type ultraItem struct {
 
 var ultraSideItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
-	{Href: "/inbox", Key: "nav.inbox", English: "Inbox"},
+	{Href: "/inbox", Key: "nav.ultra_messages", English: "Messages"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
-	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
 	{Href: "/channels", Key: "nav.channels", English: "Channels"},
-	{Href: "/cleaning", Key: "nav.cleaning", English: "Cleaning"},
-	{Href: "/stay-fees", Key: "nav.stay_fees", English: "Stay fees"},
+	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
 }
 
 var ultraPhoneItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
-	{Href: "/inbox", Key: "nav.inbox", English: "Inbox"},
+	{Href: "/inbox", Key: "nav.ultra_messages", English: "Messages"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
-	{Href: "/menu", Key: "nav.menu", English: "Menu"},
+	{Href: "/channels", Key: "nav.channels", English: "Channels"},
+	{Href: "/settings", Key: "nav.more", English: "More"},
 }
 
 // UltraSideNav returns the Ultra desktop sidebar with English labels.
@@ -39,8 +36,8 @@ func UltraPhoneTabs(hasPMS bool) []navLink {
 }
 
 // UltraSideNavWith returns the Ultra desktop sidebar. t translates the label
-// keys; nil keeps the English fallbacks. The Inbox entry carries inboxBadge as
-// its count only when it is positive.
+// keys; nil keeps the English fallbacks. The Messages entry carries inboxBadge
+// as its count only when it is positive.
 func UltraSideNavWith(hasPMS bool, inboxBadge int, t func(string) string) []navLink {
 	if !hasPMS {
 		return nil
