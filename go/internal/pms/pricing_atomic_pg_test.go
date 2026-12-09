@@ -299,3 +299,191 @@ func TestPricingRuleAtomicMoveAndDeleteRecoveryPG(t *testing.T) {
 		t.Fatalf("repeat delete after commit err = %v, want ErrNotFound", err)
 	}
 }
+
+// TestPricingMultiPropertyNoDeadlockWithSameCategoryInventoryUpdatePG proves
+// that multi-property pricing recalculation acquires all apartment advisory
+// locks before any space-category lock (matching lockInventoryApartmentsTx), so
+// it never deadlocks against a concurrent booking or calendar inventory update
+// targeting a second unit in the same space category.
+func TestPricingMultiPropertyNoDeadlockWithSameCategoryInventoryUpdatePG(t *testing.T) {
+	pool := pgtestdb.Open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	nowStr := now.Format(time.RFC3339)
+	day := now.AddDate(0, 0, 5).Format(time.DateOnly)
+
+	store := &PGStore{Pool: pool}
+	var ownerID, apt1, apt2 int64
+	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, email, password_hash, role, active, session_version, created_at)
+		VALUES ('lockorder@ex.test', 'lockorder@ex.test', 'h', 'host', 1, 1, $1) RETURNING id`, nowStr).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	catID, err := store.CreateSpaceCategory(ctx, SpaceCategory{
+		OwnerUserID:        ownerID,
+		Provider:           "channex",
+		ExternalPropertyID: "lo-prop",
+		ExternalRoomTypeID: "lo-room",
+		Title:              "Shared Category",
+		CreatedAt:          nowStr,
+		UpdatedAt:          nowStr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, space_category_id, created_at)
+		VALUES ($1, 'Unit 1', 1, 'lock-u1', $2, $3) RETURNING id`, ownerID, catID, nowStr).Scan(&apt1); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, space_category_id, created_at)
+		VALUES ($1, 'Unit 2', 1, 'lock-u2', $2, $3) RETURNING id`, ownerID, catID, nowStr).Scan(&apt2); err != nil {
+		t.Fatal(err)
+	}
+	if apt1 >= apt2 {
+		t.Fatalf("expected apt1 < apt2, got %d >= %d", apt1, apt2)
+	}
+
+	childPlan := map[int64]int64{}
+	for idx, aptID := range []int64{apt1, apt2} {
+		extProp, extRoom, extBase, extChild := "lo-prop-1", "lo-room-1", "lo-base-1", "lo-child-1"
+		if idx == 1 {
+			extProp, extRoom, extBase, extChild = "lo-prop-2", "lo-room-2", "lo-base-2", "lo-child-2"
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO pms_property_map (owner_user_id, apartment_id, provider, external_property_id, external_room_type_id, external_rate_plan_id, status, created_at, updated_at)
+			VALUES ($1, $2, 'channex', $3, $4, $5, 'active', $6, $6)`, ownerID, aptID, extProp, extRoom, extBase, nowStr); err != nil {
+			t.Fatal(err)
+		}
+		var basePlanID, childID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO property_rate_plan (owner_user_id, apartment_id, title, currency, external_rate_plan_id, base_price_minor, default_min_stay, is_default, plan_kind, channel_code, created_at, updated_at)
+			VALUES ($1, $2, 'Flex', 'CZK', $3, 100000, 1, true, 'flexible', 'ALL', $4, $4) RETURNING id`,
+			ownerID, aptID, extBase, nowStr).Scan(&basePlanID); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(ctx, `INSERT INTO property_rate_plan (owner_user_id, apartment_id, title, currency, external_rate_plan_id, base_price_minor, default_min_stay, is_default, parent_rate_plan_id, plan_kind, channel_code, derive_offset_bps, derive_offset_minor, created_at, updated_at)
+			VALUES ($1, $2, 'Derived', 'CZK', $3, 0, 1, false, $4, 'derived', 'ALL', 0, 0, $5, $5) RETURNING id`,
+			ownerID, aptID, extChild, basePlanID, nowStr).Scan(&childID); err != nil {
+			t.Fatal(err)
+		}
+		childPlan[aptID] = childID
+	}
+
+	// Phase 1: Deterministic lock-order proof.
+	// txInv holds apt2's apartment lock first (as a booking/calendar update on
+	// unit 2 does before taking the shared category lock). While txInv holds
+	// apt2, multi-property pricing starts for [apt1, apt2]. Pricing must acquire
+	// apt1 and then wait on apt2 BEFORE acquiring catID; if it took catID after
+	// apt1, txInv's subsequent LockSpaceCategoryTx(catID) would deadlock (40P01).
+	txInv, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = txInv.Rollback(ctx) }()
+	if err := lockApartmentKeyTx(ctx, txInv, apt2); err != nil {
+		t.Fatalf("lock apt2: %v", err)
+	}
+
+	pricingDone := make(chan error, 1)
+	go func() {
+		_, err := store.UpsertPricingRuleAndRecalculate(ctx, PricingRule{
+			OwnerUserID:   ownerID,
+			Title:         "Workspace +10%",
+			RuleKind:      "seasonal",
+			ChannelCode:   "ALL",
+			DateFrom:      day,
+			DateTo:        day,
+			AdjustmentBps: 1000,
+			Priority:      100,
+			Enabled:       true,
+			CreatedAt:     nowStr,
+			UpdatedAt:     nowStr,
+		}, nil, "channex", now, 14)
+		pricingDone <- err
+	}()
+
+	// Wait until the pricing transaction is actively holding apt1's lock (and
+	// blocked waiting for apt2's lock).
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var acquired bool
+		if err := pool.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext($1), $2)`, "pms_inventory", int32(apt1)).Scan(&acquired); err != nil {
+			t.Fatal(err)
+		}
+		if !acquired {
+			break
+		}
+		_, _ = pool.Exec(ctx, `SELECT pg_advisory_unlock(hashtext($1), $2)`, "pms_inventory", int32(apt1))
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for pricing transaction to acquire apt1 lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Now txInv acquires the shared category lock (completing its normal
+	// apt2 -> category lock path). With apartment-before-category lock order,
+	// this succeeds immediately with zero deadlock.
+	if err := LockSpaceCategoryTx(ctx, txInv, catID); err != nil {
+		t.Fatalf("txInv LockSpaceCategoryTx deadlocked or failed: %v", err)
+	}
+	if err := EnqueueEffectiveAvailabilityTx(ctx, txInv, ownerID, apt2, "channex", map[string]struct{}{day: {}}, now); err != nil {
+		t.Fatalf("txInv EnqueueEffectiveAvailabilityTx: %v", err)
+	}
+	if err := txInv.Commit(ctx); err != nil {
+		t.Fatalf("txInv commit: %v", err)
+	}
+
+	if err := <-pricingDone; err != nil {
+		t.Fatalf("multi-property pricing failed: %v", err)
+	}
+	for _, aptID := range []int64{apt1, apt2} {
+		var price int64
+		if err := pool.QueryRow(ctx, `SELECT price_minor FROM property_calendar_day
+			WHERE owner_user_id = $1 AND apartment_id = $2 AND rate_plan_id = $3 AND day = $4`,
+			ownerID, aptID, childPlan[aptID], day).Scan(&price); err != nil {
+			t.Fatalf("read price apt=%d: %v", aptID, err)
+		}
+		if price != 110000 {
+			t.Fatalf("apt=%d price=%d, want 110000", aptID, price)
+		}
+	}
+
+	// Phase 2: Concurrent stress between multi-property pricing recalc and
+	// single-unit inventory updates on apt2 in the same category.
+	errCh := make(chan error, 2)
+	go func() {
+		for i := 0; i < 15; i++ {
+			if err := store.RecalculatePricingRules(ctx, ownerID, nil, "channex", now, 7); err != nil {
+				errCh <- err
+				return
+			}
+		}
+		errCh <- nil
+	}()
+	go func() {
+		for i := 0; i < 15; i++ {
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if err := LockApartmentInventoryTx(ctx, tx, apt2); err != nil {
+				_ = tx.Rollback(ctx)
+				errCh <- err
+				return
+			}
+			if err := EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, apt2, "channex", map[string]struct{}{day: {}}, now); err != nil {
+				_ = tx.Rollback(ctx)
+				errCh <- err
+				return
+			}
+			if err := tx.Commit(ctx); err != nil {
+				errCh <- err
+				return
+			}
+		}
+		errCh <- nil
+	}()
+	for i := 0; i < 2; i++ {
+		if err := <-errCh; err != nil {
+			t.Fatalf("concurrent pricing vs inventory update failed: %v", err)
+		}
+	}
+}

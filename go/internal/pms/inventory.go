@@ -63,7 +63,11 @@ func lockInventoryApartmentsTx(ctx context.Context, tx pgx.Tx, apartmentIDs ...i
 			return err
 		}
 		var categoryID *int64
-		if err := tx.QueryRow(ctx, `SELECT space_category_id FROM apartment WHERE id = $1`, id).Scan(&categoryID); err != nil {
+		err := tx.QueryRow(ctx, `SELECT space_category_id FROM apartment WHERE id = $1`, id).Scan(&categoryID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return err
 		}
 		if categoryID != nil {

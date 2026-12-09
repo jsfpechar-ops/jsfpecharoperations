@@ -746,14 +746,19 @@ func (s *PGStore) recalculateApartmentsTx(ctx context.Context, tx pgx.Tx, ownerI
 	}
 	fromStr, toStr := dates[0], dates[len(dates)-1]
 
+	// Acquire all apartment locks first and all touched space-category locks second
+	// using the global multi-unit inventory order so multi-property pricing never
+	// deadlocks against concurrent booking or calendar updates on another unit in
+	// the same category.
+	if err := lockInventoryApartmentsTx(ctx, tx, targets...); err != nil {
+		return err
+	}
+
 	for _, aptID := range targets {
 		if s.beforeRecalcApartment != nil {
 			if err := s.beforeRecalcApartment(ctx, aptID); err != nil {
 				return err
 			}
-		}
-		if err := LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
-			return err
 		}
 		var parentID int64
 		var defaultBase int64
