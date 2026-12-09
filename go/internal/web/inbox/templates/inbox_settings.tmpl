@@ -36,7 +36,7 @@
       <input type="hidden" name="quiet_start" value="{{.Policy.QuietStart}}">
       <input type="hidden" name="quiet_end" value="{{.Policy.QuietEnd}}">
       <p>{{t "inbox.graduation.body"}} <strong class="ui-num">{{.Approvals}}</strong></p>
-      <button class="ui-btn ui-btn-primary" type="submit">{{t "inbox.graduation.button"}}</button>
+      <button class="ui-btn ui-btn-secondary" type="submit">{{t "inbox.graduation.button"}}</button>
     </form>
     {{end}}{{end}}
     <form class="inbox-settings-form" method="post" action="{{.LeonSavePath}}">
