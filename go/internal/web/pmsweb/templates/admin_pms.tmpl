@@ -1,9 +1,23 @@
+{{define "admin_pms.head"}}<link rel="stylesheet" href="/static/pms-admin.css?v=20261209-1">{{end}}
 {{define "admin_pms"}}
-<section class="ui-section">
+<section class="ui-section pms-admin">
+  {{if .Notice}}<p class="ui-badge" role="status" data-admin-pms-notice>{{.Notice}}</p>{{end}}
   <div class="ui-card" data-admin-pms-card>
     <h2>{{t "admin.pms.heading"}}</h2>
     {{if .Rows}}
-    <table class="ui-table" data-admin-pms-table>
+    <ul class="pms-admin-cards">
+      {{range .Rows}}
+      <li class="pms-admin-card">
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.workspace"}}</dt><dd>#{{.OwnerUserID}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.mapped"}}</dt><dd>{{.MappedProperties}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.unmapped"}}</dt><dd>{{.UnmappedApartments}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.outbox"}}</dt><dd>{{.PendingOutbox}} / {{.FailedOutbox}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.oldest"}}</dt><dd>{{.OldestUnacked}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.status"}}</dt><dd>{{if .Healthy}}<span class="ui-badge">{{t "admin.pms.status.healthy"}}</span>{{else}}<span class="ui-badge">{{t "admin.pms.status.look"}}</span>{{end}}</dd></dl>
+      </li>
+      {{end}}
+    </ul>
+    <table class="ui-table pms-admin-table" data-admin-pms-table>
       <thead>
         <tr>
           <th scope="col">{{t "admin.pms.col.workspace"}}</th>
@@ -29,6 +43,105 @@
     </table>
     {{else}}
     <p>{{t "admin.pms.empty"}}</p>
+    {{end}}
+  </div>
+  <div class="ui-card" data-admin-pms-unmapped>
+    <h2>{{t "admin.pms.unmapped.heading"}}</h2>
+    {{if .UnmappedGroups}}
+    <ul class="pms-admin-cards">
+      {{range .UnmappedGroups}}
+      <li class="pms-admin-card">
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.unmapped.col.property"}}</dt><dd>{{.ExternalPropertyID}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.unmapped.col.count"}}</dt><dd>{{.Count}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.unmapped.col.age"}}</dt><dd>{{.OldestAge}}</dd></dl>
+        <form class="pms-admin-actions" method="post" action="/admin/pms/replay-unmapped">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <input type="hidden" name="external_property_id" value="{{.ExternalPropertyID}}">
+          <button class="ui-btn ui-btn-secondary" type="submit">{{t "admin.pms.unmapped.replay"}}</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    <table class="ui-table pms-admin-table" data-admin-pms-unmapped-table>
+      <thead>
+        <tr>
+          <th scope="col">{{t "admin.pms.unmapped.col.property"}}</th>
+          <th scope="col">{{t "admin.pms.unmapped.col.count"}}</th>
+          <th scope="col">{{t "admin.pms.unmapped.col.age"}}</th>
+          <th scope="col">{{t "admin.pms.unmapped.col.action"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .UnmappedGroups}}
+        <tr>
+          <td>{{.ExternalPropertyID}}</td>
+          <td>{{.Count}}</td>
+          <td>{{.OldestAge}}</td>
+          <td>
+            <form class="pms-admin-actions" method="post" action="/admin/pms/replay-unmapped">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              <input type="hidden" name="external_property_id" value="{{.ExternalPropertyID}}">
+              <button class="ui-btn ui-btn-secondary" type="submit">{{t "admin.pms.unmapped.replay"}}</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p>{{t "admin.pms.unmapped.empty"}}</p>
+    {{end}}
+  </div>
+  <div class="ui-card" data-admin-pms-sends>
+    <h2>{{t "admin.pms.sends.heading"}}</h2>
+    {{if .UnknownSends}}
+    <ul class="pms-admin-cards">
+      {{range .UnknownSends}}
+      <li class="pms-admin-card">
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.sends.col.message"}}</dt><dd>#{{.MessageID}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.sends.col.thread"}}</dt><dd>#{{.ThreadID}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.workspace"}}</dt><dd>#{{.OwnerUserID}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.sends.col.age"}}</dt><dd>{{.Age}}</dd></dl>
+        <form class="pms-admin-actions" method="post" action="/admin/pms/resolve-send">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <input type="hidden" name="message_id" value="{{.MessageID}}">
+          <button class="ui-btn ui-btn-secondary" type="submit" name="resolution" value="sent">{{t "admin.pms.sends.mark_sent"}}</button>
+          <button class="ui-btn ui-btn-secondary" type="submit" name="resolution" value="failed">{{t "admin.pms.sends.mark_failed"}}</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    <table class="ui-table pms-admin-table" data-admin-pms-sends-table>
+      <thead>
+        <tr>
+          <th scope="col">{{t "admin.pms.sends.col.message"}}</th>
+          <th scope="col">{{t "admin.pms.sends.col.thread"}}</th>
+          <th scope="col">{{t "admin.pms.col.workspace"}}</th>
+          <th scope="col">{{t "admin.pms.sends.col.age"}}</th>
+          <th scope="col">{{t "admin.pms.sends.col.action"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .UnknownSends}}
+        <tr>
+          <td>#{{.MessageID}}</td>
+          <td>#{{.ThreadID}}</td>
+          <td>#{{.OwnerUserID}}</td>
+          <td>{{.Age}}</td>
+          <td>
+            <form class="pms-admin-actions" method="post" action="/admin/pms/resolve-send">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              <input type="hidden" name="message_id" value="{{.MessageID}}">
+              <button class="ui-btn ui-btn-secondary" type="submit" name="resolution" value="sent">{{t "admin.pms.sends.mark_sent"}}</button>
+              <button class="ui-btn ui-btn-secondary" type="submit" name="resolution" value="failed">{{t "admin.pms.sends.mark_failed"}}</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p>{{t "admin.pms.sends.empty"}}</p>
     {{end}}
   </div>
 </section>

@@ -32,6 +32,7 @@ const (
 	pmsJourneyInterval   = 5 * time.Minute
 	pmsFeedInterval      = 15 * time.Minute
 	pmsReconcileInterval = 30 * time.Minute
+	pmsDriftInterval     = 1 * time.Hour
 	pmsARIPerMinute      = 20
 )
 
@@ -130,10 +131,12 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		journeyTick := time.NewTicker(pmsJourneyInterval)
 		feedTick := time.NewTicker(pmsFeedInterval)
 		recTick := time.NewTicker(pmsReconcileInterval)
+		driftTick := time.NewTicker(pmsDriftInterval)
 		defer ariTick.Stop()
 		defer journeyTick.Stop()
 		defer feedTick.Stop()
 		defer recTick.Stop()
+		defer driftTick.Stop()
 		// Immediately drain any persisted webhooks left over across a restart.
 		drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc)
 		for {
@@ -152,6 +155,13 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 				runPMSJourneys(ctx, journey)
 			case <-recTick.C:
 				reconcilePMSMessagesAndReviews(ctx, store, client, inboxStore, autoDraft, reviewSvc)
+			case <-driftTick.C:
+				rep, err := pms.ReconcileARIDrift(ctx, pool, client, pmsProviderName, time.Now(), 30)
+				if err != nil {
+					slog.Warn("pms ari drift reconcile failed", "error", err)
+				} else if rep.DriftedDays > 0 || rep.Errors > 0 {
+					slog.Info("pms ari drift reconcile", "checked", rep.CheckedProperties, "drifted_days", rep.DriftedDays, "enqueued", rep.EnqueuedPushes, "errors", rep.Errors)
+				}
 			case <-pmsEvents:
 				drainPMSWebhooks(ctx, store, client, ingest, inboxStore, autoDraft, journey, reviewSvc)
 			}
