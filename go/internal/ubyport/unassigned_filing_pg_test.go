@@ -10,11 +10,16 @@ import (
 
 // TestUnassignedPooledStayBlockedFromCollectionAndClaimPG covers Round-2 P1 Blocker #2:
 // (1) an otherwise eligible foreign guest on an unassigned pooled stay is NEVER
-//     collected by CollectSendable and NEVER claimed by ClaimSendable,
+//
+//	collected by CollectSendable and NEVER claimed by ClaimSendable,
+//
 // (2) an assignment change between collection and claim invalidates the stale
-//     payload in ClaimSendable, and
+//
+//	payload in ClaimSendable, and
+//
 // (3) after physical unit assignment, CollectSendable + ClaimSendable proceed
-//     cleanly under the assigned unit (and its IDUB).
+//
+//	cleanly under the assigned unit (and its IDUB).
 func TestUnassignedPooledStayBlockedFromCollectionAndClaimPG(t *testing.T) {
 	pool := pgtestdb.Open(t)
 	ctx := context.Background()
