@@ -257,7 +257,7 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 	// Level 2 opt-in safe autopilot: fail-closed unless every check, 2nd-model
 	// verifier, AND a fresh re-read of conversation state + opt-in level approve.
 	if meta.Tone.AutoReplyLevel == 2 && a.Sender != nil && a.SecondVerifier != nil {
-		dec := ai.EvaluateLevel2AutoReply(ctx, meta.Verdict, meta.MergedCards, meta.UsedCardIDs, meta.Tone.AutoReplyLevel,
+		dec := ai.EvaluateLevel2AutoReply(ctx, meta.Verdict, meta.MergedCards, meta.UsedCardIDs, ai.LegacyAutonomyPolicy(meta.Tone.AutoReplyLevel),
 			func(vctx context.Context, text string) (bool, error) {
 				return a.SecondVerifier(vctx, ownerID, text)
 			},
