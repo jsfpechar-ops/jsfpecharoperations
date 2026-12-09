@@ -28,6 +28,31 @@ type settingsPageData struct {
 	GuideCards      []WorkspaceGuideCard
 	EditCard        *WorkspaceGuideCard
 	Topics          []string
+	Tab             string
+}
+
+var settingsNoticeTab = map[string]string{
+	"settings_saved": "leon",
+	"journey_saved":  "journey",
+	"card_saved":     "guide",
+	"card_deleted":   "guide",
+}
+
+// resolveSettingsTab picks the visible settings tab. Shared tabs need
+// workspace-wide access; scoped managers always land on the journey tab.
+func resolveSettingsTab(raw string, canManageShared bool) string {
+	switch raw {
+	case "journey":
+		return raw
+	case "leon", "guide":
+		if canManageShared {
+			return raw
+		}
+	}
+	if canManageShared {
+		return "leon"
+	}
+	return "journey"
 }
 
 func filterJourneyPropsForHost(props []PropertyJourneySetting, h *session.Host) []PropertyJourneySetting {
@@ -52,7 +77,11 @@ func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
 }
 
 func redirectSettingsNotice(w http.ResponseWriter, r *http.Request, notice string) {
-	http.Redirect(w, r, "/inbox/settings?notice="+notice, http.StatusSeeOther)
+	dest := "/inbox/settings?notice=" + notice
+	if tab := settingsNoticeTab[notice]; tab != "" {
+		dest += "&tab=" + tab
+	}
+	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
 // InboxSettingsPageHandler handles GET /inbox/settings: Leon Inbox preferences,
@@ -131,6 +160,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			GuideCards:      cards,
 			EditCard:        editCard,
 			Topics:          ai.GuideTopics(),
+			Tab:             resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared),
 		}
 		deps.respondSettings(w, r, h, data, at)
 	}

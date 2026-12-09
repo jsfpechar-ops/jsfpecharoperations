@@ -26,12 +26,17 @@ type filterLink struct {
 }
 
 type threadRow struct {
-	Href      string
-	Guest     string
-	Channel   string
-	Inquiry   bool
-	NeedsHost bool
-	Current   bool
+	Href          string
+	Guest         string
+	Channel       string
+	Inquiry       bool
+	NeedsHost     bool
+	Current       bool
+	Initials      string
+	ChannelClass  string
+	TimeLabel     string
+	ApartmentName string
+	Preview       string
 }
 
 type threadView struct {
@@ -55,6 +60,7 @@ type msgView struct {
 	Body      string
 	State     string
 	Pills     []pillView
+	TimeLabel string
 }
 
 type pillView struct {
@@ -151,12 +157,17 @@ func threadRows(threads []Thread, currentID int64) []threadRow {
 	out := make([]threadRow, 0, len(threads))
 	for _, t := range threads {
 		out = append(out, threadRow{
-			Href:      threadPath(t.ID),
-			Guest:     t.Guest,
-			Channel:   t.Channel,
-			Inquiry:   t.IsInquiry,
-			NeedsHost: t.NeedsHost,
-			Current:   t.ID == currentID,
+			Href:          threadPath(t.ID),
+			Guest:         t.Guest,
+			Channel:       t.Channel,
+			Inquiry:       t.IsInquiry,
+			NeedsHost:     t.NeedsHost,
+			Current:       t.ID == currentID,
+			Initials:      guestInitials(t.Guest),
+			ChannelClass:  channelClass(t.Channel),
+			TimeLabel:     displayTime(t.LastMessageAt),
+			ApartmentName: t.ApartmentName,
+			Preview:       previewText(t.LastPreview),
 		})
 	}
 	return out
@@ -216,7 +227,7 @@ func isSendableDraft(m Message) bool {
 }
 
 func msgViewOf(m Message) msgView {
-	v := msgView{Sender: m.Sender, SenderKey: senderKeys[m.Sender], Body: m.Body, State: m.State}
+	v := msgView{Sender: m.Sender, SenderKey: senderKeys[m.Sender], Body: m.Body, State: m.State, TimeLabel: displayTime(m.CreatedAt)}
 	if m.Sender == "" {
 		v.Sender = "guest"
 		v.SenderKey = senderKeys["guest"]

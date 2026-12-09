@@ -7,6 +7,9 @@
   {{end}}
   <div class="inbox{{if .Active}} inbox--detail{{end}}">
     <aside class="inbox-list" aria-label="{{t "inbox.list.heading"}}">
+      <div class="inbox-search-wrap">
+        <input class="inbox-search" type="search" data-inbox-search placeholder="{{t "inbox.list.search"}}" aria-label="{{t "inbox.list.search"}}">
+      </div>
       <ul class="inbox-filters">
         {{range .Filters}}
         <li><a class="inbox-chip" href="{{.Href}}" aria-current="{{.Current}}">{{t .Key}}</a></li>
@@ -16,10 +19,15 @@
       <ul>
         {{range .Threads}}
         <li>
-          <a class="inbox-thread" href="{{.Href}}" aria-current="{{.Current}}">
+          <a class="inbox-thread {{.ChannelClass}}" href="{{.Href}}" aria-current="{{.Current}}">
+            <span class="inbox-avatar" aria-hidden="true">{{.Initials}}</span>
             <span class="inbox-thread-copy">
-              <span class="inbox-thread-guest">{{.Guest}}</span>
-              <span class="inbox-thread-meta">{{.Channel}}{{if .Inquiry}} · {{t "inbox.list.inquiry"}}{{end}}</span>
+              <span class="inbox-thread-top">
+                <span class="inbox-thread-guest">{{.Guest}}</span>
+                {{if .TimeLabel}}<span class="inbox-thread-time">{{.TimeLabel}}</span>{{end}}
+              </span>
+              <span class="inbox-thread-meta">{{if .ApartmentName}}{{.ApartmentName}} · {{end}}{{.Channel}}{{if .Inquiry}} · {{t "inbox.list.inquiry"}}{{end}}</span>
+              {{if .Preview}}<span class="inbox-thread-preview">{{.Preview}}</span>{{end}}
             </span>
             {{if .NeedsHost}}<span class="inbox-badge" aria-label="{{t "inbox.filter.needs_me"}}">!</span>{{end}}
           </a>
@@ -51,7 +59,7 @@
       <ol class="inbox-msgs">
         {{range .Messages}}
         <li class="inbox-msg inbox-msg--{{.Sender}}">
-          <span class="inbox-msg-meta">{{t .SenderKey}}</span>
+          <span class="inbox-msg-meta">{{t .SenderKey}}{{if .TimeLabel}} · <time>{{.TimeLabel}}</time>{{end}}</span>
           <p class="inbox-msg-body">{{.Body}}</p>
           {{if .Pills}}
           <ul class="inbox-pills">
@@ -87,6 +95,11 @@
           <input type="hidden" name="_csrf" value="{{csrf}}">
           {{with .Draft}}<input type="hidden" name="message_id" value="{{.ID}}">{{end}}
           <label class="inbox-composer-label" for="inbox-reply-body">{{t "inbox.reply.label"}}</label>
+          {{with $.Stay}}{{if .CheckInURL}}
+          <div class="inbox-quick">
+            <button class="ui-btn ui-btn-quiet" type="button" data-insert-url="{{.CheckInURL}}">{{t "inbox.reply.insert_link"}}</button>
+          </div>
+          {{end}}{{end}}
           <textarea id="inbox-reply-body" class="inbox-composer-input" name="body" rows="4" required maxlength="4000" placeholder="{{t "inbox.reply.placeholder"}}"{{if .HasUnresolvedSend}} disabled{{end}}>{{with .Draft}}{{.Body}}{{end}}</textarea>
           <div class="inbox-composer-actions">
             <button class="ui-btn ui-btn-primary" type="submit"{{if .HasUnresolvedSend}} disabled{{end}}>{{t "inbox.send.submit"}}</button>

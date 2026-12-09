@@ -28,6 +28,8 @@ type Thread struct {
 	IsInquiry     bool
 	NeedsHost     bool
 	LastMessageAt string
+	ApartmentName string
+	LastPreview   string
 }
 
 // Message is one turn in a thread. Leon's kind, sources and host summary ride along.
@@ -41,6 +43,7 @@ type Message struct {
 	SourcesJSON string
 	Upset       bool
 	HostSummary string
+	CreatedAt   string
 }
 
 // WorkspaceGuideCard is a workspace-default Guide card (apartment_id IS NULL).
@@ -132,7 +135,11 @@ const effectiveThreadApartmentExpr = `CASE
 END`
 
 const threadColumns = `t.id, ` + effectiveThreadApartmentExpr + `, t.reservation_id, t.provider, t.external_thread_id, t.channel_name,
-t.guest_display_name, t.is_inquiry, t.needs_host, t.last_message_at`
+t.guest_display_name, t.is_inquiry, t.needs_host, t.last_message_at,
+COALESCE(ap.internal_name, ''), COALESCE((SELECT m.body FROM inbox_message m WHERE m.owner_user_id = t.owner_user_id AND m.thread_id = t.id AND m.body <> '' ORDER BY m.id DESC LIMIT 1), '')`
+
+// threadJoins adds the reservation and the effective apartment name to thread reads.
+const threadJoins = ` LEFT JOIN public.reservation r ON r.id = t.reservation_id LEFT JOIN public.apartment ap ON ap.id = (` + effectiveThreadApartmentExpr + `)`
 
 // threadFilters maps a validated filter name to its WHERE suffix. Callers never
 // pass SQL text; they pass one of these keys.
@@ -143,10 +150,10 @@ var threadFilters = map[string]string{
 }
 
 var (
-	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread t LEFT JOIN public.reservation r ON r.id = t.reservation_id WHERE t.owner_user_id = $1 AND t.is_closed = false`
+	sqlListThreadsPrefix = `SELECT ` + threadColumns + ` FROM inbox_thread t` + threadJoins + ` WHERE t.owner_user_id = $1 AND t.is_closed = false`
 	sqlListThreadsSuffix = ` ORDER BY t.last_message_at DESC, t.id DESC LIMIT 200`
-	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread t LEFT JOIN public.reservation r ON r.id = t.reservation_id WHERE t.owner_user_id = $1 AND t.id = $2`
-	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary
+	sqlGetThread         = `SELECT ` + threadColumns + ` FROM inbox_thread t` + threadJoins + ` WHERE t.owner_user_id = $1 AND t.id = $2`
+	sqlListMessages      = `SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, created_at
 FROM (
 	SELECT id, thread_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, created_at
 	FROM inbox_message WHERE owner_user_id = $1 AND thread_id = $2
@@ -426,7 +433,7 @@ func (s *PGStore) ListThreads(ctx context.Context, ownerID int64, filter string)
 	for rows.Next() {
 		var t Thread
 		if err := rows.Scan(&t.ID, &t.ApartmentID, &t.ReservationID, &t.Provider, &t.ExternalID, &t.Channel,
-			&t.Guest, &t.IsInquiry, &t.NeedsHost, &t.LastMessageAt); err != nil {
+			&t.Guest, &t.IsInquiry, &t.NeedsHost, &t.LastMessageAt, &t.ApartmentName, &t.LastPreview); err != nil {
 			return nil, fmt.Errorf("inbox scan thread: %w", err)
 		}
 		out = append(out, t)
@@ -437,7 +444,7 @@ func (s *PGStore) ListThreads(ctx context.Context, ownerID int64, filter string)
 func (s *PGStore) GetThread(ctx context.Context, ownerID, threadID int64) (Thread, error) {
 	var t Thread
 	err := s.Pool.QueryRow(ctx, sqlGetThread, ownerID, threadID).Scan(&t.ID, &t.ApartmentID, &t.ReservationID,
-		&t.Provider, &t.ExternalID, &t.Channel, &t.Guest, &t.IsInquiry, &t.NeedsHost, &t.LastMessageAt)
+		&t.Provider, &t.ExternalID, &t.Channel, &t.Guest, &t.IsInquiry, &t.NeedsHost, &t.LastMessageAt, &t.ApartmentName, &t.LastPreview)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Thread{}, ErrThreadNotFound
 	}
@@ -457,7 +464,7 @@ func (s *PGStore) ListMessages(ctx context.Context, ownerID, threadID int64) ([]
 	for rows.Next() {
 		var m Message
 		if err := rows.Scan(&m.ID, &m.ThreadID, &m.Sender, &m.Body, &m.State, &m.LeonKind, &m.SourcesJSON,
-			&m.Upset, &m.HostSummary); err != nil {
+			&m.Upset, &m.HostSummary, &m.CreatedAt); err != nil {
 			return nil, fmt.Errorf("inbox scan message: %w", err)
 		}
 		out = append(out, m)
