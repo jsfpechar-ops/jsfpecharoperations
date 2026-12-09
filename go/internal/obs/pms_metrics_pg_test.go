@@ -116,9 +116,17 @@ func TestPMSMetricsMatchPostgresCountsPG(t *testing.T) {
 		VALUES ($1, $2, 'channex', 'thr-1', '2026-12-09T11:00:00Z', '2026-12-09T11:00:00Z', '2026-12-09T11:00:00Z') RETURNING id`, ownerID, aptID).Scan(&threadID); err != nil {
 		t.Fatal(err)
 	}
-	for _, st := range []string{"unknown_outcome", "sent"} {
+	for _, row := range []struct {
+		state   string
+		created string
+	}{
+		{"unknown_outcome", "2026-12-09T11:00:00Z"},
+		{"sending", "2026-12-09T11:50:00Z"}, // stale (>2m): MUST be surfaced
+		{"sending", "2026-12-09T11:59:30Z"}, // fresh (<2m): in-flight, NOT stale
+		{"sent", "2026-12-09T11:00:00Z"},
+	} {
 		if _, err := pool.Exec(ctx, `INSERT INTO inbox_message (thread_id, owner_user_id, sender, body, state, created_at)
-			VALUES ($1, $2, 'leon', 'hi', $3, '2026-12-09T11:00:00Z')`, threadID, ownerID, st); err != nil {
+			VALUES ($1, $2, 'leon', 'hi', $3, $4)`, threadID, ownerID, row.state, row.created); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -127,14 +135,15 @@ func TestPMSMetricsMatchPostgresCountsPG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Oldest unresolved revision is rev-open (11:00:00Z -> 3600s), older than log-old-unacked (11:45:00Z -> 900s).
 	want := PMSSnapshot{
 		ARIOutboxPending:                2,
 		ARIOutboxFailed:                 1,
 		WebhookInboxPending:             1,
 		WebhookInboxFailed:              2,
-		OldestUnackedRevisionAgeSeconds: 900,
+		OldestUnackedRevisionAgeSeconds: 3600,
 		UnmappedRevisionsOpen:           1,
-		InboxUnknownOutcome:             1,
+		InboxUnknownOutcome:             2,
 	}
 	if snap != want {
 		t.Fatalf("snapshot %+v, want %+v", snap, want)
@@ -148,13 +157,29 @@ func TestPMSMetricsMatchPostgresCountsPG(t *testing.T) {
 		"ubyhost_pms_ari_outbox_failed 1\n",
 		"ubyhost_pms_webhook_inbox_pending 1\n",
 		"ubyhost_pms_webhook_inbox_failed 2\n",
-		"ubyhost_pms_oldest_unacked_revision_age_seconds 900\n",
+		"ubyhost_pms_oldest_unacked_revision_age_seconds 3600\n",
 		"ubyhost_pms_unmapped_revisions_open 1\n",
-		"ubyhost_pms_inbox_unknown_outcome_total 1\n",
+		"ubyhost_pms_inbox_unknown_outcome_total 2\n",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("metrics missing %q in:\n%s", line, out)
 		}
+	}
+
+	// Resolving rev-open falls back cleanly to mapped log-old-unacked (900s), and acking all drops to 0.
+	if _, err := pool.Exec(ctx, `UPDATE pms_unmapped_revision SET resolved_at = '2026-12-09T11:59:00Z' WHERE revision_id = 'rev-open'`); err != nil {
+		t.Fatal(err)
+	}
+	snap2, err := CollectPMSSnapshot(ctx, pool, now)
+	if err != nil || snap2.OldestUnackedRevisionAgeSeconds != 900 || snap2.UnmappedRevisionsOpen != 0 {
+		t.Fatalf("after resolving unmapped: snap=%+v err=%v, want age=900 open=0", snap2, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_revision_log SET acked_at = '2026-12-09T11:59:00Z' WHERE acked_at IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	snap3, err := CollectPMSSnapshot(ctx, pool, now)
+	if err != nil || snap3.OldestUnackedRevisionAgeSeconds != 0 {
+		t.Fatalf("after acking all revisions: snap=%+v err=%v, want age=0", snap3, err)
 	}
 }
 

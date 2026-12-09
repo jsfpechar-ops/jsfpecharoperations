@@ -59,6 +59,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 //go:embed i18n.json
@@ -162,7 +163,8 @@ type shell struct {
 	Billing            billingRow // the workspace's billing_account row
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
-	InboxUnread        int // open inbox_thread rows with needs_host = true (Ultra only)
+	InboxUnread        int    // open inbox_thread rows with needs_host = true (Ultra only)
+	WorkspaceRole      string // "owner" or team member role
 }
 
 // shellSQL is auth.workspace_user's display_name and deletion_due_at, the
@@ -248,6 +250,7 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		MinutesLeft:        minutesLeft(host, env.Getenv, env.Now),
 		AccountID:          host.Account.ID,
 		AccountIsWorkspace: host.Workspace.ID == host.Account.ID,
+		WorkspaceRole:      host.RoleOrOwner(),
 		TwoFactorDone:      true,
 		HavelState:         "off",
 	}
@@ -772,52 +775,52 @@ type alternate struct{ Code, Href string }
 
 // view is the context the shell templates read.
 type view struct {
-	Lang, CSRF, Title, Path              string
-	V2, ShowNav, AdminWorkspace          bool
-	Nav, BodyKind, WrapClass, TurboCache string
-	HowKey, BackURL                      string
-	BackIconPx                           int
-	Canonical, MetaDescription           string
-	Alternates                           []alternate
-	SignedIn, IsAdmin                    bool
-	Impersonating                        bool
-	WorkspaceName, WorkspaceUser         string
-	Initial                              string
-	PropertyCount                        int
-	DeletionDue                          string
-	UbyportEnv                           string
-	MockProduction                       bool
-	OperatorEmail                        string
-	Passkeys                             bool
-	HavelOn                              bool // havel_on (launcher links)
-	HavelPanel                           bool // _havel_panel.html is included
-	HavelFab                             bool // nav != "havel": the FAB and the dialog
-	HavelState                           string
-	HavelSrc                             template.URL
-	HavelPage, ReturnPath                string
-	HavelTopics                          []havelTopic
-	AccountID                            int64
-	Alerts                               alertStack
-	Billing                              *billingLine
-	SecurityPrompt                       bool // the dialog is shown
-	SecurityPasskeys                     bool // and offers a passkey
-	Celebration                          string
-	SentGuestCount                       int
-	Flash, FlashError, FlashKind         string
-	ShowFlash, ShowError, Sticky         bool
-	FixHref, FixKey                      string
-	UndoStay, UndoReturn                 string
-	MinutesText                          string
-	MinutesLeft                          *int
-	StaysNav, PropertiesNav              bool
-	MoreNav, MenuNav                     bool
-	PaymentsHidden                       bool
-	HasPMS                               bool
-	NavBadge, NavCount, InboxBadge       string
-	SideNav                              []navLink
-	Body, H1, Meta, Primary              template.HTML
-	Secondary, Tabs, Toolbar             template.HTML
-	Head, BackLabel                      template.HTML
+	Lang, CSRF, Title, Path                    string
+	V2, ShowNav, AdminWorkspace                bool
+	Nav, BodyKind, WrapClass, TurboCache       string
+	HowKey, BackURL                            string
+	BackIconPx                                 int
+	Canonical, MetaDescription                 string
+	Alternates                                 []alternate
+	SignedIn, IsAdmin                          bool
+	Impersonating                              bool
+	WorkspaceName, WorkspaceUser               string
+	Initial                                    string
+	PropertyCount                              int
+	DeletionDue                                string
+	UbyportEnv                                 string
+	MockProduction                             bool
+	OperatorEmail                              string
+	Passkeys                                   bool
+	HavelOn                                    bool // havel_on (launcher links)
+	HavelPanel                                 bool // _havel_panel.html is included
+	HavelFab                                   bool // nav != "havel": the FAB and the dialog
+	HavelState                                 string
+	HavelSrc                                   template.URL
+	HavelPage, ReturnPath                      string
+	HavelTopics                                []havelTopic
+	AccountID                                  int64
+	Alerts                                     alertStack
+	Billing                                    *billingLine
+	SecurityPrompt                             bool // the dialog is shown
+	SecurityPasskeys                           bool // and offers a passkey
+	Celebration                                string
+	SentGuestCount                             int
+	Flash, FlashError, FlashKind               string
+	ShowFlash, ShowError, Sticky               bool
+	FixHref, FixKey                            string
+	UndoStay, UndoReturn                       string
+	MinutesText                                string
+	MinutesLeft                                *int
+	StaysNav, PropertiesNav                    bool
+	MoreNav, MenuNav                           bool
+	PaymentsHidden                             bool
+	HasPMS, CanReviews, CanStatements, CanTeam bool
+	NavBadge, NavCount, InboxBadge             string
+	SideNav                                    []navLink
+	Body, H1, Meta, Primary                    template.HTML
+	Secondary, Tabs, Toolbar                   template.HTML
+	Head, BackLabel                            template.HTML
 }
 
 func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
@@ -927,6 +930,15 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	if sh.SignedIn {
 		caps := billing.ResolveCapabilities(sh.Billing.Plan, sh.Billing.Status, sh.WorkspaceUsername, getenv)
 		v.HasPMS = caps.HasPMS
+		if v.HasPMS {
+			role := sh.WorkspaceRole
+			if role == "" {
+				role = team.RoleOwner
+			}
+			v.CanReviews = team.Can(role, team.PermInboxWrite)
+			v.CanStatements = team.Can(role, team.PermStatementsRead)
+			v.CanTeam = team.Can(role, team.PermTeamManage)
+		}
 		if v.HasPMS && sh.InboxUnread > 0 {
 			if sh.InboxUnread >= 10 {
 				v.InboxBadge = "9+"

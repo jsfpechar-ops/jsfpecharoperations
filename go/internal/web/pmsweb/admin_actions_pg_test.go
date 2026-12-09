@@ -322,3 +322,56 @@ func TestAdminHealthLoadsOpsWithoutPIIPG(t *testing.T) {
 		t.Fatal("admin data carries a message body")
 	}
 }
+
+func TestAdminSurfacesAndResolvesStaleSendingAfterCrashPG(t *testing.T) {
+	pool := adminActionsPool(t)
+	ctx := context.Background()
+	owner := adminActionsUser(t, pool, "stale-send-host")
+	staleID, _ := adminActionsMessage(t, pool, owner, "sending", "2026-12-09T11:50:00Z")
+	freshID, _ := adminActionsMessage(t, pool, owner, "sending", "2026-12-09T11:59:30Z")
+
+	var got AdminHealthData
+	rec := httptest.NewRecorder()
+	AdminHealthHandler(AdminHealthDeps{
+		Pool: pool, Now: adminActionsClock, Login: adminActionsLogin(t, pool, "admin"), Source: fakeAdminSource{},
+		Render: func(w http.ResponseWriter, _ *http.Request, _ *session.Host, data AdminHealthData) error {
+			got = data
+			_, err := w.Write([]byte("ok"))
+			return err
+		},
+	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/pms", nil))
+	if rec.Code != http.StatusOK || len(got.UnknownSends) != 1 || got.UnknownSends[0].MessageID != staleID {
+		t.Fatalf("expected only stale sending msg %d surfaced, got %+v", staleID, got.UnknownSends)
+	}
+
+	// Fresh in-flight sending row must return 409 (not prematurely resolved).
+	actDeps := AdminActionDeps{
+		Pool: pool, Now: adminActionsClock, Login: adminActionsLogin(t, pool, "admin"),
+		CSRF: func(http.ResponseWriter, *http.Request, time.Time) bool { return true },
+	}
+	freshReq := httptest.NewRequest(http.MethodPost, "/admin/pms/resolve-send",
+		strings.NewReader(url.Values{"message_id": {fmt.Sprint(freshID)}, "resolution": {"failed"}}.Encode()))
+	freshReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	freshRec := httptest.NewRecorder()
+	AdminResolveSendHandler(actDeps).ServeHTTP(freshRec, freshReq)
+	if freshRec.Code != http.StatusConflict {
+		t.Fatalf("fresh sending resolve = %d, want 409", freshRec.Code)
+	}
+
+	// Stale post-crash sending row resolves cleanly to failed (zero automatic resend).
+	staleReq := httptest.NewRequest(http.MethodPost, "/admin/pms/resolve-send",
+		strings.NewReader(url.Values{"message_id": {fmt.Sprint(staleID)}, "resolution": {"failed"}}.Encode()))
+	staleReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	staleRec := httptest.NewRecorder()
+	AdminResolveSendHandler(actDeps).ServeHTTP(staleRec, staleReq)
+	if staleRec.Code != http.StatusSeeOther {
+		t.Fatalf("stale sending resolve = %d, want 303", staleRec.Code)
+	}
+	var st string
+	if err := pool.QueryRow(ctx, `SELECT state FROM inbox_message WHERE id = $1`, staleID).Scan(&st); err != nil {
+		t.Fatal(err)
+	}
+	if st != "failed" {
+		t.Fatalf("resolved stale sending state = %q, want failed", st)
+	}
+}

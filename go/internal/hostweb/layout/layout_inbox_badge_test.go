@@ -157,6 +157,23 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	if !strings.Contains(body1, `<span class="ui-nav-count">2</span>`) || !strings.Contains(body1, `<span class="ui-nav-count" data-inbox-badge>2</span>`) {
 		t.Fatalf("rendered non-V2 shell missing live InboxBadge=2")
 	}
+	// Owner sees Reviews, Statements, and Team in both desktop account menu and mobile More sheet.
+	for _, want := range []string{"data-ultra-nav-reviews", "data-ultra-nav-statements", "data-ultra-nav-team", "data-ultra-more-reviews", "data-ultra-more-statements", "data-ultra-more-team"} {
+		if !strings.Contains(body1, want) {
+			t.Fatalf("owner Ultra shell missing %q", want)
+		}
+	}
+	// Reception member sees Reviews only (never Statements or Team).
+	hRec := *h
+	hRec.WorkspaceRole = "reception"
+	wRec := httptest.NewRecorder()
+	if err := Render(wRec, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, &hRec, Page{Title: "Inbox", Nav: "inbox", V2: false}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	bodyRec := wRec.Body.String()
+	if !strings.Contains(bodyRec, "data-ultra-nav-reviews") || strings.Contains(bodyRec, "data-ultra-nav-statements") || strings.Contains(bodyRec, "data-ultra-nav-team") {
+		t.Fatalf("reception Ultra shell has wrong permission-aware links")
+	}
 
 	// Standard/Max without PMS must keep InboxUnread=0 and zero badge.
 	offEnv := func(string) string { return "" }

@@ -270,11 +270,16 @@ func loadUnmappedGroups(ctx context.Context, pool *pgxpool.Pool, at time.Time) (
 	return out, rows.Err()
 }
 
+const staleSendingThreshold = 2 * time.Minute
+
 const adminUnknownSendsSQL = `SELECT id, thread_id, owner_user_id, created_at FROM inbox_message
-	WHERE state = 'unknown_outcome' ORDER BY created_at ASC LIMIT 50`
+	WHERE state = 'unknown_outcome'
+	   OR (state = 'sending' AND created_at::timestamptz <= $1::timestamptz)
+	ORDER BY created_at ASC LIMIT 50`
 
 func loadUnknownSends(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([]AdminUnknownSendRow, error) {
-	rows, err := pool.Query(ctx, adminUnknownSendsSQL)
+	cutoff := at.UTC().Add(-staleSendingThreshold).Format(time.RFC3339)
+	rows, err := pool.Query(ctx, adminUnknownSendsSQL, cutoff)
 	if err != nil {
 		return nil, err
 	}

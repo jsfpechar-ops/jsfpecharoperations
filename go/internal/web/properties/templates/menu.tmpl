@@ -10,6 +10,9 @@
 <nav class="list plain" aria-label="{{t "nav.menu"}}">
   <a class="row" href="/cleaning">{{icon "sparkles" 26}}<span class="t">{{t "nav.cleaning"}}</span>{{icon "chevron-right" 20 "chev"}}</a>
   <a class="row" href="/stay-fees">{{icon "receipt-text" 26}}<span class="t">{{t "nav.stay_fees"}}</span>{{icon "chevron-right" 20 "chev"}}</a>
+  {{- if .CanReviews}}<a class="row" href="/reviews" data-ultra-menu-reviews>{{icon "sparkles" 26}}<span class="t">{{t "nav.reviews"}}</span>{{icon "chevron-right" 20 "chev"}}</a>{{- end}}
+  {{- if .CanStatements}}<a class="row" href="/statements" data-ultra-menu-statements>{{icon "receipt-text" 26}}<span class="t">{{t "nav.statements"}}</span>{{icon "chevron-right" 20 "chev"}}</a>{{- end}}
+  {{- if .CanTeam}}<a class="row" href="/team" data-ultra-menu-team>{{icon "users" 26}}<span class="t">{{t "nav.team"}}</span>{{icon "chevron-right" 20 "chev"}}</a>{{- end}}
   <a class="row" href="/settings">{{icon "settings" 26}}<span class="t">{{t "nav.settings"}}</span>{{icon "chevron-right" 20 "chev"}}</a>
   <a class="row" href="/guide">{{icon "circle-help" 26}}<span class="t">{{t "menu.help"}}</span>{{icon "chevron-right" 20 "chev"}}</a>
   {{if .IsAdmin}}<a class="row" href="/admin">{{icon "shield" 26}}<span class="t">{{t "nav.admin"}}</span>{{icon "chevron-right" 20 "chev"}}</a>{{end}}

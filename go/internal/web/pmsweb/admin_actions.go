@@ -25,7 +25,8 @@ const adminMaxPropertyIDLen = 128
 
 const adminResolveSendSQL = `UPDATE inbox_message
 	SET state = $2, sent_at = CASE WHEN $2 = 'sent' THEN $3 ELSE sent_at END
-	WHERE id = $1 AND state = 'unknown_outcome'
+	WHERE id = $1
+	  AND (state = 'unknown_outcome' OR (state = 'sending' AND created_at::timestamptz <= $4::timestamptz))
 	RETURNING owner_user_id`
 
 // AdminActionDeps wires the POST actions. Nil CSRF uses the production token check.
@@ -111,8 +112,9 @@ func resolveUnknownSend(ctx context.Context, pool *pgxpool.Pool, h *session.Host
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	nowStr := at.UTC().Format(time.RFC3339)
+	staleCutoff := at.UTC().Add(-staleSendingThreshold).Format(time.RFC3339)
 	var ownerID int64
-	if err := tx.QueryRow(ctx, adminResolveSendSQL, messageID, resolution, nowStr).Scan(&ownerID); err != nil {
+	if err := tx.QueryRow(ctx, adminResolveSendSQL, messageID, resolution, nowStr, staleCutoff).Scan(&ownerID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id)

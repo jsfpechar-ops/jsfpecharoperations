@@ -8,12 +8,16 @@ import (
 	"encoding/csv"
 	"errors"
 	"math"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 )
 
 var ErrInvalidYearMonth = errors.New("statements: year_month must be YYYY-MM")
@@ -70,21 +74,19 @@ func GenerateMonthlyStatementForApartments(ctx context.Context, pool *pgxpool.Po
 	}
 	st := MonthlyStatement{YearMonth: yearMonth, DaysInMonth: days, Channels: []ChannelBreakdown{}}
 
-	rates := map[int64]int64{}
 	aptOrder := []int64{}
-	rows, err := pool.Query(ctx, `SELECT id, COALESCE(stay_fee_rate_czk, 0) FROM apartment
+	rows, err := pool.Query(ctx, `SELECT id FROM apartment
 		WHERE owner_user_id = $1 AND active = 1 AND archived_at IS NULL AND ($2::bigint[] IS NULL OR id = ANY($2::bigint[]))
 		ORDER BY id`, ownerID, apartmentIDs)
 	if err != nil {
 		return MonthlyStatement{}, err
 	}
 	for rows.Next() {
-		var id, rate int64
-		if err := rows.Scan(&id, &rate); err != nil {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
 			rows.Close()
 			return MonthlyStatement{}, err
 		}
-		rates[id] = rate
 		aptOrder = append(aptOrder, id)
 	}
 	rows.Close()
@@ -94,12 +96,10 @@ func GenerateMonthlyStatementForApartments(ctx context.Context, pool *pgxpool.Po
 	st.Apartments = len(aptOrder)
 	st.AvailableNights = st.Apartments * days
 
-	nightsByApt := map[int64]int64{}
 	channels := map[string]*ChannelBreakdown{}
-	rows, err = pool.Query(ctx, `SELECT x.apartment_id, x.channel, COUNT(*), SUM(x.n)
+	rows, err = pool.Query(ctx, `SELECT x.channel, COUNT(*), SUM(x.n)
 		FROM (
-			SELECT r.apartment_id,
-			       COALESCE(NULLIF(TRIM(src.ota_name), ''), r.source) AS channel,
+			SELECT COALESCE(NULLIF(TRIM(src.ota_name), ''), r.source) AS channel,
 			       GREATEST(0, LEAST(r.date_to::date, $3::date) - GREATEST(r.date_from::date, $2::date)) AS n
 			FROM reservation r
 			JOIN apartment a ON a.id = r.apartment_id
@@ -110,19 +110,17 @@ func GenerateMonthlyStatementForApartments(ctx context.Context, pool *pgxpool.Po
 			  AND ($4::bigint[] IS NULL OR a.id = ANY($4::bigint[]))
 		) x
 		WHERE x.n > 0
-		GROUP BY x.apartment_id, x.channel`, ownerID, start, next, apartmentIDs)
+		GROUP BY x.channel`, ownerID, start, next, apartmentIDs)
 	if err != nil {
 		return MonthlyStatement{}, err
 	}
 	for rows.Next() {
-		var aptID, nights int64
+		var nights, stays int64
 		var source string
-		var stays int64
-		if err := rows.Scan(&aptID, &source, &stays, &nights); err != nil {
+		if err := rows.Scan(&source, &stays, &nights); err != nil {
 			rows.Close()
 			return MonthlyStatement{}, err
 		}
-		nightsByApt[aptID] += nights
 		cb := channels[source]
 		if cb == nil {
 			cb = &ChannelBreakdown{Channel: source}
@@ -148,7 +146,7 @@ func GenerateMonthlyStatementForApartments(ctx context.Context, pool *pgxpool.Po
 		return st.Channels[i].Channel < st.Channels[j].Channel
 	})
 
-	if err := loadStayFees(ctx, pool, yearMonth, aptOrder, rates, nightsByApt, &st); err != nil {
+	if err := loadStayFees(ctx, pool, yearMonth, start, days, aptOrder, &st); err != nil {
 		return MonthlyStatement{}, err
 	}
 	if err := loadUbyPort(ctx, pool, ownerID, start, next, apartmentIDs, &st); err != nil {
@@ -157,7 +155,14 @@ func GenerateMonthlyStatementForApartments(ctx context.Context, pool *pgxpool.Po
 	return st, nil
 }
 
-func loadStayFees(ctx context.Context, pool *pgxpool.Pool, yearMonth string, aptOrder []int64, rates, nightsByApt map[int64]int64, st *MonthlyStatement) error {
+func statementDecrypter() stayfee.Decrypter {
+	if keys, err := secure.LoadDataKeys(os.Getenv); err == nil && keys != nil {
+		return stayfee.FernetDecrypter(keys)
+	}
+	return func(token string) (string, error) { return token, nil }
+}
+
+func loadStayFees(ctx context.Context, pool *pgxpool.Pool, yearMonth, startStr string, daysInMonth int, aptOrder []int64, st *MonthlyStatement) error {
 	if len(aptOrder) == 0 {
 		return nil
 	}
@@ -182,12 +187,32 @@ func loadStayFees(ctx context.Context, pool *pgxpool.Pool, yearMonth string, apt
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	monthStart, _ := time.Parse(time.DateOnly, startStr)
+	monthEnd := monthStart.AddDate(0, 0, daysInMonth-1)
+	dec := statementDecrypter()
 	for _, aptID := range aptOrder {
-		if sealed[aptID] || nightsByApt[aptID] == 0 || rates[aptID] <= 0 {
+		if sealed[aptID] {
 			continue
 		}
-		st.StayFeeDueCZK += nightsByApt[aptID] * rates[aptID]
-		st.StayFeeEstimatedApartments++
+		ap, err := stayfee.LoadApartment(ctx, pool, aptID)
+		if err != nil {
+			return err
+		}
+		if !stayfee.IsActive(ap) {
+			continue
+		}
+		period, err := stayfee.PropertyPeriod(ctx, pool, dec, ap, monthStart, stayfee.Opts{
+			LiveOnly:      true,
+			Cadence:       "monthly",
+			ScheduleToday: monthEnd,
+		})
+		if err != nil {
+			return err
+		}
+		if period != nil && (period.TotalCZK > 0 || period.LiableNights > 0 || period.ExemptNights > 0) {
+			st.StayFeeDueCZK += int64(period.TotalCZK)
+			st.StayFeeEstimatedApartments++
+		}
 	}
 	return nil
 }

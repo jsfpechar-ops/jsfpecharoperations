@@ -227,3 +227,38 @@ func TestFormatCSVRFC4180AndFormulaSafety(t *testing.T) {
 		t.Fatal("RFC 4180 requires CRLF line endings")
 	}
 }
+
+// TestStatementPerGuestStayFeeExemptionAndRateChangePG covers Finding #9:
+// unsealed period statements use the canonical per-guest stayfee calculator
+// honoring guest count, minor/host exemptions, and dated stay_fee_rate changes.
+func TestStatementPerGuestStayFeeExemptionAndRateChangePG(t *testing.T) {
+	pool := pgtestdb.Open(t)
+	ctx := context.Background()
+	owner := mkUser(t, pool, "stayfee-calc@example.com")
+	apt := mkApt(t, pool, owner, "RateChange Flat", 30)
+
+	// Schedule: 30 CZK from 2026-01-01, rising to 50 CZK on 2026-12-15.
+	if _, err := pool.Exec(ctx, `INSERT INTO stay_fee_rate (apartment_id, effective_from, rate_czk, created_at)
+		VALUES ($1, '2026-01-01', 30, '2026-01-01T00:00:00Z'),
+		       ($1, '2026-12-15', 50, '2026-12-01T00:00:00Z')`, apt); err != nil {
+		t.Fatal(err)
+	}
+
+	// Stay Dec 13 -> Dec 17 (4 counted nights: Dec 14 @30, Dec 15 @50, Dec 16 @50, Dec 17 @50 = 180 CZK per liable adult).
+	res := mkRes(t, pool, apt, "channex", "rc-1", "2026-12-13", "2026-12-17", "active")
+	// 3 guests: 2 liable adults (180 CZK each = 360 CZK) + 1 exempt minor (0 CZK).
+	if _, err := pool.Exec(ctx, `INSERT INTO guest (reservation_id, is_lead, birth_date, nationality, entered_by, submit_state, submit_attempts, created_at, updated_at)
+		VALUES ($1, 1, '01.05.1990', 'DEU', 'guest', 'sent', 1, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z'),
+		       ($1, 0, '01.07.1992', 'DEU', 'guest', 'sent', 1, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z'),
+		       ($1, 0, '01.03.2015', 'DEU', 'guest', 'sent', 1, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')`, res); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := GenerateMonthlyStatement(ctx, pool, owner, "2026-12", &apt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.StayFeeDueCZK != 360 || st.StayFeeEstimatedApartments != 1 {
+		t.Fatalf("per-guest stay fee due = %d (est apts=%d), want 360 (est apts=1)", st.StayFeeDueCZK, st.StayFeeEstimatedApartments)
+	}
+}

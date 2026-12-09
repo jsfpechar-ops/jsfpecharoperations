@@ -22,6 +22,11 @@ type PMSSnapshot struct {
 	InboxUnknownOutcome             int64
 }
 
+// StaleInboxSendAge is the duration after which an in-flight inbox_message
+// stuck in state='sending' (for example after a process crash) is surfaced for
+// alerting and operator resolution without automatic resend.
+const StaleInboxSendAge = 2 * time.Minute
+
 // CollectPMSSnapshot reads the PMS gauges. It returns a zero snapshot when the PMS
 // tables are not migrated yet, so /metrics still works on a fresh database.
 func CollectPMSSnapshot(ctx context.Context, pool *pgxpool.Pool, now time.Time) (PMSSnapshot, error) {
@@ -45,19 +50,30 @@ func CollectPMSSnapshot(ctx context.Context, pool *pgxpool.Pool, now time.Time) 
 		WHERE resolved_at IS NULL OR resolved_at = ''`).Scan(&s.UnmappedRevisionsOpen); err != nil {
 		return s, err
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM inbox_message WHERE state = 'unknown_outcome'`).Scan(&s.InboxUnknownOutcome); err != nil {
+	staleCutoff := now.UTC().Add(-StaleInboxSendAge).Format(time.RFC3339)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM inbox_message
+		WHERE state = 'unknown_outcome'
+		   OR (state = 'sending' AND created_at::timestamptz <= $1::timestamptz)`, staleCutoff).Scan(&s.InboxUnknownOutcome); err != nil {
 		return s, err
 	}
-	var oldest *string
-	if err := pool.QueryRow(ctx, `SELECT min(received_at) FROM pms_revision_log WHERE acked_at IS NULL`).Scan(&oldest); err != nil {
+	// Measure the oldest unresolved revision across BOTH mapped revisions
+	// (pms_revision_log WHERE acked_at IS NULL) AND unmapped revisions
+	// (pms_unmapped_revision WHERE resolved_at IS NULL OR '').
+	var oldestMapped, oldestUnmapped *string
+	if err := pool.QueryRow(ctx, `SELECT
+		(SELECT min(received_at) FROM pms_revision_log WHERE acked_at IS NULL),
+		(SELECT min(received_at) FROM pms_unmapped_revision WHERE resolved_at IS NULL OR resolved_at = '')`).Scan(&oldestMapped, &oldestUnmapped); err != nil {
 		return s, err
 	}
-	if oldest != nil {
-		t, err := time.Parse(time.RFC3339Nano, *oldest)
+	for _, raw := range []*string{oldestMapped, oldestUnmapped} {
+		if raw == nil || strings.TrimSpace(*raw) == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, *raw)
 		if err != nil {
 			return s, err
 		}
-		if age := now.Sub(t).Seconds(); age > 0 {
+		if age := now.Sub(t).Seconds(); age > s.OldestUnackedRevisionAgeSeconds {
 			s.OldestUnackedRevisionAgeSeconds = age
 		}
 	}

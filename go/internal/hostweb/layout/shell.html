@@ -321,6 +321,9 @@
       <div>{{.WorkspaceName}}<small>{{tp "nav.property_count" .PropertyCount}}</small></div>
     </summary>
     <div class="me-menu-list" role="menu">
+      {{- if .CanReviews}}<a role="menuitem" href="/reviews" data-ultra-nav-reviews>{{icon "sparkles" 18}}{{t "nav.reviews"}}</a>{{- end}}
+      {{- if .CanStatements}}<a role="menuitem" href="/statements" data-ultra-nav-statements>{{icon "receipt-text" 18}}{{t "nav.statements"}}</a>{{- end}}
+      {{- if .CanTeam}}<a role="menuitem" href="/team" data-ultra-nav-team>{{icon "users" 18}}{{t "nav.team"}}</a>{{- end}}
       <a role="menuitem" class="{{if eq .Nav "settings"}}on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>
       {{if .IsAdmin}}
       <a role="menuitem" href="/admin/fakturace#funnel">{{icon "coins" 18}}{{t "billing.admin.funnel.title"}}</a>
@@ -382,6 +385,9 @@
         <span class="host-account-name">{{.WorkspaceName}}<small>{{t "nav.account"}}</small></span>
       </summary>
       <div class="host-account-menu">
+        {{- if .CanReviews}}<a href="/reviews" data-ultra-nav-reviews>{{t "nav.reviews"}}</a>{{- end}}
+        {{- if .CanStatements}}<a href="/statements" data-ultra-nav-statements>{{t "nav.statements"}}</a>{{- end}}
+        {{- if .CanTeam}}<a href="/team" data-ultra-nav-team>{{t "nav.team"}}</a>{{- end}}
         <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>{{t "nav.settings"}}</a>
         {{if .IsAdmin}}
         <a href="/admin/fakturace#funnel">{{t "billing.admin.funnel.title"}}</a>
@@ -435,6 +441,9 @@
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
+      {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
+      {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
+      {{- if .CanTeam}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
       {{with .Billing}}{{if .ShowTrialPill}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       {{if .HavelOn}}<a class="ui-menu-item" href="/havel" data-havel-more>{{icon "message-circle-question" 16}}{{t "nav.ask_havel"}}</a>{{end}}

@@ -14,10 +14,13 @@ import pytest
 
 pytest_plugins = ("tests.go_web_harness",)
 
+from tests.browser_support import chromium_launch_kwargs
 from tests.go_web_harness import (
     assert_no_layout_findings,
     lint_go_paths,
+    register_static_routes,
 )
+import playwright.sync_api as sync_api
 
 
 def _seed_ultra_world(go_web: dict) -> tuple[int, int]:
@@ -150,6 +153,27 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int]:
                    '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'
                )""",
             (res_id, host_id),
+        )
+        cur.execute(
+            """INSERT INTO reservation (
+                   apartment_id, source, uid, date_from, date_to, declared_guests,
+                   summary, status, created_at, updated_at
+               ) VALUES (
+                   %s, 'channex', 'chx-res-bdc', '2026-12-13', '2026-12-15', 2,
+                   'Hans Weber', 'active', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'
+               ) RETURNING id""",
+            (apt_id,),
+        )
+        bdc_res_id = cur.fetchone()[0]
+        cur.execute(
+            """INSERT INTO reservation_external_source (
+                   reservation_id, owner_user_id, provider, external_booking_id,
+                   ota_name, ota_reservation_code, guest_country_iso, created_at, updated_at
+               ) VALUES (
+                   %s, %s, 'channex', 'chx-bk-bdc', 'Booking.com', 'BDC555', 'DE',
+                   '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'
+               )""",
+            (bdc_res_id, host_id),
         )
         cur.execute(
             """INSERT INTO reservation (
@@ -292,3 +316,62 @@ def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
     }
     findings = lint_go_paths(go_web, paths, go_cookie)
     assert_no_layout_findings(findings)
+
+
+def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
+    """Click through /reviews, /statements, /team from desktop account menu and mobile menu, and verify BDC/ABB/Direct timeline badges."""
+    base = go_web["base_url"]
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**chromium_launch_kwargs())
+
+        # 1. Desktop (1280px): verify ABB, BDC, Direct badges on /calendar + click through account menu to /reviews, /statements, /team.
+        ctx_desk = browser.new_context(viewport={"width": 1280, "height": 1000})
+        ctx_desk.add_cookies(
+            [
+                {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                {"name": "ubyhost_lang", "value": "en", "url": base + "/"},
+            ]
+        )
+        register_static_routes(ctx_desk)
+        page = ctx_desk.new_page()
+        page.goto(f"{base}/calendar?start=2026-12-09")
+        page.wait_for_load_state("networkidle")
+        badges = [el.inner_text().strip() for el in page.locator(".pmscal-badge").all()]
+        assert "ABB" in badges and "BDC" in badges and "Direct" in badges, f"expected ABB, BDC, Direct badges, got {badges}"
+
+        for attr, expected_path in (
+            ("[data-ultra-nav-reviews]", "/reviews"),
+            ("[data-ultra-nav-statements]", "/statements"),
+            ("[data-ultra-nav-team]", "/team"),
+        ):
+            page.locator("details[data-host-account] > summary").click()
+            page.locator(attr).wait_for(state="visible")
+            with page.expect_navigation(url=f"**{expected_path}*"):
+                page.locator(attr).click()
+            assert expected_path in page.url, f"desktop nav {attr} landed on {page.url}, want {expected_path}"
+        ctx_desk.close()
+
+        # 2. Mobile (390px): start on /calendar, tap bottom tabbar Menu -> click through to /reviews, /statements, /team.
+        ctx_mob = browser.new_context(viewport={"width": 390, "height": 900})
+        ctx_mob.add_cookies(
+            [
+                {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                {"name": "ubyhost_lang", "value": "en", "url": base + "/"},
+            ]
+        )
+        register_static_routes(ctx_mob)
+        mpage = ctx_mob.new_page()
+        for attr, expected_path in (
+            ("[data-ultra-menu-reviews]", "/reviews"),
+            ("[data-ultra-menu-statements]", "/statements"),
+            ("[data-ultra-menu-team]", "/team"),
+        ):
+            mpage.goto(f"{base}/calendar?start=2026-12-09")
+            mpage.wait_for_load_state("networkidle")
+            with mpage.expect_navigation(url="**/menu*"):
+                mpage.locator('nav.tabs a[href="/menu"]').click()
+            with mpage.expect_navigation(url=f"**{expected_path}*"):
+                mpage.locator(attr).click()
+            assert expected_path in mpage.url, f"mobile menu {attr} landed on {mpage.url}, want {expected_path}"
+        ctx_mob.close()
+        browser.close()
