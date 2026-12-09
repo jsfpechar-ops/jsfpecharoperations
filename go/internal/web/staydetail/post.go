@@ -20,6 +20,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/headcount"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
 
@@ -37,6 +38,7 @@ var saveStatuses = map[string]bool{"active": true, "cancelled": true, "ignored":
 type saveStay struct {
 	apartmentID                     int64
 	override, declared, leadReduced *int64
+	dateFrom, dateTo, status        string
 }
 
 const (
@@ -177,6 +179,9 @@ func UpdateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 				return
 			}
 		}
+		if status == "cancelled" || status == "ignored" || (status == "active" && st.status != "active") {
+			_ = pms.SyncApartmentAvailability(ctx, pool, h.Workspace.ID, st.apartmentID, "channex", [][2]string{{st.dateFrom, st.dateTo}}, at)
+		}
 		hostweb.Back(w, r, fmt.Sprintf("/reservations/%d", id), flash("flash.reservations.saved"), hostweb.Flash{})
 	}
 }
@@ -185,10 +190,11 @@ func UpdateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 func saveLoadStay(ctx context.Context, pool *pgxpool.Pool, ownerID, id int64) (saveStay, bool, error) {
 	var s saveStay
 	err := pool.QueryRow(ctx,
-		`SELECT r.apartment_id, r.expected_guests_override, r.declared_guests, r.lead_reduced_guests
+		`SELECT r.apartment_id, r.expected_guests_override, r.declared_guests, r.lead_reduced_guests,
+		        COALESCE(r.date_from, ''), COALESCE(r.date_to, ''), COALESCE(r.status, '')
 		   FROM reservation r JOIN apartment a ON a.id = r.apartment_id
 		  WHERE r.id = $1 AND a.owner_user_id IS NOT DISTINCT FROM $2`,
-		id, ownerID).Scan(&s.apartmentID, &s.override, &s.declared, &s.leadReduced)
+		id, ownerID).Scan(&s.apartmentID, &s.override, &s.declared, &s.leadReduced, &s.dateFrom, &s.dateTo, &s.status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, false, nil
 	}

@@ -85,7 +85,7 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 	for _, day := range days {
 		var activeCount int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM reservation
-			WHERE apartment_id = $1 AND status NOT IN ('cancelled', 'canceled') AND archived_at IS NULL
+			WHERE apartment_id = $1 AND status = 'active' AND archived_at IS NULL
 			  AND date_from <= $2 AND date_to > $2`, apartmentID, day).Scan(&activeCount); err != nil {
 			return err
 		}
