@@ -159,10 +159,10 @@ const (
 	sqlInsertManualStay = `
 		INSERT INTO reservation (
 			apartment_id, source, uid, date_from, date_to,
-			expected_guests_override, guest_email, host_note,
+			expected_guests_override, declared_guests, guest_email, host_note, summary,
 			status, created_at, updated_at
 		)
-		SELECT a.id, 'manual', $3, $4, $5, $6, $7, $8, 'active', $9, $9
+		SELECT a.id, 'manual', $3, $4, $5, $6, $6, $7, $8, $10, 'active', $9, $9
 		FROM apartment a
 		WHERE a.id = $1
 		  AND a.owner_user_id = $2
@@ -317,6 +317,11 @@ func ValidateCreateStayInput(in CreateStayInput) (CreateStayInput, int, error) {
 		GuestCount:     in.GuestCount,
 		Note:           strings.TrimSpace(in.Note),
 		IdempotencyKey: strings.TrimSpace(in.IdempotencyKey),
+		Summary:        strings.TrimSpace(in.Summary),
+		OverlapPolicy:  in.OverlapPolicy,
+	}
+	if out.OverlapPolicy != OverlapReject {
+		out.OverlapPolicy = OverlapWarn
 	}
 	if out.ApartmentID <= 0 {
 		return out, 0, &ActionError{
@@ -765,39 +770,45 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		return zero, err
 	}
 
-	var overlapCount int
-	if err := pool.QueryRow(ctx, sqlStayOverlapCheck, actor.OwnerUserID, aptID, clean.DateFrom, clean.DateTo).Scan(&overlapCount); err != nil {
+	if dryRun {
+		var overlapCount int
+		if err := pool.QueryRow(ctx, sqlStayOverlapCheck, actor.OwnerUserID, aptID, clean.DateFrom, clean.DateTo).Scan(&overlapCount); err != nil {
+			return zero, err
+		}
+		return BuildCreateStayPreview(aptName, clean, nights, overlapCount > 0), nil
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
 		return zero, err
 	}
-	overlap := overlapCount > 0
+	defer func() { _ = tx.Rollback(ctx) }()
 
-	if dryRun {
-		return BuildCreateStayPreview(aptName, clean, nights, overlap), nil
+	if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+		return zero, err
 	}
 
 	var uid string
 	if clean.IdempotencyKey != "" {
 		uid = idempotencyUID(actor.OwnerUserID, aptID, clean.IdempotencyKey)
 		var existingID int64
-		err := pool.QueryRow(ctx, sqlStayIdempotencyLookup, actor.OwnerUserID, aptID, uid).Scan(&existingID)
+		err := tx.QueryRow(ctx, sqlStayIdempotencyLookup, actor.OwnerUserID, aptID, uid).Scan(&existingID)
 		if err == nil {
-			data := CreateStayData{
-				ReservationID: existingID,
-				ApartmentID:   aptID,
-				ApartmentName: aptName,
-				DateFrom:      clean.DateFrom,
-				DateTo:        clean.DateTo,
-				Nights:        nights,
-				GuestCount:    clean.GuestCount,
-				GuestEmail:    clean.GuestEmail,
-				Note:          clean.Note,
-				Overlap:       overlap,
-				IdempotentHit: true,
-			}
 			return Result[CreateStayData]{
-				DryRun:       false,
-				Summary:      fmt.Sprintf("Stay #%d already exists for this idempotency key.", existingID),
-				Data:         data,
+				DryRun:  false,
+				Summary: fmt.Sprintf("Stay #%d already exists for this idempotency key.", existingID),
+				Data: CreateStayData{
+					ReservationID: existingID,
+					ApartmentID:   aptID,
+					ApartmentName: aptName,
+					DateFrom:      clean.DateFrom,
+					DateTo:        clean.DateTo,
+					Nights:        nights,
+					GuestCount:    clean.GuestCount,
+					GuestEmail:    clean.GuestEmail,
+					Note:          clean.Note,
+					IdempotentHit: true,
+				},
 				AuditWritten: false,
 			}, nil
 		}
@@ -811,11 +822,19 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		}
 	}
 
-	tx, err := pool.Begin(ctx)
-	if err != nil {
+	var overlapCount int
+	if err := tx.QueryRow(ctx, sqlStayOverlapCheck, actor.OwnerUserID, aptID, clean.DateFrom, clean.DateTo).Scan(&overlapCount); err != nil {
 		return zero, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	overlap := overlapCount > 0
+	if overlap && clean.OverlapPolicy == OverlapReject {
+		return zero, &ActionError{
+			Code:      ErrConflict,
+			MessageCS: "Termín se překrývá s existující rezervací.",
+			MessageEN: "These dates overlap an existing stay.",
+			Field:     "date_from",
+		}
+	}
 
 	nowStamp := utcStamp(time.Now().UTC())
 	var emailArg, noteArg any
@@ -829,7 +848,7 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	var resID int64
 	if err := tx.QueryRow(ctx, sqlInsertManualStay,
 		aptID, actor.OwnerUserID, uid, clean.DateFrom, clean.DateTo,
-		clean.GuestCount, emailArg, noteArg, nowStamp,
+		clean.GuestCount, emailArg, noteArg, nowStamp, clean.Summary,
 	).Scan(&resID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return zero, &ActionError{
@@ -853,10 +872,14 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		return zero, err
 	}
 
+	availStatus, availErr, err := enqueueStayAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, clean.DateFrom, clean.DateTo, time.Now().UTC())
+	if err != nil {
+		return zero, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return zero, err
 	}
-	_ = pms.SyncApartmentAvailability(ctx, pool, actor.OwnerUserID, aptID, "channex", [][2]string{{clean.DateFrom, clean.DateTo}}, time.Now().UTC())
 	aptRef := aptID
 	resRef := resID
 	_, _ = telemetry.RecordStayEvent(ctx, pool, telemetry.StayEvent{
@@ -871,16 +894,18 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	})
 
 	data := CreateStayData{
-		ReservationID: resID,
-		ApartmentID:   aptID,
-		ApartmentName: aptName,
-		DateFrom:      clean.DateFrom,
-		DateTo:        clean.DateTo,
-		Nights:        nights,
-		GuestCount:    clean.GuestCount,
-		GuestEmail:    clean.GuestEmail,
-		Note:          clean.Note,
-		Overlap:       overlap,
+		ReservationID:          resID,
+		ApartmentID:            aptID,
+		ApartmentName:          aptName,
+		DateFrom:               clean.DateFrom,
+		DateTo:                 clean.DateTo,
+		Nights:                 nights,
+		GuestCount:             clean.GuestCount,
+		GuestEmail:             clean.GuestEmail,
+		Note:                   clean.Note,
+		Overlap:                overlap,
+		AvailabilitySyncStatus: availStatus,
+		AvailabilitySyncError:  availErr,
 	}
 	return Result[CreateStayData]{
 		DryRun:       false,
@@ -888,4 +913,61 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		Data:         data,
 		AuditWritten: true,
 	}, nil
+}
+
+// enqueueAvailabilityTx is a seam so tests can simulate an outbox write failure.
+var enqueueAvailabilityTx = pms.EnqueueEffectiveAvailabilityTx
+
+// enqueueStayAvailabilityTx queues the PMS availability push for a new stay inside tx.
+// A failed enqueue is rolled back to a savepoint and reported through the returned
+// status and error text, so the stay is kept and the failure stays visible.
+func enqueueStayAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, aptID int64, from, to string, now time.Time) (string, string, error) {
+	mapped, err := apartmentPMSMapped(ctx, tx, ownerID, aptID)
+	if err != nil {
+		return "", "", err
+	}
+	if !mapped {
+		return AvailabilitySyncUnmapped, "", nil
+	}
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	defer func() { _ = sp.Rollback(ctx) }()
+	if err := enqueueAvailabilityTx(ctx, sp, ownerID, aptID, "channex", stayNightDays(from, to), now); err != nil {
+		return AvailabilitySyncFailed, err.Error(), nil
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return "", "", err
+	}
+	return AvailabilitySyncEnqueued, "", nil
+}
+
+func apartmentPMSMapped(ctx context.Context, tx pgx.Tx, ownerID, aptID int64) (bool, error) {
+	var hasTable bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('public.pms_property_map') IS NOT NULL`).Scan(&hasTable); err != nil {
+		return false, err
+	}
+	if !hasTable {
+		return false, nil
+	}
+	var mapped bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pms_property_map
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = 'channex'
+		  AND external_property_id <> '' AND external_room_type_id <> '')`, ownerID, aptID).Scan(&mapped)
+	return mapped, err
+}
+
+// stayNightDays returns the occupied nights [from, to) as YYYY-MM-DD keys.
+func stayNightDays(from, to string) map[string]struct{} {
+	days := map[string]struct{}{}
+	start, okFrom := parseISODate(from)
+	end, okTo := parseISODate(to)
+	if !okFrom || !okTo {
+		return days
+	}
+	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
+		days[d.Format(time.DateOnly)] = struct{}{}
+	}
+	return days
 }

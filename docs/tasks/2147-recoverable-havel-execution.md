@@ -1,6 +1,6 @@
 # 2147: Recoverable Havel execution and shared action path
 
-Status: todo
+Status: review
 
 > Numbering note: Originally planned as `2145`, renumbered to `2147` because PR #1456 (`94399025b`) merged calendar sync briefs `2145`–`2146` onto `main` after Brief `2144` (`1fbddcd4b`). Next free goose migration is `00039`.
 

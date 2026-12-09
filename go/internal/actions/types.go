@@ -177,7 +177,22 @@ type CreateStayInput struct {
 	GuestCount     int    `json:"guest_count,omitempty"`
 	Note           string `json:"note,omitempty"`
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	Summary        string `json:"summary,omitempty"`
+	OverlapPolicy  string `json:"overlap_policy,omitempty"`
 }
+
+// Overlap policies for CreateStay. Empty means OverlapWarn.
+const (
+	OverlapWarn   = "warn"
+	OverlapReject = "reject"
+)
+
+// Availability sync outcomes reported by CreateStay for the PMS outbox.
+const (
+	AvailabilitySyncEnqueued = "enqueued"
+	AvailabilitySyncUnmapped = "unmapped"
+	AvailabilitySyncFailed   = "failed"
+)
 
 // CreateStayData is the payload of CreateStay (both dry-run preview and committed stay).
 type CreateStayData struct {
@@ -192,4 +207,7 @@ type CreateStayData struct {
 	Note          string `json:"note,omitempty"`
 	Overlap       bool   `json:"overlap"`
 	IdempotentHit bool   `json:"idempotent_hit,omitempty"`
+
+	AvailabilitySyncStatus string `json:"availability_sync_status,omitempty"`
+	AvailabilitySyncError  string `json:"availability_sync_error,omitempty"`
 }

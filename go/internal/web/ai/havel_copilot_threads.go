@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -78,24 +79,25 @@ type HavelStepResult struct {
 
 // HavelActionProposal is a server-stored, owner-scoped, single-use action plan.
 type HavelActionProposal struct {
-	ID                string              `json:"id"`
-	ThreadID          *int64              `json:"thread_id,omitempty"`
-	OwnerUserID       int64               `json:"-"`
-	Tier              int                 `json:"tier"`
-	Status            string              `json:"status"` // pending | confirmed | cancelled | expired | failed
-	Summary           string              `json:"summary"`
-	Steps             []HavelProposalStep `json:"steps"`
-	Results           []HavelStepResult   `json:"results,omitempty"`
-	NavigateTo        string              `json:"navigate_to,omitempty"`
-	CreatedAt         string              `json:"created_at"`
-	ExpiresAt         string              `json:"expires_at"`
-	ExecutedAt        string              `json:"executed_at,omitempty"`
-	Revision          int64               `json:"revision"`
-	CanonicalDigest   string              `json:"-"`
-	ApprovedByUserID  int64               `json:"-"`
-	ApprovedAt        string              `json:"approved_at,omitempty"`
-	ApprovalExpiresAt string              `json:"-"`
-	ApprovalDigest    string              `json:"-"`
+	ID                  string              `json:"id"`
+	ThreadID            *int64              `json:"thread_id,omitempty"`
+	OwnerUserID         int64               `json:"-"`
+	Tier                int                 `json:"tier"`
+	Status              string              `json:"status"` // pending | confirmed | cancelled | expired | failed
+	Summary             string              `json:"summary"`
+	Steps               []HavelProposalStep `json:"steps"`
+	Results             []HavelStepResult   `json:"results,omitempty"`
+	NavigateTo          string              `json:"navigate_to,omitempty"`
+	CreatedAt           string              `json:"created_at"`
+	ExpiresAt           string              `json:"expires_at"`
+	ExecutedAt          string              `json:"executed_at,omitempty"`
+	Revision            int64               `json:"revision"`
+	CanonicalDigest     string              `json:"-"`
+	ApprovedByUserID    int64               `json:"-"`
+	ApprovedAt          string              `json:"approved_at,omitempty"`
+	ApprovalExpiresAt   string              `json:"-"`
+	ApprovalDigest      string              `json:"-"`
+	ExecutionLeaseUntil string              `json:"-"`
 }
 
 // CopilotStore wraps Postgres persistence for Havel Copilot threads and proposals.
@@ -324,11 +326,11 @@ func (s CopilotStore) GetProposal(ctx context.Context, ownerID int64, proposalID
 	var execAt *string
 	p.OwnerUserID = ownerID
 	err := s.Pool.QueryRow(ctx,
-		`SELECT id, thread_id, tier, status, summary, steps_json, result_json, created_at, expires_at, executed_at, revision, canonical_digest, COALESCE(approved_by_user_id, 0), COALESCE(approved_at, ''), COALESCE(approval_expires_at, ''), COALESCE(approval_digest, '')
+		`SELECT id, thread_id, tier, status, summary, steps_json, result_json, created_at, expires_at, executed_at, revision, canonical_digest, COALESCE(approved_by_user_id, 0), COALESCE(approved_at, ''), COALESCE(approval_expires_at, ''), COALESCE(approval_digest, ''), COALESCE(execution_lease_until, '')
 		 FROM havel_action_proposal WHERE id = $1 AND owner_user_id = $2`,
 		proposalID, ownerID,
 	).Scan(&p.ID, &p.ThreadID, &p.Tier, &p.Status, &p.Summary, &stepsRaw, &resRaw, &p.CreatedAt, &p.ExpiresAt, &execAt,
-		&p.Revision, &p.CanonicalDigest, &p.ApprovedByUserID, &p.ApprovedAt, &p.ApprovalExpiresAt, &p.ApprovalDigest)
+		&p.Revision, &p.CanonicalDigest, &p.ApprovedByUserID, &p.ApprovedAt, &p.ApprovalExpiresAt, &p.ApprovalDigest, &p.ExecutionLeaseUntil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -375,14 +377,16 @@ func (s CopilotStore) ClaimApprovedProposal(ctx context.Context, ownerID, approv
 	}
 	ts := copilotTS(now)
 	approvalExpiresAt := copilotTS(now.Add(HavelApprovalTTL))
+	leaseUntil := copilotTS(now.Add(HavelExecutionLeaseTTL))
 	var p HavelActionProposal
 	err = s.Pool.QueryRow(ctx,
 		`UPDATE havel_action_proposal
-		 SET status = 'confirmed', executed_at = $4, steps_json = $5, canonical_digest = $6,
-		     approved_by_user_id = $7, approved_at = $4, approval_expires_at = $8, approval_digest = $6
+		 SET status = 'executing', executed_at = $4, steps_json = $5, canonical_digest = $6,
+		     approved_by_user_id = $7, approved_at = $4, approval_expires_at = $8, approval_digest = $6,
+		     execution_lease_until = $9
 		 WHERE id = $1 AND owner_user_id = $2 AND status = 'pending' AND revision = $3 AND expires_at >= $4
 		 RETURNING thread_id, tier, summary, created_at, expires_at`,
-		proposalID, ownerID, expectedRevision, ts, string(stepsRaw), digest, approvingUserID, approvalExpiresAt,
+		proposalID, ownerID, expectedRevision, ts, string(stepsRaw), digest, approvingUserID, approvalExpiresAt, leaseUntil,
 	).Scan(&p.ThreadID, &p.Tier, &p.Summary, &p.CreatedAt, &p.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -392,7 +396,8 @@ func (s CopilotStore) ClaimApprovedProposal(ctx context.Context, ownerID, approv
 	}
 	p.ID = proposalID
 	p.OwnerUserID = ownerID
-	p.Status = "confirmed"
+	p.Status = "executing"
+	p.ExecutionLeaseUntil = leaseUntil
 	p.Revision = expectedRevision
 	p.Steps = mergedSteps
 	p.ExecutedAt = ts
@@ -430,14 +435,135 @@ func CanonicalProposalDigest(ownerID int64, revision int64, steps []HavelProposa
 // FinishProposal records execution outcomes (and status "failed" if any step failed).
 func (s CopilotStore) FinishProposal(ctx context.Context, ownerID int64, proposalID, status string, results []HavelStepResult, navigateTo string) error {
 	if !s.Available(ctx) {
-		return nil
+		return errors.New("proposals unavailable")
 	}
-	payload, _ := json.Marshal(map[string]any{"results": results, "navigate_to": navigateTo})
-	_, err := s.Pool.Exec(ctx,
-		`UPDATE havel_action_proposal SET status = $3, result_json = $4 WHERE id = $1 AND owner_user_id = $2`,
+	payload, err := json.Marshal(map[string]any{"results": results, "navigate_to": navigateTo})
+	if err != nil {
+		return err
+	}
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE havel_action_proposal SET status = $3, result_json = $4, execution_lease_until = NULL
+		 WHERE id = $1 AND owner_user_id = $2 AND status = 'executing'`,
 		proposalID, ownerID, status, string(payload),
 	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("proposal_not_executing")
+	}
+	return nil
+}
+
+// ReclaimStaleExecution renews the lease of an executing proposal whose lease has expired.
+// It returns nil when the proposal is not executing, its lease is still live, or the
+// revision or approval digest no longer matches (another worker reclaimed it first).
+func (s CopilotStore) ReclaimStaleExecution(ctx context.Context, ownerID int64, proposalID string, expectedRevision int64, approvalDigest string, now time.Time) (*HavelActionProposal, error) {
+	if !s.Available(ctx) {
+		return nil, errors.New("proposals unavailable")
+	}
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE havel_action_proposal SET execution_lease_until = $5
+		 WHERE id = $1 AND owner_user_id = $2 AND status = 'executing' AND revision = $3
+		   AND approval_digest = $4 AND COALESCE(execution_lease_until, '') < $6`,
+		proposalID, ownerID, expectedRevision, approvalDigest, copilotTS(now.Add(HavelExecutionLeaseTTL)), copilotTS(now),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, nil
+	}
+	return s.GetProposal(ctx, ownerID, proposalID)
+}
+
+// HavelExecutionLeaseTTL bounds how long a crashed executor can hold a proposal in 'executing'.
+const HavelExecutionLeaseTTL = 60 * time.Second
+
+// ProposalStepOperationKey is the deterministic key for one step of one approved revision.
+// Retries of the same approval reuse it, so side effects keyed by it are not repeated.
+func ProposalStepOperationKey(proposalID string, revision int64, stepIndex int) string {
+	return fmt.Sprintf("havel:%s:r%d:s%d", proposalID, revision, stepIndex)
+}
+
+// HavelStepOutcome is the durable record of one executed step of an approved revision.
+type HavelStepOutcome struct {
+	StepIndex    int
+	OperationKey string
+	StepType     string
+	Status       string
+	Result       HavelStepResult
+	Error        string
+}
+
+func (s CopilotStore) LoadStepOutcomes(ctx context.Context, proposalID string, revision int64) (map[int]HavelStepOutcome, error) {
+	out := map[int]HavelStepOutcome{}
+	if !s.Available(ctx) {
+		return nil, errors.New("proposals unavailable")
+	}
+	rows, err := s.Pool.Query(ctx,
+		`SELECT step_index, operation_key, step_type, status, result_json, error_text
+		 FROM havel_proposal_step_outcome WHERE proposal_id = $1 AND revision = $2`,
+		proposalID, revision,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o HavelStepOutcome
+		var resRaw string
+		if err := rows.Scan(&o.StepIndex, &o.OperationKey, &o.StepType, &o.Status, &resRaw, &o.Error); err != nil {
+			return nil, err
+		}
+		if resRaw != "" && resRaw != "{}" {
+			if err := json.Unmarshal([]byte(resRaw), &o.Result); err != nil {
+				return nil, err
+			}
+		}
+		out[o.StepIndex] = o
+	}
+	return out, rows.Err()
+}
+
+// BeginStepOutcome records that a step is about to run. An earlier 'executing' row from an
+// interrupted attempt is reset; succeeded and failed rows are never overwritten.
+func (s CopilotStore) BeginStepOutcome(ctx context.Context, proposalID string, revision int64, stepIndex int, opKey, stepType string, now time.Time) error {
+	if !s.Available(ctx) {
+		return errors.New("proposals unavailable")
+	}
+	_, err := s.Pool.Exec(ctx,
+		`INSERT INTO havel_proposal_step_outcome (proposal_id, revision, step_index, operation_key, step_type, status, started_at)
+		 VALUES ($1, $2, $3, $4, $5, 'executing', $6)
+		 ON CONFLICT (proposal_id, revision, step_index) DO UPDATE SET
+		   status = 'executing', started_at = EXCLUDED.started_at, finished_at = NULL, error_text = ''
+		 WHERE havel_proposal_step_outcome.status = 'executing'`,
+		proposalID, revision, stepIndex, opKey, stepType, copilotTS(now),
+	)
 	return err
+}
+
+// FinishStepOutcome persists the terminal outcome of a step that BeginStepOutcome started.
+func (s CopilotStore) FinishStepOutcome(ctx context.Context, proposalID string, revision int64, stepIndex int, status string, res HavelStepResult, errText string, now time.Time) error {
+	if !s.Available(ctx) {
+		return errors.New("proposals unavailable")
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE havel_proposal_step_outcome SET status = $4, result_json = $5, error_text = $6, finished_at = $7
+		 WHERE proposal_id = $1 AND revision = $2 AND step_index = $3 AND status = 'executing'`,
+		proposalID, revision, stepIndex, status, string(raw), errText, copilotTS(now),
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("step_outcome_not_executing")
+	}
+	return nil
 }
 
 // CancelProposal marks a pending proposal cancelled.
