@@ -7,8 +7,8 @@
 {{ if .Notice }}<p class="cleaner-card-notice" role="status">{{ .Notice }}</p>{{ end }}
 {{ range .Rows }}
 <section class="cleaner-card-item" id="turnover-{{ .EventID }}" aria-label="{{ .Property }} {{ .Date }}">
-  <h2>{{ .Property }}</h2>
-  <p class="cleaner-card-meta">{{ .Date }} · {{ .Window }}</p>
+  <h2>{{ .Property }} · {{ .Date }}</h2>
+  <p class="cleaner-card-meta">{{ .Window }}</p>
   <p class="cleaner-card-state" data-state="{{ .State }}">{{ .StateLabel }}</p>
   {{ if .Code }}<p class="cleaner-card-code">{{ index $.T "code" }}: <strong>{{ .Code }}</strong></p>{{ end }}
   {{ if .Instructions }}<p class="cleaner-card-instructions">{{ .Instructions }}</p>{{ end }}

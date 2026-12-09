@@ -11,11 +11,12 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
 const channelsHubSQL = `SELECT a.id, COALESCE(a.internal_name, ''), COALESCE(c.title, ''),
-	pm.apartment_id IS NOT NULL, COALESCE(pm.chat_enabled, false)
+	pm.apartment_id IS NOT NULL, COALESCE(pm.chat_enabled, false), COALESCE(pm.status, '')
 FROM apartment a
 LEFT JOIN pms_property_map pm ON pm.apartment_id = a.id AND pm.owner_user_id = a.owner_user_id
 LEFT JOIN pms_space_category c ON c.id = a.space_category_id
@@ -160,9 +161,9 @@ func (d ChannelsDeps) hubRows(ctx context.Context, ownerID int64) ([]channelsHub
 	var out []channelsHubRow
 	for rows.Next() {
 		var id int64
-		var name, category string
+		var name, category, pmStatus string
 		var mapped, chat bool
-		if err := rows.Scan(&id, &name, &category, &mapped, &chat); err != nil {
+		if err := rows.Scan(&id, &name, &category, &mapped, &chat, &pmStatus); err != nil {
 			return nil, err
 		}
 		row := channelsHubRow{
@@ -176,6 +177,9 @@ func (d ChannelsDeps) hubRows(ctx context.Context, ownerID int64) ([]channelsHub
 		switch {
 		case !mapped:
 			row.StatusKey, row.BadgeClass, row.SyncKey = "channels.status.not_connected", "ui-badge ui-badge-neutral", "channels.hub.sync_off"
+			row.NeedsSetup = true
+		case pmStatus == channex.ConnectionError:
+			row.StatusKey, row.BadgeClass, row.SyncKey = "channels.status.reconnect", "ui-badge ui-badge-attention", "channels.hub.sync_reconnect"
 			row.NeedsSetup = true
 		case chat:
 			row.StatusKey, row.BadgeClass, row.SyncKey = "channels.status.connected", "ui-badge ui-badge-done", "channels.hub.sync_live"

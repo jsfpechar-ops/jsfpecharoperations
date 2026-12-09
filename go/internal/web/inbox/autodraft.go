@@ -321,7 +321,16 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 }
 
 func (a *AutoDrafter) autoReplyStillFresh(ctx context.Context, ownerID, threadID, expectedGuestMsgID int64) bool {
-	if ss, ok := a.Store.(SettingsStore); ok {
+	if lps, ok := a.Store.(LeonPolicyStore); ok {
+		var aptID *int64
+		if t, err := a.Store.GetThread(ctx, ownerID, threadID); err == nil {
+			aptID = t.ApartmentID
+		}
+		p, err := lps.GetLeonPolicy(ctx, ownerID, aptID)
+		if err != nil || !p.Autopilot {
+			return false
+		}
+	} else if ss, ok := a.Store.(SettingsStore); ok {
 		tone, err := ss.GetLeonSettings(ctx, ownerID)
 		if err != nil || tone.AutoReplyLevel != 2 {
 			return false

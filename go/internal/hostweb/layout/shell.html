@@ -23,6 +23,7 @@
   {{if .V2}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261205-menu-sweep1">
+  {{if and .ShowNav .HasPMS}}<link rel="stylesheet" data-turbo-track="reload" href="/static/ultra-shell.css?v=20261209-ultra2">{{end}}
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
   {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261205-2119">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261207-stayfee-v2">
@@ -38,7 +39,6 @@
   <link rel="stylesheet" data-turbo-track="reload" href="/static/host-controls.css?v=20261014-0102d">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/host-design0123.css?v=20261025-0380">
   {{if eq .Nav "cleaning"}}<link rel="stylesheet" href="/static/cleaning.css?v=20261104-0916">{{end}}
-  {{if and .ShowNav .HasPMS}}<link rel="stylesheet" href="/static/ultra-shell.css?v=20261209-ultra1">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/host2.css?v=20261205-menu-sweep1">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/workflow.css?v=20261104-0949w">
   <link rel="stylesheet" data-turbo-track="reload" href="/static/wizard.css?v=20261022-0274">
@@ -425,8 +425,12 @@
 
 {{define "layout.shell_ultra"}}
 <aside class="side ultra-side" id="app-sidebar">
-  <div class="ui-brand"><a class="logo" href="/" aria-label="UbyHost"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span></a></div>
+  <div class="ui-brand"><a class="logo" href="/" aria-label="UbyHost Ultra"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span><span class="ultra-brand-tag">Ultra</span></a></div>
   {{if ne .UbyportEnv "prod"}}<span class="env-badge ui-env {{.UbyportEnv}}" title="{{t "env.where_reports_go"}}">{{t (printf "env.%s" .UbyportEnv)}}</span>{{end}}
+  <button class="search" type="button" data-command-open style="width:auto;margin-bottom:10px;justify-content:space-between">
+    <span style="display:flex;align-items:center;gap:8px">{{icon "search" 16}}{{t "host.search"}}</span>
+    <kbd data-command-shortcut style="font-size:11px;background:#fff;border-radius:5px;padding:1px 6px;color:var(--ink3)"><span class="kbd-pc">Ctrl K</span><span class="kbd-mac">⌘ K</span></kbd>
+  </button>
   <nav class="side-nav" aria-label="{{t "a11y.main_navigation"}}">
     <a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{t "nav.today"}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>
     <a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 18}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="badge" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
@@ -438,11 +442,57 @@
     <span class="ultra-group">{{t "nav.ultra_compliance"}}</span>
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
     <a class="nav{{if eq .Nav "invoices"}} on{{end}}" href="/invoices" {{if eq .Nav "invoices"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.invoices"}}</a>
+    {{- if .CanStatements}}
     <a class="nav{{if eq .Nav "statements"}} on{{end}}" href="/statements" {{if eq .Nav "statements"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.statements"}}</a>
-    <a class="nav{{if eq .Nav "settings"}} on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>
+    {{- end}}
   </nav>
-  <a class="ultra-autopilot" href="/inbox/settings" data-ultra-autopilot>{{t "nav.ultra_autopilot"}}</a>
+  <a class="ultra-autopilot{{if .LeonAutopilot}} is-on{{end}}" href="/inbox/settings" data-ultra-autopilot="{{if .LeonAutopilot}}on{{else}}suggest{{end}}">{{if .LeonAutopilot}}{{t "nav.ultra_autopilot_on"}}{{else}}{{t "nav.ultra_autopilot_suggest"}}{{end}}</a>
+  {{if .SignedIn}}
+  {{with .Billing}}{{if .ShowTrialPill}}
+  <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+    <span class="trial-pill-dot" aria-hidden="true"></span>
+    <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+  </a>
+  {{end}}{{end}}
+  {{if .HavelOn}}
+  <a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>
+    <span class="side-havel-ic" aria-hidden="true">{{icon "sparkles" 18}}</span>
+    <span class="side-havel-copy"><strong>{{t "havel.name"}}</strong><small>{{t "nav.ask_havel"}}</small></span>
+  </a>
+  {{end}}
+  <details class="me-menu host-account" data-host-account>
+    <summary class="me" aria-label="{{t "nav.account"}}: {{.WorkspaceName}}">
+      <i>{{.Initial}}</i>
+      <div>{{.WorkspaceName}}<small>{{tp "nav.property_count" .PropertyCount}}</small></div>
+    </summary>
+    <div class="me-menu-list" role="menu">
+      <a role="menuitem" class="{{if .StaysNav}}on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
+      <a role="menuitem" class="{{if eq .Nav "cleaning"}}on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>
+      {{- if .CanReviews}}<a role="menuitem" href="/reviews" data-ultra-nav-reviews>{{icon "sparkles" 18}}{{t "nav.reviews"}}</a>{{- end}}
+      {{- if .CanStatements}}<a role="menuitem" href="/statements" data-ultra-nav-statements>{{icon "receipt-text" 18}}{{t "nav.statements"}}</a>{{- end}}
+      {{- if .CanTeam}}<a role="menuitem" href="/team" data-ultra-nav-team>{{icon "users" 18}}{{t "nav.team"}}</a>{{- end}}
+      <a role="menuitem" class="{{if eq .Nav "settings"}}on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>
+      {{if .IsAdmin}}
+      <a role="menuitem" href="/admin/fakturace#funnel">{{icon "coins" 18}}{{t "billing.admin.funnel.title"}}</a>
+      <a role="menuitem" class="{{if eq .Nav "admin"}}on{{end}}" href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}>{{icon "shield" 18}}{{t "nav.admin"}}</a>
+      {{end}}
+      <a role="menuitem" href="/guide">{{icon "circle-help" 18}}{{t "nav.guide"}}</a>
+      {{if .HavelOn}}<a role="menuitem" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 18}}{{t "nav.ask_havel"}}</a>{{end}}
+      {{if .OperatorEmail}}<a role="menuitem" class="support-link" href="mailto:{{.OperatorEmail}}">{{icon "mail" 18}}{{t "nav.support"}}</a>{{end}}
+      <form method="post" action="/logout" class="side-logout"><button class="nav" role="menuitem" type="submit">{{icon "log-out" 18}}{{t "nav.logout"}}</button></form>
+    </div>
+  </details>
+  {{end}}
 </aside>
+{{if .SignedIn}}
+<nav class="tabs ultra-tabs" aria-label="{{t "a11y.main_navigation"}}">
+  <a class="tab{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 22}}{{t "nav.today"}}{{if .NavBadge}}<span class="n">{{.NavBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 22}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="n" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
+  <a class="tab{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 22}}{{t "nav.channels"}}</a>
+  <a class="tab{{if .MenuNav}} on{{end}}" href="/menu" {{if .MenuNav}}aria-current="page"{{end}}>{{icon "menu" 22}}{{t "nav.more"}}</a>
+</nav>
+{{end}}
 {{end}}
 
 {{define "layout.shell_ultra_tabbar"}}
@@ -458,14 +508,19 @@
     <span class="ui-sheet-handle" aria-hidden="true"></span>
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
+      <a class="ui-menu-item" href="/apartments">{{icon "house" 16}}{{t "nav.properties"}}</a>
       <a class="ui-menu-item" href="/reservations">{{icon "users" 16}}{{t "nav.stays"}}</a>
       <a class="ui-menu-item" href="/cleaning">{{icon "sparkles" 16}}{{t "nav.cleaning"}}</a>
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
       <a class="ui-menu-item" href="/invoices">{{icon "receipt-text" 16}}{{t "nav.invoices"}}</a>
-      {{- if .CanStatements}}<a class="ui-menu-item" href="/statements">{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
+      {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
+      {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
+      {{- if .CanTeam}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       <a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>
+      <form method="post" action="/logout"><button class="ui-menu-item" type="submit">{{icon "log-out" 16}}{{t "nav.logout"}}</button></form>
     </nav>
+    <button class="ui-btn ui-btn-secondary" type="button" data-sheet-close>{{t "common.close"}}</button>
   </div>
 </dialog>
 {{end}}

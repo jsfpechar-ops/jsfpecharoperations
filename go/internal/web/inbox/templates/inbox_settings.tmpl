@@ -80,6 +80,7 @@
             <option value="strict"{{if eq .Policy.Confidence "strict"}} selected{{end}}>{{t "inbox.settings.confidence.strict"}}</option>
             <option value="balanced"{{if eq .Policy.Confidence "balanced"}} selected{{end}}>{{t "inbox.settings.confidence.balanced"}}</option>
           </select>
+          <p class="inbox-thread-meta">{{t "inbox.settings.confidence.hint"}}</p>
         </label>
         <fieldset class="inbox-quiet">
           <legend>{{t "inbox.settings.quiet.label"}}</legend>
@@ -91,6 +92,7 @@
             <span>{{t "inbox.settings.quiet.to"}}</span>
             <input type="time" name="quiet_end" required value="{{.Policy.QuietEnd}}">
           </label>
+          <p class="inbox-thread-meta">{{t "inbox.settings.quiet.hint"}}</p>
         </fieldset>
       </details>
       <div class="inbox-form-actions">

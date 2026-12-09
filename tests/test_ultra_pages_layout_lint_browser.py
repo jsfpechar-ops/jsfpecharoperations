@@ -1,6 +1,8 @@
 """Permanent Chromium UX / layout-lint gate for ALL UbyHost Ultra routes (390/768/1280 px)."""
 from __future__ import annotations
 
+import datetime
+import hashlib
 import os
 import time
 
@@ -23,7 +25,7 @@ from tests.go_web_harness import (
 import playwright.sync_api as sync_api
 
 
-def _seed_ultra_world(go_web: dict) -> tuple[int, int]:
+def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
     """Seed realistic Ultra data across Inbox, Calendar, Pricing, Reviews, Team, Statements, and Admin PMS."""
     host_id = go_web["host_id"]
     apt_id = go_web["apartment_id"]
@@ -295,19 +297,47 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int]:
                    'rev-unmapped-1', 'channex', 'ext-unmapped-prop', 'bk-u1', 'new', '2026-12-09T08:00:00Z'
                ) ON CONFLICT (revision_id) DO NOTHING"""
         )
+        today_iso = datetime.date.today().isoformat()
+        expires_iso = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        clean_token = "ultra_cleaner_card_demo_token_0123456789abc"
+        clean_hash = hashlib.sha256(clean_token.encode("utf-8")).hexdigest()
+        cur.execute(
+            """INSERT INTO cleaning_event (
+                   apartment_id, scheduled_date, state, created_at, updated_at
+               ) VALUES (
+                   %s, %s, 'scheduled', '2026-12-09T08:00:00Z', '2026-12-09T08:00:00Z'
+               )""",
+            (apt2_id, today_iso),
+        )
+        cur.execute(
+            """INSERT INTO cleaning_share (
+                   owner_user_id, token_hash, expires_at, created_at
+               ) VALUES (
+                   %s, %s, %s, '2026-12-09T08:00:00Z'
+               ) RETURNING id""",
+            (host_id, clean_hash, expires_iso),
+        )
+        share_id = cur.fetchone()[0]
+        cur.execute(
+            """INSERT INTO cleaning_share_property (share_id, apartment_id) VALUES (%s, %s), (%s, %s)""",
+            (share_id, apt_id, share_id, apt2_id),
+        )
         conn.commit()
-    return thread_id, apt_id
+    return thread_id, apt_id, clean_token
 
 
 def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
-    thread_id, apt_id = _seed_ultra_world(go_web)
+    thread_id, apt_id, clean_token = _seed_ultra_world(go_web)
     paths = {
+        "ultra-today": "/",
         "ultra-inbox": "/inbox",
         "ultra-inbox-thread": f"/inbox/{thread_id}",
         "ultra-inbox-settings": "/inbox/settings",
         "ultra-calendar": "/calendar?start=2026-12-09",
         "ultra-calendar-pricing": "/calendar/pricing",
+        "ultra-channels-hub": "/channels",
         "ultra-channels": f"/apartments/{apt_id}/channels",
+        "ultra-cleaner-card": f"/cleaning/shared/{clean_token}",
         "ultra-reviews": "/reviews",
         "ultra-team": "/team",
         "ultra-statements": "/statements?month=2026-12",

@@ -137,7 +137,8 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 		t.Fatalf("InboxUnread = %d, want 2", sh.InboxUnread)
 	}
 
-	// Render V2 view and verify InboxBadge="2" appears in desktop sidebar and phone tabbar.
+	// Render V2 view and verify Ultra shell renders InboxBadge="2", accurate Suggest pill (never false Autopilot),
+	// ultra-shell.css, Stays & Cleaning links, and the 5-slot phone tabbar.
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/inbox", nil)
 	if err := Render(w, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, h, Page{Title: "Inbox", Nav: "inbox", V2: true}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
@@ -146,6 +147,38 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	body := w.Body.String()
 	if !strings.Contains(body, `<span class="badge" data-inbox-badge>2</span>`) || !strings.Contains(body, `<span class="n" data-inbox-badge>2</span>`) {
 		t.Fatalf("rendered V2 shell missing live InboxBadge=2")
+	}
+	for _, want := range []string{
+		"/static/ultra-shell.css",
+		`data-ultra-autopilot="suggest"`,
+		`href="/reservations"`,
+		`href="/cleaning"`,
+		`data-ultra-nav-reviews`,
+		`data-ultra-nav-statements`,
+		`data-ultra-nav-team`,
+		`class="tabs ultra-tabs"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rendered V2 Ultra shell missing %q", want)
+		}
+	}
+	if strings.Contains(body, `data-ultra-autopilot="on"`) {
+		t.Fatalf("rendered V2 Ultra shell falsely claimed Autopilot active when in Suggest mode")
+	}
+
+	// Flip workspace policy to autopilot and verify the pill updates to data-ultra-autopilot="on".
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at)
+		 VALUES ($1, NULL, 'autopilot', '2026-12-09T10:00:00Z')`, ownerID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	wOn := httptest.NewRecorder()
+	if err := Render(wOn, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, h, Page{Title: "Inbox", Nav: "inbox", V2: true}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(wOn.Body.String(), `data-ultra-autopilot="on"`) {
+		t.Fatalf("rendered V2 Ultra shell missing data-ultra-autopilot=\"on\" when autopilot enabled")
 	}
 
 	// Render non-V2 view and verify InboxBadge="2" also appears in ui-sidebar & ui-tabbar.

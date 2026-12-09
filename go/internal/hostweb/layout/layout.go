@@ -164,6 +164,7 @@ type shell struct {
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
 	InboxUnread        int    // open inbox_thread rows with needs_host = true (Ultra only)
+	LeonAutopilot      bool   // true when workspace or flat Leon policy is set to autopilot (Ultra only)
 	WorkspaceRole      string // "owner" or team member role
 }
 
@@ -251,6 +252,46 @@ func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64, all
 		return 0, err
 	}
 	return n, nil
+}
+
+// loadLeonAutopilot reports whether Leon Autopilot is active for the workspace
+// (or any flat override). Falls back to workspace_leon_settings.auto_reply_level
+// when no leon_autonomy_policy row exists, and returns false on stripped schemas.
+func loadLeonAutopilot(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (bool, error) {
+	if pool == nil {
+		return false, nil
+	}
+	var hasPolicy, anyAutopilot bool
+	err := pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1),
+		        EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND mode = 'autopilot')`,
+		ownerID,
+	).Scan(&hasPolicy, &anyAutopilot)
+	if err == nil && hasPolicy {
+		return anyAutopilot, nil
+	}
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
+			return false, err
+		}
+	}
+	var level int
+	err = pool.QueryRow(ctx,
+		`SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`,
+		ownerID,
+	).Scan(&level)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return false, nil
+		}
+		return false, err
+	}
+	return level == 2, nil
 }
 
 func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host) (shell, error) {
@@ -352,9 +393,10 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 	}
 
 	var inboxUnread int
-	var errInbox error
+	var leonAutopilot bool
+	var errInbox, errAutopilot error
 	if billing.PMSEnabled(env.Getenv) {
-		wg.Add(1)
+		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			inboxUnread, errInbox = loadInboxUnread(qCtx, env.Pool, host.Workspace.ID, host.AllowedApartmentIDs)
@@ -362,15 +404,23 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 				cancel()
 			}
 		}()
+		go func() {
+			defer wg.Done()
+			leonAutopilot, errAutopilot = loadLeonAutopilot(qCtx, env.Pool, host.Workspace.ID)
+			if errAutopilot != nil {
+				cancel()
+			}
+		}()
 	}
 
 	wg.Wait()
 
-	if err := shellParallelErrors(errShell, errHavel, errAlerts, errInbox); err != nil {
+	if err := shellParallelErrors(errShell, errHavel, errAlerts, errInbox, errAutopilot); err != nil {
 		return shell{}, err
 	}
 
 	s.InboxUnread = inboxUnread
+	s.LeonAutopilot = leonAutopilot
 
 	s.Alerts = alerts
 	s.Progress = progress
@@ -845,6 +895,7 @@ type view struct {
 	MoreNav, MenuNav                           bool
 	PaymentsHidden                             bool
 	HasPMS, CanReviews, CanStatements, CanTeam bool
+	LeonAutopilot                              bool
 	NavBadge, NavCount, InboxBadge             string
 	SideNav                                    []navLink
 	Body, H1, Meta, Primary                    template.HTML
@@ -967,6 +1018,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			v.CanReviews = team.Can(role, team.PermInboxWrite)
 			v.CanStatements = team.Can(role, team.PermStatementsRead)
 			v.CanTeam = team.Can(role, team.PermTeamManage)
+			v.LeonAutopilot = sh.LeonAutopilot
 		}
 		if v.HasPMS && sh.InboxUnread > 0 {
 			if sh.InboxUnread >= 10 {

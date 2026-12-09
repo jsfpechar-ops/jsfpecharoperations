@@ -263,7 +263,7 @@ func (j *JourneyRunner) queryAccessReadyCandidates(ctx context.Context, today, t
 	return j.queryStayCandidates(ctx, JourneyKindAccessReady, `AND r.date_from <= $3
 	  AND r.date_to >= $4
 	  AND COALESCE(r.registration_completed_at, '') <> ''
-	  AND COALESCE((SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id), 'issued') = 'issued'`, tomorrow, today)
+	  AND COALESCE((SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1), 'issued') = 'issued'`, tomorrow, today)
 }
 
 func (j *JourneyRunner) queryCheckoutCandidates(ctx context.Context, today string) ([]journeyCandidate, error) {

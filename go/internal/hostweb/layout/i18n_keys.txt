@@ -144,7 +144,8 @@ nav.stay_fees
 nav.stays
 nav.support
 nav.today
-nav.ultra_autopilot
+nav.ultra_autopilot_on
+nav.ultra_autopilot_suggest
 nav.ultra_compliance
 nav.ultra_messages
 payments.fix.bank

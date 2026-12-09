@@ -87,7 +87,27 @@ func saveLeonPolicyRow(ctx context.Context, db leonPolicyDB, ownerID int64, apar
 	if p.Autopilot {
 		mode = "autopilot"
 	}
-	vals := []any{
+	conflict := "(owner_user_id) WHERE apartment_id IS NULL"
+	if apartmentID != nil {
+		conflict = "(owner_user_id, apartment_id) WHERE apartment_id IS NOT NULL"
+	}
+	_, err := db.Exec(ctx, `INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, wifi_checkin, house_rules,
+		early_late, extensions_pricing, cleaner_maintenance, complaints_refunds, confidence, quiet_start, quiet_end, updated_at)
+		VALUES ($1, $2::bigint, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		ON CONFLICT `+conflict+` DO UPDATE SET
+			mode = EXCLUDED.mode,
+			wifi_checkin = EXCLUDED.wifi_checkin,
+			house_rules = EXCLUDED.house_rules,
+			early_late = EXCLUDED.early_late,
+			extensions_pricing = EXCLUDED.extensions_pricing,
+			cleaner_maintenance = EXCLUDED.cleaner_maintenance,
+			complaints_refunds = EXCLUDED.complaints_refunds,
+			confidence = EXCLUDED.confidence,
+			quiet_start = EXCLUDED.quiet_start,
+			quiet_end = EXCLUDED.quiet_end,
+			updated_at = EXCLUDED.updated_at`,
+		ownerID,
+		apartmentID,
 		mode,
 		string(p.Setting(ai.LeonTopicWifiCheckIn)),
 		string(p.Setting(ai.LeonTopicHouseRules)),
@@ -99,22 +119,7 @@ func saveLeonPolicyRow(ctx context.Context, db leonPolicyDB, ownerID int64, apar
 		p.QuietStart,
 		p.QuietEnd,
 		at,
-	}
-	updateArgs := append([]any{ownerID, apartmentID}, vals...)
-	tag, err := db.Exec(ctx, `UPDATE leon_autonomy_policy SET mode = $3, wifi_checkin = $4, house_rules = $5,
-		early_late = $6, extensions_pricing = $7, cleaner_maintenance = $8, complaints_refunds = $9,
-		confidence = $10, quiet_start = $11, quiet_end = $12, updated_at = $13
-		WHERE owner_user_id = $1 AND apartment_id IS NOT DISTINCT FROM $2::bigint`, updateArgs...)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() > 0 {
-		return nil
-	}
-	insertArgs := append([]any{ownerID, apartmentID}, vals...)
-	_, err = db.Exec(ctx, `INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, wifi_checkin, house_rules,
-		early_late, extensions_pricing, cleaner_maintenance, complaints_refunds, confidence, quiet_start, quiet_end, updated_at)
-		VALUES ($1, $2::bigint, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, insertArgs...)
+	)
 	return err
 }
 

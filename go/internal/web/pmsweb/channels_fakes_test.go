@@ -47,6 +47,7 @@ func (s *fakeStore) UpsertDefaultRatePlan(_ context.Context, _ pms.RatePlanRecor
 type fakeProvider struct {
 	pms.Provider
 	groups, props, rooms, plans, tokens int
+	tokenErr                            error
 }
 
 func (p *fakeProvider) CreateGroup(_ context.Context, _ string) (pms.Group, error) {
@@ -74,16 +75,23 @@ func (p *fakeProvider) CreateRatePlan(_ context.Context, rp pms.RatePlan) (pms.R
 
 func (p *fakeProvider) CreateOneTimeToken(_ context.Context, _, _, _ string) (pms.IFrameSession, error) {
 	p.tokens++
+	if p.tokenErr != nil {
+		return pms.IFrameSession{}, p.tokenErr
+	}
 	return pms.IFrameSession{Token: "tok&x=1 y"}, nil
 }
 
 type fakeFeed struct {
 	calls  int
 	failed int
+	err    error
 }
 
 func (f *fakeFeed) PollUnackedFeed(_ context.Context) (int, int, error) {
 	f.calls++
+	if f.err != nil {
+		return 0, 0, f.err
+	}
 	return 1, f.failed, nil
 }
 

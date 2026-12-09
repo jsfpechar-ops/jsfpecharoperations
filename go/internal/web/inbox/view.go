@@ -220,7 +220,7 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 		mv := msgViewOf(m)
 		if m.Sender == "leon" && m.State == "sent" {
 			mv.CorrectPath = base + "/correct"
-			mv.Topics = ai.GuideTopics()
+			mv.Topics = ai.LeonCorrectableGuideTopics()
 		}
 		v.Messages = append(v.Messages, mv)
 	}

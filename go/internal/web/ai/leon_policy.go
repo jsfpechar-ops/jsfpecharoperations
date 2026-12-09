@@ -1,6 +1,10 @@
 package ai
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+	"time"
+)
 
 // LeonTopic is one row of the host-facing Leon autonomy matrix.
 type LeonTopic string
@@ -122,11 +126,76 @@ func LeonTopicForGuide(guideTopic string) (LeonTopic, bool) {
 	return t, ok
 }
 
+// LeonCorrectableGuideTopics lists the Guide topics in guest order that map to
+// a Leon autonomy matrix row and can be taught or downgraded from the inbox.
+func LeonCorrectableGuideTopics() []string {
+	var out []string
+	for _, topic := range guideTopics {
+		if _, ok := guideTopicLeon[topic]; ok {
+			out = append(out, topic)
+		}
+	}
+	return out
+}
+
 // leonAccessTerms mark a reply as touching entry codes, locks or access. Matching
 // is a case-insensitive substring test, so Czech word stems are covered.
 var leonAccessTerms = []string{
 	"pin", "code", "kód", "kod", "keypad", "lock", "key", "door", "access",
-	"zámek", "zamek", "klíč", "klic", "dveř", "vchod", "přístup", "pristup",
+	"zámek", "zamek", "klíč", "klic", "dveř", "vchod", "vstup", "přístup", "pristup",
+	"schránk", "schrank",
+}
+
+// leonUncertainPhrases catch hedging in strict confidence mode so uncertain
+// replies downgrade cleanly to Suggest instead of auto-sending.
+var leonUncertainPhrases = []string{
+	"not sure", "unsure", "maybe", "probably", "might be",
+	"check with the host", "confirm with the host",
+	"nejsem si jist", "možná", "pravděpodobně", "zeptejte se hostitele",
+}
+
+func leonUncertainReply(text string) bool {
+	lower := strings.ToLower(text)
+	for _, phrase := range leonUncertainPhrases {
+		if strings.Contains(lower, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+// InQuietHours reports whether now (converted to Europe/Prague local time) falls
+// inside the policy's quiet-hours window [QuietStart, QuietEnd). Emergencies
+// always bypass quiet hours in the caller.
+func (p LeonAutonomyPolicy) InQuietHours(now time.Time) bool {
+	startMin, okStart := parseClockMinutes(p.QuietStart)
+	endMin, okEnd := parseClockMinutes(p.QuietEnd)
+	if !okStart || !okEnd || startMin == endMin {
+		return false
+	}
+	loc, err := time.LoadLocation("Europe/Prague")
+	if err != nil {
+		loc = time.UTC
+	}
+	local := now.In(loc)
+	cur := local.Hour()*60 + local.Minute()
+	if startMin < endMin {
+		return cur >= startMin && cur < endMin
+	}
+	return cur >= startMin || cur < endMin
+}
+
+func parseClockMinutes(raw string) (int, bool) {
+	parts := strings.Split(strings.TrimSpace(raw), ":")
+	if len(parts) != 2 || len(parts[0]) != 2 || len(parts[1]) != 2 {
+		return 0, false
+	}
+	h, errH := strconv.Atoi(parts[0])
+	m, errM := strconv.Atoi(parts[1])
+	if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return 0, false
+	}
+	return h*60 + m, true
 }
 
 func leonAccessTerm(text string) bool {

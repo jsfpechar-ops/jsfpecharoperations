@@ -23,6 +23,7 @@ type InboxStayContext struct {
 	CheckInFormStatus     string
 	PermanentCheckInURL   string
 	DoorCodeState         string
+	CleanerTurnoverState  string
 	SameDayCheckoutBefore bool
 	SameDayCheckinAfter   bool
 }
@@ -87,6 +88,7 @@ func inboxStayBlock(s InboxStayContext) string {
 		"check_in_form: " + inboxToken(s.CheckInFormStatus),
 		"permanent_check_in_link: " + checkInLink,
 		"door_code: " + inboxToken(s.DoorCodeState),
+		"cleaner_turnover: " + inboxToken(s.CleanerTurnoverState),
 		"same_day_checkout_before_checkin: " + strconv.FormatBool(s.SameDayCheckoutBefore),
 		"same_day_checkin_after_checkout: " + strconv.FormatBool(s.SameDayCheckinAfter),
 		"</stay_context>",
@@ -162,6 +164,9 @@ func EvaluateLevel2AutoReply(ctx context.Context, verdict LeonVerdict, cards []L
 	}
 	if reason := policy.TopicReason(verdict.Text, cards, usedCardIDs); reason != "" {
 		return Level2Decision{Reason: reason}
+	}
+	if policy.Confidence != "balanced" && leonUncertainReply(verdict.Text) {
+		return Level2Decision{Reason: "low_confidence"}
 	}
 	if secondVerifier == nil {
 		return Level2Decision{Reason: "no_verifier"}

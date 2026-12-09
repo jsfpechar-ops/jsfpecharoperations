@@ -321,6 +321,7 @@ type menuData struct {
 	Initial        string
 	Guests, Police int64
 	IsAdmin        bool
+	HasPMS         bool
 	CanReviews     bool
 	CanStatements  bool
 	CanTeam        bool
@@ -362,6 +363,7 @@ func (p *Pages) menu(w http.ResponseWriter, r *http.Request) {
 	}
 	if billing.ResolveCapabilities(plan, status, host.Workspace.Username, p.getenv).HasPMS {
 		role := host.RoleOrOwner()
+		d.HasPMS = true
 		d.CanReviews = team.Can(role, team.PermInboxWrite)
 		d.CanStatements = team.Can(role, team.PermStatementsRead)
 		d.CanTeam = team.Can(role, team.PermTeamManage)

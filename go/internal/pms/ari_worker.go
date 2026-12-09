@@ -30,6 +30,12 @@ type ARIQueue interface {
 	Fail(ctx context.Context, id int64, attempts int, lastError string) error
 }
 
+// PropertyErrorMarker marks a property map as errored when the provider refuses
+// credentials (401/403) so retries pause and the reconnect banner surfaces.
+type PropertyErrorMarker interface {
+	MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error
+}
+
 // ExceptionSink records an agent_exception for the owner.
 type ExceptionSink interface {
 	RaiseException(ctx context.Context, ownerUserID int64, code, severity, detail string) error
@@ -164,6 +170,26 @@ func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
 // ariMaxAttempts become failed and raise pms_ari_failed.
 func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.Time, cause error) (bool, error) {
 	class := ariErrorClass(cause)
+	if errors.Is(cause, ErrForbidden) {
+		for _, it := range rows {
+			if err := w.Queue.Fail(ctx, it.ID, it.Attempts+1, class); err != nil {
+				return false, err
+			}
+		}
+		if marker, ok := w.Queue.(PropertyErrorMarker); ok {
+			if err := marker.MarkPropertyMapError(ctx, rows[0].OwnerUserID, rows[0].ApartmentID, "provider refused credentials", now); err != nil {
+				return false, err
+			}
+		}
+		if w.Exceptions != nil {
+			if err := w.Exceptions.RaiseException(ctx, rows[0].OwnerUserID, "pms_channel_reconnect", "critical",
+				"provider refused credentials during ARI sync; reconnect channel"); err != nil {
+				return false, err
+			}
+		}
+		slog.Warn("ari push forbidden; marked property for reconnect", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind)
+		return true, nil
+	}
 	retry := false
 	for _, it := range rows {
 		attempts := it.Attempts + 1
@@ -197,6 +223,8 @@ func ariDelay(attempts int) time.Duration {
 
 func ariErrorClass(err error) string {
 	switch {
+	case errors.Is(err, ErrForbidden):
+		return "forbidden"
 	case errors.Is(err, ErrRateLimited):
 		return "rate_limited"
 	case errors.Is(err, ErrUpstream):

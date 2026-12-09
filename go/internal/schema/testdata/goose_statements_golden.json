@@ -553,6 +553,27 @@
     "724e347951b1658c8aff7c194d4768c4f2ae88f209110636a3626259967c3ccb",
     "4b8904f9d2661388c2e48dcda176c61ac8411166631ec05c2a0031acddbfec29"
    ]
+  },
+  "00044_leon_autonomy_policy.sql": {
+   "ok": [
+    "3f534923a63be278ff9a8bee584d2ddee28ed70ca90b04ded2969399bdf73435",
+    "3c7da3949895880e7a3b2b587879f8327789d5e34de58bc99f005e2bb4846f8e",
+    "22ca0a974680c3241381ce4274e8b935b130e8316af13e13ba9aa1b0a244b3b7",
+    "51b59bbbce0ab6bf702e546919ea4695ea9b62c752e270177b817855de5dc980"
+   ]
+  },
+  "00045_pms_journey_stage_kinds.sql": {
+   "ok": [
+    "ca9a3c83dc2ba10e72dbb6700442c38dccd66d766e87c89023a318adc433bbc8",
+    "d7593f07c8741b7d3843bb10d8f3dff0bd00fdfadf2826bcb6b01eaa0b193f21",
+    "8d99407d9f94e823fd767df5f57ab191e7ff123cf4c3d93a61636817b8fd75b3",
+    "dc5fbf558e00334816ef0d12ee8a58163bc82a1fd1f4b020445232faddc3e1b2"
+   ]
+  },
+  "00046_cleaner_turnover_state.sql": {
+   "ok": [
+    "1ec1c7134f00cf11cabff5830b12cd8678462591d1e4d3fa7d51f4b947826de1"
+   ]
   }
  },
  "goose": [

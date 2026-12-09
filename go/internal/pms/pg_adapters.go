@@ -385,6 +385,19 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 				})
 			}
 		}
+		if !isCancel && assignState == "assigned" {
+			overlaps, oerr := findLegacyICalOverlapsTx(ctx, tx, targetAptID, rev.ArrivalDate, rev.DepartureDate)
+			if oerr != nil {
+				return oerr
+			}
+			if len(overlaps) > 0 {
+				exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+					Code:     "pms_ical_overlap",
+					Severity: "warning",
+					Detail:   fmt.Sprintf("channex booking overlaps %d active legacy iCal stay(s)", len(overlaps)),
+				})
+			}
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary,
 			declared_guests, guest_email, phone_last4, status, space_category_id, unit_assignment_state, assigned_unit_at, created_at, updated_at)
 			VALUES ($1, 'channex', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) RETURNING id`,
@@ -525,6 +538,17 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// MarkPropertyMapError transitions an active/pending/paused property map to
+// status='error' when the provider refuses credentials (HTTP 401/403).
+func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'error', last_error = $3, updated_at = $4
+		WHERE owner_user_id = $1 AND apartment_id = $2
+		  AND status IN ('pending', 'active', 'paused')`,
+		ownerID, apartmentID, lastError, stamp(at))
+	return err
 }
 
 func lockStayGuestsTx(ctx context.Context, tx pgx.Tx, reservationID int64) error {

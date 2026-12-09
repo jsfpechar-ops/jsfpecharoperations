@@ -67,7 +67,10 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 	done := 0
 	switch {
 	case err == nil:
-		if pm.ChatEnabled {
+		if health.NeedsReconnect {
+			status = "channels.status.reconnect"
+			done = 2
+		} else if pm.ChatEnabled {
 			status = "channels.status.connected"
 			done = 4
 		} else {
@@ -168,6 +171,13 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			if installer, ok := deps.Provider.(AppInstaller); ok {
 				if ierr := installer.InstallApplication(ctx, pm.ExternalPropertyID, "channex_messages"); ierr != nil {
 					log.Printf("channels install messages app on apt %d: %v", sc.aptID, ierr)
+					if updated, changed := channex.ApplyProviderError(pm, ierr, at); changed {
+						if uerr := deps.store().UpsertPropertyMap(ctx, updated); uerr != nil {
+							log.Printf("channels persist error status on apt %d: %v", sc.aptID, uerr)
+						} else {
+							pm = updated
+						}
+					}
 				} else {
 					pm.ChatEnabled = true
 					pm.UpdatedAt = at.UTC().Format(time.RFC3339)
@@ -181,9 +191,28 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 		}
 		tok, err := deps.Provider.CreateOneTimeToken(ctx, pm.ExternalPropertyID, ws.ExternalGroupID, sc.host.Account.Username)
 		if err != nil {
+			if updated, changed := channex.ApplyProviderError(pm, err, at); changed {
+				if uerr := deps.store().UpsertPropertyMap(ctx, updated); uerr != nil {
+					log.Printf("channels persist error status on apt %d: %v", sc.aptID, uerr)
+				}
+				data, berr := deps.baseData(ctx, sc)
+				if berr == nil {
+					data.Notice = "channels.notice.failed"
+					deps.respond(w, r, sc.host, data, at)
+					return
+				}
+			}
 			log.Printf("channels one-time token: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
+		}
+		if pm.Status == channex.ConnectionError {
+			pm.Status = "active"
+			pm.LastError = ""
+			pm.UpdatedAt = at.UTC().Format(time.RFC3339)
+			if uerr := deps.store().UpsertPropertyMap(ctx, pm); uerr != nil {
+				log.Printf("channels clear error status on apt %d: %v", sc.aptID, uerr)
+			}
 		}
 		data, err := deps.baseData(ctx, sc)
 		if err != nil {
@@ -219,6 +248,15 @@ func ChannelsSyncHandler(deps ChannelsDeps) http.HandlerFunc {
 		if err != nil || failed > 0 {
 			if err != nil {
 				log.Printf("channels feed sync: %v", err)
+				if pm, perr := deps.store().GetPropertyMap(r.Context(), sc.host.Workspace.ID, sc.aptID, channexProviderName); perr == nil {
+					if updated, changed := channex.ApplyProviderError(pm, err, at); changed {
+						if uerr := deps.store().UpsertPropertyMap(r.Context(), updated); uerr != nil {
+							log.Printf("channels persist error status on apt %d: %v", sc.aptID, uerr)
+						} else if refreshed, berr := deps.baseData(r.Context(), sc); berr == nil {
+							data = refreshed
+						}
+					}
+				}
 			}
 			data.Notice = "channels.notice.failed"
 		} else {

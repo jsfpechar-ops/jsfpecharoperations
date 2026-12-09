@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
 func TestChannelsCrossTenantIs404(t *testing.T) {
@@ -122,5 +124,52 @@ func TestChannelsSyncTriggersFeed(t *testing.T) {
 	chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7")
 	if n := fx.renders[len(fx.renders)-1].Notice; n != "channels.notice.failed" {
 		t.Fatalf("failed sync notice = %q", n)
+	}
+}
+
+func TestChannelsForbiddenSetsReconnectAndConnectClearsIt(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	// Initial connect establishes active property map.
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "active"
+	pm.ChatEnabled = true
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	// Sync returning 401/403 (pms.ErrForbidden) flips property map to error & NeedsReconnect=true.
+	fx.feed.err = pms.ErrForbidden
+	if rec := chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("forbidden sync: got %d", rec.Code)
+	}
+	last := fx.renders[len(fx.renders)-1]
+	if !last.NeedsReconnect || last.StatusKey != "channels.status.reconnect" {
+		t.Fatalf("after 403 sync: NeedsReconnect=%v StatusKey=%q", last.NeedsReconnect, last.StatusKey)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "error" {
+		t.Fatalf("stored status = %q, want error", fx.store.pmap[[2]int64{7, 7}].Status)
+	}
+
+	// Reconnecting clears error status back to active.
+	fx.feed.err = nil
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("reconnect: got %d", rec.Code)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "active" {
+		t.Fatalf("status after reconnect = %q, want active", fx.store.pmap[[2]int64{7, 7}].Status)
+	}
+	last = fx.renders[len(fx.renders)-1]
+	if last.NeedsReconnect {
+		t.Fatalf("NeedsReconnect still true after reconnect")
+	}
+
+	// CreateOneTimeToken returning 401/403 also flips to error without 500.
+	fx.prov.tokenErr = pms.ErrForbidden
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("connect with 403 token: got %d, want 200 with reconnect banner", rec.Code)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "error" || !fx.renders[len(fx.renders)-1].NeedsReconnect {
+		t.Fatalf("connect 403 did not mark reconnect: status=%q data=%+v", fx.store.pmap[[2]int64{7, 7}].Status, fx.renders[len(fx.renders)-1])
 	}
 }

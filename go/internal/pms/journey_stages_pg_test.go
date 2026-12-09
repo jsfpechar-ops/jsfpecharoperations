@@ -144,6 +144,10 @@ func TestJourneyAccessReadyGatedOnRegistrationAndDoorCodePG(t *testing.T) {
 	if got := journeyStagesState(t, pool, pending, JourneyKindAccessReady); got != "" {
 		t.Fatalf("registered stay with pending code: access_ready state=%q, want none", got)
 	}
+	var accessEvents int
+	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = 'ota_access_ready_sent'`, ownerID).Scan(&accessEvents); err != nil || accessEvents != 2 {
+		t.Fatalf("stay_event ota_access_ready_sent count = %d err=%v, want 2", accessEvents, err)
+	}
 
 	for _, m := range sender.sent {
 		if strings.Contains(m.body, journeyStagesPIN) || strings.Contains(m.body, "111111") {
@@ -211,6 +215,14 @@ func TestJourneyCheckoutMorningAndPostStayPulseGatedByDatePG(t *testing.T) {
 	again, _, err := runner.ProcessPendingJourneys(context.Background())
 	if err != nil || again != 0 {
 		t.Fatalf("second sweep sent=%d err=%v, want 0 (at-most-once)", again, err)
+	}
+
+	// Verify 00045 stay_event_stage_check allowed ota_*_sent stages to land in stay_event.
+	for _, wantStage := range []string{"ota_checkout_morning_sent", "ota_post_stay_pulse_sent"} {
+		var cnt int
+		if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = $2`, ownerID, wantStage).Scan(&cnt); err != nil || cnt == 0 {
+			t.Fatalf("stay_event stage %q count = %d err=%v, want >= 1", wantStage, cnt, err)
+		}
 	}
 }
 

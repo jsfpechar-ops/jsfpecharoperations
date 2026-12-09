@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/cleaning"
 )
 
 // StayDetails holds live, non-PII stay & Czech compliance state loaded from
@@ -40,6 +41,7 @@ type StayDetails struct {
 	HasTTLock             bool
 	HasPermanentEntryCode bool
 	DoorCodeState         string
+	CleanerTurnoverState  string
 	PermanentCheckInURL   string
 	SameDayCheckoutBefore bool
 	SameDayCheckinAfter   bool
@@ -88,6 +90,7 @@ func (s StayDetails) PromptContext(channel string) ai.InboxStayContext {
 		CheckInFormStatus:     s.CheckInFormStatus(),
 		PermanentCheckInURL:   s.PermanentCheckInURL,
 		DoorCodeState:         s.DoorCodeState,
+		CleanerTurnoverState:  s.CleanerTurnoverState,
 		SameDayCheckoutBefore: s.SameDayCheckoutBefore,
 		SameDayCheckinAfter:   s.SameDayCheckinAfter,
 	}
@@ -203,6 +206,12 @@ func LoadStayDetails(ctx context.Context, pool *pgxpool.Pool, publicBase string,
 	}
 
 	sd.DoorCodeState = normalizeDoorCodeState(rawDoorCodeState, sd.HasTTLock, sd.HasPermanentEntryCode)
+
+	if turnoverState, found, terr := cleaning.TurnoverOnDate(ctx, pool, sd.ApartmentID, sd.DateFrom); terr == nil && found {
+		sd.CleanerTurnoverState = turnoverState
+	} else {
+		sd.CleanerTurnoverState = "none"
+	}
 
 	// Stay fee recorded status: exempt if rate == 0, else check sealed filing or paid request or recorded ledger guests.
 	if !sd.StayFeeRequired {

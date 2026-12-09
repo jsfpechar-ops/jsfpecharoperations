@@ -43,6 +43,13 @@ var Tables = map[string]map[string][]string{
 		"trial_pending": {"trialing"},
 		"trialing":      {"active", "paused"},
 	},
+	"cleaner_turnover_state.state": {
+		"<none>":         {"in_progress", "issue_reported", "ready"},
+		"in_progress":    {"issue_reported", "ready"},
+		"issue_reported": {"issue_reported", "ready"},
+		"ready":          {"issue_reported"},
+		"scheduled":      {"in_progress", "issue_reported", "ready"},
+	},
 	"cleaning_code.state": {
 		"active":         {"active", "detached", "revoke_pending", "revoked"},
 		"detached":       {},

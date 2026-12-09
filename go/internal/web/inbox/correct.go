@@ -34,8 +34,9 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 		}
 		guideTopic := strings.TrimSpace(r.PostFormValue("guide_topic"))
 		text := strings.TrimSpace(r.PostFormValue("correction"))
+		action := strings.TrimSpace(r.PostFormValue("action"))
 		topic, mapped := ai.LeonTopicForGuide(guideTopic)
-		if !mapped || text == "" || utf8.RuneCountInString(text) > 4000 {
+		if !mapped || utf8.RuneCountInString(text) > 4000 || (action == "guide" && text == "") {
 			redirectNotice(w, r, t.ID, "invalid")
 			return
 		}
@@ -50,7 +51,7 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		switch strings.TrimSpace(r.PostFormValue("action")) {
+		switch action {
 		case "guide":
 			raw, err := json.Marshal(ai.DistillGuideProposal{
 				Scope: scope,
