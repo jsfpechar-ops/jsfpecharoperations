@@ -20,6 +20,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billingjob"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
@@ -325,6 +326,7 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			serverError(w, err)
 			return
 		}
+		_ = pms.SyncApartmentAvailability(ctx, pool, c.owner, *apartmentID, "channex", [][2]string{{dateFrom, dateTo}}, c.at)
 
 		// Stay creation must succeed even when mail is unavailable or claim seeding fails.
 		guestAddr := ubyport.NormaliseEmail(formStr(r, "guest_email"))
