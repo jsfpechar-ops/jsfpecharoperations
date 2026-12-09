@@ -158,6 +158,7 @@ type planView struct {
 	Invoices       []invoiceRow
 	InvoiceColumns [][]any
 	HasWhitelabel  bool
+	ShowUltraTrial bool
 }
 
 // planPage is the context of _page: the host's account, the form values and
@@ -210,6 +211,7 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 		return v, nil
 	}
 	v.Status, v.Plan, v.Interval = acc.Status, acc.Plan, acc.BillingInterval
+	v.ShowUltraTrial = billing.UltraTrialOffered(acc, c.h.Workspace.Username, c.at, c.getenv)
 	v.Orderable = inList(billing.Orderable, acc.Status)
 	trialEnds := fmtDate(acc.TrialEndsAt)
 	v.PeriodEnd = fmtDate(acc.PeriodEnd)
