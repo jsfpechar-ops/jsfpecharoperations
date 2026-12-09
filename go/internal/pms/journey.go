@@ -160,6 +160,10 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	  AND r.date_from >= $2
 	  AND r.date_from <= $3
 	  AND COALESCE(r.registration_completed_at, '') = ''
+	  AND NOT (r.date_from = $2 AND EXISTS (
+	      SELECT 1 FROM pms_journey_message wm
+	      WHERE wm.reservation_id = r.id AND wm.kind = $5
+	  ))
 	  AND (
 	      SELECT COUNT(*) FROM guest g
 	      WHERE g.reservation_id = r.id AND g.archived_at IS NULL
@@ -175,7 +179,7 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	      WHERE jm.reservation_id = r.id AND jm.kind = $4
 	  )
 	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
-	LIMIT $5`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, journeySweepLimit)
+	LIMIT $6`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, JourneyKindWelcome, journeySweepLimit)
 	if err != nil {
 		return nil, err
 	}
