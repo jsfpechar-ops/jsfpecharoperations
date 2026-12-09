@@ -1,11 +1,14 @@
 package inbox
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 // Event is a non-PII live notification broadcast over GET /inbox/events.
@@ -152,11 +155,37 @@ func InboxEventsHandler(deps InboxDeps) http.HandlerFunc {
 		ping := time.NewTicker(25 * time.Second)
 		defer ping.Stop()
 
+		revalidateDelegated := func(ctx context.Context) bool {
+			if !h.Delegated || deps.Pool == nil {
+				return true
+			}
+			var role, scopeJSON, status string
+			err := deps.Pool.QueryRow(ctx, `SELECT role, property_scope_json, status
+				FROM workspace_member
+				WHERE owner_user_id = $1 AND member_user_id = $2
+				ORDER BY id DESC LIMIT 1`,
+				owner, h.Account.ID,
+			).Scan(&role, &scopeJSON, &status)
+			if err != nil || status != "active" || !team.Can(role, team.PermInboxWrite) {
+				return false
+			}
+			var allowed []int64
+			if err := json.Unmarshal([]byte(scopeJSON), &allowed); err != nil {
+				return false
+			}
+			h.WorkspaceRole = role
+			h.AllowedApartmentIDs = allowed
+			return true
+		}
+
 		for {
 			select {
 			case <-r.Context().Done():
 				return
 			case ev := <-ch:
+				if !revalidateDelegated(r.Context()) {
+					return
+				}
 				if len(h.AllowedApartmentIDs) > 0 {
 					if ev.ApartmentID == 0 || !h.CanAccessApartment(ev.ApartmentID) {
 						continue
@@ -167,6 +196,9 @@ func InboxEventsHandler(deps InboxDeps) http.HandlerFunc {
 					return
 				}
 			case <-ping.C:
+				if !revalidateDelegated(r.Context()) {
+					return
+				}
 				if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 					return
 				}

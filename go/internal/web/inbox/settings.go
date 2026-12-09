@@ -20,6 +20,7 @@ type settingsPageData struct {
 	LeonSavePath    string
 	JourneySavePath string
 	GuideSavePath   string
+	CanManageShared bool
 	Tone            string
 	CzechAddressing string
 	AutoReplyLevel  int
@@ -27,6 +28,27 @@ type settingsPageData struct {
 	GuideCards      []WorkspaceGuideCard
 	EditCard        *WorkspaceGuideCard
 	Topics          []string
+}
+
+func filterJourneyPropsForHost(props []PropertyJourneySetting, h *session.Host) []PropertyJourneySetting {
+	if len(h.AllowedApartmentIDs) == 0 {
+		return props
+	}
+	out := make([]PropertyJourneySetting, 0, len(props))
+	for _, p := range props {
+		if h.CanAccessApartment(p.ApartmentID) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
+	if len(h.AllowedApartmentIDs) > 0 {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return false
+	}
+	return true
 }
 
 func redirectSettingsNotice(w http.ResponseWriter, r *http.Request, notice string) {
@@ -61,29 +83,36 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			return
 		}
 		owner := h.Workspace.ID
-		tone, err := ss.GetLeonSettings(r.Context(), owner)
-		if err != nil {
-			serverError(w, "settings load leon", err)
-			return
-		}
-		cards, err := ss.ListWorkspaceGuideCards(r.Context(), owner)
-		if err != nil {
-			serverError(w, "settings load guide", err)
-			return
+		canManageShared := len(h.AllowedApartmentIDs) == 0
+		var tone ai.WorkspaceLeonTone
+		var cards []WorkspaceGuideCard
+		var err error
+		if canManageShared {
+			if tone, err = ss.GetLeonSettings(r.Context(), owner); err != nil {
+				serverError(w, "settings load leon", err)
+				return
+			}
+			if cards, err = ss.ListWorkspaceGuideCards(r.Context(), owner); err != nil {
+				serverError(w, "settings load guide", err)
+				return
+			}
 		}
 		props, err := ss.ListPropertyJourneySettings(r.Context(), owner)
 		if err != nil {
 			serverError(w, "settings load journey", err)
 			return
 		}
+		props = filterJourneyPropsForHost(props, h)
 		var editCard *WorkspaceGuideCard
-		if rawEdit := strings.TrimSpace(r.URL.Query().Get("edit_card")); rawEdit != "" {
-			if cid, perr := strconv.ParseInt(rawEdit, 10, 64); perr == nil && cid > 0 {
-				for i := range cards {
-					if cards[i].ID == cid {
-						c := cards[i]
-						editCard = &c
-						break
+		if canManageShared {
+			if rawEdit := strings.TrimSpace(r.URL.Query().Get("edit_card")); rawEdit != "" {
+				if cid, perr := strconv.ParseInt(rawEdit, 10, 64); perr == nil && cid > 0 {
+					for i := range cards {
+						if cards[i].ID == cid {
+							c := cards[i]
+							editCard = &c
+							break
+						}
 					}
 				}
 			}
@@ -94,6 +123,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			LeonSavePath:    "/inbox/settings/leon",
 			JourneySavePath: "/inbox/settings/journey",
 			GuideSavePath:   "/inbox/settings/guide",
+			CanManageShared: canManageShared,
 			Tone:            tone.Tone,
 			CzechAddressing: tone.CzechAddressing,
 			AutoReplyLevel:  tone.AutoReplyLevel,
@@ -111,7 +141,7 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
 		h, ok := deps.settingsScope(w, r, at)
-		if !ok || !deps.csrfOK(w, r, at) {
+		if !ok || !requireWorkspaceWideSettings(w, h) || !deps.csrfOK(w, r, at) {
 			return
 		}
 		ss, ok := deps.store().(SettingsStore)
@@ -166,6 +196,7 @@ func InboxJourneySettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 			serverError(w, "settings load journey", err)
 			return
 		}
+		props = filterJourneyPropsForHost(props, h)
 		updates := make([]PropertyJourneySetting, 0, len(props))
 		for _, p := range props {
 			idStr := strconv.FormatInt(p.ApartmentID, 10)
@@ -189,7 +220,7 @@ func InboxWorkspaceGuidePostHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
 		h, ok := deps.settingsScope(w, r, at)
-		if !ok || !deps.csrfOK(w, r, at) {
+		if !ok || !requireWorkspaceWideSettings(w, h) || !deps.csrfOK(w, r, at) {
 			return
 		}
 		ss, ok := deps.store().(SettingsStore)
@@ -249,7 +280,7 @@ func InboxWorkspaceGuideDeleteHandler(deps InboxDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
 		h, ok := deps.settingsScope(w, r, at)
-		if !ok || !deps.csrfOK(w, r, at) {
+		if !ok || !requireWorkspaceWideSettings(w, h) || !deps.csrfOK(w, r, at) {
 			return
 		}
 		ss, ok := deps.store().(SettingsStore)
