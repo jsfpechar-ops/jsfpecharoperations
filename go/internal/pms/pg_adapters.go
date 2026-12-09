@@ -336,13 +336,38 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 	}
 	cancelledNow := false
 
+	var spaceCatID *int64
+	if err := tx.QueryRow(ctx, `SELECT space_category_id FROM apartment WHERE id = $1`, in.ApartmentID).Scan(&spaceCatID); err != nil {
+		return err
+	}
+
 	switch {
 	case isNew:
+		targetAptID := in.ApartmentID
+		assignState := "assigned"
+		var assignedAt any = now
+		if spaceCatID != nil && !isCancel {
+			freeUnit, found, aerr := allocatePooledUnitTx(ctx, tx, in.OwnerUserID, *spaceCatID, rev.ArrivalDate, rev.DepartureDate, 0)
+			if aerr != nil {
+				return aerr
+			}
+			if found {
+				targetAptID = freeUnit
+			} else {
+				assignState = "unassigned"
+				assignedAt = nil
+				exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+					Code:     "pms_unit_unassigned",
+					Severity: "warning",
+					Detail:   "pooled booking held unassigned; no single physical unit free for full stay",
+				})
+			}
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary,
-			declared_guests, guest_email, phone_last4, status, created_at, updated_at)
-			VALUES ($1, 'channex', $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) RETURNING id`,
-			in.ApartmentID, "channex:"+rev.BookingID, rev.ArrivalDate, rev.DepartureDate, rev.OTAName,
-			guests, email, last4, status, now).Scan(&resID)
+			declared_guests, guest_email, phone_last4, status, space_category_id, unit_assignment_state, assigned_unit_at, created_at, updated_at)
+			VALUES ($1, 'channex', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) RETURNING id`,
+			targetAptID, "channex:"+rev.BookingID, rev.ArrivalDate, rev.DepartureDate, rev.OTAName,
+			guests, email, last4, status, spaceCatID, assignState, assignedAt, now).Scan(&resID)
 		if err != nil {
 			return err
 		}
@@ -353,10 +378,54 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 			resID, in.OwnerUserID, in.Provider, rev.BookingID, rev.OTAName, rev.OTAReservationCode, country,
 			rev.ID, revStamp, now)
 	case !filedConflict:
-		_, err = tx.Exec(ctx, `UPDATE reservation SET date_from = $2, date_to = $3, summary = $4,
-			declared_guests = $5, guest_email = COALESCE(NULLIF($6, ''), guest_email),
-			phone_last4 = COALESCE(NULLIF($7, ''), phone_last4), status = $8, updated_at = $9
-			WHERE id = $1`, resID, rev.ArrivalDate, rev.DepartureDate, rev.OTAName, guests, email, last4, status, now)
+		var curAptID int64
+		var curAssignState string
+		if err := tx.QueryRow(ctx, `SELECT apartment_id, unit_assignment_state FROM reservation WHERE id = $1`, resID).Scan(&curAptID, &curAssignState); err != nil {
+			return err
+		}
+		nextAptID := curAptID
+		nextAssignState := curAssignState
+		if spaceCatID != nil && !isCancel {
+			// Check whether the currently assigned unit still fits the amended dates cleanly.
+			var hasConflict bool
+			if curAssignState == "assigned" {
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (
+					SELECT 1 FROM reservation other
+					WHERE other.apartment_id = $1 AND other.id <> $2
+					  AND other.unit_assignment_state = 'assigned'
+					  AND other.status NOT IN ('cancelled', 'canceled') AND other.archived_at IS NULL
+					  AND other.date_from < $4 AND other.date_to > $3
+				) OR EXISTS (
+					SELECT 1 FROM property_calendar_day pcd
+					WHERE pcd.owner_user_id = $5 AND pcd.apartment_id = $1
+					  AND pcd.availability = 0 AND pcd.day >= $3 AND pcd.day < $4
+				)`, curAptID, resID, rev.ArrivalDate, rev.DepartureDate, in.OwnerUserID).Scan(&hasConflict); err != nil {
+					return err
+				}
+			}
+			if curAssignState != "assigned" || hasConflict {
+				freeUnit, found, aerr := allocatePooledUnitTx(ctx, tx, in.OwnerUserID, *spaceCatID, rev.ArrivalDate, rev.DepartureDate, resID)
+				if aerr != nil {
+					return aerr
+				}
+				if found {
+					nextAptID = freeUnit
+					nextAssignState = "assigned"
+				} else {
+					nextAssignState = "unassigned"
+					exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+						Code:     "pms_unit_unassigned",
+						Severity: "warning",
+						Detail:   "amended pooled booking held unassigned; no single physical unit free for full stay",
+					})
+				}
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE reservation SET apartment_id = $2, date_from = $3, date_to = $4, summary = $5,
+			declared_guests = $6, guest_email = COALESCE(NULLIF($7, ''), guest_email),
+			phone_last4 = COALESCE(NULLIF($8, ''), phone_last4), status = $9,
+			unit_assignment_state = $10, updated_at = $11
+			WHERE id = $1`, resID, nextAptID, rev.ArrivalDate, rev.DepartureDate, rev.OTAName, guests, email, last4, status, nextAssignState, now)
 		if err == nil {
 			_, err = tx.Exec(ctx, `UPDATE reservation_external_source
 				SET last_revision_id = $2, last_revision_at = $3,

@@ -12,6 +12,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 type pricingPageData struct {
@@ -52,11 +53,23 @@ func (d CalendarDeps) renderPricing(w http.ResponseWriter, r *http.Request, h *s
 	}
 }
 
+func (d CalendarDeps) pricingScope(w http.ResponseWriter, r *http.Request, at time.Time) (calScope, bool) {
+	sc, ok := d.scope(w, r, at)
+	if !ok {
+		return calScope{}, false
+	}
+	if !team.Can(sc.host.RoleOrOwner(), team.PermPricingWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return calScope{}, false
+	}
+	return sc, true
+}
+
 // PricingPageHandler handles GET /calendar/pricing.
 func PricingPageHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -119,7 +132,7 @@ func normalizeWeekdays(raw string) (string, bool) {
 func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -133,8 +146,14 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 		parentID, err := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("parent_rate_plan_id")), 10, 64)
 		kind := strings.TrimSpace(r.PostForm.Get("plan_kind"))
 		title := strings.TrimSpace(r.PostForm.Get("title"))
+		channel := strings.ToUpper(strings.TrimSpace(r.PostForm.Get("channel_code")))
+		if channel == "" {
+			channel = "ALL"
+		}
+		extPlanID := strings.TrimSpace(r.PostForm.Get("external_rate_plan_id"))
 		offset, offErr := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("offset_percent")))
-		if err != nil || offErr != nil || title == "" || len(title) > 120 || offset < -90 || offset > 200 ||
+		if err != nil || offErr != nil || title == "" || len(title) > 120 || len(extPlanID) > 120 ||
+			offset < -90 || offset > 200 || !validRuleChannel(channel) ||
 			(kind != pms.RatePlanKindNonRefundable && kind != pms.RatePlanKindDerived) {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
@@ -165,17 +184,37 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 		if currency == "" {
 			currency = "CZK"
 		}
+		// Connect UI-created plans to a provider rate plan when mapped and not explicitly given.
+		if extPlanID == "" && deps.Provider != nil {
+			if pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex); merr == nil &&
+				pm.ExternalPropertyID != "" && pm.ExternalRoomTypeID != "" {
+				created, cerr := deps.Provider.CreateRatePlan(r.Context(), pms.RatePlan{
+					PropertyID: pm.ExternalPropertyID,
+					RoomTypeID: pm.ExternalRoomTypeID,
+					Title:      title,
+					Currency:   currency,
+					Occupancy:  2,
+				})
+				if cerr != nil {
+					pricingFail(w, "provider create rate plan", cerr)
+					return
+				}
+				extPlanID = created.ID
+			}
+		}
 		now := at.UTC().Format(time.RFC3339)
 		rec := pms.DerivedRatePlan{
-			OwnerUserID:      owner,
-			ApartmentID:      parent.ApartmentID,
-			ParentRatePlanID: parent.ID,
-			Kind:             kind,
-			Title:            title,
-			Currency:         currency,
-			OffsetBps:        offset * 100,
-			CreatedAt:        now,
-			UpdatedAt:        now,
+			OwnerUserID:        owner,
+			ApartmentID:        parent.ApartmentID,
+			ParentRatePlanID:   parent.ID,
+			Kind:               kind,
+			ChannelCode:        channel,
+			Title:              title,
+			Currency:           currency,
+			ExternalRatePlanID: extPlanID,
+			OffsetBps:          offset * 100,
+			CreatedAt:          now,
+			UpdatedAt:          now,
 		}
 		if _, err := ps.CreateDerivedRatePlan(r.Context(), rec); err != nil {
 			if errors.Is(err, pms.ErrNotFound) {
@@ -185,16 +224,22 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "create rate plan", err)
 			return
 		}
+		aptRef := parent.ApartmentID
+		if err := ps.RecalculatePricingRules(r.Context(), owner, &aptRef, providerChannex, at, 30); err != nil {
+			pricingFail(w, "recalculate after plan create", err)
+			return
+		}
 		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
 	}
 }
 
 // PricingRulePostHandler handles POST /calendar/pricing/rule. An empty or zero
-// apartment_id applies the rule to every apartment the owner has.
+// apartment_id applies the rule to every apartment the owner has. Optional
+// rule_id updates an existing owned pricing rule.
 func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -204,6 +249,15 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 		}
 		if !deps.pricingCSRF(w, r, at) {
 			return
+		}
+		var ruleID int64
+		if rawID := strings.TrimSpace(r.PostForm.Get("rule_id")); rawID != "" && rawID != "0" {
+			parsed, err := strconv.ParseInt(rawID, 10, 64)
+			if err != nil || parsed <= 0 {
+				http.NotFound(w, r)
+				return
+			}
+			ruleID = parsed
 		}
 		var aptID *int64
 		if raw := strings.TrimSpace(r.PostForm.Get("apartment_id")); raw != "" && raw != "0" {
@@ -218,6 +272,9 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 				return
 			}
 			aptID = &apt.ID
+		} else if len(sc.host.AllowedApartmentIDs) > 0 {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
 		}
 		title := strings.TrimSpace(r.PostForm.Get("title"))
 		ruleKind := strings.TrimSpace(r.PostForm.Get("rule_kind"))
@@ -233,6 +290,7 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 		}
 		now := at.UTC().Format(time.RFC3339)
 		rec := pms.PricingRule{
+			ID:            ruleID,
 			OwnerUserID:   sc.host.Workspace.ID,
 			ApartmentID:   aptID,
 			Title:         title,
@@ -247,12 +305,17 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 			CreatedAt:     now,
 			UpdatedAt:     now,
 		}
-		if _, err := (&pms.PGStore{Pool: deps.Pool}).UpsertPricingRule(r.Context(), rec); err != nil {
+		ps := &pms.PGStore{Pool: deps.Pool}
+		if _, err := ps.UpsertPricingRule(r.Context(), rec); err != nil {
 			if errors.Is(err, pms.ErrNotFound) {
 				http.NotFound(w, r)
 				return
 			}
 			pricingFail(w, "create rule", err)
+			return
+		}
+		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, aptID, providerChannex, at, 30); err != nil {
+			pricingFail(w, "recalculate after rule save", err)
 			return
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=saved", http.StatusSeeOther)
@@ -263,7 +326,7 @@ func PricingRulePostHandler(deps CalendarDeps) http.HandlerFunc {
 func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -279,7 +342,22 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		err = (&pms.PGStore{Pool: deps.Pool}).DeletePricingRule(r.Context(), sc.host.Workspace.ID, ruleID)
+		ps := &pms.PGStore{Pool: deps.Pool}
+		var affectedApt *int64
+		rules, lerr := ps.ListPricingRules(r.Context(), sc.host.Workspace.ID)
+		if lerr == nil {
+			for _, rl := range rules {
+				if rl.ID == ruleID {
+					affectedApt = rl.ApartmentID
+					break
+				}
+			}
+		}
+		if affectedApt != nil && !sc.host.CanAccessApartment(*affectedApt) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		err = ps.DeletePricingRule(r.Context(), sc.host.Workspace.ID, ruleID)
 		switch {
 		case err == nil:
 		case errors.Is(err, pms.ErrNotFound):
@@ -287,6 +365,10 @@ func PricingRuleDeleteHandler(deps CalendarDeps) http.HandlerFunc {
 			return
 		default:
 			pricingFail(w, "delete rule", err)
+			return
+		}
+		if err := ps.RecalculatePricingRules(r.Context(), sc.host.Workspace.ID, affectedApt, providerChannex, at, 30); err != nil {
+			pricingFail(w, "recalculate after rule delete", err)
 			return
 		}
 		http.Redirect(w, r, "/calendar/pricing?notice=deleted", http.StatusSeeOther)
@@ -313,7 +395,7 @@ func validRuleChannel(code string) bool {
 func PricingCategoryPostHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}
@@ -343,7 +425,7 @@ func PricingCategoryPostHandler(deps CalendarDeps) http.HandlerFunc {
 func PricingUnitCategoryPostHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
-		sc, ok := deps.scope(w, r, at)
+		sc, ok := deps.pricingScope(w, r, at)
 		if !ok {
 			return
 		}

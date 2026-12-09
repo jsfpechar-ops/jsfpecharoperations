@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/pmscal"
 )
 
@@ -18,7 +20,15 @@ func init() {
 }
 
 func registerPMSCalRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
-	deps := pmscal.CalendarDeps{Pool: pool, Getenv: os.Getenv, Now: time.Now}
+	var prov pms.Provider
+	if key := os.Getenv("CHANNEX_API_KEY"); key != "" {
+		baseURL := os.Getenv("CHANNEX_BASE_URL")
+		if baseURL == "" {
+			baseURL = pmsDefaultBaseURL
+		}
+		prov = &channex.Client{BaseURL: baseURL, APIKey: key}
+	}
+	deps := pmscal.CalendarDeps{Pool: pool, Getenv: os.Getenv, Now: time.Now, Provider: prov}
 	mux.Handle("GET /calendar", m.wrap("/calendar", pmscal.CalendarPageHandler(deps)))
 	mux.Handle("POST /calendar/ari", m.wrap("/calendar/ari", pmscal.ARISaveHandler(deps)))
 	mux.Handle("POST /calendar/assign-unit", m.wrap("/calendar/assign-unit", pmscal.AssignUnitHandler(deps)))

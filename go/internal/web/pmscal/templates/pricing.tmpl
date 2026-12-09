@@ -85,6 +85,15 @@
         </select>
       </div>
       <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-plan-channel">{{t "pmscal.pricing.rule.channel"}}</label>
+        <select id="pmscal-plan-channel" class="pmscal-input" name="channel_code">
+          <option value="ALL">ALL</option>
+          <option value="BDC">BDC</option>
+          <option value="ABB">ABB</option>
+          <option value="VRB">VRB</option>
+        </select>
+      </div>
+      <div class="pmscal-field">
         <label class="pmscal-label" for="pmscal-plan-title">{{t "pmscal.pricing.plan.title"}}</label>
         <input id="pmscal-plan-title" class="pmscal-input" type="text" name="title" maxlength="120" required>
       </div>

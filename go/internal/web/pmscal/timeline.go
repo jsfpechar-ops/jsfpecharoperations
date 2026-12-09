@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 // TimelineBar is one stay that overlaps the timeline window.
@@ -51,11 +52,14 @@ var _ TimelineStore = (*PGStore)(nil)
 // night between from and to (both YYYY-MM-DD, inclusive). Compliance is derived from the
 // guests' submit_state; channel is derived from the reservation source.
 func (s *PGStore) LoadTimelineBars(ctx context.Context, ownerID int64, from, to string) ([]TimelineBar, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.apartment_id, r.source, r.date_from, r.date_to, COALESCE(r.summary, ''),
-		COALESCE((SELECT string_agg(g.submit_state, ',') FROM guest g WHERE g.reservation_id = r.id), ''),
+	rows, err := s.Pool.Query(ctx, `SELECT r.id, r.apartment_id,
+		COALESCE(NULLIF(TRIM(src.ota_name), ''), r.source) AS channel_source,
+		r.date_from, r.date_to, COALESCE(r.summary, ''),
+		COALESCE((SELECT string_agg(g.submit_state, ',') FROM guest g WHERE g.reservation_id = r.id AND g.archived_at IS NULL), ''),
 		COALESCE((SELECT t.id FROM inbox_thread t WHERE t.owner_user_id = $1 AND t.reservation_id = r.id ORDER BY t.id DESC LIMIT 1), 0)
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
+		LEFT JOIN reservation_external_source src ON src.reservation_id = r.id
 		WHERE a.owner_user_id = $1 AND a.archived_at IS NULL AND r.archived_at IS NULL AND r.status = 'active'
 		AND r.date_from <= $3 AND r.date_to > $2
 		ORDER BY r.apartment_id, r.date_from, r.id`, ownerID, from, to)
@@ -77,13 +81,17 @@ func (s *PGStore) LoadTimelineBars(ctx context.Context, ownerID int64, from, to 
 	return out, rows.Err()
 }
 
-// channelBadge maps a reservation source to the badge shown on the timeline.
+// channelBadge maps a reservation OTA name or source to the badge shown on the timeline.
 func channelBadge(source string) string {
 	switch strings.ToLower(strings.TrimSpace(source)) {
-	case "booking", "booking.com", "bdc":
+	case "booking", "booking.com", "bdc", "bookingcom":
 		return "BDC"
 	case "airbnb", "abb":
 		return "ABB"
+	case "vrbo", "vrb", "homeaway":
+		return "VRB"
+	case "expedia", "exp":
+		return "EXP"
 	default:
 		return "Direct"
 	}
@@ -161,6 +169,10 @@ func AssignUnitHandler(deps CalendarDeps) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if !team.Can(sc.host.RoleOrOwner(), team.PermStaysWrite) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Bad Request", http.StatusBadRequest)
 			return
@@ -176,10 +188,26 @@ func AssignUnitHandler(deps CalendarDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
+		// Enforce property scope on the SOURCE unit as well as the TARGET unit.
+		if len(sc.host.AllowedApartmentIDs) > 0 && deps.Pool != nil {
+			var srcAptID int64
+			err := deps.Pool.QueryRow(r.Context(), `SELECT r.apartment_id FROM reservation r
+				JOIN apartment a ON a.id = r.apartment_id
+				WHERE r.id = $1 AND a.owner_user_id = $2 AND r.archived_at IS NULL`,
+				resID, sc.host.Workspace.ID).Scan(&srcAptID)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			if !sc.host.CanAccessApartment(srcAptID) {
+				http.Error(w, "Forbidden", http.StatusForbidden)
+				return
+			}
+		}
 		if !deps.csrfOK(w, r, at) {
 			return
 		}
-		err = pms.AssignReservationUnit(r.Context(), deps.Pool, sc.host.Workspace.ID, resID, target.ID, sc.host.Workspace.Username, at)
+		err = pms.AssignReservationUnitWithActor(r.Context(), deps.Pool, sc.host.Workspace.ID, resID, target.ID, sc.host.Account.ID, sc.host.Account.Username, at)
 		switch {
 		case err == nil:
 		case errors.Is(err, pms.ErrNotFound):

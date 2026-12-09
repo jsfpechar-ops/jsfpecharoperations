@@ -40,6 +40,7 @@ type DerivedRatePlan struct {
 	ApartmentID        int64
 	ParentRatePlanID   int64
 	Kind               string
+	ChannelCode        string
 	Title              string
 	Currency           string
 	ExternalRatePlanID string
@@ -127,8 +128,11 @@ func containsWeekday(list string, weekday time.Weekday) bool {
 	return false
 }
 
+// applyBasisPoints rounds the adjusted total (amount * (10000 + bps) / 10000)
+// half to even, so odd-base ties such as 101 + 50% (151.5 -> 152) and
+// 101 - 50% (50.5 -> 50) round the final total cleanly.
 func applyBasisPoints(amount int64, bps int) int64 {
-	return amount + divRoundHalfEven(amount*int64(bps), basisPointsDenom)
+	return divRoundHalfEven(amount*(basisPointsDenom+int64(bps)), basisPointsDenom)
 }
 
 func divRoundHalfEven(num, den int64) int64 {
@@ -210,7 +214,11 @@ func PropagateDerivedRatePlansTx(ctx context.Context, tx pgx.Tx, ownerID, apartm
 		}
 		for i := range children {
 			child := children[i]
-			price := ComputeEffectivePriceMinor(base, &child, rules, parsed, pricingChannelAll)
+			ch := child.ChannelCode
+			if ch == "" {
+				ch = pricingChannelAll
+			}
+			price := ComputeEffectivePriceMinor(base, &child, rules, parsed, ch)
 			if _, err := tx.Exec(ctx, `INSERT INTO property_calendar_day (apartment_id, rate_plan_id, owner_user_id,
 				day, availability, price_minor, min_stay, max_stay, cta, ctd, stop_sell, updated_at)
 				VALUES ($1, $2, $3, $4, 1, $5, 1, 0, false, false, false, $6)
@@ -246,8 +254,8 @@ func PropagateDerivedRatePlansTx(ctx context.Context, tx pgx.Tx, ownerID, apartm
 const pricingRuleSelect = `SELECT id, owner_user_id, apartment_id, title, rule_kind, channel_code, date_from, date_to,
 	days_of_week, adjustment_bps, adjustment_minor, priority, enabled, created_at, updated_at FROM pms_pricing_rule`
 
-const ratePlanSelect = `SELECT id, owner_user_id, apartment_id, COALESCE(parent_rate_plan_id, 0), plan_kind, title,
-	currency, external_rate_plan_id, derive_offset_bps, derive_offset_minor, created_at, updated_at FROM property_rate_plan`
+const ratePlanSelect = `SELECT id, owner_user_id, apartment_id, COALESCE(parent_rate_plan_id, 0), plan_kind,
+	COALESCE(channel_code, 'ALL'), title, currency, external_rate_plan_id, derive_offset_bps, derive_offset_minor, created_at, updated_at FROM property_rate_plan`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -282,7 +290,7 @@ func scanSpaceCategory(r rowScanner) (SpaceCategory, error) {
 
 func scanRatePlan(r rowScanner) (DerivedRatePlan, error) {
 	var p DerivedRatePlan
-	err := r.Scan(&p.ID, &p.OwnerUserID, &p.ApartmentID, &p.ParentRatePlanID, &p.Kind, &p.Title, &p.Currency,
+	err := r.Scan(&p.ID, &p.OwnerUserID, &p.ApartmentID, &p.ParentRatePlanID, &p.Kind, &p.ChannelCode, &p.Title, &p.Currency,
 		&p.ExternalRatePlanID, &p.OffsetBps, &p.OffsetMinor, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
@@ -343,18 +351,22 @@ func (s *PGStore) CreateDerivedRatePlan(ctx context.Context, rec DerivedRatePlan
 	if kind != RatePlanKindNonRefundable && kind != RatePlanKindDerived {
 		kind = RatePlanKindDerived
 	}
+	ch := strings.ToUpper(strings.TrimSpace(rec.ChannelCode))
+	if ch == "" {
+		ch = pricingChannelAll
+	}
 	var id int64
 	err := s.Pool.QueryRow(ctx, `INSERT INTO property_rate_plan (owner_user_id, apartment_id, title, currency,
 		external_rate_plan_id, base_price_minor, default_min_stay, is_default, created_at, updated_at,
-		parent_rate_plan_id, plan_kind, derive_offset_bps, derive_offset_minor)
+		parent_rate_plan_id, plan_kind, channel_code, derive_offset_bps, derive_offset_minor)
 		SELECT p.owner_user_id, p.apartment_id, $3::text, $4::text, $5::text, 0, 1, false, $6::text, $7::text,
-			p.id, $11::text, $8::integer, $9::bigint
+			p.id, $11::text, $12::text, $8::integer, $9::bigint
 		FROM property_rate_plan p
 		WHERE p.id = $10::bigint AND p.owner_user_id = $1::bigint AND p.apartment_id = $2::bigint
 			AND p.plan_kind = 'flexible'
 		RETURNING id`,
 		rec.OwnerUserID, rec.ApartmentID, rec.Title, rec.Currency, rec.ExternalRatePlanID,
-		rec.CreatedAt, rec.UpdatedAt, rec.OffsetBps, rec.OffsetMinor, rec.ParentRatePlanID, kind).Scan(&id)
+		rec.CreatedAt, rec.UpdatedAt, rec.OffsetBps, rec.OffsetMinor, rec.ParentRatePlanID, kind, ch).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrNotFound
 	}
@@ -404,6 +416,111 @@ func (s *PGStore) DeletePricingRule(ctx context.Context, ownerID, ruleID int64) 
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
+	}
+	return nil
+}
+
+// RecalculatePricingRules recomputes derived & channel-specific rate plans across
+// the next horizonDays (default 30) for either one apartment or every mapped
+// apartment of ownerID, upserting property_calendar_day and enqueueing compressed
+// pms_ari_outbox restriction payloads. Call after creating a plan or creating,
+// editing, or deleting a pricing rule.
+func (s *PGStore) RecalculatePricingRules(ctx context.Context, ownerID int64, apartmentID *int64, provider string, now time.Time, horizonDays int) error {
+	if s == nil || s.Pool == nil {
+		return nil
+	}
+	if horizonDays <= 0 {
+		horizonDays = 30
+	}
+	var aptIDs []int64
+	if apartmentID != nil && *apartmentID > 0 {
+		aptIDs = []int64{*apartmentID}
+	} else {
+		rows, err := s.Pool.Query(ctx, `SELECT apartment_id FROM pms_property_map
+			WHERE owner_user_id = $1 AND provider = $2 AND status = 'active' ORDER BY apartment_id`,
+			ownerID, provider)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			aptIDs = append(aptIDs, id)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	if len(aptIDs) == 0 {
+		return nil
+	}
+
+	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	dates := make([]string, 0, horizonDays)
+	for i := 0; i < horizonDays; i++ {
+		dates = append(dates, today.AddDate(0, 0, i).Format(time.DateOnly))
+	}
+	fromStr, toStr := dates[0], dates[len(dates)-1]
+
+	for _, aptID := range aptIDs {
+		tx, err := s.Pool.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if err := LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		var parentID int64
+		var defaultBase int64
+		err = tx.QueryRow(ctx, `SELECT id, base_price_minor FROM property_rate_plan
+			WHERE owner_user_id = $1 AND apartment_id = $2 AND is_default ORDER BY id LIMIT 1`,
+			ownerID, aptID).Scan(&parentID, &defaultBase)
+		if errors.Is(err, pgx.ErrNoRows) {
+			_ = tx.Rollback(ctx)
+			continue
+		}
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		basePrices := make(map[string]int64, len(dates))
+		for _, d := range dates {
+			basePrices[d] = defaultBase
+		}
+		dRows, err := tx.Query(ctx, `SELECT day, price_minor FROM property_calendar_day
+			WHERE owner_user_id = $1 AND apartment_id = $2 AND rate_plan_id = $3
+			  AND day >= $4 AND day <= $5`, ownerID, aptID, parentID, fromStr, toStr)
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		for dRows.Next() {
+			var d string
+			var pm int64
+			if err := dRows.Scan(&d, &pm); err != nil {
+				dRows.Close()
+				_ = tx.Rollback(ctx)
+				return err
+			}
+			basePrices[d] = pm
+		}
+		dRows.Close()
+		if err := dRows.Err(); err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		if err := PropagateDerivedRatePlansTx(ctx, tx, ownerID, aptID, parentID, dates, basePrices, provider, now); err != nil {
+			_ = tx.Rollback(ctx)
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
 	}
 	return nil
 }

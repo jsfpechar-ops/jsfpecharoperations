@@ -155,14 +155,15 @@ func computePooledAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, catego
 	}
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
-		WHERE a.owner_user_id = $1 AND a.space_category_id = $2
+		WHERE a.owner_user_id = $1
+		  AND (a.space_category_id = $2 OR r.space_category_id = $2)
 		  AND a.active = 1 AND a.archived_at IS NULL
 		  AND r.status NOT IN ('cancelled', 'canceled') AND r.archived_at IS NULL
 		  AND r.date_from <= $3 AND r.date_to > $3`, ownerID, categoryID, day).Scan(&bookedUnits); err != nil {
 		return 0, err
 	}
-	// Exclude units already counted in bookedUnits so a unit with both a booking
-	// and a manual block on the same night is never subtracted twice.
+	// Exclude units already counted in assigned bookedUnits so a unit with both
+	// a booking and a manual block on the same night is never subtracted twice.
 	if err := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT pcd.apartment_id) FROM property_calendar_day pcd
 		JOIN apartment a ON a.id = pcd.apartment_id
 		WHERE pcd.owner_user_id = $1 AND a.space_category_id = $2
@@ -171,6 +172,7 @@ func computePooledAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, catego
 		  AND NOT EXISTS (
 		      SELECT 1 FROM reservation r
 		      WHERE r.apartment_id = a.id
+		        AND r.unit_assignment_state = 'assigned'
 		        AND r.status NOT IN ('cancelled', 'canceled') AND r.archived_at IS NULL
 		        AND r.date_from <= $3 AND r.date_to > $3
 		  )`,
@@ -182,6 +184,46 @@ func computePooledAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, catego
 		avail = 0
 	}
 	return avail, nil
+}
+
+// allocatePooledUnitTx selects the lowest-ID active physical apartment in
+// categoryID that has neither an overlapping assigned active reservation nor a
+// manual calendar block across [arrival, departure). Caller must hold the
+// category lock (LockApartmentInventoryTx / LockSpaceCategoryTx).
+func allocatePooledUnitTx(ctx context.Context, tx pgx.Tx, ownerID, categoryID int64, arrival, departure string, excludeResID int64) (int64, bool, error) {
+	var unitID int64
+	err := tx.QueryRow(ctx, `SELECT a.id FROM apartment a
+		WHERE a.owner_user_id = $1
+		  AND a.space_category_id = $2
+		  AND a.active = 1
+		  AND a.archived_at IS NULL
+		  AND NOT EXISTS (
+		      SELECT 1 FROM reservation r
+		      WHERE r.apartment_id = a.id
+		        AND r.id <> $3
+		        AND r.unit_assignment_state = 'assigned'
+		        AND r.status NOT IN ('cancelled', 'canceled')
+		        AND r.archived_at IS NULL
+		        AND r.date_from < $5 AND r.date_to > $4
+		  )
+		  AND NOT EXISTS (
+		      SELECT 1 FROM property_calendar_day pcd
+		      WHERE pcd.owner_user_id = $1
+		        AND pcd.apartment_id = a.id
+		        AND pcd.availability = 0
+		        AND pcd.day >= $4 AND pcd.day < $5
+		  )
+		ORDER BY a.id ASC
+		LIMIT 1`,
+		ownerID, categoryID, excludeResID, arrival, departure,
+	).Scan(&unitID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return unitID, true, nil
 }
 
 // EnqueueEffectiveAvailabilityTx computes canonical effective availability for
@@ -303,11 +345,22 @@ func SyncApartmentAvailability(ctx context.Context, pool *pgxpool.Pool, ownerID,
 	return tx.Commit(ctx)
 }
 
+const submissionClaimTTLSeconds = 300.0 // matches ubyport.SubmissionClaimTTL (5 minutes)
+
 // AssignReservationUnit moves a reservation to another unit owned by ownerID.
-// It refuses when the target has an overlapping active reservation, and when any
-// guest on the stay already has submit_state sent or accepted on UbyPort. The
-// move, its audit row, and availability for both units share one transaction.
+// See AssignReservationUnitWithActor for full concurrency and audit invariants.
 func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, targetApartmentID int64, actorUsername string, now time.Time) error {
+	return AssignReservationUnitWithActor(ctx, pool, ownerID, reservationID, targetApartmentID, 0, actorUsername, now)
+}
+
+// AssignReservationUnitWithActor moves a reservation to targetApartmentID owned
+// by ownerID, coordinating with ubyport.ClaimSendable via the shared per-guest
+// advisory lock and submission_claim table. It refuses movement while any guest
+// has an active filing claim or submit_state IN ('sent','accepted'), updates
+// reservation.updated_at (RFC3339Nano) to invalidate any pre-move filing
+// payloads, writes an audit row with actor_user_id, and re-enqueues availability
+// for both units in one transaction.
+func AssignReservationUnitWithActor(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, targetApartmentID, actorUserID int64, actorUsername string, now time.Time) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -315,21 +368,22 @@ func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, res
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var fromApartmentID int64
-	err = tx.QueryRow(ctx, `SELECT r.apartment_id FROM reservation r
+	var curAssignState string
+	err = tx.QueryRow(ctx, `SELECT r.apartment_id, r.unit_assignment_state FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
 		WHERE r.id = $1 AND a.owner_user_id = $2 AND r.archived_at IS NULL`,
-		reservationID, ownerID).Scan(&fromApartmentID)
+		reservationID, ownerID).Scan(&fromApartmentID, &curAssignState)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if fromApartmentID == targetApartmentID {
+	if fromApartmentID == targetApartmentID && curAssignState == "assigned" {
 		return nil
 	}
 	var targetOwned bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM apartment WHERE id = $1 AND owner_user_id = $2)`,
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM apartment WHERE id = $1 AND owner_user_id = $2 AND active = 1 AND archived_at IS NULL)`,
 		targetApartmentID, ownerID).Scan(&targetOwned); err != nil {
 		return err
 	}
@@ -337,7 +391,12 @@ func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, res
 		return ErrNotFound
 	}
 
+	// Acquire inventory locks first, then shared per-guest filing locks (exact
+	// lock hierarchy used by pg_adapters.UpsertFromRevision -> zero deadlocks).
 	if err := lockInventoryApartmentsTx(ctx, tx, fromApartmentID, targetApartmentID); err != nil {
+		return err
+	}
+	if err := lockStayGuestsTx(ctx, tx, reservationID); err != nil {
 		return err
 	}
 
@@ -355,18 +414,32 @@ func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, res
 		return ErrReservationMoved
 	}
 
-	var filed bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM guest
-		WHERE reservation_id = $1 AND submit_state IN ('sent', 'accepted'))`, reservationID).Scan(&filed); err != nil {
+	// Expire stale submission claims (same 5-minute TTL as ubyport.ClaimSendable)
+	// before checking for in-flight claims or sent/accepted guests.
+	cutoff := float64(time.Now().UnixNano())/1e9 - submissionClaimTTLSeconds
+	if _, err := tx.Exec(ctx, `DELETE FROM submission_claim WHERE claimed_at < $1`, cutoff); err != nil {
 		return err
 	}
-	if filed {
+
+	var filedOrClaimed bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM guest g
+		WHERE g.reservation_id = $1
+		  AND (
+		      g.submit_state IN ('sent', 'accepted')
+		      OR EXISTS (SELECT 1 FROM submission_claim sc WHERE sc.guest_id = g.id)
+		  )
+	)`, reservationID).Scan(&filedOrClaimed); err != nil {
+		return err
+	}
+	if filedOrClaimed {
 		return ErrFiledStayLocked
 	}
 
 	var overlap bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM reservation
-		WHERE apartment_id = $1 AND id <> $2 AND status NOT IN ('cancelled', 'canceled') AND archived_at IS NULL
+		WHERE apartment_id = $1 AND id <> $2 AND unit_assignment_state = 'assigned'
+		  AND status NOT IN ('cancelled', 'canceled') AND archived_at IS NULL
 		  AND date_from < $4 AND date_to > $3)`, targetApartmentID, reservationID, dateFrom, dateTo).Scan(&overlap); err != nil {
 		return err
 	}
@@ -375,21 +448,38 @@ func AssignReservationUnit(ctx context.Context, pool *pgxpool.Pool, ownerID, res
 	}
 
 	nowStr := stamp(now)
-	if _, err := tx.Exec(ctx, `UPDATE reservation SET apartment_id = $2, assigned_unit_at = $3 WHERE id = $1`,
-		reservationID, targetApartmentID, nowStr); err != nil {
+	updatedNano := now.UTC().Format(time.RFC3339Nano)
+	// Guarantee reservation.updated_at strictly changes even if now matches the
+	// previous timestamp, so any pre-move ubyport.ClaimBuilt payload is rejected.
+	if _, err := tx.Exec(ctx, `UPDATE reservation
+		SET apartment_id = $2,
+		    assigned_unit_at = $3,
+		    unit_assignment_state = 'assigned',
+		    updated_at = CASE WHEN updated_at = $4 THEN $4 || '#m' ELSE $4 END
+		WHERE id = $1`,
+		reservationID, targetApartmentID, nowStr, updatedNano); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id)
-		VALUES ($1, $2, 'pms_reservation_unit_assigned', $3, $4)`,
+	var actorIDArg any
+	if actorUserID > 0 {
+		actorIDArg = actorUserID
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id)
+		VALUES ($1, $2, 'pms_reservation_unit_assigned', $3, $4, $5)`,
 		nowStr, actorUsername,
 		fmt.Sprintf("reservation=%d from_apartment=%d to_apartment=%d", reservationID, fromApartmentID, targetApartmentID),
-		ownerID); err != nil {
+		ownerID, actorIDArg); err != nil {
 		return err
 	}
 
 	daySet := map[string]struct{}{}
 	CollectNightRange(daySet, dateFrom, dateTo, now.UTC().Format(time.DateOnly))
+	seen := map[int64]bool{}
 	for _, aptID := range []int64{fromApartmentID, targetApartmentID} {
+		if seen[aptID] {
+			continue
+		}
+		seen[aptID] = true
 		if err := EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, aptID, "channex", daySet, now); err != nil {
 			return err
 		}
