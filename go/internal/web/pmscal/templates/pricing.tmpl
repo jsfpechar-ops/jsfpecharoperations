@@ -1,0 +1,179 @@
+{{define "pricing.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261209-1">{{end}}
+{{define "pricing.secondary"}}<a class="ui-btn ui-btn-secondary" href="/calendar">{{t "pmscal.pricing.back"}}</a>{{end}}
+{{define "pricing"}}
+<section class="ui-section ui-page-narrow pmscal">
+  {{if .Notice}}
+  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+  {{if not .Apartments}}
+  <div class="ui-card">
+    <h2>{{t "pmscal.empty.heading"}}</h2>
+    <p class="ui-sub">{{t "pmscal.empty.body"}}</p>
+  </div>
+  {{else}}
+  <div class="ui-section-card">
+    <div class="pmscal-section-head">
+      <h2>{{t "pmscal.pricing.categories.heading"}}</h2>
+      <details class="pmscal-help">
+        <summary>?</summary>
+        <p>{{t "pmscal.pricing.categories.help"}}</p>
+      </details>
+    </div>
+    {{if .Categories}}
+    <ul class="pmscal-list">
+      {{range .Categories}}<li>{{.Title}}</li>{{end}}
+    </ul>
+    {{else}}
+    <p class="ui-sub">{{t "pmscal.pricing.categories.empty"}}</p>
+    {{end}}
+    <form method="post" action="/calendar/pricing/category">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-cat-title">{{t "pmscal.pricing.category.label"}}</label>
+        <input id="pmscal-cat-title" class="pmscal-input" type="text" name="title" maxlength="120" required>
+      </div>
+      <div class="ui-actions">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "pmscal.pricing.category.save"}}</button>
+      </div>
+    </form>
+    {{range .Apartments}}
+    <form method="post" action="/calendar/pricing/unit-category">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="apartment_id" value="{{.ID}}">
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-assign-{{.ID}}">{{.Name}}</label>
+        <select id="pmscal-assign-{{.ID}}" class="pmscal-input" name="category_id">
+          <option value="">{{t "pmscal.pricing.assign.none"}}</option>
+          {{range $.Categories}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
+        </select>
+      </div>
+      <div class="ui-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.pricing.assign.save"}}</button>
+      </div>
+    </form>
+    {{end}}
+  </div>
+
+  <div class="ui-section-card">
+    <div class="pmscal-section-head">
+      <h2>{{t "pmscal.pricing.plans.heading"}}</h2>
+      <details class="pmscal-help">
+        <summary>?</summary>
+        <p>{{t "pmscal.pricing.plans.help"}}</p>
+      </details>
+    </div>
+    {{if .Plans}}
+    <ul class="pmscal-list">
+      {{range .Plans}}<li>{{.Title}} <span class="ui-sub">{{.Currency}}</span></li>{{end}}
+    </ul>
+    {{else}}
+    <p class="ui-sub">{{t "pmscal.pricing.plans.empty"}}</p>
+    {{end}}
+    <form method="post" action="/calendar/pricing/rate-plan">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-plan-parent">{{t "pmscal.pricing.plan.parent"}}</label>
+        <select id="pmscal-plan-parent" class="pmscal-input" name="parent_rate_plan_id">
+          {{range .Plans}}{{if ne .Kind "derived"}}<option value="{{.ID}}">{{.Title}}</option>{{end}}{{end}}
+        </select>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-plan-kind">{{t "pmscal.pricing.plan.kind"}}</label>
+        <select id="pmscal-plan-kind" class="pmscal-input" name="plan_kind">
+          <option value="non_refundable">{{t "pmscal.pricing.plan.kind_non_refundable"}}</option>
+          <option value="derived">{{t "pmscal.pricing.plan.kind_derived"}}</option>
+        </select>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-plan-title">{{t "pmscal.pricing.plan.title"}}</label>
+        <input id="pmscal-plan-title" class="pmscal-input" type="text" name="title" maxlength="120" required>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-plan-offset">{{t "pmscal.pricing.plan.offset"}}</label>
+        <input id="pmscal-plan-offset" class="pmscal-input" type="number" min="-90" max="200" step="1" name="offset_percent" value="0" required>
+      </div>
+      <div class="ui-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.pricing.plan.save"}}</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="ui-section-card">
+    <div class="pmscal-section-head">
+      <h2>{{t "pmscal.pricing.rules.heading"}}</h2>
+      <details class="pmscal-help">
+        <summary>?</summary>
+        <p>{{t "pmscal.pricing.rules.help"}}</p>
+      </details>
+    </div>
+    {{if .Rules}}
+    <ul class="pmscal-list">
+      {{range .Rules}}
+      <li class="pmscal-rule">
+        <span>{{.Title}}</span>
+        <span class="ui-sub">{{.RuleKind}} {{.ChannelCode}} {{.DateFrom}} {{.DateTo}} {{.DaysOfWeek}}</span>
+        <form method="post" action="/calendar/pricing/rule/{{.ID}}/delete">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.pricing.rule.delete"}}</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="ui-sub">{{t "pmscal.pricing.rules.empty"}}</p>
+    {{end}}
+    <form method="post" action="/calendar/pricing/rule">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-apt">{{t "pmscal.pricing.rule.apartment"}}</label>
+        <select id="pmscal-rule-apt" class="pmscal-input" name="apartment_id">
+          <option value="0">{{t "pmscal.pricing.rule.all"}}</option>
+          {{range .Apartments}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-title">{{t "pmscal.pricing.rule.title"}}</label>
+        <input id="pmscal-rule-title" class="pmscal-input" type="text" name="title" maxlength="120" required>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-kind">{{t "pmscal.pricing.rule.kind"}}</label>
+        <select id="pmscal-rule-kind" class="pmscal-input" name="rule_kind">
+          <option value="weekend">{{t "pmscal.pricing.rule.kind_weekend"}}</option>
+          <option value="seasonal">{{t "pmscal.pricing.rule.kind_seasonal"}}</option>
+          <option value="channel_markup">{{t "pmscal.pricing.rule.kind_channel_markup"}}</option>
+        </select>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-channel">{{t "pmscal.pricing.rule.channel"}}</label>
+        <select id="pmscal-rule-channel" class="pmscal-input" name="channel_code">
+          <option value="ALL">ALL</option>
+          <option value="BDC">BDC</option>
+          <option value="ABB">ABB</option>
+          <option value="VRB">VRB</option>
+          <option value="DIRECT">DIRECT</option>
+        </select>
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-from">{{t "pmscal.pricing.rule.date_from"}}</label>
+        <input id="pmscal-rule-from" class="pmscal-input" type="date" name="date_from">
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-to">{{t "pmscal.pricing.rule.date_to"}}</label>
+        <input id="pmscal-rule-to" class="pmscal-input" type="date" name="date_to">
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-days">{{t "pmscal.pricing.rule.days"}}</label>
+        <input id="pmscal-rule-days" class="pmscal-input" type="text" name="days_of_week" inputmode="numeric">
+      </div>
+      <div class="pmscal-field">
+        <label class="pmscal-label" for="pmscal-rule-adj">{{t "pmscal.pricing.rule.adjustment"}}</label>
+        <input id="pmscal-rule-adj" class="pmscal-input" type="number" min="-90" max="300" step="1" name="adjustment_percent" value="0" required>
+      </div>
+      <div class="ui-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.pricing.rule.save"}}</button>
+      </div>
+    </form>
+  </div>
+  {{end}}
+</section>
+{{end}}

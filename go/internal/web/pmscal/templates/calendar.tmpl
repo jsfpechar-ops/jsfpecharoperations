@@ -1,4 +1,5 @@
-{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261208-1">{{end}}
+{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css?v=20261209-1"><script src="/static/pms-calendar.js?v=20261209-1" defer></script>{{end}}
+{{define "calendar.secondary"}}<a class="ui-btn ui-btn-secondary" href="/calendar/pricing">{{t "pmscal.pricing.link"}}</a>{{end}}
 {{define "calendar"}}
 <section class="ui-section pmscal">
   {{if .Notice}}
@@ -27,16 +28,70 @@
   <div class="pmscal-layout">
     <div class="pmscal-main">
       <div class="pmscal-desktop" data-pmscal-timeline>
-        <h2>{{t "pmscal.timeline.heading"}}</h2>
-        <div class="pmscal-timeline">
-          {{range .Days}}
-          <div class="pmscal-cell{{if .Blocked}} is-blocked{{end}}">
-            <span class="pmscal-cell-date">{{.Label}}</span>
-            <span>{{.PriceMajor}}</span>
-            <span class="pmscal-cell-date">{{.MinStay}}</span>
-          </div>
-          {{end}}
+        <div class="pmscal-section-head">
+          <h2>{{t "pmscal.timeline.heading"}}</h2>
         </div>
+        <nav class="pmscal-nav" aria-label="{{t "pmscal.nav.label"}}">
+          <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.PrevStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.prev"}}</a>
+          <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.TodayStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.today"}}</a>
+          <a class="ui-btn ui-btn-secondary" href="/calendar?start={{.NextStart}}&amp;apartment_id={{.ApartmentID}}">{{t "pmscal.nav.next"}}</a>
+        </nav>
+        <div class="pmscal-row pmscal-row-head">
+          <div class="pmscal-row-name">{{t "pmscal.timeline.property"}}</div>
+          <div class="pmscal-row-grid">
+            <div class="pmscal-cells">
+              {{range .TimelineDays}}<span class="pmscal-cell-date">{{.Label}}</span>{{end}}
+            </div>
+          </div>
+        </div>
+        {{range $row := .Timeline}}
+        <div class="pmscal-row">
+          <div class="pmscal-row-name">
+            <a href="/calendar?apartment_id={{$row.ApartmentID}}&amp;start={{$.TimelineStart}}">{{$row.Name}}</a>
+          </div>
+          <div class="pmscal-row-grid">
+            <div class="pmscal-cells">
+              {{range $i, $p := $row.Prices}}{{$day := index $.TimelineDays $i}}
+              <a class="pmscal-cell" href="/calendar?apartment_id={{$row.ApartmentID}}&amp;start={{$.TimelineStart}}&amp;from={{$day.Date}}#pmscal-ari" data-apt-id="{{$row.ApartmentID}}" data-day="{{$day.Date}}">{{$p}}</a>
+              {{end}}
+            </div>
+            <div class="pmscal-bars">
+              {{range $row.Segments}}
+              <div class="pmscal-bar pmscal-at-{{.StartCol}} pmscal-span-{{.Span}}" data-compliance="{{.Compliance}}">
+                <details class="pmscal-bar-detail">
+                  <summary>
+                    <span class="pmscal-badge">{{.Channel}}</span>
+                    <span class="pmscal-bar-text">{{.Summary}}</span>
+                    <span class="pmscal-dot {{if eq .Compliance "done"}}is-green{{else if eq .Compliance "action"}}is-coral{{else}}is-amber{{end}}" aria-hidden="true"></span>
+                  </summary>
+                  <div class="pmscal-bar-drawer">
+                    <p><a href="/reservations/{{.ReservationID}}">{{t "pmscal.bar.open_stay"}}</a></p>
+                    {{if gt .InboxThreadID 0}}
+                    <p><a class="ui-btn ui-btn-secondary" href="/inbox/{{.InboxThreadID}}">{{t "pmscal.bar.open_inbox"}}</a></p>
+                    {{end}}
+                    {{if gt (len $.Apartments) 1}}
+                    <form method="post" action="/calendar/assign-unit">
+                      <input type="hidden" name="_csrf" value="{{csrf}}">
+                      <input type="hidden" name="reservation_id" value="{{.ReservationID}}">
+                      <div class="pmscal-field">
+                        <label class="pmscal-label" for="pmscal-move-{{.ReservationID}}">{{t "pmscal.bar.move_label"}}</label>
+                        <select id="pmscal-move-{{.ReservationID}}" class="pmscal-input" name="apartment_id">
+                          {{range $.Apartments}}<option value="{{.ID}}"{{if eq .ID $row.ApartmentID}} selected{{end}}>{{.Name}}</option>{{end}}
+                        </select>
+                      </div>
+                      <div class="ui-actions">
+                        <button class="ui-btn ui-btn-secondary" type="submit">{{t "pmscal.bar.move_submit"}}</button>
+                      </div>
+                    </form>
+                    {{end}}
+                  </div>
+                </details>
+              </div>
+              {{end}}
+            </div>
+          </div>
+        </div>
+        {{end}}
       </div>
       <div class="pmscal-phone" data-pmscal-month>
         <h2>{{t "pmscal.month.heading"}}</h2>

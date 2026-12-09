@@ -81,6 +81,13 @@ type calendarPageData struct {
 	NotConnected bool
 	Notice       string
 	ErrorKey     string
+
+	Timeline      []TimelineRow
+	TimelineDays  []timelineDay
+	TimelineStart string
+	PrevStart     string
+	NextStart     string
+	TodayStart    string
 }
 
 func (d CalendarDeps) now() time.Time {

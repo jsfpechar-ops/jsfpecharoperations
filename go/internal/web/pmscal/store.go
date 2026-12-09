@@ -302,5 +302,20 @@ func (s *PGStore) ApplyARIEdit(ctx context.Context, ownerID int64, edit ARIEdit,
 			return err
 		}
 	}
+	if edit.PriceMajor != nil {
+		nowTime, err := time.Parse(time.RFC3339, stamp)
+		if err != nil {
+			nowTime = time.Now().UTC()
+		}
+		dates := make([]string, 0, len(w.Rows))
+		basePrices := make(map[string]int64, len(w.Rows))
+		for _, r := range w.Rows {
+			dates = append(dates, r.Date)
+			basePrices[r.Date] = r.State.PriceMinor
+		}
+		if err := pms.PropagateDerivedRatePlansTx(ctx, tx, ownerID, edit.ApartmentID, win.RatePlanID, dates, basePrices, providerChannex, nowTime); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
 }

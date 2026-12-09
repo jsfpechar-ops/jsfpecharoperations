@@ -79,6 +79,11 @@ func CalendarPageHandler(deps CalendarDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
+		if err := deps.loadTimeline(r.Context(), sc, windowStart(r.URL.Query().Get("start"), at), &data); err != nil {
+			log.Printf("calendar timeline: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
 		if r.URL.Query().Get("saved") == "1" {
 			data.Notice = "pmscal.notice.saved"
 		}
