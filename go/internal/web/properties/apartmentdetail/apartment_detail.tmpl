@@ -123,6 +123,7 @@
   <a class="airbnb-back" href="{{if .BackHref}}{{.BackHref}}{{else}}/apartments{{end}}" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
   <div class="airbnb-title-row"><h1 class="airbnb-title">{{$a.InternalName}}</h1>{{page_help "property"}}</div>
 {{if .CopyPeers}}<div class="airbnb-actions">{{template "apartmentdetail.copy" .}}</div>{{end}}
+{{if .HasPMS}}<div class="airbnb-actions"><a class="ui-btn ui-btn-secondary ui-btn-compact" href="/apartments/{{$a.ID}}/channels">{{t "channels.link"}}</a></div>{{end}}
 </div>
 {{if .AddressSub}}<div class="sub prop-phone-sub">{{.Address}}</div>{{end}}
 {{if .CopiedName}}

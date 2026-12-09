@@ -1,4 +1,4 @@
-/* Channels page: the Channex embed frame and action row spacing. Tokens only, light mode, no raw colours. */
+/* Channels pages: the Channex embed frame, OTA pills, onboarding steps and the portfolio table. Tokens only, light mode, no raw colours. */
 .ui-channels-frame {
   display: block;
   width: 100%;
@@ -12,4 +12,74 @@
   flex-wrap: wrap;
   gap: var(--space-4);
   margin-top: var(--space-4);
+}
+.ui-channels-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+.ui-channels-pills li {
+  border: 1px solid var(--line-1);
+  border-radius: var(--card-radius);
+  background: var(--surface-hover);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.ui-channels-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+  margin: var(--space-4) 0 0;
+}
+.ui-channels-step {
+  border-top: 3px solid var(--line-1);
+  padding-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ui-channels-step.on {
+  border-top-color: var(--ok);
+  color: inherit;
+}
+.ui-channels-table td {
+  vertical-align: middle;
+}
+.ui-channels-table .ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.ui-channels-table form {
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .ui-channels-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-channels-table thead {
+    display: none;
+  }
+  .ui-channels-table tr {
+    display: block;
+    border-bottom: 1px solid var(--line-1);
+    padding: var(--space-3) 0;
+  }
+  .ui-channels-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border: 0;
+    padding: var(--space-1) 0;
+  }
+  .ui-channels-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
 }

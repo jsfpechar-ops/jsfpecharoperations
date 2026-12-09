@@ -1,5 +1,6 @@
 {
  "cs": {
+  "channels.link": "Kanály",
   "account.bank": "Kód banky",
   "account.number": "Číslo účtu",
   "account.prefix": "Předčíslí",
@@ -582,6 +583,7 @@
   "workflow.who.you_once": "Vy, jednou"
  },
  "en": {
+  "channels.link": "Channels",
   "account.bank": "Bank code",
   "account.number": "Account number",
   "account.prefix": "Prefix",

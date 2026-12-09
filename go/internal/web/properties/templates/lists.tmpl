@@ -121,6 +121,7 @@
       <td class="nowrap row-actions dots" data-label="">
         {{row_menu_begin}}
           <a class="row-menu-item" href="{{.Base}}" role="menuitem">{{icon "arrow-right" 16}}{{t "common.open"}}</a>
+          {{if $.HasPMS}}<a class="row-menu-item" href="/apartments/{{.Apt.ID}}/channels" role="menuitem">{{icon "external-link" 16}}{{t "channels.link"}}</a>{{end}}
           <a class="row-menu-item" href="{{.Base}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "nav.guest_links"}}</a>
           {{if .Apt.LegalEntityID}}<a class="row-menu-item" href="/entities?edit={{.Apt.LegalEntityID}}&amp;next=/apartments" role="menuitem">{{icon "receipt-text" 16}}{{t "host.business"}}</a>{{end}}
           {{row_menu_sep}}

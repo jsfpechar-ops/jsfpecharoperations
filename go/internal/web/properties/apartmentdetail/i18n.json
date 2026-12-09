@@ -1,5 +1,6 @@
 {
  "cs": {
+  "channels.link": "Kanály",
   "apartment.form.addr.house_no": "Číslo popisné",
   "apartment.form.addr.house_no_hint": "Nejvýše 4 číslice. Pro evidenční číslo použijte E123.",
   "apartment.form.addr.obec": "Obec",
@@ -488,6 +489,7 @@
   "workflow.link.no_stay.one": "Pobyt se na odkazu pro hosty objeví 1 den před příjezdem."
  },
  "en": {
+  "channels.link": "Channels",
   "apartment.form.addr.house_no": "House number (č. popisné)",
   "apartment.form.addr.house_no_hint": "Up to 4 digits. For an evidence number use E123.",
   "apartment.form.addr.obec": "Municipality (obec)",

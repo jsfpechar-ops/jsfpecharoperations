@@ -79,8 +79,10 @@ type channelsPageData struct {
 	ConnectPath   string
 	SyncPath      string
 	BackPath      string
+	HubPath       string
 	FrameURL      string
 	Notice        string
+	Steps         []channelsStep
 }
 
 type channelsScope struct {

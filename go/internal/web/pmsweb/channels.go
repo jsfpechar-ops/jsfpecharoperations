@@ -61,12 +61,15 @@ func (d ChannelsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsPageData, error) {
 	pm, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
 	status := "channels.status.not_connected"
+	done := 0
 	switch {
 	case err == nil:
 		if pm.ChatEnabled {
 			status = "channels.status.connected"
+			done = 4
 		} else {
 			status = "channels.status.messages_pending"
+			done = 2
 		}
 	case !errors.Is(err, pms.ErrNotFound):
 		return channelsPageData{}, err
@@ -78,6 +81,8 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		ConnectPath:   base + "/channels/connect",
 		SyncPath:      base + "/channels/sync",
 		BackPath:      base,
+		HubPath:       "/channels",
+		Steps:         channelsSteps(done),
 	}, nil
 }
 
@@ -100,7 +105,7 @@ func (d ChannelsDeps) respond(w http.ResponseWriter, r *http.Request, h *session
 	} else {
 		page := layout.Page{
 			Title:    channelsCatalog.T(hostweb.Lang(r), "channels.title", nil),
-			Nav:      "apartments",
+			Nav:      "channels",
 			BodyKind: "detail",
 			V2:       true,
 		}

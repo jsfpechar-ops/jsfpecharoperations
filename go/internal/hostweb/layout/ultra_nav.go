@@ -15,6 +15,7 @@ var ultraSideItems = []ultraItem{
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
 	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
 	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
+	{Href: "/channels", Key: "nav.channels", English: "Channels"},
 	{Href: "/cleaning", Key: "nav.cleaning", English: "Cleaning"},
 	{Href: "/stay-fees", Key: "nav.stay_fees", English: "Stay fees"},
 }
