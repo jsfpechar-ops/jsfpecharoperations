@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session/admingate"
@@ -45,6 +46,10 @@ func AdminReplayUnmappedHandler(deps AdminActionDeps) http.HandlerFunc {
 		at := deps.now()
 		h, ok := deps.adminRequest(w, r, at)
 		if !ok {
+			return
+		}
+		if !billing.PMSEnabled(deps.getenv) && strings.TrimSpace(r.PostFormValue("override_disabled")) != "1" {
+			http.Error(w, "PMS is disabled; set override_disabled=1 to force operator replay", http.StatusConflict)
 			return
 		}
 		extPropID := strings.TrimSpace(r.PostFormValue("external_property_id"))

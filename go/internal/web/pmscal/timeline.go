@@ -98,8 +98,9 @@ func channelBadge(source string) string {
 }
 
 // complianceOf folds the comma-joined guest submit_state values into one UbyPort dot:
-// done when every guest is accepted, action when a guest is in an unexpected state,
-// attention while submission is pending or in flight (or no guest is on the stay yet).
+// done when every guest is sent, accepted, or not_required; action when a guest is
+// in an unexpected state; attention while submission is pending, ready, or in flight
+// (or no guest is on the stay yet).
 func complianceOf(states string) string {
 	if states == "" {
 		return "attention"
@@ -107,8 +108,8 @@ func complianceOf(states string) string {
 	allDone := true
 	for _, st := range strings.Split(states, ",") {
 		switch st {
-		case "accepted", "not_required":
-		case "pending", "ready", "sending", "sent":
+		case "accepted", "sent", "not_required":
+		case "pending", "ready", "sending":
 			allDone = false
 		default:
 			return "action"

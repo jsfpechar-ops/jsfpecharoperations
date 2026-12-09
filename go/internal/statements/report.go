@@ -219,7 +219,9 @@ func loadStayFees(ctx context.Context, pool *pgxpool.Pool, yearMonth, startStr s
 
 func loadUbyPort(ctx context.Context, pool *pgxpool.Pool, ownerID int64, start, next string, apartmentIDs []int64, st *MonthlyStatement) error {
 	var reportable, reported int64
-	err := pool.QueryRow(ctx, `SELECT COUNT(g.id), COUNT(g.id) FILTER (WHERE g.submit_state = 'sent')
+	err := pool.QueryRow(ctx, `SELECT
+		COUNT(g.id) FILTER (WHERE g.submit_state <> 'not_required'),
+		COUNT(g.id) FILTER (WHERE g.submit_state IN ('sent', 'accepted'))
 		FROM guest g
 		JOIN reservation r ON r.id = g.reservation_id
 		JOIN apartment a ON a.id = r.apartment_id

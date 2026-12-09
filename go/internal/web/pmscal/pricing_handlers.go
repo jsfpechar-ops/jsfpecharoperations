@@ -184,6 +184,27 @@ func PricingRatePlanPostHandler(deps CalendarDeps) http.HandlerFunc {
 		if currency == "" {
 			currency = "CZK"
 		}
+		// Validate manually provided external_rate_plan_id against existing bindings
+		// and property mapping before storing or targeting outbox pushes.
+		if extPlanID != "" {
+			if pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex); merr != nil ||
+				pm.ExternalPropertyID == "" || pm.ExternalRoomTypeID == "" {
+				http.Error(w, "Bad Request", http.StatusBadRequest)
+				return
+			}
+			var dup bool
+			if derr := deps.Pool.QueryRow(r.Context(), `SELECT EXISTS (
+				SELECT 1 FROM property_rate_plan
+				WHERE owner_user_id = $1 AND external_rate_plan_id = $2
+			)`, owner, extPlanID).Scan(&dup); derr != nil {
+				pricingFail(w, "check duplicate external rate plan", derr)
+				return
+			}
+			if dup {
+				http.Error(w, "Conflict", http.StatusConflict)
+				return
+			}
+		}
 		// Connect UI-created plans to a provider rate plan when mapped and not explicitly given.
 		if extPlanID == "" && deps.Provider != nil {
 			if pm, merr := ps.GetPropertyMap(r.Context(), owner, parent.ApartmentID, providerChannex); merr == nil &&

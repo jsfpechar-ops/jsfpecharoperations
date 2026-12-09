@@ -434,16 +434,21 @@ func TestDerivedRatePlanPropagationAndCRUD(t *testing.T) {
 	if err := json.Unmarshal([]byte(payloads[0]), &pushed); err != nil {
 		t.Fatal(err)
 	}
-	if len(pushed) != 2 {
-		t.Fatalf("want 2 compressed restriction entries, got %+v", pushed)
+	if len(pushed) != 4 {
+		t.Fatalf("want 4 compressed restriction entries (2 RP-BASE + 2 RP-NR), got %+v", pushed)
 	}
+	byPlanDay := map[string]int64{}
 	for _, u := range pushed {
-		if u.RatePlanID != "RP-NR" || u.PropertyID != "P-R" || u.Rate == nil {
+		if u.PropertyID != "P-R" || u.Rate == nil {
 			t.Fatalf("bad restriction entry: %+v", u)
 		}
+		byPlanDay[u.RatePlanID+":"+u.DateFrom] = *u.Rate
 	}
-	if *pushed[0].Rate != 9000 || *pushed[1].Rate != 10350 {
-		t.Fatalf("restriction rates: %d, %d", *pushed[0].Rate, *pushed[1].Rate)
+	if byPlanDay["RP-BASE:2026-12-10"] != 10000 || byPlanDay["RP-BASE:2026-12-12"] != 11500 {
+		t.Fatalf("parent RP-BASE restriction rates: %+v", byPlanDay)
+	}
+	if byPlanDay["RP-NR:2026-12-10"] != 9000 || byPlanDay["RP-NR:2026-12-12"] != 10350 {
+		t.Fatalf("derived RP-NR restriction rates: %+v", byPlanDay)
 	}
 
 	if err := store.DeletePricingRule(ctx, other, ruleID); !errors.Is(err, ErrNotFound) {

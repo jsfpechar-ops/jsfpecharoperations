@@ -373,6 +373,9 @@ func TestAutoDrafterLevel1Level2AndRateCapPG(t *testing.T) {
 	if err != nil || newGuests2 != 1 {
 		t.Fatalf("second guest message: %d %v", newGuests2, err)
 	}
+	if err := store.SaveLeonSettings(ctx, ownerID, ai.WorkspaceLeonTone{Tone: "friendly", CzechAddressing: "vykani", AutoReplyLevel: 2}, "2026-12-09T11:05:10Z"); err != nil {
+		t.Fatal(err)
+	}
 	adApprove := &AutoDrafter{
 		Store: store,
 		Drafter: stubMetaDrafter{meta: DraftMeta{

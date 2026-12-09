@@ -67,6 +67,7 @@ type AutoDrafter struct {
 	sem      chan struct{}
 	mu       sync.Mutex
 	inFlight map[int64]bool
+	pending  map[int64]int64
 	hits     map[int64][]time.Time
 }
 
@@ -102,22 +103,38 @@ func (a *AutoDrafter) allowWorkspace(ownerID int64, now time.Time) bool {
 	return true
 }
 
-func (a *AutoDrafter) acquireThread(threadID int64) bool {
+func (a *AutoDrafter) acquireThread(ownerID, threadID int64) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.inFlight == nil {
 		a.inFlight = make(map[int64]bool)
 	}
 	if a.inFlight[threadID] {
+		if a.pending == nil {
+			a.pending = make(map[int64]int64)
+		}
+		a.pending[threadID] = ownerID
 		return false
 	}
 	a.inFlight[threadID] = true
 	return true
 }
 
+func (a *AutoDrafter) popPendingOrRelease(threadID int64) (int64, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if ownerID, ok := a.pending[threadID]; ok {
+		delete(a.pending, threadID)
+		return ownerID, true
+	}
+	delete(a.inFlight, threadID)
+	return 0, false
+}
+
 func (a *AutoDrafter) releaseThread(threadID int64) {
 	a.mu.Lock()
 	delete(a.inFlight, threadID)
+	delete(a.pending, threadID)
 	a.mu.Unlock()
 }
 
@@ -131,12 +148,13 @@ func (a *AutoDrafter) semaphore() chan struct{} {
 }
 
 // TriggerAsync schedules a non-blocking background draft for threadID.
-// Drops safely if already in-flight, rate-limited, or worker pool is saturated.
+// If a draft is already in-flight for threadID, it queues one re-run so newer
+// guest messages are never dropped.
 func (a *AutoDrafter) TriggerAsync(parent context.Context, ownerID, threadID int64) {
 	if a == nil || a.Store == nil || a.Drafter == nil || threadID <= 0 {
 		return
 	}
-	if !a.acquireThread(threadID) {
+	if !a.acquireThread(ownerID, threadID) {
 		return
 	}
 	sem := a.semaphore()
@@ -147,14 +165,19 @@ func (a *AutoDrafter) TriggerAsync(parent context.Context, ownerID, threadID int
 		return
 	}
 	go func() {
-		defer func() {
-			<-sem
-			a.releaseThread(threadID)
-		}()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), autoDraftTimeout)
-		defer cancel()
-		if err := a.RunOnce(ctx, ownerID, threadID); err != nil {
-			slog.Warn("inbox auto-draft failed", "thread_id", threadID, "error", err)
+		defer func() { <-sem }()
+		curOwner := ownerID
+		for {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), autoDraftTimeout)
+			if err := a.RunOnce(ctx, curOwner, threadID); err != nil {
+				slog.Warn("inbox auto-draft failed", "thread_id", threadID, "error", err)
+			}
+			cancel()
+			nextOwner, more := a.popPendingOrRelease(threadID)
+			if !more {
+				return
+			}
+			curOwner = nextOwner
 		}
 	}()
 }
@@ -201,6 +224,7 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 	if lastGuestIdx < 0 || lastDraftIdx > lastGuestIdx {
 		return nil
 	}
+	lastGuestMsgID := msgs[lastGuestIdx].ID
 
 	meta, err := a.Drafter.DraftWithMeta(ctx, ownerID, t, msgs)
 	if err != nil {
@@ -230,15 +254,15 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 		return err
 	}
 
-	// Level 2 opt-in safe autopilot: fail-closed unless every check AND 2nd-model
-	// verifier approve.
+	// Level 2 opt-in safe autopilot: fail-closed unless every check, 2nd-model
+	// verifier, AND a fresh re-read of conversation state + opt-in level approve.
 	if meta.Tone.AutoReplyLevel == 2 && a.Sender != nil && a.SecondVerifier != nil {
 		dec := ai.EvaluateLevel2AutoReply(ctx, meta.Verdict, meta.MergedCards, meta.UsedCardIDs, meta.Tone.AutoReplyLevel,
 			func(vctx context.Context, text string) (bool, error) {
 				return a.SecondVerifier(vctx, ownerID, text)
 			},
 		)
-		if dec.Allowed {
+		if dec.Allowed && a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
 			var won bool
 			var claimErr error
 			if claimer, ok := a.Store.(DraftEditClaimer); ok {
@@ -285,6 +309,40 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 
 	a.publish(ctx, ownerID, t.ID, threadApartmentID(t), "draft_ready")
 	return nil
+}
+
+func (a *AutoDrafter) autoReplyStillFresh(ctx context.Context, ownerID, threadID, expectedGuestMsgID int64) bool {
+	if ss, ok := a.Store.(SettingsStore); ok {
+		tone, err := ss.GetLeonSettings(ctx, ownerID)
+		if err != nil || tone.AutoReplyLevel != 2 {
+			return false
+		}
+	}
+	latestMsgs, err := a.Store.ListMessages(ctx, ownerID, threadID)
+	if err != nil || len(latestMsgs) == 0 {
+		return false
+	}
+	latestGuestID := int64(0)
+	latestGuestIdx := -1
+	for i, m := range latestMsgs {
+		if m.State == "sending" || m.State == "unknown_outcome" {
+			return false
+		}
+		if m.Sender == "guest" {
+			latestGuestID = m.ID
+			latestGuestIdx = i
+		}
+	}
+	if latestGuestIdx < 0 || latestGuestID != expectedGuestMsgID {
+		return false
+	}
+	for i := latestGuestIdx + 1; i < len(latestMsgs); i++ {
+		m := latestMsgs[i]
+		if m.Sender == "host" && m.State == "sent" {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *AutoDrafter) publish(ctx context.Context, ownerID, threadID, aptID int64, kind string) {

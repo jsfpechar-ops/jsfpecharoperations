@@ -105,16 +105,21 @@ func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, faile
 
 func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string, now time.Time) ([]journeyCandidate, error) {
 	cutoff := stamp(now.AddDate(0, 0, -7))
-	rows, err := j.Pool.Query(ctx, `SELECT
+	rows, err := j.Pool.Query(ctx, `SELECT DISTINCT ON (r.id)
 		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
 		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
 		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
 	FROM reservation r
 	JOIN reservation_external_source src ON src.reservation_id = r.id
-	JOIN pms_property_map pm ON pm.apartment_id = r.apartment_id AND pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
 	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
+	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
+	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
+	      SELECT sib.id FROM apartment sib
+	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
+	  )))
 	WHERE src.provider = $1
 	  AND r.status = 'active'
+	  AND r.unit_assignment_state = 'assigned'
 	  AND r.archived_at IS NULL
 	  AND r.date_to >= $2
 	  AND r.created_at::timestamptz >= $3::timestamptz
@@ -127,7 +132,7 @@ func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string
 	      SELECT 1 FROM pms_journey_message jm
 	      WHERE jm.reservation_id = r.id AND jm.kind = $4
 	  )
-	ORDER BY r.id ASC
+	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
 	LIMIT $5`, j.ProviderName, today, cutoff, JourneyKindWelcome, journeySweepLimit)
 	if err != nil {
 		return nil, err
@@ -136,16 +141,21 @@ func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string
 }
 
 func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomorrow string) ([]journeyCandidate, error) {
-	rows, err := j.Pool.Query(ctx, `SELECT
+	rows, err := j.Pool.Query(ctx, `SELECT DISTINCT ON (r.id)
 		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
 		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
 		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
 	FROM reservation r
 	JOIN reservation_external_source src ON src.reservation_id = r.id
-	JOIN pms_property_map pm ON pm.apartment_id = r.apartment_id AND pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
 	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
+	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
+	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
+	      SELECT sib.id FROM apartment sib
+	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
+	  )))
 	WHERE src.provider = $1
 	  AND r.status = 'active'
+	  AND r.unit_assignment_state = 'assigned'
 	  AND r.archived_at IS NULL
 	  AND r.date_from >= $2
 	  AND r.date_from <= $3
@@ -164,7 +174,7 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	      SELECT 1 FROM pms_journey_message jm
 	      WHERE jm.reservation_id = r.id AND jm.kind = $4
 	  )
-	ORDER BY r.date_from ASC, r.id ASC
+	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
 	LIMIT $5`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, journeySweepLimit)
 	if err != nil {
 		return nil, err
@@ -173,6 +183,19 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 }
 
 func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, base string, now time.Time) (bool, error) {
+	// Reconfirm reservation eligibility right before claiming and sending so
+	// cancelled, archived, or unassigned stays never send a placeholder link.
+	var eligible bool
+	if err := j.Pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM reservation
+		WHERE id = $1 AND status = 'active' AND archived_at IS NULL AND unit_assignment_state = 'assigned'
+	)`, c.ReservationID).Scan(&eligible); err != nil {
+		return false, err
+	}
+	if !eligible {
+		return false, nil
+	}
+
 	lang := JourneyLangForCountry(c.GuestCountryISO)
 	checkInURL := fmt.Sprintf("%s/l/%s/%d", base, c.LinkKey, c.ReservationID)
 	body := JourneyMessageBody(kind, lang, c.ApartmentName, checkInURL)

@@ -188,7 +188,10 @@ func PropagateDerivedRatePlansTx(ctx context.Context, tx pgx.Tx, ownerID, apartm
 	if err != nil {
 		return err
 	}
-	if len(children) == 0 {
+	var parentExtID, parentChannel string
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(external_rate_plan_id, ''), COALESCE(channel_code, 'ALL')
+		FROM property_rate_plan WHERE id = $1 AND owner_user_id = $2`, parentRatePlanID, ownerID).Scan(&parentExtID, &parentChannel)
+	if len(children) == 0 && parentExtID == "" {
 		return nil
 	}
 	rules, err := queryAll(ctx, tx, scanPricingRule, pricingRuleSelect+`
@@ -211,6 +214,17 @@ func PropagateDerivedRatePlansTx(ctx context.Context, tx pgx.Tx, ownerID, apartm
 		parsed, err := time.Parse(time.DateOnly, day)
 		if err != nil {
 			return err
+		}
+		// Apply matching rules directly to the sellable parent/flexible plan when it
+		// has an external_rate_plan_id (without mutating its stored base price).
+		if parentExtID != "" && base > 0 {
+			pch := parentChannel
+			if pch == "" {
+				pch = pricingChannelAll
+			}
+			pRate := ComputeEffectivePriceMinor(base, nil, rules, parsed, pch)
+			updates = append(updates, RestrictionUpdate{PropertyID: extPropID, RatePlanID: parentExtID,
+				DateFrom: day, DateTo: day, Rate: &pRate})
 		}
 		for i := range children {
 			child := children[i]
@@ -827,42 +841,63 @@ func (s *PGStore) recalculateApartmentsTx(ctx context.Context, tx pgx.Tx, ownerI
 				return err
 			}
 		}
-		var parentID int64
-		var defaultBase int64
-		err := tx.QueryRow(ctx, `SELECT id, base_price_minor FROM property_rate_plan
-			WHERE owner_user_id = $1 AND apartment_id = $2 AND is_default ORDER BY id LIMIT 1`,
-			ownerID, aptID).Scan(&parentID, &defaultBase)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
+		type parentPlanRow struct {
+			id          int64
+			basePrice   int64
+			extPlanID   string
+			channelCode string
 		}
+		pRows, err := tx.Query(ctx, `SELECT id, base_price_minor, COALESCE(external_rate_plan_id, ''), COALESCE(channel_code, 'ALL')
+			FROM property_rate_plan
+			WHERE owner_user_id = $1 AND apartment_id = $2 AND parent_rate_plan_id IS NULL
+			ORDER BY is_default DESC, id ASC`, ownerID, aptID)
 		if err != nil {
 			return err
 		}
-		basePrices := make(map[string]int64, len(dates))
-		for _, d := range dates {
-			basePrices[d] = defaultBase
-		}
-		dRows, err := tx.Query(ctx, `SELECT day, price_minor FROM property_calendar_day
-			WHERE owner_user_id = $1 AND apartment_id = $2 AND rate_plan_id = $3
-			  AND day >= $4 AND day <= $5`, ownerID, aptID, parentID, fromStr, toStr)
-		if err != nil {
-			return err
-		}
-		for dRows.Next() {
-			var d string
-			var pm int64
-			if err := dRows.Scan(&d, &pm); err != nil {
-				dRows.Close()
+		var parents []parentPlanRow
+		for pRows.Next() {
+			var p parentPlanRow
+			if err := pRows.Scan(&p.id, &p.basePrice, &p.extPlanID, &p.channelCode); err != nil {
+				pRows.Close()
 				return err
 			}
-			basePrices[d] = pm
+			parents = append(parents, p)
 		}
-		dRows.Close()
-		if err := dRows.Err(); err != nil {
+		pRows.Close()
+		if err := pRows.Err(); err != nil {
 			return err
 		}
-		if err := PropagateDerivedRatePlansTx(ctx, tx, ownerID, aptID, parentID, dates, basePrices, provider, now); err != nil {
-			return err
+		if len(parents) == 0 {
+			continue
+		}
+
+		for _, parent := range parents {
+			basePrices := make(map[string]int64, len(dates))
+			for _, d := range dates {
+				basePrices[d] = parent.basePrice
+			}
+			dRows, err := tx.Query(ctx, `SELECT day, price_minor FROM property_calendar_day
+				WHERE owner_user_id = $1 AND apartment_id = $2 AND rate_plan_id = $3
+				  AND day >= $4 AND day <= $5`, ownerID, aptID, parent.id, fromStr, toStr)
+			if err != nil {
+				return err
+			}
+			for dRows.Next() {
+				var d string
+				var pm int64
+				if err := dRows.Scan(&d, &pm); err != nil {
+					dRows.Close()
+					return err
+				}
+				basePrices[d] = pm
+			}
+			dRows.Close()
+			if err := dRows.Err(); err != nil {
+				return err
+			}
+			if err := PropagateDerivedRatePlansTx(ctx, tx, ownerID, aptID, parent.id, dates, basePrices, provider, now); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -212,6 +212,18 @@ func TestAdminReplayUnmappedPG(t *testing.T) {
 			return 2, 0, nil
 		},
 	}
+	// With UBYHOST_PMS_ENABLED off and no explicit override, replay is blocked (409).
+	recOff := adminPost(AdminReplayUnmappedHandler(deps), "/admin/pms/replay-unmapped",
+		url.Values{"external_property_id": {"prop-9"}})
+	if recOff.Code != http.StatusConflict || len(calls) != 0 {
+		t.Fatalf("PMS-off replay without override: status=%d calls=%v, want 409 and 0 calls", recOff.Code, calls)
+	}
+	deps.Getenv = func(k string) string {
+		if k == "UBYHOST_PMS_ENABLED" {
+			return "1"
+		}
+		return ""
+	}
 	rec := adminPost(AdminReplayUnmappedHandler(deps), "/admin/pms/replay-unmapped",
 		url.Values{"external_property_id": {"prop-9"}})
 	if rec.Code != http.StatusSeeOther {

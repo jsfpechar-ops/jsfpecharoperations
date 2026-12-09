@@ -80,7 +80,15 @@ func (c *Client) CreateRatePlan(ctx context.Context, rp pms.RatePlan) (pms.RateP
 		"options": []rateOption{{Occupancy: rp.Occupancy, IsPrimary: true}},
 	}}
 	var env envelope
-	if err := c.do(ctx, method, path, nil, body, &env); err != nil {
+	var err error
+	if rp.ID == "" {
+		// Unkeyed POST creation must never auto-retry on transport/timeout errors
+		// to avoid creating duplicate upstream rate plans.
+		err = c.doNoRetry(ctx, method, path, nil, body, &env)
+	} else {
+		err = c.do(ctx, method, path, nil, body, &env)
+	}
+	if err != nil {
 		return pms.RatePlan{}, err
 	}
 	if rp.ID == "" {

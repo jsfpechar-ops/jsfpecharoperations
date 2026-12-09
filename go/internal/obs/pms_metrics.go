@@ -20,6 +20,7 @@ type PMSSnapshot struct {
 	OldestUnackedRevisionAgeSeconds float64
 	UnmappedRevisionsOpen           int64
 	InboxUnknownOutcome             int64
+	JourneyUnknownOutcome           int64
 }
 
 // StaleInboxSendAge is the duration after which an in-flight inbox_message
@@ -56,16 +57,23 @@ func CollectPMSSnapshot(ctx context.Context, pool *pgxpool.Pool, now time.Time) 
 		   OR (state = 'sending' AND created_at::timestamptz <= $1::timestamptz)`, staleCutoff).Scan(&s.InboxUnknownOutcome); err != nil {
 		return s, err
 	}
-	// Measure the oldest unresolved revision across BOTH mapped revisions
-	// (pms_revision_log WHERE acked_at IS NULL) AND unmapped revisions
-	// (pms_unmapped_revision WHERE resolved_at IS NULL OR '').
-	var oldestMapped, oldestUnmapped *string
-	if err := pool.QueryRow(ctx, `SELECT
-		(SELECT min(received_at) FROM pms_revision_log WHERE acked_at IS NULL),
-		(SELECT min(received_at) FROM pms_unmapped_revision WHERE resolved_at IS NULL OR resolved_at = '')`).Scan(&oldestMapped, &oldestUnmapped); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pms_journey_message
+		WHERE state = 'unknown_outcome'
+		   OR (state = 'sending' AND created_at::timestamptz <= $1::timestamptz)`, staleCutoff).Scan(&s.JourneyUnknownOutcome); err != nil {
 		return s, err
 	}
-	for _, raw := range []*string{oldestMapped, oldestUnmapped} {
+	// Measure the oldest unresolved revision across mapped revisions
+	// (pms_revision_log WHERE acked_at IS NULL), unmapped revisions
+	// (pms_unmapped_revision WHERE resolved_at IS NULL OR ''), AND queued/in-flight
+	// booking webhooks (pms_webhook_inbox WHERE state IN ('pending', 'processing')).
+	var oldestMapped, oldestUnmapped, oldestWebhook *string
+	if err := pool.QueryRow(ctx, `SELECT
+		(SELECT min(received_at) FROM pms_revision_log WHERE acked_at IS NULL),
+		(SELECT min(received_at) FROM pms_unmapped_revision WHERE resolved_at IS NULL OR resolved_at = ''),
+		(SELECT min(received_at) FROM pms_webhook_inbox WHERE state IN ('pending', 'processing') AND event_type LIKE 'booking%')`).Scan(&oldestMapped, &oldestUnmapped, &oldestWebhook); err != nil {
+		return s, err
+	}
+	for _, raw := range []*string{oldestMapped, oldestUnmapped, oldestWebhook} {
 		if raw == nil || strings.TrimSpace(*raw) == "" {
 			continue
 		}
@@ -89,6 +97,7 @@ func WritePMSMetrics(b *strings.Builder, s PMSSnapshot) {
 	writePMSGauge(b, "ubyhost_pms_oldest_unacked_revision_age_seconds", s.OldestUnackedRevisionAgeSeconds)
 	writePMSGauge(b, "ubyhost_pms_unmapped_revisions_open", float64(s.UnmappedRevisionsOpen))
 	writePMSGauge(b, "ubyhost_pms_inbox_unknown_outcome_total", float64(s.InboxUnknownOutcome))
+	writePMSGauge(b, "ubyhost_pms_journey_unknown_outcome_total", float64(s.JourneyUnknownOutcome))
 }
 
 func writePMSGauge(b *strings.Builder, name string, v float64) {
