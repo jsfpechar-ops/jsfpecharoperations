@@ -1,4 +1,5 @@
 /* Channels pages: the Channex embed frame, OTA pills, onboarding steps and the portfolio table. Tokens only, light mode, no raw colours. */
+.ui-channels-hub,
 .ui-channels-frame,
 [data-channels-status-card],
 .ui-channels-table {
@@ -34,6 +35,21 @@
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
 }
+.ui-channels-health {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+.ui-channels-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
 .ui-channels-steps {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -65,7 +81,8 @@
   margin: 0;
 }
 @media (max-width: 767px) {
-  .ui-channels-steps {
+  .ui-channels-steps,
+  .ui-channels-health {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ui-channels-table thead {

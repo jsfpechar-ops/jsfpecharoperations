@@ -60,6 +60,9 @@ func (d ChannelsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 
 func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsPageData, error) {
 	pm, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
+	mapped := err == nil
+	chat := mapped && pm.ChatEnabled
+	health := channex.HealthFromPropertyMap(pm, mapped)
 	status := "channels.status.not_connected"
 	done := 0
 	switch {
@@ -76,13 +79,15 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 	}
 	base := fmt.Sprintf("/apartments/%d", sc.aptID)
 	return channelsPageData{
-		ApartmentName: sc.name,
-		StatusKey:     status,
-		ConnectPath:   base + "/channels/connect",
-		SyncPath:      base + "/channels/sync",
-		BackPath:      base,
-		HubPath:       "/channels",
-		Steps:         channelsSteps(done),
+		ApartmentName:  sc.name,
+		StatusKey:      status,
+		ConnectPath:    base + "/channels/connect",
+		SyncPath:       base + "/channels/sync",
+		BackPath:       base,
+		HubPath:        "/channels",
+		Steps:          channelsSteps(done),
+		Pills:          channelsPills(mapped, chat, health.NeedsReconnect),
+		NeedsReconnect: health.NeedsReconnect,
 	}, nil
 }
 
