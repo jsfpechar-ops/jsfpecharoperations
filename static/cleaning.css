@@ -132,3 +132,19 @@ body.host-workspace .cleaning-property-row strong { font-size: var(--size-16); f
 body.host-workspace .cleaning-property-row .ui-btn { flex: 0 0 auto; }
 .cleaning-page .cal-toolbar{display:flex;flex-wrap:wrap;gap:12px}
 .cleaning-page .cal-toolbar select{min-width:8rem}
+.cleaner-card{max-width:32rem;margin:0 auto;padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)}
+.cleaner-card-head h1{margin:0;font-size:var(--size-24)}
+.cleaner-card-head p{margin:var(--space-1) 0 0}
+.cleaner-card-notice{margin:0;padding:var(--space-3);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.cleaner-card-item{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
+.cleaner-card-item h2{margin:0;font-size:var(--size-20)}
+.cleaner-card-meta,.cleaner-card-code,.cleaner-card-instructions{margin:0}
+.cleaner-card-state{margin:0;font-weight:600}
+.cleaner-card-actions{display:flex;flex-direction:column;gap:var(--space-2)}
+.cleaner-card-actions form{margin:0}
+.cleaner-card-btn{width:100%;min-height:3rem;font-size:var(--size-16)}
+.cleaner-card-btn--primary{font-weight:600}
+.cleaner-card-issue summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer}
+.cleaner-card-issue form{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-2)}
+.cleaner-card-issue textarea{width:100%;font:inherit}
+.cleaner-card-empty{margin:0}

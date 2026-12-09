@@ -54,6 +54,7 @@ under the GDPR storage-limitation principle, also a ceiling.
 | Closed non-stay inquiry threads (Channex messages) | `inbox_thread`, `inbox_message` (cascade) | last message | 180 days after the last message, closed inquiries without a reservation | `retention.PurgePMSData` (not yet in the nightly run) | **LAWYER REVIEW** (basis not yet set) |
 
 ## Cleaning operational data
+- `cleaner_turnover_state.issue_note_enc`: encrypted free-text note a cleaner adds when reporting an issue; wiped 30 days after the cleaning date, with the cleaning notes. The `state` enum holds no personal data.
 - `cleaning_event.notes_enc`: encrypted cleaning-only notes; wiped 30 days after
   the scheduled date by the existing retention runner, including its dry-run
   behavior. Minimal source IDs/override/dismissal records remain with the
