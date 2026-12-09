@@ -31,7 +31,7 @@ func TestSyncCalendarsButtonRendersCSRFActionAndLabel(t *testing.T) {
 	}
 	out := string(h)
 	for _, want := range []string{
-		`<form method="post" action="/sync" class="sync-cta-form">`,
+		`<form method="post" action="/sync" class="sync-cta-form" data-no-skeleton>`,
 		`<input type="hidden" name="return_to" value="/?cal_view=auto">`,
 		`<input type="hidden" name="_csrf" value="tok-123">`,
 		`class="ui-btn ui-btn-secondary sync-btn"`,
