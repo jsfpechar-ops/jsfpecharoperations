@@ -101,11 +101,11 @@ func minutesEnv(lookup func(string) (string, bool), name string, def int) (int, 
 }
 
 // Plan lists the triggers in the order scheduler.start() adds them. Only
-// ical and submit read the environment (UBYHOST_ICAL_POLL_MINUTES default 60,
+// ical and submit read the environment (UBYHOST_ICAL_POLL_MINUTES default 15,
 // UBYHOST_SUBMIT_SWEEP_MINUTES default 10), as job_intervals() does. lookup
 // is os.LookupEnv in production.
 func Plan(lookup func(string) (string, bool)) ([]Trigger, error) {
-	ical, err := minutesEnv(lookup, "UBYHOST_ICAL_POLL_MINUTES", 60)
+	ical, err := minutesEnv(lookup, "UBYHOST_ICAL_POLL_MINUTES", 15)
 	if err != nil {
 		return nil, err
 	}

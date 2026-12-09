@@ -327,7 +327,7 @@ func (c *reqCtx) syncCalendarsButton(in ...any) (template.HTML, error) {
 		variant = "primary"
 	}
 	var b strings.Builder
-	b.WriteString(`<div class="` + cls + `"><form method="post" action="/sync" class="sync-cta-form"><input type="hidden" name="return_to" value="` + a.e("return_to", "/") + `"><button class="ui-btn ui-btn-` + variant + ` sync-btn" type="submit">` + mustIcon("refresh-cw", 16) + `<span>` + escText(c.t(a.s("label_key", "dashboard.sync_calendars"))) + `</span></button></form>`)
+	b.WriteString(`<div class="` + cls + `"><form method="post" action="/sync" class="sync-cta-form"><input type="hidden" name="return_to" value="` + a.e("return_to", "/") + `"><input type="hidden" name="_csrf" value="` + esc(c.csrf) + `"><button class="ui-btn ui-btn-` + variant + ` sync-btn" type="submit">` + mustIcon("refresh-cw", 16) + `<span>` + escText(c.t(a.s("label_key", "dashboard.sync_calendars"))) + `</span></button></form>`)
 	if meta {
 		b.WriteString(`<p class="small muted sync-cta-meta">` + escText(c.t("dashboard.last_synced", "when", datetimeLocal(a.v("last_sync", nil)))) + `</p>`)
 	}

@@ -128,7 +128,7 @@ func TestOpsCounts(t *testing.T) {
 		last(job, stampFresh)
 	}
 	last("mail", "2026-11-13T11:30:00+00:00")      // 30 minutes old, threshold 25: late
-	last("ical", "2026-11-13T10:59:00+00:00")      // 61 minutes old: late only when the interval is 30
+	last("ical", "2026-11-13T10:59:00+00:00")      // 61 minutes old: late when the interval is 15 or 30
 	last("deadlines", "garbage")                   // not a time: late
 	last("retention", "2026-11-11T13:00:00+00:00") // 47 hours old, threshold 48 hours: fine
 	// photo_sweep has no row: late. posthog is fresh but has an open failure.
@@ -149,7 +149,7 @@ func TestOpsCounts(t *testing.T) {
 	}
 	// alerts: groups are a/warning 3, a/info 2, job_failed/error 2, incident_review/info 2 and 60 singles; the
 	// first 50 groups by count then kind are the four above (3+2+2+2) and 46 singles.
-	want := OpsCounts{Filings: 3, Stuck: 1, Feeds: 4, Jobs: 4, Mail: 5, Alerts: 9 + 46}
+	want := OpsCounts{Filings: 3, Stuck: 1, Feeds: 4, Jobs: 5, Mail: 5, Alerts: 9 + 46}
 	if got != want {
 		t.Errorf("counts %+v, want %+v", got, want)
 	}

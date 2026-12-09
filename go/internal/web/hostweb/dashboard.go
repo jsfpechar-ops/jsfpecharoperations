@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	hw "github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/auth"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/public"
@@ -345,6 +347,13 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
+		}
+		if data.FeedCount > 0 && !host.Impersonating {
+			ical.TriggerOwnerBackgroundSync(pool, getenv, host.Workspace.ID, func(ctx context.Context, ownerID int64) {
+				if _, err := calendar.CheckDeadlines(ctx, pool, getenv, time.Now().UTC(), &ownerID); err != nil {
+					slog.Warn("bg_ical_check_deadlines_failed", "owner", ownerID, "err", err)
+				}
+			})
 		}
 		launchpad, celebration, err := loadLaunchpadAndCelebration(r.Context(), pool, host.Workspace.ID, data)
 		if err != nil {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
@@ -84,6 +85,9 @@ func (d deps) startSession(w http.ResponseWriter, r *http.Request, account *sess
 	http.SetCookie(w, session.SessionCookie(token, remember, secureCookie))
 	http.SetCookie(w, session.DeviceCookie(device, secureCookie))
 	keepLoginLanguage(w, r, d.getenv)
+	if d.pool != nil && account != nil && account.ID > 0 {
+		ical.TriggerOwnerBackgroundSync(d.pool, d.getenv, account.ID, nil)
+	}
 	return locationQuote(safeLocalPath(nextPath, "/")), nil
 }
 
