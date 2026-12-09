@@ -107,9 +107,9 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 	if err != nil || failed != 0 {
 		t.Fatalf("first sweep: sent=%d failed=%d err=%v", sent, failed, err)
 	}
-	// Expect 3 welcomes (res1, res2, res3) + 1 reminder (res1 only) = 4 total!
-	if sent != 4 || len(sender.sent) != 4 {
-		t.Fatalf("sent = %d (calls=%d), want 4", sent, len(sender.sent))
+	// Expect 3 welcomes (res1, res2, res3) + 1 reminder (res1 only) + 1 access_ready (res3, registration complete, no door code) = 5 total!
+	if sent != 5 || len(sender.sent) != 5 {
+		t.Fatalf("sent = %d (calls=%d), want 5", sent, len(sender.sent))
 	}
 
 	// Verify Czech localization + permanent check-in URL on res1, English on res2, zero on ext-bk-4.
@@ -138,7 +138,7 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 
 	// Second sweep MUST send ZERO duplicates!
 	sent2, failed2, err := runner.ProcessPendingJourneys(ctx)
-	if err != nil || sent2 != 0 || failed2 != 0 || len(sender.sent) != 4 {
+	if err != nil || sent2 != 0 || failed2 != 0 || len(sender.sent) != 5 {
 		t.Fatalf("second sweep duplicated sends: sent=%d failed=%d total=%d err=%v", sent2, failed2, len(sender.sent), err)
 	}
 
