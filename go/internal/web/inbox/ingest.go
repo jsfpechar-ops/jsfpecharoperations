@@ -2,7 +2,10 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
@@ -36,23 +39,27 @@ func (s PGStore) UpsertFromProviderWithCount(ctx context.Context, ownerID int64,
 	isInquiry := strings.TrimSpace(t.BookingID) == ""
 
 	var resID *int64
-	effectiveAptID := aptID
-	if !isInquiry {
+	var effectiveAptID *int64
+	if isInquiry {
+		effectiveAptID = aptID
+	} else {
 		var foundID, resAptID int64
 		var assignState string
-		if err := s.Pool.QueryRow(ctx,
+		qerr := s.Pool.QueryRow(ctx,
 			`SELECT src.reservation_id, r.apartment_id, r.unit_assignment_state
 			 FROM reservation_external_source src
 			 JOIN public.reservation r ON r.id = src.reservation_id
 			 WHERE src.owner_user_id = $1 AND src.provider = $2 AND src.external_booking_id = $3`,
 			ownerID, provider, t.BookingID,
-		).Scan(&foundID, &resAptID, &assignState); err == nil && foundID > 0 {
+		).Scan(&foundID, &resAptID, &assignState)
+		if qerr != nil && !errors.Is(qerr, pgx.ErrNoRows) {
+			return 0, 0, qerr
+		}
+		if qerr == nil && foundID > 0 {
 			resID = &foundID
 			if assignState == "assigned" {
 				v := resAptID
 				effectiveAptID = &v
-			} else {
-				effectiveAptID = nil
 			}
 		}
 	}
@@ -65,7 +72,7 @@ func (s PGStore) UpsertFromProviderWithCount(ctx context.Context, ownerID int64,
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 ON CONFLICT (owner_user_id, provider, external_thread_id) DO UPDATE SET
 	apartment_id = CASE
-		WHEN COALESCE(inbox_thread.reservation_id, excluded.reservation_id) IS NOT NULL THEN excluded.apartment_id
+		WHEN NOT excluded.is_inquiry OR COALESCE(inbox_thread.reservation_id, excluded.reservation_id) IS NOT NULL THEN excluded.apartment_id
 		ELSE COALESCE(inbox_thread.apartment_id, excluded.apartment_id)
 	END,
 	reservation_id = COALESCE(inbox_thread.reservation_id, excluded.reservation_id),

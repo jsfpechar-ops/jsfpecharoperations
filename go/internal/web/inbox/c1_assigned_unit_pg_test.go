@@ -185,5 +185,61 @@ func TestC1AssignedUnitScopeAcrossUpsertLinkAndReassignPG(t *testing.T) {
 	if err != nil || inqThr.ApartmentID == nil || *inqThr.ApartmentID != aptC {
 		t.Fatalf("linked inquiry effective ApartmentID = %v, want aptC=%d", inqThr.ApartmentID, aptC)
 	}
+
+	// Booked-but-unlinked message arriving BEFORE local booking revision MUST fail closed
+	// (apartment_id = NULL -> denied to A-only and B-only until linked to assigned unit B).
+	preTid, _, err := store.UpsertFromProviderWithCount(ctx, ownerID, &aptA, "channex",
+		pms.MessageThread{ID: "ext-pre-booking", BookingID: "bk-c1-future", OTAName: "BDC", Title: "Early Guest"},
+		[]pms.Message{{ID: "m-early", Sender: "guest", Body: "Early check-in?", CreatedAt: nowStr}},
+		nowStr,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preThr, err := store.GetThread(ctx, ownerID, preTid)
+	if err != nil || preThr.ApartmentID != nil {
+		t.Fatalf("booked-but-unlinked thread ApartmentID = %v (err=%v), want nil (fail-closed)", preThr.ApartmentID, err)
+	}
+	getPre := func(uid int64) int {
+		tok := session.Sign(secret, map[string]any{"uid": uid, "sv": int64(1), "iat": now.Unix(), "ws": ownerID}, now)
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/inbox/%d", preTid), nil)
+		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: tok})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := getPre(memA); code != http.StatusForbidden {
+		t.Fatalf("A-only member on booked-but-unlinked thread = %d, want 403", code)
+	}
+	if code := getPre(memB); code != http.StatusForbidden {
+		t.Fatalf("B-only member on booked-but-unlinked thread = %d, want 403", code)
+	}
+	if nA, _ := store.CountUnreadScoped(ctx, ownerID, []int64{aptA}); nA != 0 {
+		t.Fatalf("A-only unread count with booked-but-unlinked thread = %d, want 0", nA)
+	}
+
+	// Once booking arrives assigned to B and links, B-only gets 200 + unread=1 while A-only stays 403 + unread=0.
+	var resFuture int64
+	if err := pool.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary, status, unit_assignment_state, assigned_unit_at, created_at, updated_at)
+		VALUES ($1, 'channex', 'channex:bk-c1-future', '2027-04-01', '2027-04-04', 'BDC', 'active', 'assigned', $2, $2, $2) RETURNING id`,
+		aptB, nowStr).Scan(&resFuture); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO reservation_external_source (reservation_id, owner_user_id, provider, external_booking_id, ota_name, created_at, updated_at)
+		VALUES ($1, $2, 'channex', 'bk-c1-future', 'BDC', $3, $3)`, resFuture, ownerID, nowStr); err != nil {
+		t.Fatal(err)
+	}
+	if linked, err := store.LinkByExternalBooking(ctx, ownerID, "channex", "ext-pre-booking", "bk-c1-future", nowStr); err != nil || !linked {
+		t.Fatalf("LinkByExternalBooking future booking: linked=%v err=%v", linked, err)
+	}
+	if code := getPre(memA); code != http.StatusForbidden {
+		t.Fatalf("A-only member after linkage to B = %d, want 403", code)
+	}
+	if code := getPre(memB); code != http.StatusOK {
+		t.Fatalf("B-only member after linkage to B = %d, want 200", code)
+	}
+	if nB, _ := store.CountUnreadScoped(ctx, ownerID, []int64{aptB}); nB != 1 {
+		t.Fatalf("B-only unread count after linkage = %d, want 1", nB)
+	}
 	_ = strings.TrimSpace
 }
