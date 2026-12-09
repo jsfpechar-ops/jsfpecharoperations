@@ -24,6 +24,7 @@ type settingsPageData struct {
 	Tone            string
 	CzechAddressing string
 	Policy          leonPolicyForm
+	Graduation      shadowGraduationCard
 	Properties      []PropertyJourneySetting
 	GuideCards      []WorkspaceGuideCard
 	EditCard        *WorkspaceGuideCard
@@ -156,6 +157,17 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 				}
 			}
 		}
+		graduation := shadowGraduationCard{
+			Tone:            tone.Tone,
+			CzechAddressing: tone.CzechAddressing,
+			Policy:          newLeonPolicyForm(policy),
+		}
+		if lac, ok := deps.store().(LeonApprovalCounter); ok && canManageShared {
+			if n, err := lac.CountLeonApprovedDrafts(r.Context(), owner); err == nil {
+				graduation.Approvals = n
+				graduation.Show = shadowGraduationEligible(policy.Autopilot, n)
+			}
+		}
 		data := settingsPageData{
 			Notice:          noticeKey(r.URL.Query().Get("notice")),
 			BackHref:        "/inbox",
@@ -166,6 +178,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			Tone:            tone.Tone,
 			CzechAddressing: tone.CzechAddressing,
 			Policy:          newLeonPolicyForm(policy),
+			Graduation:      graduation,
 			Properties:      props,
 			GuideCards:      cards,
 			EditCard:        editCard,

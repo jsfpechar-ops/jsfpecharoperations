@@ -25,6 +25,20 @@
         <p>{{t "inbox.settings.leon.help"}}</p>
       </details>
     </div>
+    {{with .Graduation}}{{if .Show}}
+    <form class="inbox-graduation" method="post" action="/inbox/settings/leon" data-shadow-graduation>
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <input type="hidden" name="mode" value="autopilot">
+      <input type="hidden" name="tone" value="{{.Tone}}">
+      <input type="hidden" name="czech_addressing" value="{{.CzechAddressing}}">
+      {{range .Policy.Matrix}}<input type="hidden" name="topic_{{.Topic}}" value="{{.Current}}">{{end}}
+      <input type="hidden" name="confidence" value="{{.Policy.Confidence}}">
+      <input type="hidden" name="quiet_start" value="{{.Policy.QuietStart}}">
+      <input type="hidden" name="quiet_end" value="{{.Policy.QuietEnd}}">
+      <p>{{t "inbox.graduation.body"}} <strong class="ui-num">{{.Approvals}}</strong></p>
+      <button class="ui-btn ui-btn-primary" type="submit">{{t "inbox.graduation.button"}}</button>
+    </form>
+    {{end}}{{end}}
     <form class="inbox-settings-form" method="post" action="{{.LeonSavePath}}">
       <input type="hidden" name="_csrf" value="{{csrf}}">
       <label class="inbox-field">

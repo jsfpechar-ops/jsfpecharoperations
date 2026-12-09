@@ -382,7 +382,10 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			caps := billing.ResolveCapabilities(host.WorkspaceBilling.Plan, host.WorkspaceBilling.Status, host.Workspace.Username, getenv)
 			if caps.HasPMS {
 				pd.HasPMS = true
-				if ut, err := BuildUltraToday(r.Context(), PGUltraTodayStore{Pool: pool}, host.Workspace.ID, len(data.TodayRows), data.NyCount, nil, lang); err == nil {
+				store := PGUltraTodayStore{Pool: pool}
+				if ut, err := BuildUltraToday(r.Context(), store, host.Workspace.ID, len(data.TodayRows), data.NyCount, nil, lang); err == nil {
+					ut.Receipt = loadReceipt24h(r.Context(), store, host.Workspace.ID, at)
+					ut.ReceiptLine = BuildReceipt24hLine(ut.Receipt, lang)
 					pd.UltraToday = ut
 				}
 			}

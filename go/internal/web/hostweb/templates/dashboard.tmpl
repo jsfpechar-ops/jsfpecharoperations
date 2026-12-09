@@ -64,6 +64,12 @@
   {{- end}}
 </nav>
 {{- end}}
+{{- if $d.UltraToday.ReceiptLine}}
+<details class="ultra-receipt" data-ultra-receipt><summary>{{$d.UltraToday.ReceiptLine}}</summary></details>
+{{- end}}
+{{- if and (not $d.UltraToday.Queue) $d.UltraToday.ClearLine}}
+<p class="ultra-all-clear" data-ultra-all-clear>{{$d.UltraToday.ClearLine}}</p>
+{{- end}}
 {{- if $d.UltraToday.Queue}}
 <section id="ultra-pms-queue" class="ov-section" data-ultra-pms-queue>
   <ul class="needs-you-list">
