@@ -15,7 +15,7 @@ Updated: 2026-12-09.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
-- Havel/Leon/MCP readiness (`2144`–`2147`, commit `1dbdbb06`): [`2144`](../tasks/2144-mcp-approval-boundary.md) (MCP approval boundary) implemented & in review; follow-ons `2145` (recoverable Havel execution), `2146` (Leon guest chat & Inbox), `2147` (read-only MCP pilot & model spend). MCP mutations & Leon auto-send stay gated.
+- Havel/Leon/MCP (`2144` merged; `2147`–`2149` @ `94399025b`): [`2147`](../tasks/2147-recoverable-havel-execution.md) drafted; next `2148` (Leon/Inbox), `2149` (MCP/spend). Mutations & auto-send gated.
 - White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Tracks A–C (`2133`–`2143`, migrations `00032`–`00035`) built & in review (Channex v1, Leon Inbox AI, Inbox/Calendar/Reviews/Admin/`/ultra`, UX mockups); shell/dashboard wiring + UX gate next.
 - Go queue ([plan](../plans/go-cutover-executor-queue.md)): **1793**, **0852**; **1730**/**1770** wait on sidecars. [Autopilot](../plans/autopilot-agentic.md): A2 done; A6 cleared with 2120.
 - Guest isolation ([plan](../plans/guest-form-isolation.md)): 1834-1839 (#1070); drafts #1072-1073; 1835 (#1071); owner 1837 Q4-5.
