@@ -62,5 +62,10 @@ func receiptPart(labels map[string]string, key string, n int) string {
 	if n == 1 {
 		return labels[key+"_one"]
 	}
+	if n >= 2 && n <= 4 {
+		if few, ok := labels[key+"_few"]; ok && few != "" {
+			return fmt.Sprintf(few, n)
+		}
+	}
 	return fmt.Sprintf(labels[key+"_many"], n)
 }

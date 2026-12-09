@@ -144,12 +144,13 @@ var pageTmpl = template.Must(template.New("host-action").Parse(`<!doctype html>
 <meta name="robots" content="noindex">
 <title>{{.Title}}</title>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f7f9;color:#1d2330;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{box-sizing:border-box;width:min(92vw,420px);padding:28px;background:#fff;border:1px solid #dfe3ea;border-radius:12px}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f7f5;color:#20201e;font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{box-sizing:border-box;width:min(92vw,420px);padding:28px;background:#fff;border:1px solid #deded9;border-radius:12px}
 h1{margin:0 0 12px;font-size:22px;line-height:1.25}
 p{margin:0 0 20px}
-button{width:100%;padding:12px 16px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
-.muted{margin:16px 0 0;color:#5b6474;font-size:14px}
+button{width:100%;min-height:44px;padding:12px 16px;border:0;border-radius:999px;background:#c85a52;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button:hover{background:#ad4942}
+.muted{margin:16px 0 0;color:#73736e;font-size:14px}
 </style>
 </head>
 <body>

@@ -13,6 +13,7 @@ const (
 const (
 	sameDayBookingWindow    = 12 * time.Hour
 	unregisteredArrivalFrom = 4 * time.Hour
+	arrivalGracePastWindow  = 24 * time.Hour
 )
 
 const (
@@ -45,9 +46,12 @@ func EvaluateStayRisk(in StayRiskInput) StayRiskResult {
 	mediumSignals := 0
 	high := false
 
-	if in.Nights == 1 && in.CheckInAt.Sub(in.BookedAt) <= sameDayBookingWindow {
-		reasons = append(reasons, ReasonSameDaySingleNight)
-		mediumSignals++
+	if in.Nights == 1 && !in.BookedAt.IsZero() && !in.CheckInAt.IsZero() {
+		lead := in.CheckInAt.Sub(in.BookedAt)
+		if lead <= sameDayBookingWindow && lead >= -arrivalGracePastWindow {
+			reasons = append(reasons, ReasonSameDaySingleNight)
+			mediumSignals++
+		}
 	}
 	if in.ApartmentMaxGuests > 0 && in.RegisteredGuests > in.ApartmentMaxGuests {
 		reasons = append(reasons, ReasonGuestCountMismatch)
@@ -57,9 +61,12 @@ func EvaluateStayRisk(in StayRiskInput) StayRiskResult {
 		reasons = append(reasons, ReasonPartyOrHostilityFlag)
 		high = true
 	}
-	if in.RegisteredGuests == 0 && in.CheckInAt.Sub(in.Now) <= unregisteredArrivalFrom {
-		reasons = append(reasons, ReasonUnregisteredNearArrive)
-		mediumSignals++
+	if in.RegisteredGuests == 0 && !in.Now.IsZero() && !in.CheckInAt.IsZero() {
+		untilCheckIn := in.CheckInAt.Sub(in.Now)
+		if untilCheckIn <= unregisteredArrivalFrom && untilCheckIn >= -arrivalGracePastWindow {
+			reasons = append(reasons, ReasonUnregisteredNearArrive)
+			mediumSignals++
+		}
 	}
 
 	level := RiskLow

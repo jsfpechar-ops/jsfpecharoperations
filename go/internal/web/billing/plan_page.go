@@ -212,6 +212,11 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	}
 	v.Status, v.Plan, v.Interval = acc.Status, acc.Plan, acc.BillingInterval
 	v.ShowUltraTrial = billing.UltraTrialOffered(acc, c.h.Workspace.Username, c.at, c.getenv)
+	if v.ShowUltraTrial {
+		if used, uerr := billing.HasUsedUltraTrial(c.ctx(), c.pool, owner); uerr == nil && used {
+			v.ShowUltraTrial = false
+		}
+	}
 	v.Orderable = inList(billing.Orderable, acc.Status)
 	trialEnds := fmtDate(acc.TrialEndsAt)
 	v.PeriodEnd = fmtDate(acc.PeriodEnd)

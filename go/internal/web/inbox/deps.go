@@ -121,11 +121,11 @@ func (d InboxDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (
 	if h == nil {
 		return nil, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if caps := billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv); !caps.HasInbox {
+	if caps := billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv); !caps.HasInbox {
 		http.NotFound(w, r)
 		return nil, false
 	}

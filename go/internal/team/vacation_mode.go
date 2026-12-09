@@ -30,11 +30,14 @@ type VacationHandoff struct {
 
 // ValidateVacationHandoff accepts only manager or reception delegates, so owner-level billing and delete rights never transfer.
 func ValidateVacationHandoff(req VacationHandoffRequest, now time.Time) error {
-	if req.DelegateUserID <= 0 || req.DelegateUserID == req.OwnerUserID {
+	if req.OwnerUserID <= 0 || req.DelegateUserID <= 0 || req.DelegateUserID == req.OwnerUserID {
 		return ErrVacationDelegate
 	}
 	if req.DelegateRole != RoleManager && req.DelegateRole != RoleReception {
 		return ErrVacationDelegateRole
+	}
+	if req.StartDate.IsZero() || req.EndDate.IsZero() {
+		return ErrVacationDates
 	}
 	start, end := vacationDay(req.StartDate), vacationDay(req.EndDate)
 	if end.Before(start) {
@@ -43,7 +46,7 @@ func ValidateVacationHandoff(req VacationHandoffRequest, now time.Time) error {
 	if end.Sub(start) > maxVacationHandoffDays*24*time.Hour {
 		return ErrVacationWindow
 	}
-	if end.Before(vacationDay(now)) {
+	if !now.IsZero() && end.Before(vacationDay(now)) {
 		return ErrVacationEnded
 	}
 	return nil
@@ -51,6 +54,9 @@ func ValidateVacationHandoff(req VacationHandoffRequest, now time.Time) error {
 
 // IsVacationActive reports whether now falls on a day within the handoff, inclusive of both ends.
 func IsVacationActive(h VacationHandoff, now time.Time) bool {
+	if h.StartDate.IsZero() || h.EndDate.IsZero() || now.IsZero() {
+		return false
+	}
 	day := vacationDay(now)
 	return !day.Before(vacationDay(h.StartDate)) && !day.After(vacationDay(h.EndDate))
 }

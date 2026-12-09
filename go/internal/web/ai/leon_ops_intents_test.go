@@ -196,3 +196,10 @@ func TestBuildUpsellSPDPayload(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluateEarlyCheckInAcceptsTurnoverReadyToken(t *testing.T) {
+	got := EvaluateEarlyCheckIn(true, CleanerStateReady, true)
+	if !got.Allowed {
+		t.Fatalf("EvaluateEarlyCheckIn(sameDay=true, cleaner=%q, allow=true) = %+v, want Allowed=true", CleanerStateReady, got)
+	}
+}

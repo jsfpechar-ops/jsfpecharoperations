@@ -9,6 +9,7 @@ import time
 os.environ.setdefault("UBYHOST_PMS_ENABLED", "1")
 os.environ.setdefault("UBYHOST_PMS_EMAILS", "lint_harness_host")
 os.environ.setdefault("UBYHOST_ULTRA_PUBLIC", "1")
+os.environ.setdefault("UBYHOST_BILLING_ENABLED", "1")
 
 import itsdangerous
 import psycopg
@@ -37,10 +38,10 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
         )
         cur.execute(
             """INSERT INTO billing_account (
-                   owner_user_id, status, plan, payment_method, founder, updated_at
+                   owner_user_id, status, plan, billing_interval, payment_method, founder, updated_at
                ) VALUES (
-                   %s, 'active', 'ultra', 'card', 0, '2026-12-01T00:00:00Z'
-               ) ON CONFLICT (owner_user_id) DO UPDATE SET status = 'active', plan = 'ultra'""",
+                   %s, 'active', 'ultra', 'month', 'card', 0, '2026-12-01T00:00:00Z'
+               ) ON CONFLICT (owner_user_id) DO UPDATE SET status = 'active', plan = 'ultra', billing_interval = 'month'""",
             (host_id,),
         )
         cur.execute(
@@ -322,6 +323,15 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
             """INSERT INTO cleaning_share_property (share_id, apartment_id) VALUES (%s, %s), (%s, %s)""",
             (share_id, apt_id, share_id, apt2_id),
         )
+        recent_iso = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        cur.execute(
+            """INSERT INTO stay_event (
+                   owner_user_id, apartment_id, reservation_id, stage, actor_type, grant_id, meta_json, occurred_at
+               ) VALUES (
+                   %s, %s, %s, 'accepted', 'system', '', '{}', %s
+               )""",
+            (host_id, apt_id, res_id, recent_iso),
+        )
         conn.commit()
     return thread_id, apt_id, clean_token
 
@@ -338,6 +348,7 @@ def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
         "ultra-channels-hub": "/channels",
         "ultra-channels": f"/apartments/{apt_id}/channels",
         "ultra-cleaner-card": f"/cleaning/shared/{clean_token}",
+        "ultra-billing": "/predplatne",
         "ultra-reviews": "/reviews",
         "ultra-team": "/team",
         "ultra-statements": "/statements?month=2026-12",

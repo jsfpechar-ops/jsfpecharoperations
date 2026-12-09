@@ -85,6 +85,7 @@ type channelsPageData struct {
 	Steps          []channelsStep
 	Pills          []channelsPill
 	NeedsReconnect bool
+	Autoprice      *AutopriceCardData
 }
 
 // channelsPill is one Live Sync Health pill: a label plus its state badge.

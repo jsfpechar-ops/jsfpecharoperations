@@ -128,6 +128,7 @@ nav.inbox
 nav.reviews
 nav.statements
 nav.team
+nav.invoices
 nav.logout
 nav.menu
 nav.more

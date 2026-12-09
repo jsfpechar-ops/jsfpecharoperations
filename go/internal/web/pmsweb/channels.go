@@ -32,11 +32,11 @@ func (d ChannelsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 	if h == nil {
 		return channelsScope{}, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if caps := billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv); !caps.HasPMS {
+	if caps := billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv); !caps.HasPMS {
 		http.NotFound(w, r)
 		return channelsScope{}, false
 	}
@@ -81,6 +81,18 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		return channelsPageData{}, err
 	}
 	base := fmt.Sprintf("/apartments/%d", sc.aptID)
+	var apCard *AutopriceCardData
+	if d.Pool != nil {
+		apCfg, apErr := (PGAutopriceConfigStore{Pool: d.Pool}).GetAutopriceConfig(ctx, sc.aptID, sc.host.Workspace.ID)
+		if apErr != nil {
+			return channelsPageData{}, apErr
+		}
+		apCard = &AutopriceCardData{
+			SavePath: base + "/autoprice",
+			Config:   apCfg,
+			Presets:  autopricePresets,
+		}
+	}
 	return channelsPageData{
 		ApartmentName:  sc.name,
 		StatusKey:      status,
@@ -91,6 +103,7 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		Steps:          channelsSteps(done),
 		Pills:          channelsPills(mapped, chat, health.NeedsReconnect),
 		NeedsReconnect: health.NeedsReconnect,
+		Autoprice:      apCard,
 	}, nil
 }
 

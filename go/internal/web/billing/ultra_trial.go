@@ -18,7 +18,7 @@ func (d deps) hostUltraTrial(w http.ResponseWriter, r *http.Request) {
 		c.back("/predplatne", hostweb.Flash{}, c.flash("billing.order.error.state", nil))
 		return
 	}
-	moved, err := billing.StartUltraTrial(c.ctx(), d.pool, c.h.Workspace.ID, c.at)
+	end, moved, err := billing.StartUltraTrialWithEnd(c.ctx(), d.pool, c.h.Workspace.ID, c.at)
 	if err != nil {
 		fail(w, err)
 		return
@@ -27,6 +27,5 @@ func (d deps) hostUltraTrial(w http.ResponseWriter, r *http.Request) {
 		c.back("/predplatne", hostweb.Flash{}, c.flash("billing.order.error.state", nil))
 		return
 	}
-	_, end := billing.UltraTrialWindow(c.at)
 	c.back("/predplatne", c.flash("billing.ultra_trial.done", map[string]any{"date": fmtDate(end)}), hostweb.Flash{})
 }

@@ -286,16 +286,16 @@ func Load(ctx context.Context, db *pgxpool.Pool, token string, now time.Time, ge
 	// so disabling PMS, updating role/scope, or revoking access takes effect immediately.
 	wsTarget, _ := intOf(payload["ws"])
 	if wsTarget > 0 && wsTarget != account.ID && billing.PMSEnabled(getenv) {
-		var role, scopeJSON, wsPlan, wsStatus string
+		var role, scopeJSON, wsPlan, wsStatus, wsTrialEnds string
 		var ws Account
 		err := db.QueryRow(ctx, `SELECT wm.role, wm.property_scope_json, u.id, u.username, u.role, u.session_version,
-				COALESCE(b.plan, ''), COALESCE(b.status, '')
+				COALESCE(b.plan, ''), COALESCE(b.status, ''), COALESCE(b.trial_ends_at, '')
 			FROM workspace_member wm
 			JOIN user_account u ON u.id = wm.owner_user_id AND u.active = 1
 			LEFT JOIN billing_account b ON b.owner_user_id = u.id
 			WHERE wm.owner_user_id = $1 AND wm.member_user_id = $2 AND wm.status = 'active'`,
-			wsTarget, account.ID).Scan(&role, &scopeJSON, &ws.ID, &ws.Username, &ws.Role, &ws.SessionVersion, &wsPlan, &wsStatus)
-		if err == nil && billing.ResolveCapabilities(wsPlan, wsStatus, ws.Username, getenv).HasPMS {
+			wsTarget, account.ID).Scan(&role, &scopeJSON, &ws.ID, &ws.Username, &ws.Role, &ws.SessionVersion, &wsPlan, &wsStatus, &wsTrialEnds)
+		if err == nil && billing.ResolveCapabilitiesAt(wsPlan, wsStatus, wsTrialEnds, ws.Username, now, getenv).HasPMS {
 			var allowed []int64
 			if strings.TrimSpace(scopeJSON) != "" {
 				_ = json.Unmarshal([]byte(scopeJSON), &allowed)

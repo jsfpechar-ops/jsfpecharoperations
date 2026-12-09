@@ -65,7 +65,7 @@
 </nav>
 {{- end}}
 {{- if $d.UltraToday.ReceiptLine}}
-<details class="ultra-receipt" data-ultra-receipt><summary>{{$d.UltraToday.ReceiptLine}}</summary></details>
+<aside class="ultra-receipt" data-ultra-receipt role="status">{{$d.UltraToday.ReceiptLine}}</aside>
 {{- end}}
 {{- if and (not $d.UltraToday.Queue) $d.UltraToday.ClearLine}}
 <p class="ultra-all-clear" data-ultra-all-clear>{{$d.UltraToday.ClearLine}}</p>

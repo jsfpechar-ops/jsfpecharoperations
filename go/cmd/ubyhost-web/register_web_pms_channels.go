@@ -46,4 +46,8 @@ func registerWebPMSChannelsRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.
 	mux.Handle("GET /channels", m.wrap("/channels", pmsweb.ChannelsHubHandler(deps)))
 	mux.Handle("POST "+base+"/connect", m.wrap(base+"/connect", pmsweb.ChannelsConnectHandler(deps)))
 	mux.Handle("POST "+base+"/sync", m.wrap(base+"/sync", pmsweb.ChannelsSyncHandler(deps)))
+	mux.Handle("POST /apartments/{id}/autoprice", m.wrap("/apartments/{id}/autoprice", pmsweb.AutopriceConfigSaveHandler(pmsweb.AutopriceConfigDeps{
+		Channels: deps,
+		Store:    pmsweb.PGAutopriceConfigStore{Pool: pool},
+	})))
 }

@@ -5,14 +5,20 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -95,15 +101,55 @@ func TestPagesRenderWithoutScriptAndWithoutDashes(t *testing.T) {
 
 func openTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("UBYHOST_TEST_DATABASE_URL")
-	if url == "" {
+	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
+	if base == "" {
 		t.Skip("UBYHOST_TEST_DATABASE_URL is not set")
 	}
-	pool, err := pgxpool.New(context.Background(), url)
+	ctx := context.Background()
+	name := fmt.Sprintf("ubyhost_go_hostnotify_%d", time.Now().UnixNano())
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		admin.Close(ctx)
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
+		_ = admin.Close(context.Background())
+	})
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	pool, err := pgxpool.New(ctx, u.String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	files, _ := filepath.Glob(filepath.Join("..", "..", "..", "migrations_pg", "*.sql"))
+	if len(files) == 0 {
+		t.Fatal("no migrations found")
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up := string(raw)
+		if i := strings.Index(up, "-- +goose Up"); i >= 0 {
+			up = up[i+len("-- +goose Up"):]
+		}
+		if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+			up = up[:i]
+		}
+		if _, err := pool.Exec(ctx, up); err != nil {
+			t.Fatalf("migration %s: %v", filepath.Base(f), err)
+		}
+	}
 	return pool
 }
 
@@ -151,8 +197,9 @@ func TestActionTokenLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(a.Payload), `"draft":7`) {
-		t.Fatalf("payload = %s", a.Payload)
+	var payload map[string]int
+	if err := json.Unmarshal(a.Payload, &payload); err != nil || payload["draft"] != 7 {
+		t.Fatalf("payload = %s err=%v", a.Payload, err)
 	}
 	if _, err := ConsumeToken(ctx, pool, secret, raw); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second consume: got %v, want ErrNotFound", err)

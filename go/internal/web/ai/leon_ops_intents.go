@@ -9,6 +9,7 @@ const (
 )
 
 const (
+	CleanerStateReady         = "ready"
 	CleanerStateCleanReady    = "clean_ready"
 	CleanerStateIssueReported = "issue_reported"
 	DefaultOrphanExtensionGap = 2
@@ -63,7 +64,7 @@ func EvaluateEarlyCheckIn(hasSameDayCheckout bool, cleanerState string, hostAllo
 		return deny(ReasonCleanerIssue)
 	case !hasSameDayCheckout:
 		return EarlyCheckInDecision{Allowed: true}
-	case cleanerState == CleanerStateCleanReady:
+	case cleanerState == CleanerStateReady || cleanerState == CleanerStateCleanReady:
 		return EarlyCheckInDecision{Allowed: true}
 	case cleanerState == "" || cleanerState == "none":
 		return deny(ReasonSameDayTurnover)

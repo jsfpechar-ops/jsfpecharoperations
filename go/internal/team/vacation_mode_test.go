@@ -146,6 +146,7 @@ func TestIsVacationActive(t *testing.T) {
 		{name: "middle day is active", now: time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC), want: true},
 		{name: "last second of end day is active", now: time.Date(2026, 12, 12, 23, 59, 59, 0, time.UTC), want: true},
 		{name: "day after end is inactive", now: vacationDate(13), want: false},
+		{name: "zero now is inactive", now: time.Time{}, want: false},
 	}
 
 	for _, tc := range tests {
@@ -154,5 +155,15 @@ func TestIsVacationActive(t *testing.T) {
 				t.Fatalf("IsVacationActive = %v, want %v", got, tc.want)
 			}
 		})
+	}
+	if err := ValidateVacationHandoff(VacationHandoffRequest{
+		OwnerUserID: 0, DelegateUserID: 2, DelegateRole: RoleManager, StartDate: vacationDate(10), EndDate: vacationDate(12),
+	}, vacationDate(9)); !errors.Is(err, ErrVacationDelegate) {
+		t.Fatalf("zero owner err = %v, want ErrVacationDelegate", err)
+	}
+	if err := ValidateVacationHandoff(VacationHandoffRequest{
+		OwnerUserID: 1, DelegateUserID: 2, DelegateRole: RoleManager,
+	}, vacationDate(9)); !errors.Is(err, ErrVacationDates) {
+		t.Fatalf("zero dates err = %v, want ErrVacationDates", err)
 	}
 }

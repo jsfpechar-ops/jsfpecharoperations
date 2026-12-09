@@ -2,9 +2,11 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -73,24 +75,57 @@ func UltraTrialOffered(acc *BillingAccount, username string, now time.Time, gete
 	return !ResolveCapabilitiesAt(acc.Plan, acc.Status, acc.TrialEndsAt, username, now, getenv).HasPMS
 }
 
-// StartUltraTrial moves the owner's account onto plan ultra in trialing status for
-// UltraTrialDays. It updates only billing_account, so apartments, stays, UbyPort
-// credentials and TTLock locks are untouched. It reports false when the account is
-// missing, already Ultra, or neither active nor trialing.
-func StartUltraTrial(ctx context.Context, pool *pgxpool.Pool, owner int64, now time.Time) (bool, error) {
-	start, end := UltraTrialWindow(now)
-	tag, err := pool.Exec(ctx, `UPDATE billing_account
-		SET plan = 'ultra', status = 'trialing', trial_started_at = $1, trial_ends_at = $2, updated_at = $3
-		WHERE owner_user_id = $4 AND plan IS DISTINCT FROM 'ultra' AND status IN ('active', 'trialing')`,
-		start, end, ubyport.UTCNow(), owner)
-	if err != nil {
-		return false, err
-	}
-	if tag.RowsAffected() == 0 {
+// HasUsedUltraTrial reports whether this workspace already triggered the
+// one-time Core-to-Ultra trial, preventing repeat free-trial resets.
+func HasUsedUltraTrial(ctx context.Context, pool *pgxpool.Pool, owner int64) (bool, error) {
+	if pool == nil {
 		return false, nil
 	}
-	if err := audit(ctx, pool, HostActor, "billing_trial", "ultra_started", owner); err != nil {
-		return true, err
+	var used bool
+	err := pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM audit WHERE owner_user_id = $1 AND action = 'billing_trial' AND detail = 'ultra_started')`,
+		owner,
+	).Scan(&used)
+	return used, err
+}
+
+// StartUltraTrial moves the owner's account onto plan ultra in trialing status for
+// at least UltraTrialDays. It preserves any longer existing Core trial window,
+// blocks re-triggering after a prior Ultra trial, and updates only billing_account
+// so apartments, stays, UbyPort credentials and TTLock locks are untouched.
+func StartUltraTrial(ctx context.Context, pool *pgxpool.Pool, owner int64, now time.Time) (bool, error) {
+	_, moved, err := StartUltraTrialWithEnd(ctx, pool, owner, now)
+	return moved, err
+}
+
+// StartUltraTrialWithEnd starts the one-time Core-to-Ultra trial and returns the
+// effective Prague end date (YYYY-MM-DD), preserving any longer existing trial.
+func StartUltraTrialWithEnd(ctx context.Context, pool *pgxpool.Pool, owner int64, now time.Time) (string, bool, error) {
+	start, end := UltraTrialWindow(now)
+	var effectiveEnd string
+	err := pool.QueryRow(ctx, `UPDATE billing_account
+		SET plan = 'ultra',
+		    status = 'trialing',
+		    trial_started_at = CASE WHEN status = 'trialing' AND COALESCE(NULLIF(substr(trial_started_at, 1, 10), ''), '') <> '' THEN substr(trial_started_at, 1, 10) ELSE $1 END,
+		    trial_ends_at = CASE WHEN status = 'trialing' AND COALESCE(NULLIF(substr(trial_ends_at, 1, 10), ''), '') > $2 THEN substr(trial_ends_at, 1, 10) ELSE $2 END,
+		    updated_at = $3
+		WHERE owner_user_id = $4
+		  AND plan IS DISTINCT FROM 'ultra'
+		  AND status IN ('active', 'trialing')
+		  AND NOT EXISTS (
+		    SELECT 1 FROM audit
+		    WHERE owner_user_id = $4 AND action = 'billing_trial' AND detail = 'ultra_started'
+		  )
+		RETURNING trial_ends_at`,
+		start, end, ubyport.UTCNow(), owner).Scan(&effectiveEnd)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", false, nil
+		}
+		return "", false, err
 	}
-	return true, nil
+	if err := audit(ctx, pool, HostActor, "billing_trial", "ultra_started", owner); err != nil {
+		return effectiveEnd, true, err
+	}
+	return effectiveEnd, true, nil
 }

@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 )
 
@@ -94,9 +97,70 @@ func autopriceErrorKey(err error) string {
 	}
 }
 
+// DefaultAutopriceConfig returns calm default bounds before a host enables Smart Pricing.
+func DefaultAutopriceConfig() AutopriceConfig {
+	return AutopriceConfig{
+		Enabled:    false,
+		FloorCZK:   1500,
+		BaseCZK:    2500,
+		CeilingCZK: 5000,
+		Preset:     AutopricePresetBalanced,
+	}
+}
+
 // AutopriceConfigStore saves the config for one apartment owned by ownerUserID.
 type AutopriceConfigStore interface {
 	SaveAutopriceConfig(ctx context.Context, apartmentID, ownerUserID int64, cfg AutopriceConfig, at time.Time) error
+}
+
+// PGAutopriceConfigStore persists Smart Pricing settings in pms_autoprice_config.
+type PGAutopriceConfigStore struct {
+	Pool *pgxpool.Pool
+}
+
+// GetAutopriceConfig reads the saved config for one owned apartment, falling back to defaults when none exists.
+func (s PGAutopriceConfigStore) GetAutopriceConfig(ctx context.Context, apartmentID, ownerUserID int64) (AutopriceConfig, error) {
+	if s.Pool == nil {
+		return DefaultAutopriceConfig(), nil
+	}
+	var cfg AutopriceConfig
+	err := s.Pool.QueryRow(ctx, `SELECT enabled, floor_czk, base_czk, ceiling_czk, preset
+		FROM pms_autoprice_config WHERE apartment_id = $1 AND tenant_id = $2`,
+		apartmentID, ownerUserID).Scan(&cfg.Enabled, &cfg.FloorCZK, &cfg.BaseCZK, &cfg.CeilingCZK, &cfg.Preset)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DefaultAutopriceConfig(), nil
+	}
+	if err != nil {
+		return AutopriceConfig{}, err
+	}
+	return cfg, nil
+}
+
+// SaveAutopriceConfig atomically upserts one apartment's Smart Pricing config after checking ownership.
+func (s PGAutopriceConfigStore) SaveAutopriceConfig(ctx context.Context, apartmentID, ownerUserID int64, cfg AutopriceConfig, at time.Time) error {
+	if s.Pool == nil {
+		return errors.New("autoprice: database pool is nil")
+	}
+	var owned bool
+	if err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.apartment WHERE id = $1 AND owner_user_id = $2)`,
+		apartmentID, ownerUserID).Scan(&owned); err != nil {
+		return err
+	}
+	if !owned {
+		return errors.New("autoprice: apartment not owned by tenant")
+	}
+	_, err := s.Pool.Exec(ctx, `INSERT INTO pms_autoprice_config (apartment_id, tenant_id, enabled, floor_czk, base_czk, ceiling_czk, preset, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (apartment_id) DO UPDATE SET
+			tenant_id = EXCLUDED.tenant_id,
+			enabled = EXCLUDED.enabled,
+			floor_czk = EXCLUDED.floor_czk,
+			base_czk = EXCLUDED.base_czk,
+			ceiling_czk = EXCLUDED.ceiling_czk,
+			preset = EXCLUDED.preset,
+			updated_at = EXCLUDED.updated_at`,
+		apartmentID, ownerUserID, cfg.Enabled, cfg.FloorCZK, cfg.BaseCZK, cfg.CeilingCZK, cfg.Preset, at.UTC())
+	return err
 }
 
 // AutopriceConfigDeps reuses the Channels login, plan, apartment, and CSRF checks.

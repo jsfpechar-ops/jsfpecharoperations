@@ -17,9 +17,9 @@ func (f *fakeSender) Submit(_ context.Context, _ map[string]*string, _ []map[str
 	return f.result, f.err
 }
 
-func TestUbyPortTargetIdentity(t *testing.T) {
-	var target FilingTarget = UbyPortTarget{}
-	if got := target.Name(); got != "ubyport" {
+func TestUbyPortDestinationIdentity(t *testing.T) {
+	var dest FilingDestination = UbyPortDestination{}
+	if got := dest.Name(); got != "ubyport" {
 		t.Errorf("Name() = %q, want ubyport", got)
 	}
 }
@@ -34,13 +34,13 @@ func TestSupportsAutoDuplicate(t *testing.T) {
 		"":            false,
 	}
 	for code, want := range cases {
-		if got := (UbyPortTarget{}).SupportsAutoDuplicate(code); got != want {
+		if got := (UbyPortDestination{}).SupportsAutoDuplicate(code); got != want {
 			t.Errorf("SupportsAutoDuplicate(%q) = %v, want %v", code, got, want)
 		}
 	}
 }
 
-func TestUbyPortTargetSubmitStay(t *testing.T) {
+func TestUbyPortDestinationSubmitStay(t *testing.T) {
 	cases := []struct {
 		name         string
 		result       SubmitResult
@@ -76,7 +76,7 @@ func TestUbyPortTargetSubmitStay(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sender := &fakeSender{result: tc.result, err: tc.err}
-			got, err := UbyPortTarget{Sender: sender}.SubmitStay(context.Background(), FilingRequest{})
+			got, err := UbyPortDestination{Sender: sender}.SubmitStay(context.Background(), FilingRequest{})
 			if tc.wantErr {
 				if err == nil {
 					t.Fatal("expected error, got nil")
@@ -99,8 +99,8 @@ func TestUbyPortTargetSubmitStay(t *testing.T) {
 	}
 }
 
-func TestUbyPortTargetWithoutSender(t *testing.T) {
-	_, err := UbyPortTarget{}.SubmitStay(context.Background(), FilingRequest{})
+func TestUbyPortDestinationWithoutSender(t *testing.T) {
+	_, err := UbyPortDestination{}.SubmitStay(context.Background(), FilingRequest{})
 	if !errors.Is(err, ErrNoSender) {
 		t.Errorf("err = %v, want ErrNoSender", err)
 	}

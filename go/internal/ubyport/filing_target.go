@@ -5,10 +5,12 @@ import (
 	"errors"
 )
 
-// FilingTarget is the seam between filing callers and a statutory destination.
-// UbyPort is the primary implementation; a Czech eTurista target implements the
-// same methods and needs no change in callers.
-type FilingTarget interface {
+// FilingDestination is the submission-transport seam between filing callers and
+// a statutory destination (distinct from actions.FilingTarget, which evaluates
+// pre-filing readiness and statutory deadlines). UbyPort is the primary
+// implementation; a Czech eTurista destination implements the same methods and
+// needs no change in callers.
+type FilingDestination interface {
 	Name() string
 	SubmitStay(ctx context.Context, req FilingRequest) (FilingResult, error)
 	SupportsAutoDuplicate(code string) bool
@@ -27,17 +29,17 @@ type FilingResult struct {
 	RecordErrors []string
 }
 
-// ErrNoSender is returned by UbyPortTarget when it has no transport to submit through.
-var ErrNoSender = errors.New("ubyport: filing target has no sender")
+// ErrNoSender is returned by UbyPortDestination when it has no transport to submit through.
+var ErrNoSender = errors.New("ubyport: filing destination has no sender")
 
-// UbyPortTarget adapts Sender to FilingTarget for UbyPort.
-type UbyPortTarget struct {
+// UbyPortDestination adapts Sender to FilingDestination for UbyPort.
+type UbyPortDestination struct {
 	Sender Sender
 }
 
-func (UbyPortTarget) Name() string { return "ubyport" }
+func (UbyPortDestination) Name() string { return "ubyport" }
 
-func (t UbyPortTarget) SubmitStay(ctx context.Context, req FilingRequest) (FilingResult, error) {
+func (t UbyPortDestination) SubmitStay(ctx context.Context, req FilingRequest) (FilingResult, error) {
 	if t.Sender == nil {
 		return FilingResult{}, ErrNoSender
 	}
@@ -55,6 +57,6 @@ func (t UbyPortTarget) SubmitStay(ctx context.Context, req FilingRequest) (Filin
 	return res, nil
 }
 
-func (UbyPortTarget) SupportsAutoDuplicate(code string) bool {
+func (UbyPortDestination) SupportsAutoDuplicate(code string) bool {
 	return IsDuplicateCode(code, nil)
 }

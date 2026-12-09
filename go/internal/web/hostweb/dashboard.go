@@ -379,7 +379,7 @@ func DashboardHandler(pool *pgxpool.Pool, getenv func(string) string, lookupEnv 
 			Celebration:   celebration,
 		}
 		if host.WorkspaceBilling != nil {
-			caps := billing.ResolveCapabilities(host.WorkspaceBilling.Plan, host.WorkspaceBilling.Status, host.Workspace.Username, getenv)
+			caps := billing.ResolveCapabilitiesAt(host.WorkspaceBilling.Plan, host.WorkspaceBilling.Status, host.WorkspaceBilling.TrialEndsAt, host.Workspace.Username, at, getenv)
 			if caps.HasPMS {
 				pd.HasPMS = true
 				store := PGUltraTodayStore{Pool: pool}

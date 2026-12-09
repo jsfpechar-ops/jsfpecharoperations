@@ -30,6 +30,7 @@ type PMSRetentionSummary struct {
 	WebhookInbox       int
 	ResolvedUnmapped   int
 	AutopriceSnapshots int
+	HostActionTokens   int
 }
 
 // PMSCutoffs returns the text cutoffs (pyISO format, as the columns store them)
@@ -91,6 +92,16 @@ func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryR
 	if apReg != nil {
 		if sum.AutopriceSnapshots, err = pmsPurgeTenant(ctx, tx, dryRun, "pms_autoprice_snapshot",
 			`computed_at < $2`, owner, autopriceSnapshotCutoff(today)); err != nil {
+			return sum, err
+		}
+	}
+	var tokReg *string
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('public.host_action_token')::text`).Scan(&tokReg); err != nil {
+		return sum, err
+	}
+	if tokReg != nil {
+		if sum.HostActionTokens, err = pmsPurgeTenant(ctx, tx, dryRun, "host_action_token",
+			`(expires_at < $2 OR (used_at IS NOT NULL AND used_at < $2))`, owner, today.Add(-24*time.Hour)); err != nil {
 			return sum, err
 		}
 	}

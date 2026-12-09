@@ -1008,7 +1008,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	v.Celebration, v.SentGuestCount = p.CelebrationMilestone, p.SentGuestCount
 	v.PaymentsHidden = appconfig.PaymentsHidden(getenv)
 	if sh.SignedIn {
-		caps := billing.ResolveCapabilities(sh.Billing.Plan, sh.Billing.Status, sh.WorkspaceUsername, getenv)
+		caps := billing.ResolveCapabilitiesAt(sh.Billing.Plan, sh.Billing.Status, sh.Billing.TrialEndsAt, sh.WorkspaceUsername, env.Now, getenv)
 		v.HasPMS = caps.HasPMS
 		if v.HasPMS {
 			role := sh.WorkspaceRole

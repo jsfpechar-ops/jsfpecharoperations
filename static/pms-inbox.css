@@ -218,7 +218,7 @@
 
 /* Tablet: two panes, with the compliance rail below as a drawer. */
 @media (min-width: 768px) {
-  .inbox { grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); }
+  .inbox { grid-template-columns: minmax(290px, 1fr) minmax(0, 1.5fr); }
   .inbox-rail { grid-column: 1 / -1; }
   .inbox-thread-head .ui-btn.inbox-back { display: none; }
 }

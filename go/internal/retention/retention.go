@@ -161,7 +161,6 @@ var steps = []step{
 	{"havel_gap", stepHavelGap},
 	{"login_tokens", stepLoginTokens},
 	{"webauthn_challenges", stepWebauthnChallenges},
-	{"host_action_tokens", stepHostActionTokens},
 	{"door_code_pins", stepDoorCodePins},
 	{"entry_codes", stepEntryCodes},
 	{"cleaning", stepCleaning},

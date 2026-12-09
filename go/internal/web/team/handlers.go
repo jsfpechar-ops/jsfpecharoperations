@@ -150,11 +150,11 @@ func (d TeamDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (*
 	if !ok {
 		return nil, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if !billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv).HasPMS {
+	if !billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv).HasPMS {
 		http.NotFound(w, r)
 		return nil, false
 	}

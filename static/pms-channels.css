@@ -80,6 +80,29 @@
 .ui-channels-table form {
   margin: 0;
 }
+.ui-autoprice {
+  max-width: 1440px;
+  width: 100%;
+  border: 1px solid var(--line-1);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  padding: var(--space-4);
+  margin: var(--space-4) 0;
+}
+.ui-autoprice > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.ui-autoprice form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  max-width: 32rem;
+}
 @media (max-width: 767px) {
   .ui-channels-steps,
   .ui-channels-health {

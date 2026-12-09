@@ -138,11 +138,11 @@ func (d ChannelsDeps) hubScope(w http.ResponseWriter, r *http.Request, at time.T
 	if h == nil {
 		return nil, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if caps := billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv); !caps.HasPMS {
+	if caps := billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv); !caps.HasPMS {
 		http.NotFound(w, r)
 		return nil, false
 	}

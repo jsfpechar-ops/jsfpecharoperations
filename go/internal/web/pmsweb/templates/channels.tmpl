@@ -61,6 +61,7 @@
   {{else}}
   <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
   {{end}}
+  {{with .Autoprice}}{{template "autoprice_config" .}}{{end}}
   <div class="ui-card" data-channels-native-card>
     <h2>{{t "channels.native.heading"}}</h2>
     <p class="ui-sub">{{t "channels.native.body"}}</p>

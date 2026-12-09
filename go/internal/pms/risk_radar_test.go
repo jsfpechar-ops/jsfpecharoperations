@@ -133,6 +133,27 @@ func TestEvaluateStayRisk(t *testing.T) {
 			hold:    true,
 			reasons: []string{ReasonSameDaySingleNight, ReasonPartyOrHostilityFlag},
 		},
+		{
+			name: "zero timestamps do not falsely trigger time-window signals",
+			in: StayRiskInput{
+				Nights:             1,
+				RegisteredGuests:   0,
+				ApartmentMaxGuests: 4,
+			},
+			level:   RiskLow,
+			hold:    false,
+			reasons: nil,
+		},
+		{
+			name: "historical stay days past check-in does not trigger unregistered_near_arrival",
+			in: with(func(in *StayRiskInput) {
+				in.RegisteredGuests = 0
+				in.Now = checkIn.Add(72 * time.Hour)
+			}),
+			level:   RiskLow,
+			hold:    false,
+			reasons: nil,
+		},
 	}
 
 	for _, tc := range tests {
