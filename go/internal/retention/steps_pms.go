@@ -12,17 +12,24 @@ import (
 // PMS retention windows from brief 2140. The helper is standalone: the nightly
 // steps list stays as it is, so TestStepsOrderMatchesPython keeps its order.
 const (
-	pmsLogDays     = 30
-	pmsInquiryDays = 180
+	pmsLogDays       = 30
+	pmsInquiryDays   = 180
+	pmsAutopriceDays = 90
 )
+
+func autopriceSnapshotCutoff(today time.Time) time.Time {
+	d := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	return d.AddDate(0, 0, -pmsAutopriceDays)
+}
 
 // PMSRetentionSummary counts the rows a PMS purge removes, or would remove in a dry run.
 type PMSRetentionSummary struct {
-	RevisionLogs     int
-	ARIOutbox        int
-	ClosedInquiries  int
-	WebhookInbox     int
-	ResolvedUnmapped int
+	RevisionLogs       int
+	ARIOutbox          int
+	ClosedInquiries    int
+	WebhookInbox       int
+	ResolvedUnmapped   int
+	AutopriceSnapshots int
 }
 
 // PMSCutoffs returns the text cutoffs (pyISO format, as the columns store them)
@@ -77,10 +84,31 @@ func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryR
 			}
 		}
 	}
+	var apReg *string
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('public.pms_autoprice_snapshot')::text`).Scan(&apReg); err != nil {
+		return sum, err
+	}
+	if apReg != nil {
+		if sum.AutopriceSnapshots, err = pmsPurgeTenant(ctx, tx, dryRun, "pms_autoprice_snapshot",
+			`computed_at < $2`, owner, autopriceSnapshotCutoff(today)); err != nil {
+			return sum, err
+		}
+	}
 	if dryRun {
 		return sum, nil
 	}
 	return sum, tx.Commit(ctx)
+}
+
+func pmsPurgeTenant(ctx context.Context, db pmsExecer, dryRun bool, table, cond string, tenant *int64, cutoff time.Time) (int, error) {
+	where := `($1::bigint IS NULL OR tenant_id = $1::bigint) AND ` + cond
+	if dryRun {
+		var n int
+		err := db.QueryRow(ctx, `SELECT count(*) FROM `+table+` WHERE `+where, tenant, cutoff).Scan(&n)
+		return n, err
+	}
+	tag, err := db.Exec(ctx, `DELETE FROM `+table+` WHERE `+where, tenant, cutoff)
+	return int(tag.RowsAffected()), err
 }
 
 func pmsPurgeGlobal(ctx context.Context, db pmsExecer, dryRun bool, table, cond, cutoff string) (int, error) {
