@@ -257,15 +257,18 @@ func TestHavelConfirmConcurrentRequestsExecuteOnce(t *testing.T) {
 	rig := havelNewRig(t, nil)
 	mux := havelConfirmMux(rig.pool, rig.env)
 	pid := havelSavePendingPlan(t, rig.pool, 1)
+	start := make(chan struct{})
 	codes := make(chan int, 2)
 	var wg sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			<-start
 			codes <- havelPostConfirm(t, mux, pid, confirmCall{uid: 1, ct: "application/json", body: `{"overrides":{}}`})
 		}()
 	}
+	close(start)
 	wg.Wait()
 	close(codes)
 	var ok, conflict int
@@ -279,7 +282,20 @@ func TestHavelConfirmConcurrentRequestsExecuteOnce(t *testing.T) {
 			t.Errorf("unexpected concurrent status %d", code)
 		}
 	}
-	if ok != 1 || conflict != 1 {
-		t.Fatalf("want exactly one 200 and one 409, got 200=%d 409=%d", ok, conflict)
+	// With recoverable confirm, an overlapping second request gets 409
+	// (proposal_in_progress), while a second request arriving after commit
+	// replays the single confirmed result with 200. Both must execute once.
+	if ok < 1 || ok+conflict != 2 {
+		t.Fatalf("want (200=1,409=1) or idempotent replay (200=2,409=0), got 200=%d 409=%d", ok, conflict)
+	}
+	if st := havelProposalStatus(t, rig.pool, pid); st != "confirmed" {
+		t.Fatalf("proposal status %q after concurrent confirm, want confirmed", st)
+	}
+	var auditCount int
+	if err := rig.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit WHERE owner_user_id = 1`).Scan(&auditCount); err != nil {
+		t.Fatal(err)
+	}
+	if auditCount > 1 {
+		t.Fatalf("concurrent confirm executed more than once: audit count=%d", auditCount)
 	}
 }
