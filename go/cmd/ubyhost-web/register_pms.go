@@ -298,9 +298,10 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 		}
 		unread, _ := inboxStore.CountUnread(ctx, pm.OwnerUserID)
 		sharedInboxBroker.Publish(pm.OwnerUserID, inbox.Event{
-			Type:     "thread_updated",
-			ThreadID: tid,
-			Unread:   unread,
+			Type:        "thread_updated",
+			ThreadID:    tid,
+			ApartmentID: aptID,
+			Unread:      unread,
 		})
 		if newGuestMsgs > 0 && autoDraft != nil {
 			autoDraft.TriggerAsync(ctx, pm.OwnerUserID, tid)

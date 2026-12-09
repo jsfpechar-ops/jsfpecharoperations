@@ -9,10 +9,13 @@ import (
 )
 
 // Event is a non-PII live notification broadcast over GET /inbox/events.
+// ApartmentID is used server-side to filter events for property-scoped
+// delegated members and is omitted from the JSON wire payload.
 type Event struct {
-	Type     string `json:"type"`
-	ThreadID int64  `json:"thread_id,omitempty"`
-	Unread   int    `json:"unread"`
+	Type        string `json:"type"`
+	ThreadID    int64  `json:"thread_id,omitempty"`
+	Unread      int    `json:"unread"`
+	ApartmentID int64  `json:"-"`
 }
 
 // Broker fans out tenant-scoped inbox updates to connected SSE clients.
@@ -119,13 +122,24 @@ func InboxEventsHandler(deps InboxDeps) http.HandlerFunc {
 			return nil
 		}
 
-		unread := 0
-		if counter, ok := deps.store().(UnreadCounter); ok {
-			if n, err := counter.CountUnread(r.Context(), owner); err == nil {
-				unread = n
+		countUnread := func() int {
+			if len(h.AllowedApartmentIDs) > 0 {
+				if counter, ok := deps.store().(ScopedUnreadCounter); ok {
+					if n, err := counter.CountUnreadScoped(r.Context(), owner, h.AllowedApartmentIDs); err == nil {
+						return n
+					}
+				}
+				return 0
 			}
+			if counter, ok := deps.store().(UnreadCounter); ok {
+				if n, err := counter.CountUnread(r.Context(), owner); err == nil {
+					return n
+				}
+			}
+			return 0
 		}
-		if err := sendSSE(Event{Type: "connected", Unread: unread}); err != nil {
+
+		if err := sendSSE(Event{Type: "connected", Unread: countUnread()}); err != nil {
 			return
 		}
 
@@ -143,6 +157,12 @@ func InboxEventsHandler(deps InboxDeps) http.HandlerFunc {
 			case <-r.Context().Done():
 				return
 			case ev := <-ch:
+				if len(h.AllowedApartmentIDs) > 0 {
+					if ev.ApartmentID == 0 || !h.CanAccessApartment(ev.ApartmentID) {
+						continue
+					}
+					ev.Unread = countUnread()
+				}
 				if err := sendSSE(ev); err != nil {
 					return
 				}

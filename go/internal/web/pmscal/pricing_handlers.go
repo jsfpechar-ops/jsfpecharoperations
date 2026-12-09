@@ -81,7 +81,7 @@ func PricingPageHandler(deps CalendarDeps) http.HandlerFunc {
 			pricingFail(w, "categories", err)
 			return
 		}
-		if data.Rules, err = ps.ListPricingRules(r.Context(), owner); err != nil {
+		if data.Rules, err = ps.ListPricingRulesScoped(r.Context(), owner, sc.host.AllowedApartmentIDs); err != nil {
 			pricingFail(w, "rules", err)
 			return
 		}

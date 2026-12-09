@@ -107,6 +107,10 @@ type UnreadCounter interface {
 	CountUnread(ctx context.Context, ownerID int64) (int, error)
 }
 
+type ScopedUnreadCounter interface {
+	CountUnreadScoped(ctx context.Context, ownerID int64, allowedAptIDs []int64) (int, error)
+}
+
 type SettingsStore interface {
 	GetLeonSettings(ctx context.Context, ownerID int64) (ai.WorkspaceLeonTone, error)
 	SaveLeonSettings(ctx context.Context, ownerID int64, s ai.WorkspaceLeonTone, at string) error
@@ -311,6 +315,18 @@ func (s *PGStore) CountUnread(ctx context.Context, ownerID int64) (int, error) {
 	err := s.Pool.QueryRow(ctx,
 		`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true`,
 		ownerID,
+	).Scan(&n)
+	return n, err
+}
+
+func (s *PGStore) CountUnreadScoped(ctx context.Context, ownerID int64, allowedAptIDs []int64) (int, error) {
+	if len(allowedAptIDs) == 0 {
+		return s.CountUnread(ctx, ownerID)
+	}
+	var n int
+	err := s.Pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true AND apartment_id = ANY($2)`,
+		ownerID, allowedAptIDs,
 	).Scan(&n)
 	return n, err
 }

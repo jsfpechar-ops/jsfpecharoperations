@@ -185,7 +185,14 @@ func (d InboxDeps) loadThread(w http.ResponseWriter, r *http.Request, owner, id 
 	return t, true
 }
 
-func (d InboxDeps) publish(ctx context.Context, ownerID, tid int64, kind string) {
+func threadApartmentID(t Thread) int64 {
+	if t.ApartmentID == nil {
+		return 0
+	}
+	return *t.ApartmentID
+}
+
+func (d InboxDeps) publish(ctx context.Context, ownerID, tid, aptID int64, kind string) {
 	if d.Broker == nil {
 		return
 	}
@@ -195,7 +202,7 @@ func (d InboxDeps) publish(ctx context.Context, ownerID, tid int64, kind string)
 			unread = n
 		}
 	}
-	d.Broker.Publish(ownerID, Event{Type: kind, ThreadID: tid, Unread: unread})
+	d.Broker.Publish(ownerID, Event{Type: kind, ThreadID: tid, ApartmentID: aptID, Unread: unread})
 }
 
 func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data pageData, at time.Time) {

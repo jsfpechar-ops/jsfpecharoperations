@@ -213,7 +213,7 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 		if rec, ok := a.Store.(EscalationRecorder); ok {
 			_, _ = rec.InsertEscalation(ctx, ownerID, t.ID, meta.Verdict.Kind, meta.Verdict.Upset, meta.Verdict.Summary, atStr)
 		}
-		a.publish(ctx, ownerID, t.ID, "draft_ready")
+		a.publish(ctx, ownerID, t.ID, threadApartmentID(t), "draft_ready")
 		return nil
 	}
 
@@ -266,7 +266,7 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 						nextState = "failed"
 					}
 					_, _ = a.Store.TransitionMessageState(outcomeCtx, ownerID, draftID, "sending", nextState, atStr)
-					a.publish(outcomeCtx, ownerID, t.ID, "thread_updated")
+					a.publish(outcomeCtx, ownerID, t.ID, threadApartmentID(t), "thread_updated")
 					return nil
 				}
 				if rec, ok := a.Store.(MessageSentRecorder); ok && extMsgID != "" {
@@ -277,17 +277,17 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 				if clearer, ok := a.Store.(NeedsHostClearer); ok {
 					_ = clearer.ClearNeedsHost(outcomeCtx, ownerID, t.ID, atStr)
 				}
-				a.publish(outcomeCtx, ownerID, t.ID, "message_sent")
+				a.publish(outcomeCtx, ownerID, t.ID, threadApartmentID(t), "message_sent")
 				return nil
 			}
 		}
 	}
 
-	a.publish(ctx, ownerID, t.ID, "draft_ready")
+	a.publish(ctx, ownerID, t.ID, threadApartmentID(t), "draft_ready")
 	return nil
 }
 
-func (a *AutoDrafter) publish(ctx context.Context, ownerID, threadID int64, kind string) {
+func (a *AutoDrafter) publish(ctx context.Context, ownerID, threadID, aptID int64, kind string) {
 	if a.Broker == nil {
 		return
 	}
@@ -297,7 +297,7 @@ func (a *AutoDrafter) publish(ctx context.Context, ownerID, threadID int64, kind
 			unread = n
 		}
 	}
-	a.Broker.Publish(ownerID, Event{Type: kind, ThreadID: threadID, Unread: unread})
+	a.Broker.Publish(ownerID, Event{Type: kind, ThreadID: threadID, ApartmentID: aptID, Unread: unread})
 }
 
 // SecondModelVerifier builds a fail-closed second-pass safety verifier via

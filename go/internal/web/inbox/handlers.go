@@ -155,7 +155,7 @@ func (d InboxDeps) deliverToProvider(ctx context.Context, owner int64, t Thread,
 		if _, terr := d.store().TransitionMessageState(outcomeCtx, owner, msgID, "sending", nextState, stamp(at)); terr != nil {
 			return "", terr
 		}
-		d.publish(outcomeCtx, owner, t.ID, "thread_updated")
+		d.publish(outcomeCtx, owner, t.ID, threadApartmentID(t), "thread_updated")
 		return "failed", nil
 	}
 	var markErr error
@@ -170,7 +170,7 @@ func (d InboxDeps) deliverToProvider(ctx context.Context, owner int64, t Thread,
 	if clearer, ok := d.store().(NeedsHostClearer); ok {
 		_ = clearer.ClearNeedsHost(outcomeCtx, owner, t.ID, stamp(at))
 	}
-	d.publish(outcomeCtx, owner, t.ID, "message_sent")
+	d.publish(outcomeCtx, owner, t.ID, threadApartmentID(t), "message_sent")
 	return "sent", nil
 }
 
@@ -392,7 +392,7 @@ func InboxDraftHandler(deps InboxDeps) http.HandlerFunc {
 			serverError(w, "insert draft", err)
 			return
 		}
-		deps.publish(r.Context(), owner, t.ID, "draft_ready")
+		deps.publish(r.Context(), owner, t.ID, threadApartmentID(t), "draft_ready")
 		redirectNotice(w, r, t.ID, "drafted")
 	}
 }

@@ -377,6 +377,18 @@ func (s *PGStore) ListPricingRules(ctx context.Context, ownerID int64) ([]Pricin
 	return queryAll(ctx, s.Pool, scanPricingRule, pricingRuleSelect+` WHERE owner_user_id = $1 ORDER BY priority, id`, ownerID)
 }
 
+// ListPricingRulesScoped returns pricing rules visible to a caller scoped to
+// allowedAptIDs. An empty slice represents full workspace access; a non-empty
+// slice restricts results to rules explicitly targeting those apartments.
+func (s *PGStore) ListPricingRulesScoped(ctx context.Context, ownerID int64, allowedAptIDs []int64) ([]PricingRule, error) {
+	if len(allowedAptIDs) == 0 {
+		return s.ListPricingRules(ctx, ownerID)
+	}
+	return queryAll(ctx, s.Pool, scanPricingRule,
+		pricingRuleSelect+` WHERE owner_user_id = $1 AND apartment_id = ANY($2) ORDER BY priority, id`,
+		ownerID, allowedAptIDs)
+}
+
 // UpsertPricingRule inserts when rec.ID is 0 and updates otherwise. A rule scoped
 // to an apartment is refused unless that apartment belongs to the owner.
 func (s *PGStore) UpsertPricingRule(ctx context.Context, rec PricingRule) (int64, error) {
