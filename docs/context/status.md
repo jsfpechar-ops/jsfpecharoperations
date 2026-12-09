@@ -1,8 +1,9 @@
 # Status
 
-Updated: 2026-12-08.
+Updated: 2026-12-09.
 
-## Done (11-25 to 12-08)
+## Done (11-25 to 12-09)
+- Calendar sync UX & freshness (2144–2145): fixed `dashboard.sync_calendars` i18n + `_csrf` on sync button, added Sync button to Dashboard & Calendar, lowered default `UBYHOST_ICAL_POLL_MINUTES` to 15m, added 5m-debounced background sync on login/Dashboard/Calendar.
 - Havel Copilot (2131–2132): `propose_action_plan`, real `sync_calendars`/`update_property_notes`, `update_stay`, loop fallback, JS stream fixes; `read_guard.py` off by default.
 - Python retired (`App/` deleted, 2120); agentic wiring (2119); Havel UX (2104) + Spine 00031/webhooks (2118); Observability Phases 1–2 (`go/internal/obs`, 2111–2116).
 - Growth & Max ([plan](../plans/self-signup-pricing-onboarding-20261201.md)): Option A (`229/1908`), `/cenik`, `/signup`→`/welcome`, wizard+QR PDF, Launchpad, Go `actions`/Havel/MCP.
