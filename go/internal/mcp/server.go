@@ -67,7 +67,7 @@ func (s *Server) HandleRPC(ctx context.Context, ownerID int64, raw []byte) ([]by
 				"name":    ServerName,
 				"version": ServerVersion,
 			},
-			"instructions": "UbyHost MCP server for Czech short-term rental operations. Read tools run immediately. Write/draft actions require propose_action_plan followed by explicit host confirmation via confirm_action_plan. Invoices and stay-fee reports always open as drafts. UbyPort police filing, account deletion, security changes, and raw guest passport numbers are hard-blocked.",
+			"instructions": "UbyHost MCP server for Czech short-term rental operations. Read tools run immediately. MCP can propose_action_plan, check get_action_plan_status, and cancel_action_plan; executing an action plan requires explicit human approval in the authenticated UbyHost web session and is not available over MCP. Invoices and stay-fee reports always open as drafts. UbyPort police filing, account deletion, security changes, and raw guest passport numbers are hard-blocked.",
 		}
 	case "ping":
 		result = map[string]any{}
@@ -118,9 +118,9 @@ func (s *Server) listTools() []Tool {
 			InputSchema: json.RawMessage(`{"type":"object","required":["nationality_iso3"],"properties":{"nationality_iso3":{"type":"string","description":"3-letter ISO-3166-1 alpha-3 nationality code."}}}`),
 		},
 		Tool{
-			Name:        "confirm_action_plan",
-			Description: "Execute a previously proposed UbyHost Action Plan (Tier 1 or Tier 2) ONLY AFTER the human host explicitly approves it. Requires proposal_id and confirm=true. Invoices and stay fees always stop at draft for host review.",
-			InputSchema: json.RawMessage(`{"type":"object","required":["proposal_id","confirm"],"properties":{"proposal_id":{"type":"string"},"confirm":{"type":"boolean","description":"Must be true only after explicit human approval."},"overrides":{"type":"object","additionalProperties":{"type":"string"}}}}`),
+			Name:        "get_action_plan_status",
+			Description: "Return the status of one of your UbyHost Action Plan proposals. Execution happens only in the host's web session.",
+			InputSchema: json.RawMessage(`{"type":"object","required":["proposal_id"],"additionalProperties":false,"properties":{"proposal_id":{"type":"string"}}}`),
 		},
 		Tool{
 			Name:        "cancel_action_plan",
@@ -168,41 +168,33 @@ func (s *Server) callTool(ctx context.Context, ownerID int64, rawParams json.Raw
 		return ToolCallResult{Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
 
 	case "confirm_action_plan":
+		return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"mcp_confirm_disabled","message":"Action plans must be approved by the host in the UbyHost web UI"}`}}}, nil
+
+	case "get_action_plan_status":
 		var args struct {
-			ProposalID string            `json:"proposal_id"`
-			Confirm    bool              `json:"confirm"`
-			Overrides  map[string]string `json:"overrides"`
+			ProposalID string `json:"proposal_id"`
 		}
-		if err := json.Unmarshal(p.Arguments, &args); err != nil || strings.TrimSpace(args.ProposalID) == "" {
+		if err := decodeStrictArgs(p.Arguments, &args); err != nil || strings.TrimSpace(args.ProposalID) == "" {
 			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal_id is required"}`}}}, nil
 		}
-		if !args.Confirm {
-			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"explicit human confirmation required (confirm=true)"}`}}}, nil
+		proposal, err := store.GetProposal(ctx, ownerID, strings.TrimSpace(args.ProposalID))
+		if err != nil || proposal == nil {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal not found"}`}}}, nil
 		}
-		proposal, err := store.ClaimProposal(ctx, ownerID, strings.TrimSpace(args.ProposalID), at)
-		if err != nil {
-			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"unable to claim proposal"}`}}}, nil
-		}
-		if proposal == nil {
-			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal not found, expired, or already executed"}`}}}, nil
-		}
-		results, navTo, allOK := ai.ExecuteActionProposalWithConfirm(ctx, s.Pool, ownerID, proposal, args.Overrides, s.PublicBase, at, args.Confirm)
-		status := "confirmed"
-		if !allOK {
-			status = "failed"
-		}
-		_ = store.FinishProposal(ctx, ownerID, proposal.ID, status, results, navTo)
 		payload, _ := json.Marshal(map[string]any{
-			"ok": allOK, "status": status, "proposal_id": proposal.ID,
-			"results": results, "navigate_to": navTo,
+			"id": proposal.ID, "status": proposal.Status, "revision": proposal.Revision,
+			"expires_at": proposal.ExpiresAt, "approved_at": proposal.ApprovedAt, "executed_at": proposal.ExecutedAt,
+			"summary": proposal.Summary, "results": proposal.Results, "navigate_to": proposal.NavigateTo,
 		})
-		return ToolCallResult{IsError: !allOK, Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
+		return ToolCallResult{Content: []TextContent{{Type: "text", Text: string(payload)}}}, nil
 
 	case "cancel_action_plan":
 		var args struct {
 			ProposalID string `json:"proposal_id"`
 		}
-		_ = json.Unmarshal(p.Arguments, &args)
+		if err := decodeStrictArgs(p.Arguments, &args); err != nil || strings.TrimSpace(args.ProposalID) == "" {
+			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"proposal_id is required"}`}}}, nil
+		}
 		cancelled, err := store.CancelProposal(ctx, ownerID, strings.TrimSpace(args.ProposalID))
 		if err != nil {
 			return ToolCallResult{IsError: true, Content: []TextContent{{Type: "text", Text: `{"error":"cancel failed"}`}}}, nil
@@ -229,6 +221,19 @@ func (s *Server) callTool(ctx context.Context, ownerID int64, rawParams json.Raw
 		IsError: res.IsError,
 		Content: []TextContent{{Type: "text", Text: res.Content}},
 	}, nil
+}
+
+// decodeStrictArgs rejects unknown fields and any trailing bytes after the object.
+func decodeStrictArgs(raw json.RawMessage, v any) error {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(raw[dec.InputOffset():])) != "" {
+		return fmt.Errorf("trailing data after arguments")
+	}
+	return nil
 }
 
 func (s *Server) listResources() []Resource {

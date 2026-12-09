@@ -1,11 +1,15 @@
 package ai
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
@@ -296,9 +300,115 @@ func (h copilotHandlers) deleteThreadHandler(w http.ResponseWriter, r *http.Requ
 	h.writeJSON(w, http.StatusOK, map[string]any{"deleted": deleted})
 }
 
+const confirmBodyLimit = 32 << 10
+
+// readConfirmInput parses the confirm body as strict JSON or a form under confirmBodyLimit.
+// It returns the raw overrides and the optional revision, or the status and code to reject with.
+func readConfirmInput(r *http.Request, raw []byte, readErr error) (map[string]string, int64, int, string) {
+	if readErr != nil {
+		status, code := confirmReadError(readErr)
+		return nil, 0, status, code
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.Form, r.PostForm, r.MultipartForm = nil, nil, nil
+	overrides := map[string]string{}
+	mediaType := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	switch mediaType {
+	case "application/json":
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var payload struct {
+			Overrides map[string]string `json:"overrides"`
+			Revision  *int64            `json:"revision"`
+		}
+		if err := dec.Decode(&payload); err != nil {
+			if errors.Is(err, io.EOF) {
+				return overrides, 0, 0, ""
+			}
+			status, code := confirmReadError(err)
+			return nil, 0, status, code
+		}
+		if _, err := dec.Token(); err != io.EOF {
+			if err == nil {
+				return nil, 0, http.StatusBadRequest, "bad_request"
+			}
+			status, code := confirmReadError(err)
+			return nil, 0, status, code
+		}
+		if payload.Overrides != nil {
+			overrides = payload.Overrides
+		}
+		var revision int64
+		if payload.Revision != nil {
+			if *payload.Revision <= 0 {
+				return nil, 0, http.StatusBadRequest, "bad_request"
+			}
+			revision = *payload.Revision
+		}
+		return overrides, revision, 0, ""
+	case "application/x-www-form-urlencoded":
+		if err := r.ParseForm(); err != nil {
+			status, code := confirmReadError(err)
+			return nil, 0, status, code
+		}
+	case "multipart/form-data":
+		if err := r.ParseMultipartForm(confirmBodyLimit); err != nil {
+			status, code := confirmReadError(err)
+			return nil, 0, status, code
+		}
+	default:
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			status, code := confirmReadError(err)
+			return nil, 0, status, code
+		}
+		if len(strings.TrimSpace(string(raw))) > 0 {
+			return nil, 0, http.StatusUnsupportedMediaType, "unsupported_media_type"
+		}
+		return overrides, 0, 0, ""
+	}
+	var revision int64
+	if rv := strings.TrimSpace(r.PostForm.Get("revision")); rv != "" {
+		n, err := strconv.ParseInt(rv, 10, 64)
+		if err != nil || n <= 0 {
+			return nil, 0, http.StatusBadRequest, "bad_request"
+		}
+		revision = n
+	}
+	for k, vals := range r.PostForm {
+		if k == "_csrf" || k == "revision" || len(vals) == 0 {
+			continue
+		}
+		overrides[k] = vals[0]
+	}
+	return overrides, revision, 0, ""
+}
+
+func confirmReadError(err error) (int, string) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		return http.StatusRequestEntityTooLarge, "body_too_large"
+	}
+	return http.StatusBadRequest, "bad_request"
+}
+
+// confirmActionHandler is the only browser path that executes an Action Plan. Every
+// rejection happens before ClaimApprovedProposal, so the proposal stays pending.
 func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, confirmBodyLimit)
+	raw, readErr := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(raw))
 	c := h.deps.enter(w, r)
 	if c == nil {
+		return
+	}
+	on, err := c.on(r.Context())
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "server_error"})
+		return
+	}
+	if !on {
+		h.writeJSON(w, http.StatusForbidden, map[string]any{"error": "havel_disabled"})
 		return
 	}
 	pid := strings.TrimSpace(r.PathValue("id"))
@@ -306,38 +416,53 @@ func (h copilotHandlers) confirmActionHandler(w http.ResponseWriter, r *http.Req
 		h.writeJSON(w, http.StatusBadRequest, map[string]any{"error": "bad_id"})
 		return
 	}
-	overrides := map[string]string{}
-	ct := strings.ToLower(r.Header.Get("Content-Type"))
-	if strings.HasPrefix(ct, "application/json") {
-		var payload struct {
-			Overrides map[string]string `json:"overrides"`
-		}
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&payload)
-		if payload.Overrides != nil {
-			overrides = payload.Overrides
-		}
-	} else {
-		_ = r.ParseForm()
-		for k, vals := range r.PostForm {
-			if len(vals) > 0 {
-				overrides[k] = vals[0]
-			}
-		}
+	overrides, revision, status, code := readConfirmInput(r, raw, readErr)
+	if code != "" {
+		h.writeJSON(w, status, map[string]any{"error": code})
+		return
 	}
 
 	store := CopilotStore{Pool: h.deps.Pool}
-	proposal, err := store.ClaimProposal(r.Context(), c.h.Account.ID, pid, c.at)
+	proposal, err := store.GetProposal(r.Context(), c.h.Account.ID, pid)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
 		return
 	}
 	if proposal == nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found"})
+		return
+	}
+	expiresAt, perr := time.Parse(time.RFC3339, proposal.ExpiresAt)
+	if proposal.Status != "pending" || perr != nil || c.at.After(expiresAt) {
+		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
+		return
+	}
+	if revision != 0 && revision != proposal.Revision {
+		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "revision_mismatch"})
+		return
+	}
+	mergedSteps, err := ValidateAndMergeOverrides(proposal.Steps, overrides)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_override"})
+		return
+	}
+	approvalDigest, err := CanonicalProposalDigest(c.h.Account.ID, proposal.Revision, mergedSteps)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "approval_failed"})
+		return
+	}
+	claimed, err := store.ClaimApprovedProposal(r.Context(), c.h.Account.ID, c.h.Account.ID, pid, proposal.Revision, mergedSteps, approvalDigest, c.at)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "claim_failed"})
+		return
+	}
+	if claimed == nil {
 		h.writeJSON(w, http.StatusConflict, map[string]any{"error": "proposal_expired_or_used"})
 		return
 	}
 
 	results, navTo, allOK := ExecuteActionProposal(
-		r.Context(), h.deps.Pool, c.h.Account.ID, proposal, overrides,
+		r.Context(), h.deps.Pool, c.h.Account.ID, claimed, nil,
 		hostweb.PublicBase(c.env.Getenv), c.at,
 	)
 	finalStatus := "confirmed"
