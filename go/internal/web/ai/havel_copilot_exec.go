@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/actions"
 	"math/big"
 	"net/url"
 	"os"
@@ -447,8 +448,27 @@ func ExecuteActionProposalWithConfirm(ctx context.Context, pool *pgxpool.Pool, o
 	navigateTo := ""
 	allOK := true
 	ts := copilotTS(now)
+	store := CopilotStore{Pool: pool}
+	outcomes, err := store.LoadStepOutcomes(ctx, p.ID, p.Revision)
+	if err != nil {
+		return []HavelStepResult{{Type: "step_outcome", OK: false, Error: "step_outcome_unavailable"}}, "", false
+	}
 
 	for i, step := range p.Steps {
+		if prior, done := outcomes[i]; done && prior.Status != "executing" {
+			results = append(results, prior.Result)
+			if prior.Status == "failed" {
+				allOK = false
+				break
+			}
+			if rid := stepReservationID(prior.Result); rid > 0 {
+				stepResIDs[i+1] = rid
+			}
+			if prior.Result.NavigateTo != "" {
+				navigateTo = prior.Result.NavigateTo
+			}
+			continue
+		}
 		params := mergeStepOverrides(step.Params, nil, i)
 		// Resolve cross-step reservation_id reference (e.g. "from_step_1").
 		if ref := argStr(params, "reservation_id"); strings.HasPrefix(ref, "from_step_") {
@@ -479,13 +499,28 @@ func ExecuteActionProposalWithConfirm(ctx context.Context, pool *pgxpool.Pool, o
 			allOK = false
 			break
 		}
-		res := executeOneStep(ctx, pool, ownerID, p.ID, step.Type, params, publicBase, ts)
+		opKey := ProposalStepOperationKey(p.ID, p.Revision, i)
+		if err := store.BeginStepOutcome(ctx, p.ID, p.Revision, i, opKey, step.Type, now); err != nil {
+			results = append(results, HavelStepResult{Type: step.Type, OK: false, Error: "step_outcome_unavailable"})
+			allOK = false
+			break
+		}
+		res := executeOneStepKeyed(ctx, pool, ownerID, p.ID, step.Type, params, publicBase, ts, opKey)
 		results = append(results, res)
+		outcomeStatus, errText := "succeeded", ""
+		if !res.OK {
+			outcomeStatus, errText = "failed", res.Error
+		}
+		if err := store.FinishStepOutcome(ctx, p.ID, p.Revision, i, outcomeStatus, res, errText, now); err != nil {
+			results[len(results)-1] = HavelStepResult{Type: step.Type, OK: false, Error: "step_outcome_unavailable"}
+			allOK = false
+			break
+		}
 		if !res.OK {
 			allOK = false
 			break
 		}
-		if rid, ok := res.Data["reservation_id"].(int64); ok && rid > 0 {
+		if rid := stepReservationID(res); rid > 0 {
 			stepResIDs[i+1] = rid
 		}
 		if res.NavigateTo != "" {
@@ -507,6 +542,25 @@ func newGuestPermalinkPIN() (string, error) {
 }
 
 func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, proposalID, typ string, params map[string]any, publicBase, ts string) HavelStepResult {
+	return executeOneStepKeyed(ctx, pool, ownerID, proposalID, typ, params, publicBase, ts, "")
+}
+
+// stepReservationID reads reservation_id from a step result, whether it came from a live
+// execution (int64) or from the JSON-persisted outcome (float64).
+func stepReservationID(res HavelStepResult) int64 {
+	switch v := res.Data["reservation_id"].(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case float64:
+		return int64(v)
+	}
+	return 0
+}
+
+func executeOneStepKeyed(ctx context.Context, pool *pgxpool.Pool, ownerID int64, proposalID, typ string, params map[string]any, publicBase, ts, opKey string) HavelStepResult {
+	_ = opKey
 	fail := func(msg string) HavelStepResult { return HavelStepResult{Type: typ, OK: false, Error: msg} }
 
 	switch typ {
@@ -515,36 +569,52 @@ func executeOneStep(ctx context.Context, pool *pgxpool.Pool, ownerID int64, prop
 		if !ok {
 			return fail("missing property_id")
 		}
-		var aptName string
-		if err := pool.QueryRow(ctx, `SELECT internal_name FROM apartment WHERE id = $1 AND owner_user_id = $2 AND archived_at IS NULL`, pid, ownerID).Scan(&aptName); err != nil {
-			return fail("property not found")
-		}
 		df, dt := argStr(params, "date_from"), argStr(params, "date_to")
 		if err := validateStayDates("create_stay", df, dt); err != nil {
 			return fail(err.Error())
 		}
+		in := actions.CreateStayInput{
+			ApartmentID:    pid,
+			DateFrom:       df,
+			DateTo:         dt,
+			GuestEmail:     argStr(params, "guest_email"),
+			Note:           argStr(params, "note"),
+			Summary:        argStr(params, "summary"),
+			IdempotencyKey: opKey,
+			OverlapPolicy:  actions.OverlapReject,
+		}
 		var guests *int64
 		if g, ok := argInt64(params, "guests"); ok && g >= 1 && g <= 60 {
 			guests = &g
+			in.GuestCount = int(g)
 		}
-		uid := "havel-" + randomProposalID()
-		var rid int64
-		err := pool.QueryRow(ctx,
-			`INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary, declared_guests, guest_email, host_note, status, created_at, updated_at)
-			 VALUES ($1, 'manual', $2, $3, $4, $5, $6, NULLIF($7,''), NULLIF($8,''), 'active', $9, $9) RETURNING id`,
-			pid, uid, df, dt, argStr(params, "summary"), guests, argStr(params, "guest_email"), argStr(params, "note"), ts,
-		).Scan(&rid)
+		if allow, _ := params["allow_overlap"].(bool); allow {
+			in.OverlapPolicy = actions.OverlapWarn
+		}
+		res, err := actions.CreateStay(ctx, pool, actions.Actor{Type: actions.ActorHavel, OwnerUserID: ownerID}, in, false)
 		if err != nil {
+			if ae, ok := actions.AsActionError(err); ok {
+				return fail(ae.MessageEN)
+			}
 			return fail("could not save stay")
 		}
-		recordHavelAudit(ctx, pool, ownerID, "havel_create_stay", fmt.Sprintf("reservation=%d property=%d", rid, pid), ts)
-		maybeStartClaimAfterCreateStay(ctx, pool, ownerID, rid, pid, aptName, argStr(params, "guest_email"), guests, ts)
-		_ = pms.SyncApartmentAvailability(ctx, pool, ownerID, pid, "channex", [][2]string{{df, dt}}, time.Now().UTC())
+		rid := res.Data.ReservationID
+		data := map[string]any{"reservation_id": rid}
+		if res.Data.AvailabilitySyncStatus != "" {
+			data["availability_sync_status"] = res.Data.AvailabilitySyncStatus
+		}
+		if res.Data.AvailabilitySyncError != "" {
+			data["availability_sync_error"] = res.Data.AvailabilitySyncError
+		}
+		if !res.Data.IdempotentHit {
+			recordHavelAudit(ctx, pool, ownerID, "havel_create_stay", fmt.Sprintf("reservation=%d property=%d", rid, pid), ts)
+			maybeStartClaimAfterCreateStay(ctx, pool, ownerID, rid, pid, res.Data.ApartmentName, res.Data.GuestEmail, guests, ts)
+		}
 		u := fmt.Sprintf("/reservations/%d", rid)
 		return HavelStepResult{
-			Type: typ, OK: true, Label: fmt.Sprintf("Stay #%d created at %s", rid, aptName),
+			Type: typ, OK: true, Label: fmt.Sprintf("Stay #%d created at %s", rid, res.Data.ApartmentName),
 			Detail: fmt.Sprintf("%s to %s", df, dt), URL: u, NavigateTo: u,
-			Data: map[string]any{"reservation_id": rid},
+			Data: data,
 		}
 
 	case "update_stay":

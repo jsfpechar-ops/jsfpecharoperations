@@ -10,7 +10,7 @@ Upgrade `/calendar` (`go/internal/web/pmscal/`) to a Mews-grade Unified Multi-Pr
 
 ## 2. Context
 
-Migration `00040` and `go/internal/pms/inventory.go` + `go/internal/pms/pricing.go` are ALREADY implemented.
+Migration `00041` and `go/internal/pms/inventory.go` + `go/internal/pms/pricing.go` are ALREADY implemented.
 Design rules (`docs/design/design-system.md`):
 - Tokens only (`static/tokens.css`), ZERO raw hex/rgb/hsl, ZERO `<style>` or `style=""`, ZERO dark-mode queries, ZERO em dashes (`—`/`–`) in templates/CSS/i18n.
 - At most ONE `ui-btn-primary` per page; >= 12px (`var(--space-4)`) gaps between buttons; labels above inputs; works 100% without JS.

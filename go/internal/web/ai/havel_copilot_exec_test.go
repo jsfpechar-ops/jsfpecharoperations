@@ -267,6 +267,16 @@ func TestHavelCreateStayInvalidDatesReturnActionableError(t *testing.T) {
 	}
 }
 
+func persistExecTestProposal(t *testing.T, pool *pgxpool.Pool, p *HavelActionProposal) {
+	t.Helper()
+	p.OwnerUserID = 1
+	saved, err := CopilotStore{Pool: pool}.SaveProposal(context.Background(), *p, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("save proposal: %v", err)
+	}
+	p.Revision = saved.Revision
+}
+
 func TestHavelCreateStayConfirmInsertsSummaryAndClearsOverrides(t *testing.T) {
 	pool := havelExecFixtures(t)
 	ctx := context.Background()
@@ -279,6 +289,7 @@ func TestHavelCreateStayConfirmInsertsSummaryAndClearsOverrides(t *testing.T) {
 		t.Fatalf("prepare failed: %v", err)
 	}
 	proposal := HavelActionProposal{ID: "prop-confirm-1", Tier: 1, Steps: []HavelProposalStep{step}}
+	persistExecTestProposal(t, pool, &proposal)
 	overrides := map[string]string{
 		"step_0_summary":     "Jana Dvorakova",
 		"step_0_guests":      "3",
@@ -596,6 +607,7 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 		}
 		form["step_0_date_to"] = "2026-12-12"
 		proposal := HavelActionProposal{ID: "prop-dateonly-form", Tier: 1, Steps: []HavelProposalStep{step}}
+		persistExecTestProposal(t, pool, &proposal)
 		havelApproveForTest(t, 1, &proposal, form, ts)
 		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)
 		if !ok || len(results) != 1 || !results[0].OK {
@@ -615,6 +627,7 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 			"step_0_note":        "",
 			"step_0_guest_email": "",
 		}
+		persistExecTestProposal(t, pool, &proposal)
 		havelApproveForTest(t, 1, &proposal, overrides, ts)
 		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)
 		if !ok || len(results) != 1 || !results[0].OK {
@@ -631,6 +644,7 @@ func TestHavelUpdateStayDateOnlyKeepsStoredText(t *testing.T) {
 			t.Fatalf("prepare failed: %v", err)
 		}
 		proposal := HavelActionProposal{ID: "prop-dateonly-clear", Tier: 1, Steps: []HavelProposalStep{step}}
+		persistExecTestProposal(t, pool, &proposal)
 		overrides := map[string]string{"step_0_date_to": "2026-12-12", "step_0_summary": "", "step_0_note": "", "step_0_guest_email": ""}
 		havelApproveForTest(t, 1, &proposal, overrides, ts)
 		results, _, ok := ExecuteActionProposalWithConfirm(ctx, pool, 1, &proposal, nil, "", ts, true)

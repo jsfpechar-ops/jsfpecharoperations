@@ -1,4 +1,4 @@
-# 2147: Multi-Unit Space Categories, Pooled Availability & Derived Pricing Rules (Phase M2a)
+# 2156: Multi-Unit Space Categories, Pooled Availability & Derived Pricing Rules (Phase M2a)
 
 Status: done
 Depends on: 2155 | Base commit: f429a3bcf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
@@ -10,7 +10,7 @@ Upgrade `go/internal/pms/inventory.go` from single-unit `1 - activeCount` to poo
 
 ## 2. Context
 
-Migration `00040_pms_m2_multiunit_and_pricing.sql` is already applied.
+Migration `00041_pms_m2_multiunit_and_pricing.sql` is already applied.
 Every inventory mutation MUST hold a deterministic advisory transaction lock (`LockSpaceCategoryTx` when apartment belongs to a category, or `LockApartmentInventoryTx` when standalone).
 Czech legal filing guardrail: `AssignReservationUnit` MUST refuse to reassign a reservation whose guests already have `submit_state IN ('sent', 'accepted')` on UbyPort!
 

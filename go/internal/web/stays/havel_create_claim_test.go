@@ -67,7 +67,12 @@ func TestHavelCreateStayStartClaimEnqueuesOutbox(t *testing.T) {
 	ai.AfterCreateStayClaim = func(ctx context.Context, pool *pgxpool.Pool, ownerID, reservationID, apartmentID int64, aptName, email string, partySize int, at time.Time) (bool, error) {
 		return startClaimAfterHavelCreateStayEnv(ctx, pool, ownerID, reservationID, apartmentID, aptName, email, partySize, at, getenv)
 	}
-	p.Revision = 1
+	p.OwnerUserID = ownerID
+	saved, err := ai.CopilotStore{Pool: pool}.SaveProposal(ctx, *p, now)
+	if err != nil {
+		t.Fatalf("save proposal: %v", err)
+	}
+	p.Revision = saved.Revision
 	digest, err := ai.CanonicalProposalDigest(ownerID, p.Revision, p.Steps)
 	if err != nil {
 		t.Fatal(err)

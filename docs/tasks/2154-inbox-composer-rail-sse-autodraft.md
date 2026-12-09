@@ -1,4 +1,4 @@
-# 2154: Migration 00039 + Enterprise Inbox Composer, Live Compliance Rail, InboxBadge, SSE & Auto-Draft (Phase M1a)
+# 2154: Migration 00040 + Enterprise Inbox Composer, Live Compliance Rail, InboxBadge, SSE & Auto-Draft (Phase M1a)
 
 Status: done
 Depends on: 2153 | Base commit: 0dd1ce1bf | Branch: cursor/ultra-m1-inbox-leon-compose-4302
@@ -6,7 +6,7 @@ Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
 
-Upgrade UbyHost Ultra's Unified Inbox with migration `00039_pms_inbox_m1.sql`, live unread `InboxBadge` in `layout.loadShell`, full live `<stay_context>` + real 5-step Czech Compliance Rail + 1-click `[Copy guest link]`, unified free-text host composer + inline Leon draft editing, real-time tenant-scoped SSE (`/inbox/events`), and async Leon auto-drafting with Level 2 opt-in safe autopilot (2nd-model verification). Also fix `hostweb.Login` to load `WorkspaceBilling` on GET requests when `UBYHOST_PMS_ENABLED=1` so all Ultra routes resolve capabilities accurately.
+Upgrade UbyHost Ultra's Unified Inbox with migration `00040_pms_inbox_m1.sql`, live unread `InboxBadge` in `layout.loadShell`, full live `<stay_context>` + real 5-step Czech Compliance Rail + 1-click `[Copy guest link]`, unified free-text host composer + inline Leon draft editing, real-time tenant-scoped SSE (`/inbox/events`), and async Leon auto-drafting with Level 2 opt-in safe autopilot (2nd-model verification). Also fix `hostweb.Login` to load `WorkspaceBilling` on GET requests when `UBYHOST_PMS_ENABLED=1` so all Ultra routes resolve capabilities accurately.
 
 ## 2. Context
 
@@ -18,7 +18,7 @@ All outbound OTA sends enforce `doNoRetry`, provider message ID persistence, det
 
 | Path | Action | What |
 |---|---|---|
-| `migrations_pg/00039_pms_inbox_m1.sql` | create | Per-property OTA journey toggles, `pms_journey_message` (`UNIQUE(reservation_id, kind)`), and M1 hot-path indexes. |
+| `migrations_pg/00040_pms_inbox_m1.sql` | create | Per-property OTA journey toggles, `pms_journey_message` (`UNIQUE(reservation_id, kind)`), and M1 hot-path indexes. |
 | `go/internal/statemachine/tables.go` | edit | Add `pms_journey_message.state` transitions. |
 | `go/internal/statemachine/tables_test.go` | edit | Update machine count and test `pms_journey_message.state`. |
 | `go/internal/hostweb/gate.go` | edit | Load `WorkspaceBilling` on GET/POST whenever `billing.PMSEnabled` is true. |
@@ -43,7 +43,7 @@ All outbound OTA sends enforce `doNoRetry`, provider message ID persistence, det
 
 ## 4. Steps
 
-1. Add `migrations_pg/00039_pms_inbox_m1.sql` and register `pms_journey_message.state`.
+1. Add `migrations_pg/00040_pms_inbox_m1.sql` and register `pms_journey_message.state`.
 2. Wire live `InboxBadge` in `layout` and `WorkspaceBilling` loading in `hostweb/gate.go`.
 3. Implement `stay_context.go`, `broker.go`, `autodraft.go`, and unified composer/draft editing in `go/internal/web/inbox/`.
 4. Prove all SQL paths against real Postgres 17 under `-race` and pass Chromium `tests/layout_lint.js`.

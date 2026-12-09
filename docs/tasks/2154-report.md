@@ -1,7 +1,7 @@
 # 2154 Report — Enterprise Inbox Core (Phase M1a)
 
 ## Files changed
-- `migrations_pg/00039_pms_inbox_m1.sql`
+- `migrations_pg/00040_pms_inbox_m1.sql`
 - `go/internal/statemachine/tables.go`, `tables_test.go`
 - `go/internal/hostweb/gate.go`
 - `go/internal/hostweb/layout/layout.go`, `shell.html`, `layout_inbox_badge_test.go`

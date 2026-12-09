@@ -11,7 +11,7 @@ Add `"ultra"` to `go/internal/billing/engine.go` (`Plans`) alongside migration `
 ## 2. Context
 
 `go/internal/billing/quote.go` already supports `"ultra"` (indicative bands 300/260/230 CZK/mo).
-`migrations_pg/00041_pms_m4_team_rbac_and_ultra_billing.sql` already widens `billing_account_plan_check` to `('standard', 'max', 'ultra')`.
+`migrations_pg/00042_pms_m4_team_rbac_and_ultra_billing.sql` already widens `billing_account_plan_check` to `('standard', 'max', 'ultra')`.
 
 ## 3. Files
 

@@ -50,7 +50,7 @@ The edit was reverted right after; `git status` shows no change to `engine.go`.
 
 - [x] All existing `go/internal/billing` golden tests pass with zero diff (golden files untouched).
 - [ ] Ultra plan ordering through the order path (`Plans`) is NOT done; blocked, see below.
-- [x] Real Postgres 17 test proves `"ultra"` account creation under `billing_account_plan_check` (migrations `00001` to `00041`).
+- [x] Real Postgres 17 test proves `"ultra"` account creation under `billing_account_plan_check` (migrations `00001` to `00042`).
 - [x] Real Postgres test proves `max -> ultra` upgrade via `ApplyChange` (229 to 300 CZK for 1 apartment, applied `now`).
 - [x] `ResolveCapabilities("ultra", ...)` gates correctly: full with `UBYHOST_PMS_ENABLED=1` and `active`; closed with `0` or `paused`.
 

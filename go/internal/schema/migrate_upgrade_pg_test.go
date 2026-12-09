@@ -129,8 +129,8 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(allVersions) < 42 {
-		t.Fatalf("expected at least 42 migrations, got %d", len(allVersions))
+	if len(allVersions) < 43 {
+		t.Fatalf("expected at least 43 migrations, got %d", len(allVersions))
 	}
 
 	ctx := context.Background()
@@ -148,12 +148,12 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 		}
 	})
 
-	t.Run("upgrade_from_main_00038", func(t *testing.T) {
+	t.Run("upgrade_from_main_00039", func(t *testing.T) {
 		conn := openFreshTestDB(t, ctx, url, "go_mig_upgrade")
 
 		var mainVersions, prVersions []int
 		for _, v := range allVersions {
-			if v <= 38 {
+			if v <= 39 {
 				mainVersions = append(mainVersions, v)
 			} else {
 				prVersions = append(prVersions, v)
@@ -167,7 +167,7 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(pending, prVersions) {
-			t.Fatalf("pending from main 00038 = %v, want %v", pending, prVersions)
+			t.Fatalf("pending from main 00039 = %v, want %v", pending, prVersions)
 		}
 
 		applyRangeInDB(t, ctx, conn, dir, pending)
