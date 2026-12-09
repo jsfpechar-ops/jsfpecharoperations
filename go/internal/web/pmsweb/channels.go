@@ -81,18 +81,6 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		return channelsPageData{}, err
 	}
 	base := fmt.Sprintf("/apartments/%d", sc.aptID)
-	var apCard *AutopriceCardData
-	if d.Pool != nil {
-		apCfg, apErr := (PGAutopriceConfigStore{Pool: d.Pool}).GetAutopriceConfig(ctx, sc.aptID, sc.host.Workspace.ID)
-		if apErr != nil {
-			return channelsPageData{}, apErr
-		}
-		apCard = &AutopriceCardData{
-			SavePath: base + "/autoprice",
-			Config:   apCfg,
-			Presets:  autopricePresets,
-		}
-	}
 	return channelsPageData{
 		ApartmentName:  sc.name,
 		StatusKey:      status,
@@ -103,7 +91,6 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		Steps:          channelsSteps(done),
 		Pills:          channelsPills(mapped, chat, health.NeedsReconnect),
 		NeedsReconnect: health.NeedsReconnect,
-		Autoprice:      apCard,
 	}, nil
 }
 

@@ -6,64 +6,6 @@ import (
 	"time"
 )
 
-func TestPGAutopriceConfigStoreRoundTripAndIsolationPG(t *testing.T) {
-	pool := adminActionsPool(t)
-	ctx := context.Background()
-	store := PGAutopriceConfigStore{Pool: pool}
-
-	var ownerID, otherID, aptID int64
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO user_account (username, password_hash, role, active, created_at)
-		 VALUES ('ap-owner@example.test', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
-	).Scan(&ownerID); err != nil {
-		t.Fatal(err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO user_account (username, password_hash, role, active, created_at)
-		 VALUES ('ap-other@example.test', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
-	).Scan(&otherID); err != nil {
-		t.Fatal(err)
-	}
-	if err := pool.QueryRow(ctx,
-		`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at)
-		 VALUES ($1, 'Letna Flat', 1, 'letna-ap', '123456', '2026-01-01T00:00:00Z') RETURNING id`,
-		ownerID,
-	).Scan(&aptID); err != nil {
-		t.Fatal(err)
-	}
-
-	// Default when unconfigured.
-	def, err := store.GetAutopriceConfig(ctx, aptID, ownerID)
-	if err != nil || def.Enabled || def.Preset != AutopricePresetBalanced {
-		t.Fatalf("default config = %+v err=%v", def, err)
-	}
-
-	// Save + overwrite upsert.
-	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	want := AutopriceConfig{Enabled: true, FloorCZK: 1600, BaseCZK: 2400, CeilingCZK: 4200, Preset: AutopricePresetMaxOccupancy}
-	if err := store.SaveAutopriceConfig(ctx, aptID, ownerID, want, now); err != nil {
-		t.Fatalf("save 1: %v", err)
-	}
-	want.Preset = AutopricePresetMaxRate
-	want.CeilingCZK = 5000
-	if err := store.SaveAutopriceConfig(ctx, aptID, ownerID, want, now.Add(time.Minute)); err != nil {
-		t.Fatalf("save 2: %v", err)
-	}
-	got, err := store.GetAutopriceConfig(ctx, aptID, ownerID)
-	if err != nil || got != want {
-		t.Fatalf("loaded = %+v err=%v, want %+v", got, err, want)
-	}
-
-	// Cross-tenant write must fail and leave owner's config untouched.
-	if err := store.SaveAutopriceConfig(ctx, aptID, otherID, DefaultAutopriceConfig(), now); err == nil {
-		t.Fatal("cross-tenant SaveAutopriceConfig succeeded, want error")
-	}
-	still, err := store.GetAutopriceConfig(ctx, aptID, ownerID)
-	if err != nil || still != want {
-		t.Fatalf("config after cross-tenant attempt = %+v, want %+v", still, want)
-	}
-}
-
 func TestPGAdminHealthSourceLoadsLeonAndOTACountersPG(t *testing.T) {
 	pool := adminActionsPool(t)
 	ctx := context.Background()

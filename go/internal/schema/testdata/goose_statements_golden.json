@@ -581,13 +581,6 @@
     "8ad23da1c84cd0f27f6588245cd4a34a66e16550a7a99448c20f18d6f8c3cbac",
     "c66159caf69fc409d1ffd44a510fdab6c1235b7e4e11bbb5426b35481101d3cf"
    ]
-  },
-  "00048_autopilot_pricing.sql": {
-   "ok": [
-    "a3dabf1ec6240ad4015c02cd52ba8363ba0401796cd52c3bd5681b87b030c551",
-    "2709926d2d2dcf417e8ae8764cad4eab9290cfe1992fd976a69bed5eab2cb8f9",
-    "b73bb970fb225e3531c3077dfb49fa504a022b583e7f42e6de21fe5452900a98"
-   ]
   }
  },
  "goose": [

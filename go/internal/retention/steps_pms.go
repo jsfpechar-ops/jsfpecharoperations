@@ -12,25 +12,18 @@ import (
 // PMS retention windows from brief 2140. The helper is standalone: the nightly
 // steps list stays as it is, so TestStepsOrderMatchesPython keeps its order.
 const (
-	pmsLogDays       = 30
-	pmsInquiryDays   = 180
-	pmsAutopriceDays = 90
+	pmsLogDays     = 30
+	pmsInquiryDays = 180
 )
-
-func autopriceSnapshotCutoff(today time.Time) time.Time {
-	d := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
-	return d.AddDate(0, 0, -pmsAutopriceDays)
-}
 
 // PMSRetentionSummary counts the rows a PMS purge removes, or would remove in a dry run.
 type PMSRetentionSummary struct {
-	RevisionLogs       int
-	ARIOutbox          int
-	ClosedInquiries    int
-	WebhookInbox       int
-	ResolvedUnmapped   int
-	AutopriceSnapshots int
-	HostActionTokens   int
+	RevisionLogs     int
+	ARIOutbox        int
+	ClosedInquiries  int
+	WebhookInbox     int
+	ResolvedUnmapped int
+	HostActionTokens int
 }
 
 // PMSCutoffs returns the text cutoffs (pyISO format, as the columns store them)
@@ -83,16 +76,6 @@ func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryR
 				`resolved_at IS NOT NULL AND resolved_at < $1`, cut30); err != nil {
 				return sum, err
 			}
-		}
-	}
-	var apReg *string
-	if err := tx.QueryRow(ctx, `SELECT to_regclass('public.pms_autoprice_snapshot')::text`).Scan(&apReg); err != nil {
-		return sum, err
-	}
-	if apReg != nil {
-		if sum.AutopriceSnapshots, err = pmsPurgeTenant(ctx, tx, dryRun, "pms_autoprice_snapshot",
-			`computed_at < $2`, owner, autopriceSnapshotCutoff(today)); err != nil {
-			return sum, err
 		}
 	}
 	var tokReg *string
