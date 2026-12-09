@@ -7,10 +7,10 @@ import (
 )
 
 var (
-	ErrRateLimited      = errors.New("pms: rate limited")
-	ErrNotFound         = errors.New("pms: not found")
-	ErrForbidden        = errors.New("pms: forbidden")
-	ErrUpstream         = errors.New("pms: upstream error")
+	ErrRateLimited             = errors.New("pms: rate limited")
+	ErrNotFound                = errors.New("pms: not found")
+	ErrForbidden               = errors.New("pms: forbidden")
+	ErrUpstream                = errors.New("pms: upstream error")
 	ErrUnmappedProperty        = errors.New("pms: unmapped external property")
 	ErrFilingClaimInFlight     = errors.New("pms: ubyport filing claim in flight; retry revision after filing completes")
 	ErrUnsupportedRoomTopology = errors.New("pms: unsupported multi-room or mismatched room-type revision; quarantined for operator review")
