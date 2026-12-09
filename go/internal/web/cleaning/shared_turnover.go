@@ -1,0 +1,129 @@
+package cleaning
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+)
+
+// cardRow is one cleaning on the cleaner action card.
+type cardRow struct {
+	EventID                int64
+	Property, Date, Window string
+	Code, Instructions     string
+	State, StateLabel      string
+	Action                 string
+	CanStart, CanReady     bool
+}
+
+// cardPage is everything cleaner_card.html reads.
+type cardPage struct {
+	Lang, Notice string
+	T            map[string]string
+	Rows         []cardRow
+}
+
+// cleanerCard builds the zero-login action card for the share's cleanings from
+// today through the next seven days.
+func cleanerCard(ctx context.Context, pool *pgxpool.Pool, p *payload, lang, token string, at time.Time, notice string) (cardPage, error) {
+	last := iso(today(at).AddDate(0, 0, 7))
+	var list []*cleaningItem
+	ids := []int64{}
+	for _, c := range p.Cleanings {
+		if c.Date <= last {
+			list = append(list, c)
+			ids = append(ids, c.EventID)
+		}
+	}
+	states, err := TurnoverStates(ctx, pool, ids)
+	if err != nil {
+		return cardPage{}, err
+	}
+	pg := cardPage{Lang: lang, T: map[string]string{}}
+	for key := range turnoverCopy["en"] {
+		pg.T[key] = turnoverText(lang, key)
+	}
+	switch notice {
+	case "saved":
+		pg.Notice = pg.T["saved"]
+	case "note":
+		pg.Notice = pg.T["note_required"]
+	}
+	for _, c := range list {
+		state, ok := states[c.EventID]
+		if !ok {
+			state = TurnoverScheduled
+		}
+		pg.Rows = append(pg.Rows, cardRow{
+			EventID: c.EventID, Property: c.Property, Date: cdate(lang, c.Date), Window: window(lang, itemOf(c)),
+			Code: c.Code, Instructions: c.Instructions,
+			State: state, StateLabel: turnoverText(lang, "state_"+state),
+			Action:   "/cleaning/shared/" + url.PathEscape(token) + "/events/" + strconv.FormatInt(c.EventID, 10) + "/turnover?lang=" + url.QueryEscape(lang),
+			CanStart: state == TurnoverScheduled, CanReady: state != TurnoverReady,
+		})
+	}
+	return pg, nil
+}
+
+func renderCard(pg cardPage) (string, error) {
+	var b bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&b, "cleaner_card.html", pg); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+// SharedTurnoverHandler serves POST /cleaning/shared/{token}/events/{id}/turnover:
+// one cleaner tap. The share token is the only credential, as on the page itself.
+func SharedTurnoverHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := now()
+		token := r.PathValue("token")
+		_, ids, ok, err := sharedLink(r.Context(), pool, token, at)
+		if err != nil {
+			serverError(w)
+			return
+		}
+		if !ok {
+			writeDetail(w, http.StatusNotFound, "Not Found")
+			return
+		}
+		eventID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			writeDetail(w, http.StatusUnprocessableEntity, "Unprocessable Entity")
+			return
+		}
+		if !parseLimitedForm(w, r) {
+			return
+		}
+		setPrivate(w)
+		_, found, err := SetTurnover(r.Context(), pool, getenv, ids, eventID,
+			r.PostFormValue("action"), r.PostFormValue("note"), at)
+		switch {
+		case errors.Is(err, errTurnoverAction):
+			writeDetail(w, http.StatusUnprocessableEntity, "Unprocessable Entity")
+		case errors.Is(err, errTurnoverNote):
+			turnoverRedirect(w, r, token, hostweb.Lang(r), eventID, "note")
+		case err != nil:
+			serverError(w)
+		case !found:
+			writeDetail(w, http.StatusNotFound, "Not Found")
+		default:
+			turnoverRedirect(w, r, token, hostweb.Lang(r), eventID, "saved")
+		}
+	}
+}
+
+func turnoverRedirect(w http.ResponseWriter, r *http.Request, token, lang string, eventID int64, notice string) {
+	loc := "/cleaning/shared/" + url.PathEscape(token) + "?lang=" + url.QueryEscape(lang) +
+		"&notice=" + notice + "#turnover-" + strconv.FormatInt(eventID, 10)
+	http.Redirect(w, r, loc, http.StatusSeeOther)
+}

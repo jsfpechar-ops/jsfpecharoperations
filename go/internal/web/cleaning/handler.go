@@ -278,13 +278,12 @@ func SharedPageHandler(pool *pgxpool.Pool, getenv func(string) string, now func(
 			serverError(w)
 			return
 		}
-		pg := page{
-			Lang: lang, Today: iso(today(at)), Tier: strings.ToLower(getenv("UBYHOST_DEPLOYMENT")),
-			Source: "/cleaning/shared/" + r.PathValue("token") + "/schedule", From: p.From, To: p.To,
-			Groups: groupsOf(p.Cleanings), Props: p.Properties,
-			LabelsScript: labelsScript(lang), CalScripts: calScripts(lang, p.Properties),
+		cardPg, err := cleanerCard(r.Context(), pool, p, lang, r.PathValue("token"), at, r.URL.Query().Get("notice"))
+		if err != nil {
+			serverError(w)
+			return
 		}
-		body, err := render("shared.html", pg)
+		body, err := renderCard(cardPg)
 		if err != nil {
 			serverError(w)
 			return

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ .Lang }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>{{ index .T "title" }} · UbyHost</title>
+<link rel="stylesheet" href="/static/tokens.css?v=20261022-0284"><link rel="stylesheet" href="/static/app.css?v=20261201-growth"><link rel="stylesheet" href="/static/components.css?v=20261103-0930"><link rel="stylesheet" href="/static/cleaning.css?v=20261024-0291"></head>
+<body class="cleaning-public"><main class="cleaner-card">
+<header class="cleaner-card-head"><span class="cleaning-wordmark">UbyHost</span><h1>{{ index .T "title" }}</h1><p>{{ index .T "lead" }}</p></header>
+{{ if .Notice }}<p class="cleaner-card-notice" role="status">{{ .Notice }}</p>{{ end }}
+{{ range .Rows }}
+<section class="cleaner-card-item" id="turnover-{{ .EventID }}" aria-label="{{ .Property }} {{ .Date }}">
+  <h2>{{ .Property }}</h2>
+  <p class="cleaner-card-meta">{{ .Date }} · {{ .Window }}</p>
+  <p class="cleaner-card-state" data-state="{{ .State }}">{{ .StateLabel }}</p>
+  {{ if .Code }}<p class="cleaner-card-code">{{ index $.T "code" }}: <strong>{{ .Code }}</strong></p>{{ end }}
+  {{ if .Instructions }}<p class="cleaner-card-instructions">{{ .Instructions }}</p>{{ end }}
+  <div class="cleaner-card-actions">
+    {{ if .CanStart }}<form method="post" action="{{ .Action }}"><input type="hidden" name="action" value="start"><button class="btn cleaner-card-btn" type="submit">{{ index $.T "start" }}</button></form>{{ end }}
+    {{ if .CanReady }}<form method="post" action="{{ .Action }}"><input type="hidden" name="action" value="ready"><button class="btn cleaner-card-btn cleaner-card-btn--primary" type="submit">{{ index $.T "ready" }}</button></form>{{ end }}
+  </div>
+  <details class="cleaner-card-issue">
+    <summary>{{ index $.T "issue_summary" }}</summary>
+    <form method="post" action="{{ .Action }}">
+      <input type="hidden" name="action" value="issue">
+      <label for="note-{{ .EventID }}">{{ index $.T "note_label" }}</label>
+      <textarea id="note-{{ .EventID }}" name="note" maxlength="280" rows="3" required></textarea>
+      <button class="btn cleaner-card-btn" type="submit">{{ index $.T "note_submit" }}</button>
+    </form>
+  </details>
+</section>
+{{ else }}
+<p class="cleaner-card-empty">{{ index .T "empty" }}</p>
+{{ end }}
+</main></body></html>
