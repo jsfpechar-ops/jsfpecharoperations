@@ -50,6 +50,7 @@ import (
 	_ "time/tzdata" // Prague must exist on a bare container
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/appconfig"
@@ -58,6 +59,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 //go:embed i18n.json
@@ -161,6 +163,8 @@ type shell struct {
 	Billing            billingRow // the workspace's billing_account row
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
+	InboxUnread        int    // open inbox_thread rows with needs_host = true (Ultra only)
+	WorkspaceRole      string // "owner" or team member role
 }
 
 // shellSQL is auth.workspace_user's display_name and deletion_due_at, the
@@ -198,18 +202,55 @@ const shellNoBillingSQL = `SELECT COALESCE(u.display_name, ''), COALESCE(u.delet
 
 // shellParallelErrors prefers a real query failure over context.Canceled from
 // sibling goroutines when parallel shell queries run under a shared cancel.
-func shellParallelErrors(errShell, errHavel, errAlerts error) error {
-	for _, e := range []error{errShell, errHavel, errAlerts} {
+func shellParallelErrors(errs ...error) error {
+	for _, e := range errs {
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, context.Canceled) {
 			return e
 		}
 	}
-	for _, e := range []error{errShell, errHavel, errAlerts} {
+	for _, e := range errs {
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
 	}
 	return nil
+}
+
+// loadInboxUnread counts open inbox threads awaiting host attention for one
+// workspace. If the inbox_thread table does not yet exist in a stripped test
+// schema (SQLSTATE 42P01), it returns 0 cleanly without breaking the shell.
+func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64, allowedAptIDs []int64) (int, error) {
+	if pool == nil {
+		return 0, nil
+	}
+	var n int
+	var err error
+	if len(allowedAptIDs) > 0 {
+		err = pool.QueryRow(ctx,
+			`SELECT COUNT(*) FROM inbox_thread t
+			 LEFT JOIN public.reservation r ON r.id = t.reservation_id
+			 WHERE t.owner_user_id = $1 AND t.is_closed = false AND t.needs_host = true
+			   AND (CASE
+			          WHEN t.reservation_id IS NOT NULL THEN
+			            CASE WHEN r.unit_assignment_state = 'assigned' THEN r.apartment_id ELSE NULL END
+			          ELSE t.apartment_id
+			        END) = ANY($2)`,
+			ownerID, allowedAptIDs,
+		).Scan(&n)
+	} else {
+		err = pool.QueryRow(ctx,
+			`SELECT COUNT(*) FROM inbox_thread WHERE owner_user_id = $1 AND is_closed = false AND needs_host = true`,
+			ownerID,
+		).Scan(&n)
+	}
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return 0, nil
+		}
+		return 0, err
+	}
+	return n, nil
 }
 
 func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host) (shell, error) {
@@ -224,6 +265,7 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		MinutesLeft:        minutesLeft(host, env.Getenv, env.Now),
 		AccountID:          host.Account.ID,
 		AccountIsWorkspace: host.Workspace.ID == host.Account.ID,
+		WorkspaceRole:      host.RoleOrOwner(),
 		TwoFactorDone:      true,
 		HavelState:         "off",
 	}
@@ -274,6 +316,16 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 			cancel()
 			return
 		}
+		if host.Delegated && len(host.AllowedApartmentIDs) > 0 {
+			scoped := make([]alertRow, 0, len(alerts))
+			for _, a := range alerts {
+				if (a.ApartmentID != nil && host.CanAccessApartment(*a.ApartmentID)) ||
+					(a.ApartmentID == nil && a.stayApartmentID != nil && host.CanAccessApartment(*a.stayApartmentID)) {
+					scoped = append(scoped, a)
+				}
+			}
+			alerts = scoped
+		}
 		shown := alerts
 		if r.URL.Path != "/" {
 			shown, _ = shellSlice(shown)
@@ -299,11 +351,26 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		}()
 	}
 
+	var inboxUnread int
+	var errInbox error
+	if billing.PMSEnabled(env.Getenv) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			inboxUnread, errInbox = loadInboxUnread(qCtx, env.Pool, host.Workspace.ID, host.AllowedApartmentIDs)
+			if errInbox != nil {
+				cancel()
+			}
+		}()
+	}
+
 	wg.Wait()
 
-	if err := shellParallelErrors(errShell, errHavel, errAlerts); err != nil {
+	if err := shellParallelErrors(errShell, errHavel, errAlerts, errInbox); err != nil {
 		return shell{}, err
 	}
+
+	s.InboxUnread = inboxUnread
 
 	s.Alerts = alerts
 	s.Progress = progress
@@ -317,7 +384,11 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		}
 		s.HavelState = havelLimitState(env.Getenv, counts, aiMultiplier(billingOn(env.Getenv), acct))
 	}
-	s.PropertyCount = int(count)
+	if host.Delegated && len(host.AllowedApartmentIDs) > 0 {
+		s.PropertyCount = len(host.AllowedApartmentIDs)
+	} else {
+		s.PropertyCount = int(count)
+	}
 	s.WorkspaceName = name
 	if s.WorkspaceName == "" {
 		s.WorkspaceName = host.Workspace.Username
@@ -733,52 +804,52 @@ type alternate struct{ Code, Href string }
 
 // view is the context the shell templates read.
 type view struct {
-	Lang, CSRF, Title, Path              string
-	V2, ShowNav, AdminWorkspace          bool
-	Nav, BodyKind, WrapClass, TurboCache string
-	HowKey, BackURL                      string
-	BackIconPx                           int
-	Canonical, MetaDescription           string
-	Alternates                           []alternate
-	SignedIn, IsAdmin                    bool
-	Impersonating                        bool
-	WorkspaceName, WorkspaceUser         string
-	Initial                              string
-	PropertyCount                        int
-	DeletionDue                          string
-	UbyportEnv                           string
-	MockProduction                       bool
-	OperatorEmail                        string
-	Passkeys                             bool
-	HavelOn                              bool // havel_on (launcher links)
-	HavelPanel                           bool // _havel_panel.html is included
-	HavelFab                             bool // nav != "havel": the FAB and the dialog
-	HavelState                           string
-	HavelSrc                             template.URL
-	HavelPage, ReturnPath                string
-	HavelTopics                          []havelTopic
-	AccountID                            int64
-	Alerts                               alertStack
-	Billing                              *billingLine
-	SecurityPrompt                       bool // the dialog is shown
-	SecurityPasskeys                     bool // and offers a passkey
-	Celebration                          string
-	SentGuestCount                       int
-	Flash, FlashError, FlashKind         string
-	ShowFlash, ShowError, Sticky         bool
-	FixHref, FixKey                      string
-	UndoStay, UndoReturn                 string
-	MinutesText                          string
-	MinutesLeft                          *int
-	StaysNav, PropertiesNav              bool
-	MoreNav, MenuNav                     bool
-	PaymentsHidden                       bool
-	HasPMS                               bool
-	NavBadge, NavCount, InboxBadge       string
-	SideNav                              []navLink
-	Body, H1, Meta, Primary              template.HTML
-	Secondary, Tabs, Toolbar             template.HTML
-	Head, BackLabel                      template.HTML
+	Lang, CSRF, Title, Path                    string
+	V2, ShowNav, AdminWorkspace                bool
+	Nav, BodyKind, WrapClass, TurboCache       string
+	HowKey, BackURL                            string
+	BackIconPx                                 int
+	Canonical, MetaDescription                 string
+	Alternates                                 []alternate
+	SignedIn, IsAdmin                          bool
+	Impersonating                              bool
+	WorkspaceName, WorkspaceUser               string
+	Initial                                    string
+	PropertyCount                              int
+	DeletionDue                                string
+	UbyportEnv                                 string
+	MockProduction                             bool
+	OperatorEmail                              string
+	Passkeys                                   bool
+	HavelOn                                    bool // havel_on (launcher links)
+	HavelPanel                                 bool // _havel_panel.html is included
+	HavelFab                                   bool // nav != "havel": the FAB and the dialog
+	HavelState                                 string
+	HavelSrc                                   template.URL
+	HavelPage, ReturnPath                      string
+	HavelTopics                                []havelTopic
+	AccountID                                  int64
+	Alerts                                     alertStack
+	Billing                                    *billingLine
+	SecurityPrompt                             bool // the dialog is shown
+	SecurityPasskeys                           bool // and offers a passkey
+	Celebration                                string
+	SentGuestCount                             int
+	Flash, FlashError, FlashKind               string
+	ShowFlash, ShowError, Sticky               bool
+	FixHref, FixKey                            string
+	UndoStay, UndoReturn                       string
+	MinutesText                                string
+	MinutesLeft                                *int
+	StaysNav, PropertiesNav                    bool
+	MoreNav, MenuNav                           bool
+	PaymentsHidden                             bool
+	HasPMS, CanReviews, CanStatements, CanTeam bool
+	NavBadge, NavCount, InboxBadge             string
+	SideNav                                    []navLink
+	Body, H1, Meta, Primary                    template.HTML
+	Secondary, Tabs, Toolbar                   template.HTML
+	Head, BackLabel                            template.HTML
 }
 
 func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
@@ -888,6 +959,22 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	if sh.SignedIn {
 		caps := billing.ResolveCapabilities(sh.Billing.Plan, sh.Billing.Status, sh.WorkspaceUsername, getenv)
 		v.HasPMS = caps.HasPMS
+		if v.HasPMS {
+			role := sh.WorkspaceRole
+			if role == "" {
+				role = team.RoleOwner
+			}
+			v.CanReviews = team.Can(role, team.PermInboxWrite)
+			v.CanStatements = team.Can(role, team.PermStatementsRead)
+			v.CanTeam = team.Can(role, team.PermTeamManage)
+		}
+		if v.HasPMS && sh.InboxUnread > 0 {
+			if sh.InboxUnread >= 10 {
+				v.InboxBadge = "9+"
+			} else {
+				v.InboxBadge = fmt.Sprint(sh.InboxUnread)
+			}
+		}
 	}
 	// Navigation state (_shell_*.html).
 	switch p.Nav {

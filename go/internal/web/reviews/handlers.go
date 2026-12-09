@@ -12,6 +12,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 const maxReplyBytes = 4000
@@ -41,17 +42,22 @@ func (d Deps) allowed(w http.ResponseWriter, r *http.Request, at time.Time) (*se
 		http.NotFound(w, r)
 		return nil, false
 	}
+	if !team.Can(h.RoleOrOwner(), team.PermInboxWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
 	return h, true
 }
 
-// owned loads the review from the path id, scoped to the owner. Another tenant's id gets a 404.
-func (d Deps) owned(w http.ResponseWriter, r *http.Request, ownerID int64) (Review, bool) {
+// owned loads the review from the path id, scoped to the owner and the signed-in
+// member's AllowedApartmentIDs when delegated.
+func (d Deps) owned(w http.ResponseWriter, r *http.Request, h *session.Host) (Review, bool) {
 	id, err := strconv.ParseInt(strings.TrimSpace(r.PathValue("id")), 10, 64)
 	if err != nil || id <= 0 {
 		http.NotFound(w, r)
 		return Review{}, false
 	}
-	rv, err := d.store().Get(r.Context(), ownerID, id)
+	rv, err := d.store().Get(r.Context(), h.Workspace.ID, id)
 	if errors.Is(err, ErrNotFound) {
 		http.NotFound(w, r)
 		return Review{}, false
@@ -59,6 +65,10 @@ func (d Deps) owned(w http.ResponseWriter, r *http.Request, ownerID int64) (Revi
 	if err != nil {
 		log.Printf("reviews lookup: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return Review{}, false
+	}
+	if len(h.AllowedApartmentIDs) > 0 && (rv.ApartmentID == 0 || !h.CanAccessApartment(rv.ApartmentID)) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
 		return Review{}, false
 	}
 	return rv, true
@@ -89,6 +99,9 @@ func PageHandler(d Deps) http.HandlerFunc {
 			PublishedPath: "/reviews?tab=published",
 		}
 		for _, rv := range revs {
+			if len(h.AllowedApartmentIDs) > 0 && (rv.ApartmentID == 0 || !h.CanAccessApartment(rv.ApartmentID)) {
+				continue
+			}
 			data.Items = append(data.Items, toView(rv))
 		}
 		d.respond(w, r, h, data, at)
@@ -103,7 +116,7 @@ func DraftHandler(d Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		rv, ok := d.owned(w, r, h.Workspace.ID)
+		rv, ok := d.owned(w, r, h)
 		if !ok || !d.csrfOK(w, r, at) {
 			return
 		}
@@ -131,7 +144,7 @@ func ReplyHandler(d Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		rv, ok := d.owned(w, r, h.Workspace.ID)
+		rv, ok := d.owned(w, r, h)
 		if !ok || !d.csrfOK(w, r, at) {
 			return
 		}

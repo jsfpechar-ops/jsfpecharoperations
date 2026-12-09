@@ -297,8 +297,18 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			return
 		}
 		stamp := isoStamp(c.at)
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if err := pms.LockApartmentInventoryTx(ctx, tx, *apartmentID); err != nil {
+			serverError(w, err)
+			return
+		}
 		var id int64
-		err = pool.QueryRow(ctx, `INSERT INTO reservation (
+		err = tx.QueryRow(ctx, `INSERT INTO reservation (
 			apartment_id, source, uid, date_from, date_to, summary, expected_guests_override,
 			guest_email, host_note, status, created_at, updated_at)
 			VALUES ($1,'manual',$2,$3,$4,$5,$6,$7,$8,'active',$9,$9) RETURNING id`,
@@ -309,7 +319,21 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 			optionalText(formStr(r, "host_note")),
 			stamp,
 		).Scan(&id)
-		if err == nil && id > 0 {
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		daySet := map[string]struct{}{}
+		pms.CollectNightRange(daySet, dateFrom, dateTo, c.at.UTC().Format(time.DateOnly))
+		if err := pms.EnqueueEffectiveAvailabilityTx(ctx, tx, c.owner, *apartmentID, "channex", daySet, c.at); err != nil {
+			serverError(w, err)
+			return
+		}
+		if err := tx.Commit(ctx); err != nil {
+			serverError(w, err)
+			return
+		}
+		if id > 0 {
 			aptRef := *apartmentID
 			resRef := id
 			_, _ = telemetry.RecordStayEvent(r.Context(), pool, telemetry.StayEvent{
@@ -322,11 +346,6 @@ func CreateHandler(pool *pgxpool.Pool, getenv func(string) string, now func() ti
 				OccurredAt:    c.at,
 			})
 		}
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		_ = pms.SyncApartmentAvailability(ctx, pool, c.owner, *apartmentID, "channex", [][2]string{{dateFrom, dateTo}}, c.at)
 
 		// Stay creation must succeed even when mail is unavailable or claim seeding fails.
 		guestAddr := ubyport.NormaliseEmail(formStr(r, "guest_email"))

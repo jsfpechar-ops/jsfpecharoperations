@@ -8,6 +8,48 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
+const timelineWindowDays = 14
+
+type timelineDay struct {
+	Date  string
+	Label string
+}
+
+// loadTimeline fills the multi-property 14-day grid for every owned apartment. Missing
+// provider mappings keep the rate plan defaults, as in page().
+func (d CalendarDeps) loadTimeline(ctx context.Context, sc calScope, start time.Time, data *calendarPageData) error {
+	end := start.AddDate(0, 0, timelineWindowDays-1)
+	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
+	data.TimelineStart = from
+	data.PrevStart = start.AddDate(0, 0, -timelineWindowDays).Format(time.DateOnly)
+	data.NextStart = start.AddDate(0, 0, timelineWindowDays).Format(time.DateOnly)
+	data.TodayStart = utcDay(d.now()).Format(time.DateOnly)
+	for i := 0; i < timelineWindowDays; i++ {
+		day := start.AddDate(0, 0, i)
+		data.TimelineDays = append(data.TimelineDays, timelineDay{Date: day.Format(time.DateOnly), Label: day.Format("2")})
+	}
+	ts, ok := d.store().(TimelineStore)
+	if !ok {
+		return nil
+	}
+	bars, err := ts.LoadTimelineBars(ctx, sc.host.Workspace.ID, from, to)
+	if err != nil {
+		return err
+	}
+	data.Timeline = BuildTimeline(sc.apts, bars, start, timelineWindowDays)
+	for i := range data.Timeline {
+		win, err := d.store().LoadWindow(ctx, sc.host.Workspace.ID, data.Timeline[i].ApartmentID, from, to)
+		if err != nil && !errors.Is(err, pms.ErrNotFound) {
+			return err
+		}
+		for j := 0; j < timelineWindowDays; j++ {
+			key := start.AddDate(0, 0, j).Format(time.DateOnly)
+			data.Timeline[i].Prices = append(data.Timeline[i].Prices, win.stateOf(key).PriceMinor/100)
+		}
+	}
+	return nil
+}
+
 func ownedApartment(apts []Apartment, id int64) (Apartment, bool) {
 	for _, a := range apts {
 		if a.ID == id {

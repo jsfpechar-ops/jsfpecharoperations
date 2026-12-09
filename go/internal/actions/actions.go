@@ -16,6 +16,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/telemetry"
 )
 
@@ -186,7 +187,7 @@ func ValidateActor(actor Actor) error {
 		}
 	}
 	switch actor.Type {
-	case ActorHost, ActorHavel, ActorMCP, ActorSystem:
+	case ActorHost, ActorHavel, ActorMCP, ActorSystem, ActorTeamMember:
 		return nil
 	default:
 		return &ActionError{
@@ -444,6 +445,9 @@ func ListArrivals(ctx context.Context, pool *pgxpool.Pool, actor Actor, daysAhea
 	if err := ValidateActor(actor); err != nil {
 		return zero, err
 	}
+	if err := requireActionPerm(actor, team.PermCalendarRead); err != nil {
+		return zero, err
+	}
 	if pool == nil {
 		return zero, &ActionError{Code: ErrInternal, MessageCS: "Databáze není dostupná.", MessageEN: "Database is unavailable."}
 	}
@@ -476,6 +480,9 @@ func ListArrivals(ctx context.Context, pool *pgxpool.Pool, actor Actor, daysAhea
 			&total,
 		); err != nil {
 			return zero, err
+		}
+		if !actor.canAccessApartment(item.ApartmentID) {
+			continue
 		}
 		if f, ok1 := parseISODate(item.DateFrom); ok1 {
 			if t, ok2 := parseISODate(item.DateTo); ok2 {
@@ -742,9 +749,35 @@ func DraftGuestMessage(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 
 // CreateStay validates ownership and dates, returning a dry-run preview when dryRun is true,
 // or creating a manual reservation and audit log entry when dryRun is false.
+func requireActionPerm(actor Actor, perm string) error {
+	if !team.Can(actor.effectiveRole(), perm) {
+		return &ActionError{
+			Code:      ErrForbidden,
+			MessageCS: "K této akci nemáte oprávnění.",
+			MessageEN: "You do not have permission for this action.",
+		}
+	}
+	return nil
+}
+
+func requireActionApartmentScope(actor Actor, aptID int64) error {
+	if !actor.canAccessApartment(aptID) {
+		return &ActionError{
+			Code:      ErrForbidden,
+			MessageCS: "Nemáte oprávnění k tomuto ubytování.",
+			MessageEN: "You do not have access to this property.",
+			Field:     "apartment_id",
+		}
+	}
+	return nil
+}
+
 func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateStayInput, dryRun bool) (Result[CreateStayData], error) {
 	var zero Result[CreateStayData]
 	if err := ValidateActor(actor); err != nil {
+		return zero, err
+	}
+	if err := requireActionPerm(actor, team.PermStaysWrite); err != nil {
 		return zero, err
 	}
 	clean, nights, err := ValidateCreateStayInput(in)
@@ -767,6 +800,9 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		}
 	}
 	if err != nil {
+		return zero, err
+	}
+	if err := requireActionApartmentScope(actor, aptID); err != nil {
 		return zero, err
 	}
 
@@ -862,8 +898,8 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 	}
 
 	var actorUserID any
-	if actor.Type == ActorHost || actor.Type == ActorHavel {
-		actorUserID = actor.OwnerUserID
+	if actor.Type == ActorHost || actor.Type == ActorHavel || actor.Type == ActorTeamMember || actor.ActorUserID > 0 {
+		actorUserID = actor.effectiveActorUserID()
 	}
 	detail := formatAuditDetail(resID, aptID, clean.DateFrom, clean.DateTo, actor)
 	if _, err := tx.Exec(ctx, sqlInsertAudit,
@@ -872,6 +908,9 @@ func CreateStay(ctx context.Context, pool *pgxpool.Pool, actor Actor, in CreateS
 		return zero, err
 	}
 
+	if err := pms.LockApartmentInventoryTx(ctx, tx, aptID); err != nil {
+		return zero, err
+	}
 	availStatus, availErr, err := enqueueStayAvailabilityTx(ctx, tx, actor.OwnerUserID, aptID, clean.DateFrom, clean.DateTo, time.Now().UTC())
 	if err != nil {
 		return zero, err
@@ -952,9 +991,24 @@ func apartmentPMSMapped(ctx context.Context, tx pgx.Tx, ownerID, aptID int64) (b
 		return false, nil
 	}
 	var mapped bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pms_property_map
+	err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM pms_property_map
 		WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = 'channex'
-		  AND external_property_id <> '' AND external_room_type_id <> '')`, ownerID, aptID).Scan(&mapped)
+		  AND external_property_id <> '' AND external_room_type_id <> ''
+	) OR EXISTS (
+		SELECT 1 FROM apartment a
+		JOIN pms_space_category c ON c.id = a.space_category_id AND c.owner_user_id = a.owner_user_id
+		WHERE a.id = $2 AND a.owner_user_id = $1
+		  AND c.external_property_id <> '' AND c.external_room_type_id <> ''
+	) OR EXISTS (
+		SELECT 1 FROM apartment a
+		JOIN apartment sib ON sib.space_category_id = a.space_category_id
+		  AND sib.owner_user_id = a.owner_user_id AND sib.archived_at IS NULL
+		JOIN pms_property_map pm ON pm.apartment_id = sib.id
+		  AND pm.owner_user_id = a.owner_user_id AND pm.provider = 'channex'
+		WHERE a.id = $2 AND a.owner_user_id = $1 AND a.space_category_id IS NOT NULL
+		  AND pm.external_property_id <> '' AND pm.external_room_type_id <> ''
+	)`, ownerID, aptID).Scan(&mapped)
 	return mapped, err
 }
 

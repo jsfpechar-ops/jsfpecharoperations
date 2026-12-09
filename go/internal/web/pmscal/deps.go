@@ -12,6 +12,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
@@ -36,13 +37,14 @@ type RenderFunc func(w http.ResponseWriter, r *http.Request, h *session.Host, da
 
 // CalendarDeps wires the calendar routes. Nil optional fields fall back to production code.
 type CalendarDeps struct {
-	Pool   *pgxpool.Pool
-	Getenv func(string) string
-	Now    func() time.Time
-	Login  LoginFunc
-	CSRF   CSRFCheck
-	Store  CalendarStore
-	Render RenderFunc
+	Pool     *pgxpool.Pool
+	Getenv   func(string) string
+	Now      func() time.Time
+	Login    LoginFunc
+	CSRF     CSRFCheck
+	Store    CalendarStore
+	Provider pms.Provider
+	Render   RenderFunc
 }
 
 type aptOption struct {
@@ -81,6 +83,13 @@ type calendarPageData struct {
 	NotConnected bool
 	Notice       string
 	ErrorKey     string
+
+	Timeline      []TimelineRow
+	TimelineDays  []timelineDay
+	TimelineStart string
+	PrevStart     string
+	NextStart     string
+	TodayStart    string
 }
 
 func (d CalendarDeps) now() time.Time {

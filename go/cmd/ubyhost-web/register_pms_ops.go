@@ -35,6 +35,25 @@ func registerPMSAdminRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) 
 	deps := pmsweb.AdminHealthDeps{Pool: pool, Getenv: os.Getenv, Now: time.Now}
 	const path = "/admin/pms"
 	mux.Handle("GET "+path, m.wrap(path, pmsweb.AdminHealthHandler(deps)))
+
+	baseURL := os.Getenv("CHANNEX_BASE_URL")
+	if baseURL == "" {
+		baseURL = pmsDefaultBaseURL
+	}
+	store := &pms.PGStore{Pool: pool}
+	client := &channex.Client{BaseURL: baseURL, APIKey: os.Getenv("CHANNEX_API_KEY")}
+	ing := &pms.BookingIngestor{
+		Provider: client, Resolver: store, Writer: store, Exceptions: store,
+		Unmapped: store, ProviderName: pmsProviderName, Now: time.Now,
+	}
+	actDeps := pmsweb.AdminActionDeps{
+		Pool:   pool,
+		Getenv: os.Getenv,
+		Now:    time.Now,
+		Replay: ing.ResolveUnmappedForProperty,
+	}
+	mux.Handle("POST "+path+"/replay-unmapped", m.wrap(path+"/replay-unmapped", pmsweb.AdminReplayUnmappedHandler(actDeps)))
+	mux.Handle("POST "+path+"/resolve-send", m.wrap(path+"/resolve-send", pmsweb.AdminResolveSendHandler(actDeps)))
 }
 
 func runPMSDoctor(getenv func(string) string, stdout, stderr io.Writer) int {

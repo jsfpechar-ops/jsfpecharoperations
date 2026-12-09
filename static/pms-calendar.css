@@ -2,9 +2,13 @@
 
 .pmscal { display: grid; gap: var(--space-4); }
 
-.pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
 
-.pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+
+.pmscal .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
+
+.pmscal .ui-section-card form + form { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 
 .pmscal-label { font-size: var(--text-sm); color: var(--muted); }
 
@@ -38,7 +42,7 @@
 .pmscal-main h2, .pmscal-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-md); color: var(--ink); }
 
 /* Desktop timeline: day cells in a grid, 1024px and up only. */
-.pmscal-desktop { display: none; overflow: hidden; }
+.pmscal-desktop { display: none; overflow-x: auto; }
 
 .pmscal-timeline {
   display: grid;
@@ -107,6 +111,83 @@
 
 .pmscal-day:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
+/* Unified timeline: one row per apartment, 14 day columns, booking bars overlay the nightly prices. */
+.pmscal-nav { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-3); }
+
+.pmscal-row { display: grid; grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); gap: var(--space-2); align-items: stretch; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+
+.pmscal-row-head { padding-top: 0; font-size: var(--text-xs); color: var(--muted); }
+
+.pmscal-row-name { align-self: center; font-size: var(--text-sm); color: var(--ink); }
+
+.pmscal-row-name a { color: var(--ink); text-decoration: none; }
+
+.pmscal-row-name a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.pmscal-row-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+
+.pmscal-cells, .pmscal-bars { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(14, minmax(2.5rem, 1fr)); }
+
+.pmscal-cells { gap: var(--space-1); }
+
+.pmscal-bars { pointer-events: none; align-content: start; }
+
+.pmscal-cell { align-content: end; min-height: 4.25rem; text-decoration: none; }
+
+.pmscal-cell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.pmscal-bar { grid-row: 1; pointer-events: auto; align-self: start; min-width: 0; margin-top: var(--space-1); font-size: var(--text-xs); }
+
+.pmscal-at-0 { grid-column-start: 1; } .pmscal-at-1 { grid-column-start: 2; } .pmscal-at-2 { grid-column-start: 3; }
+.pmscal-at-3 { grid-column-start: 4; } .pmscal-at-4 { grid-column-start: 5; } .pmscal-at-5 { grid-column-start: 6; }
+.pmscal-at-6 { grid-column-start: 7; } .pmscal-at-7 { grid-column-start: 8; } .pmscal-at-8 { grid-column-start: 9; }
+.pmscal-at-9 { grid-column-start: 10; } .pmscal-at-10 { grid-column-start: 11; } .pmscal-at-11 { grid-column-start: 12; }
+.pmscal-at-12 { grid-column-start: 13; } .pmscal-at-13 { grid-column-start: 14; }
+
+.pmscal-span-1 { grid-column-end: span 1; } .pmscal-span-2 { grid-column-end: span 2; } .pmscal-span-3 { grid-column-end: span 3; }
+.pmscal-span-4 { grid-column-end: span 4; } .pmscal-span-5 { grid-column-end: span 5; } .pmscal-span-6 { grid-column-end: span 6; }
+.pmscal-span-7 { grid-column-end: span 7; } .pmscal-span-8 { grid-column-end: span 8; } .pmscal-span-9 { grid-column-end: span 9; }
+.pmscal-span-10 { grid-column-end: span 10; } .pmscal-span-11 { grid-column-end: span 11; } .pmscal-span-12 { grid-column-end: span 12; }
+.pmscal-span-13 { grid-column-end: span 13; } .pmscal-span-14 { grid-column-end: span 14; }
+
+.pmscal-bar-detail > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2);
+  min-width: 0; cursor: pointer; list-style: none;
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border-strong); border-left: 4px solid var(--accent);
+  border-radius: var(--control-radius);
+}
+
+.pmscal-bar-detail > summary::-webkit-details-marker,
+.pmscal-bar-detail > summary::after { display: none; content: none; }
+
+.pmscal-bar-text { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+
+.pmscal-bar .pmscal-dot { margin-right: 0; flex: 0 0 auto; }
+
+.pmscal-badge { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-secondary); font-size: var(--text-xs); flex: 0 0 auto; }
+
+.pmscal-bar-drawer { display: grid; gap: var(--space-2); min-width: 14rem; padding: var(--space-3); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); }
+
+.pmscal-bar-drawer a { color: var(--ink); }
+
+.pmscal-section-head { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); margin-bottom: var(--space-3); }
+
+.pmscal-section-head h2 { margin: 0; }
+
+.pmscal-section-head .pmscal-help::after { display: none; }
+
+.pmscal-help summary { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--text-xs); cursor: pointer; list-style: none; }
+
+.pmscal-help summary::-webkit-details-marker,
+.pmscal-help summary::after { display: none; content: none; }
+
+.pmscal-help p { max-width: 32rem; margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-list { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink); }
+
+.pmscal-rule { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+
 /* Honest outbox badge: queued until the worker pushes the change to Channex. */
 .pmscal-sync { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
 
@@ -117,5 +198,8 @@
 @media (min-width: 1024px) {
   .pmscal-desktop { display: block; }
   .pmscal-phone { display: none; }
+}
+
+@media (min-width: 1440px) {
   .pmscal-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 }

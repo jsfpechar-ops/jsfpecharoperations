@@ -124,6 +124,9 @@ nav.calendar
 nav.cleaning
 nav.guide
 nav.inbox
+nav.reviews
+nav.statements
+nav.team
 nav.logout
 nav.menu
 nav.more

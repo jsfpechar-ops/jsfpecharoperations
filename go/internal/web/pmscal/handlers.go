@@ -12,6 +12,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 const calendarWindowDays = 31
@@ -41,11 +42,24 @@ func (d CalendarDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 		http.NotFound(w, r)
 		return calScope{}, false
 	}
+	if !team.Can(h.RoleOrOwner(), team.PermCalendarRead) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return calScope{}, false
+	}
 	apts, err := d.store().Apartments(r.Context(), h.Workspace.ID)
 	if err != nil {
 		log.Printf("calendar apartments: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return calScope{}, false
+	}
+	if len(h.AllowedApartmentIDs) > 0 {
+		filtered := make([]Apartment, 0, len(apts))
+		for _, a := range apts {
+			if h.CanAccessApartment(a.ID) {
+				filtered = append(filtered, a)
+			}
+		}
+		apts = filtered
 	}
 	return calScope{host: h, apts: apts}, true
 }
@@ -79,6 +93,11 @@ func CalendarPageHandler(deps CalendarDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
+		if err := deps.loadTimeline(r.Context(), sc, windowStart(r.URL.Query().Get("start"), at), &data); err != nil {
+			log.Printf("calendar timeline: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
 		if r.URL.Query().Get("saved") == "1" {
 			data.Notice = "pmscal.notice.saved"
 		}
@@ -92,6 +111,10 @@ func ARISaveHandler(deps CalendarDeps) http.HandlerFunc {
 		at := deps.now()
 		sc, ok := deps.scope(w, r, at)
 		if !ok {
+			return
+		}
+		if !sc.host.Impersonating && !team.Can(sc.host.RoleOrOwner(), team.PermPricingWrite) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
 		if err := r.ParseForm(); err != nil {

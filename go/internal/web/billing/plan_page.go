@@ -128,6 +128,8 @@ type planView struct {
 	Plan, Interval string
 	CanChange      bool // status active or overdue
 	IsMax          bool
+	IsUltra        bool
+	UltraEligible  bool
 	Canceling      bool
 	Values         billing.OrderValues
 	Errors         map[string]string // translated
@@ -190,9 +192,11 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	for field, key := range pg.Errors {
 		v.Errors[field] = lang.t(key)
 	}
+	eligible := billing.EligiblePlans(acc, c.h.Workspace.Username, c.getenv)
+	v.UltraEligible = inList(eligible, "ultra")
 	// quote: only when both choices are valid; otherwise the total prints as "".
 	total := ""
-	if inList(billing.Plans, pg.Values.Plan) && inList(billing.Intervals, pg.Values.BillingInterval) {
+	if inList(eligible, pg.Values.Plan) && inList(billing.Intervals, pg.Values.BillingInterval) {
 		white := acc != nil && acc.AddonWhitelabel
 		q, err := billing.Quote(count, pg.Values.Plan, pg.Values.BillingInterval, pg.Values.AddonTTLock, white, 0)
 		if err != nil {
@@ -227,7 +231,7 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 			v.OrderedLine = lang.t("billing.plan.ordered", "plan", lang.t("billing.plan.name."+acc.Plan),
 				"interval", lang.t("billing.interval."+acc.BillingInterval))
 		}
-		for _, p := range []string{"standard", "max"} {
+		for _, p := range eligible {
 			extra := `<p class="ui-sub">` + html.EscapeString(lang.t("billing.order.plan_"+p)) + `</p>`
 			if p == "max" {
 				extra = `<span class="ui-badge ui-badge-action">` + html.EscapeString(lang.t("billing.order.popular")) + `</span>` + extra
@@ -297,6 +301,7 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 	}
 	v.CanChange = acc.Status == "active" || acc.Status == "overdue"
 	v.IsMax = acc.Plan == "max"
+	v.IsUltra = acc.Plan == "ultra"
 	v.HasWhitelabel = acc.AddonWhitelabel
 	v.Canceling = acc.Status == "canceling"
 	if v.CanChange {
@@ -374,7 +379,13 @@ func (d deps) hostPlanPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := map[string]string{"plan": lastQuery(r, "plan"), "interval": lastQuery(r, "interval")}
-	values, acc, err := formValuesWithAccount(r.Context(), d.pool, owner, query)
+	acc, err := billing.Account(r.Context(), d.pool, owner)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	eligible := billing.EligiblePlans(acc, c.h.Workspace.Username, d.getenv)
+	values, acc, err := formValuesWithAccount(r.Context(), d.pool, owner, query, eligible)
 	if err != nil {
 		fail(w, err)
 		return

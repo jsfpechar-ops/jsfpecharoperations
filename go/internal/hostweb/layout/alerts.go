@@ -176,17 +176,18 @@ type alertStay struct {
 
 // alertRow is one open alert row with what its card reads from other tables.
 type alertRow struct {
-	ID            int64      `json:"id"`
-	Level         string     `json:"level"`
-	Kind          string     `json:"kind"`
-	ApartmentID   *int64     `json:"apartment_id"`
-	ReservationID *int64     `json:"reservation_id"`
-	DedupeKey     string     `json:"dedupe_key"`
-	Message       string     `json:"message"`
-	Detail        string     `json:"detail"`
-	Params        string     `json:"params"`
-	FeedProperty  string     `json:"feed_property"` // apartment.internal_name of apartment_id, "" when none
-	Stay          *alertStay `json:"stay"`          // nil: no reservation_id or the row is gone
+	ID              int64      `json:"id"`
+	Level           string     `json:"level"`
+	Kind            string     `json:"kind"`
+	ApartmentID     *int64     `json:"apartment_id"`
+	ReservationID   *int64     `json:"reservation_id"`
+	DedupeKey       string     `json:"dedupe_key"`
+	Message         string     `json:"message"`
+	Detail          string     `json:"detail"`
+	Params          string     `json:"params"`
+	FeedProperty    string     `json:"feed_property"` // apartment.internal_name of apartment_id, "" when none
+	Stay            *alertStay `json:"stay"`          // nil: no reservation_id or the row is gone
+	stayApartmentID *int64
 }
 
 // alertCard is alerts.present's card, the fields _host_alerts.html reads.
@@ -219,7 +220,7 @@ const openAlertsSQL = `WITH matched_ids AS (
 SELECT al.id, al.level, al.kind, al.apartment_id, al.reservation_id,
        COALESCE(al.dedupe_key, ''), COALESCE(al.message, ''), COALESCE(al.detail, ''), COALESCE(al.params, ''),
        COALESCE(fa.internal_name, ''),
-       ra.id IS NOT NULL, r.id, COALESCE(r.date_from, ''), COALESCE(r.date_to, ''),
+       ra.id IS NOT NULL, r.id, r.apartment_id, COALESCE(r.date_from, ''), COALESCE(r.date_to, ''),
        r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, COALESCE(ra.internal_name, '')
   FROM matched_ids m
   JOIN alert al ON al.id = m.id
@@ -244,7 +245,7 @@ func loadAlerts(ctx context.Context, pool *pgxpool.Pool, owner int64) ([]alertRo
 		var s alertStay
 		if err := rows.Scan(&a.ID, &a.Level, &a.Kind, &a.ApartmentID, &a.ReservationID,
 			&a.DedupeKey, &a.Message, &a.Detail, &a.Params, &a.FeedProperty,
-			&found, &resID, &s.DateFrom, &s.DateTo, &s.Declared, &s.Override, &s.Reduced, &s.Property); err != nil {
+			&found, &resID, &a.stayApartmentID, &s.DateFrom, &s.DateTo, &s.Declared, &s.Override, &s.Reduced, &s.Property); err != nil {
 			return nil, err
 		}
 		if found && resID != nil {

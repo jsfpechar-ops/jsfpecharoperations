@@ -1,0 +1,137 @@
+{{define "team.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261209-1">{{end}}
+{{define "team"}}
+<section class="ui-page-narrow agency-page agency-team">
+  {{if .Notice}}
+  <div class="ui-card agency-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  {{end}}
+
+  {{if .Accept}}
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "team.accept.heading"}}</h2>
+    </div>
+    <p>{{t "team.accept.help"}}</p>
+    <form class="agency-form" method="post" action="/team/accept/{{.AcceptToken}}">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <div class="agency-actions">
+        <button class="ui-btn ui-btn-secondary" type="submit">{{t "team.accept.submit"}}</button>
+      </div>
+    </form>
+  </div>
+  {{else}}
+
+  {{if .InviteLink}}
+  <div class="ui-section-card agency-invite-banner">
+    <div class="agency-section-head">
+      <h2>{{t "team.invite.created.heading"}}</h2>
+    </div>
+    <p>{{t "team.invite.created.help"}}</p>
+    <div class="agency-copy-row">
+      <input id="team-invite-link" class="agency-copy-input" type="text" readonly value="{{.InviteLink}}" aria-label="{{t "team.invite.link_label"}}">
+      <button class="ui-btn ui-btn-secondary" type="button" data-copy="team-invite-link" data-copied-label="{{t "team.invite.copied"}}">{{t "team.invite.copy"}}</button>
+    </div>
+  </div>
+  {{end}}
+
+  {{if .IsOwner}}
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "team.invite.heading"}}</h2>
+      <details class="agency-help">
+        <summary aria-label="{{t "team.help_label"}}">?</summary>
+        <p>{{t "team.invite.help"}}</p>
+      </details>
+    </div>
+    <form class="agency-form" method="post" action="/team/invite">
+      <input type="hidden" name="_csrf" value="{{csrf}}">
+      <label class="agency-field">
+        <span>{{t "team.field.email"}}</span>
+        <input type="email" name="email" required maxlength="254">
+      </label>
+      <label class="agency-field">
+        <span>{{t "team.field.name"}}</span>
+        <input type="text" name="display_name" maxlength="120">
+      </label>
+      <label class="agency-field">
+        <span>{{t "team.field.role"}}</span>
+        <select name="role">
+          {{range .Roles}}<option value="{{.Value}}">{{t .LabelKey}}</option>{{end}}
+        </select>
+      </label>
+      <fieldset class="agency-scope">
+        <legend>{{t "team.field.scope"}}</legend>
+        {{range .Apartments}}
+        <label class="agency-check">
+          <input type="checkbox" name="apt_ids" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+          <span>{{.Name}}</span>
+        </label>
+        {{end}}
+      </fieldset>
+      <div class="agency-actions">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "team.invite.submit"}}</button>
+      </div>
+    </form>
+  </div>
+  {{else}}
+  <div class="ui-section-card">
+    <p class="agency-meta">{{t "team.owner_only"}}</p>
+  </div>
+  {{end}}
+
+  <div class="ui-section-card">
+    <div class="agency-section-head">
+      <h2>{{t "team.members.heading"}}</h2>
+      <details class="agency-help">
+        <summary aria-label="{{t "team.help_label"}}">?</summary>
+        <p>{{t "team.members.help"}}</p>
+      </details>
+    </div>
+    {{if .Members}}
+    <ul class="agency-member-list">
+      {{range .Members}}
+      {{$row := .}}
+      <li class="agency-member">
+        <div class="agency-member-head">
+          <div class="agency-member-who">
+            <strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</strong>
+            <span class="agency-meta">{{.Email}} · {{t .StatusLabelKey}}</span>
+          </div>
+          <span class="agency-pill">{{t .RoleLabelKey}}</span>
+        </div>
+        {{if $.IsOwner}}
+        <form class="agency-form" method="post" action="{{.RolePath}}">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <label class="agency-field">
+            <span>{{t "team.field.role"}}</span>
+            <select name="role">
+              {{range $.Roles}}<option value="{{.Value}}"{{if eq .Value $row.Role}} selected{{end}}>{{t .LabelKey}}</option>{{end}}
+            </select>
+          </label>
+          <fieldset class="agency-scope">
+            <legend>{{t "team.field.scope"}}</legend>
+            {{range .Apartments}}
+            <label class="agency-check">
+              <input type="checkbox" name="apt_ids" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+              <span>{{.Name}}</span>
+            </label>
+            {{end}}
+          </fieldset>
+          <div class="agency-actions">
+            <button class="ui-btn ui-btn-secondary" type="submit">{{t "team.members.save"}}</button>
+          </div>
+        </form>
+        <form class="agency-revoke" method="post" action="{{.RevokePath}}">
+          <input type="hidden" name="_csrf" value="{{csrf}}">
+          <button class="ui-btn ui-btn-quiet agency-btn-danger" type="submit">{{t "team.members.revoke"}}</button>
+        </form>
+        {{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="agency-meta">{{t "team.members.empty"}}</p>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

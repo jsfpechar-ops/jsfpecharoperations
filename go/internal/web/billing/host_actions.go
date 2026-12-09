@@ -59,18 +59,24 @@ func (d deps) hostPlanOrder(w http.ResponseWriter, r *http.Request) {
 	for k := range r.PostForm {
 		form[k] = lastForm(r, k)
 	}
-	values, errs := billing.ReadForm(form)
+	acc, err := billing.Account(r.Context(), d.pool, owner)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	eligible := billing.EligiblePlans(acc, c.h.Workspace.Username, d.getenv)
+	values, errs := billing.ReadFormForPlans(form, eligible)
 	if form["do"] == "ares" {
 		note, err := c.aresFill(owner, &values)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		c.renderPlan(owner, planPage{Values: values, Note: note})
+		c.renderPlan(owner, planPage{Values: values, Note: note, Account: acc, HasAccount: true})
 		return
 	}
 	if len(errs) > 0 {
-		c.renderPlan(owner, planPage{Values: values, Errors: errs, Status: http.StatusBadRequest})
+		c.renderPlan(owner, planPage{Values: values, Errors: errs, Status: http.StatusBadRequest, Account: acc, HasAccount: true})
 		return
 	}
 	inv := &billingjob.Invoicer{Pool: d.pool}
@@ -155,7 +161,11 @@ func (d deps) hostPlanChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	field, value := lastForm(r, "field"), lastForm(r, "value")
-	if !inList(changeValues[field], value) {
+	allowed := changeValues[field]
+	if field == "plan" {
+		allowed = billing.EligiblePlans(acc, c.h.Workspace.Username, d.getenv)
+	}
+	if !inList(allowed, value) {
 		state()
 		return
 	}
@@ -172,12 +182,13 @@ func (d deps) hostPlanChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !confirm {
-		values, err := FormValues(r.Context(), d.pool, owner, nil)
+		eligible := billing.EligiblePlans(acc, c.h.Workspace.Username, d.getenv)
+		values, _, err := formValuesWithAccount(r.Context(), d.pool, owner, nil, eligible)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		c.renderPlan(owner, planPage{Values: values, Preview: &Preview{
+		c.renderPlan(owner, planPage{Values: values, Account: acc, HasAccount: true, Preview: &Preview{
 			When: result.When, Field: field, Value: value,
 			Before: kcWhole(result.PeriodTotalBefore), After: kcWhole(result.PeriodTotalAfter),
 			Supplementary: kcWhole(result.SupplementaryCZK), SupplementaryCZK: result.SupplementaryCZK,

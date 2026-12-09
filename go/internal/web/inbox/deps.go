@@ -16,6 +16,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 // LoginFunc resolves the signed-in host. It returns (nil, nil) after writing a redirect.
@@ -26,6 +27,12 @@ type CSRFCheck func(w http.ResponseWriter, r *http.Request, at time.Time) bool
 
 // RenderFunc renders the inbox page. Tests replace it to inspect the data.
 type RenderFunc func(w http.ResponseWriter, r *http.Request, h *session.Host, data pageData) error
+
+// SettingsRenderFunc renders the inbox settings page. Tests replace it to inspect data.
+type SettingsRenderFunc func(w http.ResponseWriter, r *http.Request, h *session.Host, data settingsPageData) error
+
+// StayLoaderFunc loads live non-PII stay & compliance details for a thread.
+type StayLoaderFunc func(ctx context.Context, ownerID int64, t Thread, now time.Time) (StayDetails, error)
 
 // ThreadSender sends one message to an OTA thread. pms.Provider satisfies it.
 type ThreadSender interface {
@@ -46,15 +53,18 @@ type Drafter interface {
 
 // InboxDeps wires the inbox routes. Nil optional fields fall back to production code.
 type InboxDeps struct {
-	Pool    *pgxpool.Pool
-	Getenv  func(string) string
-	Now     func() time.Time
-	Login   LoginFunc
-	CSRF    CSRFCheck
-	Store   InboxStore
-	Sender  ThreadSender
-	Drafter Drafter
-	Render  RenderFunc
+	Pool           *pgxpool.Pool
+	Getenv         func(string) string
+	Now            func() time.Time
+	Login          LoginFunc
+	CSRF           CSRFCheck
+	Store          InboxStore
+	Sender         ThreadSender
+	Drafter        Drafter
+	Broker         *Broker
+	StayLoader     StayLoaderFunc
+	Render         RenderFunc
+	RenderSettings SettingsRenderFunc
 }
 
 func (d InboxDeps) now() time.Time {
@@ -76,6 +86,13 @@ func (d InboxDeps) store() InboxStore {
 		return d.Store
 	}
 	return &PGStore{Pool: d.Pool}
+}
+
+func (d InboxDeps) loadStay(ctx context.Context, ownerID int64, t Thread, at time.Time) (StayDetails, error) {
+	if d.StayLoader != nil {
+		return d.StayLoader(ctx, ownerID, t, at)
+	}
+	return LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, at)
 }
 
 func (d InboxDeps) loginHost(w http.ResponseWriter, r *http.Request, at time.Time) (*session.Host, error) {
@@ -112,6 +129,10 @@ func (d InboxDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (
 		http.NotFound(w, r)
 		return nil, false
 	}
+	if !team.Can(h.RoleOrOwner(), team.PermInboxWrite) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return nil, false
+	}
 	return h, true
 }
 
@@ -122,6 +143,31 @@ func threadID(r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+func (d InboxDeps) loadThreadForHost(w http.ResponseWriter, r *http.Request, h *session.Host, id int64) (Thread, bool) {
+	t, ok := d.loadThread(w, r, h.Workspace.ID, id)
+	if !ok {
+		return Thread{}, false
+	}
+	if len(h.AllowedApartmentIDs) > 0 && (t.ApartmentID == nil || !h.CanAccessApartment(*t.ApartmentID)) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return Thread{}, false
+	}
+	return t, true
+}
+
+func filterThreadsForHost(threads []Thread, h *session.Host) []Thread {
+	if len(h.AllowedApartmentIDs) == 0 {
+		return threads
+	}
+	out := make([]Thread, 0, len(threads))
+	for _, t := range threads {
+		if t.ApartmentID != nil && h.CanAccessApartment(*t.ApartmentID) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // loadThread returns the thread only when it belongs to owner. Any other case is a 404.
@@ -139,6 +185,26 @@ func (d InboxDeps) loadThread(w http.ResponseWriter, r *http.Request, owner, id 
 	return t, true
 }
 
+func threadApartmentID(t Thread) int64 {
+	if t.ApartmentID == nil {
+		return 0
+	}
+	return *t.ApartmentID
+}
+
+func (d InboxDeps) publish(ctx context.Context, ownerID, tid, aptID int64, kind string) {
+	if d.Broker == nil {
+		return
+	}
+	unread := 0
+	if counter, ok := d.store().(UnreadCounter); ok {
+		if n, err := counter.CountUnread(ctx, ownerID); err == nil {
+			unread = n
+		}
+	}
+	d.Broker.Publish(ownerID, Event{Type: kind, ThreadID: tid, ApartmentID: aptID, Unread: unread})
+}
+
 func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data pageData, at time.Time) {
 	var err error
 	if d.Render != nil {
@@ -154,6 +220,25 @@ func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Ho
 	}
 	if err != nil {
 		log.Printf("inbox render: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+	}
+}
+
+func (d InboxDeps) respondSettings(w http.ResponseWriter, r *http.Request, h *session.Host, data settingsPageData, at time.Time) {
+	var err error
+	if d.RenderSettings != nil {
+		err = d.RenderSettings(w, r, h, data)
+	} else {
+		page := layout.Page{
+			Title:    inboxCatalog.T(hostweb.Lang(r), "inbox.settings.title", nil),
+			Nav:      "inbox",
+			BodyKind: "settings",
+			V2:       true,
+		}
+		err = layout.Render(w, r, layout.Env{Pool: d.Pool, Getenv: d.getenv, Now: at}, h, page, inboxTemplates, "inbox_settings", data)
+	}
+	if err != nil {
+		log.Printf("inbox settings render: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 }

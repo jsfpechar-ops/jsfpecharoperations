@@ -74,11 +74,11 @@ func signupSelection(ctx context.Context, q querier, owner int64) (map[string]st
 // starts with, the saved order, else the host's first legal entity. query
 // carries plan and interval from the /cenik buttons.
 func FormValues(ctx context.Context, q querier, owner int64, query map[string]string) (billing.OrderValues, error) {
-	v, _, err := formValuesWithAccount(ctx, q, owner, query)
+	v, _, err := formValuesWithAccount(ctx, q, owner, query, billing.Plans)
 	return v, err
 }
 
-func formValuesWithAccount(ctx context.Context, q querier, owner int64, query map[string]string) (billing.OrderValues, *billing.BillingAccount, error) {
+func formValuesWithAccount(ctx context.Context, q querier, owner int64, query map[string]string, eligible []string) (billing.OrderValues, *billing.BillingAccount, error) {
 	loadedAcc, err := billing.Account(ctx, q, owner)
 	if err != nil {
 		return billing.OrderValues{}, nil, err
@@ -100,7 +100,7 @@ func formValuesWithAccount(ctx context.Context, q querier, owner int64, query ma
 		}
 	}
 	plan := acc.Plan
-	if inList(billing.Plans, merged["plan"]) {
+	if inList(eligible, merged["plan"]) {
 		plan = merged["plan"]
 	} else if plan == "" {
 		plan = "standard"
@@ -191,7 +191,7 @@ const ttlockMonthly = 49
 
 // UpgradeFor is the upgrade block of _page for an ordered account.
 func UpgradeFor(ctx context.Context, q querier, owner int64, acc *billing.BillingAccount) (*Upgrade, error) {
-	if acc == nil || !inList(billing.Plans, acc.Plan) || !inList(billing.Intervals, acc.BillingInterval) {
+	if acc == nil || !inList(billing.AllPlans, acc.Plan) || !inList(billing.Intervals, acc.BillingInterval) {
 		return nil, nil
 	}
 	n, err := billing.Apartments(ctx, q, owner)
@@ -200,7 +200,7 @@ func UpgradeFor(ctx context.Context, q querier, owner int64, acc *billing.Billin
 	}
 	lock, brand := acc.AddonTTLock, acc.AddonWhitelabel
 	other := "max"
-	if acc.Plan == "max" {
+	if acc.Plan == "max" || acc.Plan == "ultra" {
 		other = "standard"
 	}
 	month, err := billing.Quote(n, acc.Plan, "month", lock, brand, 0)
