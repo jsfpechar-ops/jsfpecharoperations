@@ -19,6 +19,8 @@ type pageData struct {
 	Rail         []railStep
 	SettingsHref string
 	EventsURL    string
+
+	CanWriteWorkspaceGuide bool
 }
 
 type filterLink struct {

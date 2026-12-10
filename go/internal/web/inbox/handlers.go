@@ -52,16 +52,17 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		log.Printf("inbox stay details: %v", err)
 	}
 	data := pageData{
-		Notice:       noticeKey(notice),
-		Filter:       "all",
-		Filters:      filterLinks("all"),
-		Threads:      threadRows(threads, t.ID),
-		Active:       withSuggestRights(buildThreadView(t, msgs), team.Can(h.RoleOrOwner(), team.PermPricingWrite)),
-		Topics:       ai.GuideTopics(),
-		Stay:         stayRailFromDetails(sd),
-		Rail:         railStepsForStay(sd),
-		SettingsHref: "/inbox/settings",
-		EventsURL:    "/inbox/events",
+		Notice:                 noticeKey(notice),
+		Filter:                 "all",
+		Filters:                filterLinks("all"),
+		Threads:                threadRows(threads, t.ID),
+		Active:                 withSuggestRights(buildThreadView(t, msgs), team.Can(h.RoleOrOwner(), team.PermPricingWrite)),
+		Topics:                 ai.GuideTopics(),
+		Stay:                   stayRailFromDetails(sd),
+		Rail:                   railStepsForStay(sd),
+		SettingsHref:           "/inbox/settings",
+		EventsURL:              "/inbox/events",
+		CanWriteWorkspaceGuide: canWriteWorkspaceGuide(h),
 	}
 	d.respond(w, r, h, data, at)
 }

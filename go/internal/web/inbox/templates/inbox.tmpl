@@ -152,7 +152,7 @@
           <label>{{t "inbox.save.scope"}}
             <select name="scope">
               <option value="this_flat">{{t "inbox.save.scope_this"}}</option>
-              <option value="all_flats">{{t "inbox.save.scope_all"}}</option>
+              {{if $.CanWriteWorkspaceGuide}}<option value="all_flats">{{t "inbox.save.scope_all"}}</option>{{end}}
             </select>
           </label>
           <div class="inbox-savebar-actions">

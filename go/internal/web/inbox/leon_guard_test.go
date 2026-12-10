@@ -259,6 +259,197 @@ func TestLeonWorkspaceOffWinsOverConcurrentCorrectionPG(t *testing.T) {
 	}
 }
 
+func TestFlatInheritedTopicFollowsWorkspacePG(t *testing.T) {
+	pool := inboxTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	ownerID, apts := seedLeonGuardOwner(t, pool, "r06a")
+
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Autopilot = true
+	if err := store.SaveLeonPolicy(ctx, ownerID, nil, ws, "2026-12-09T10:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTopicOverride(ctx, ownerID, &apts[0], ai.LeonTopicHouseRules, ai.LeonSuggest, "2026-12-09T10:01:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	var wifi, rules string
+	if err := pool.QueryRow(ctx, `SELECT wifi_checkin, house_rules FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id = $2`, ownerID, apts[0]).Scan(&wifi, &rules); err != nil {
+		t.Fatal(err)
+	}
+	if wifi != "inherit" || rules != "suggest" {
+		t.Fatalf("flat row wifi=%q house_rules=%q, want inherit/suggest", wifi, rules)
+	}
+	if err := store.UpsertTopicOverride(ctx, ownerID, nil, ai.LeonTopicWifiCheckIn, ai.LeonEscalate, "2026-12-09T10:02:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetLeonPolicy(ctx, ownerID, &apts[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Setting(ai.LeonTopicWifiCheckIn) != ai.LeonEscalate {
+		t.Fatalf("inherited wifi on flat = %q, want escalate after workspace change", got.Setting(ai.LeonTopicWifiCheckIn))
+	}
+	if got.Setting(ai.LeonTopicHouseRules) != ai.LeonSuggest {
+		t.Fatalf("explicit house_rules on flat = %q, want suggest", got.Setting(ai.LeonTopicHouseRules))
+	}
+}
+
+func TestFlatExplicitTopicKeepsValueWhenWorkspaceChangesPG(t *testing.T) {
+	pool := inboxTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	ownerID, apts := seedLeonGuardOwner(t, pool, "r06b")
+
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Autopilot = true
+	if err := store.SaveLeonPolicy(ctx, ownerID, nil, ws, "2026-12-09T10:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertTopicOverride(ctx, ownerID, &apts[0], ai.LeonTopicHouseRules, ai.LeonAutoSend, "2026-12-09T10:01:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	var rules string
+	if err := pool.QueryRow(ctx, `SELECT house_rules FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id = $2`, ownerID, apts[0]).Scan(&rules); err != nil || rules != "auto_send" {
+		t.Fatalf("explicit flat house_rules = %q err=%v, want auto_send", rules, err)
+	}
+	if err := store.UpsertTopicOverride(ctx, ownerID, nil, ai.LeonTopicHouseRules, ai.LeonSuggest, "2026-12-09T10:02:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetLeonPolicy(ctx, ownerID, &apts[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Setting(ai.LeonTopicHouseRules) != ai.LeonAutoSend {
+		t.Fatalf("explicit flat house_rules = %q after workspace change, want auto_send", got.Setting(ai.LeonTopicHouseRules))
+	}
+}
+
+func postLeonTeachForTest(d InboxDeps, tid int64, form url.Values) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	mux.Handle("POST /inbox/{id}/teach", InboxTeachHandler(d))
+	req := httptest.NewRequest(http.MethodPost, "/inbox/"+strconv.FormatInt(tid, 10)+"/teach", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func loginLeonRoleForTest(deps *InboxDeps, ownerID int64, role string, allowed []int64) {
+	deps.Login = func(_ http.ResponseWriter, _ *http.Request, _ time.Time) (*session.Host, error) {
+		return &session.Host{
+			Account:             session.Account{ID: ownerID + 200, Username: role + "-r05@example.com", Role: "host"},
+			Workspace:           session.Account{ID: ownerID, Username: "leon-guard-r05@example.com", Role: "host"},
+			WorkspaceRole:       role,
+			WorkspaceBilling:    &session.BillingInfo{Loaded: true, Plan: "ultra", Status: "active"},
+			AllowedApartmentIDs: allowed,
+		}, nil
+	}
+}
+
+func TestWorkspaceGuideRequiresPricingWritePG(t *testing.T) {
+	pool := inboxTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	ownerID, apts := seedLeonGuardOwner(t, pool, "r05")
+	flatThread, _, _ := seedLeonGuardThread(t, pool, store, ownerID, apts[0], "thr-r05-flat")
+	var wsThread int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO inbox_thread (owner_user_id, provider, external_thread_id, channel_name, guest_display_name, last_message_at, created_at, updated_at)
+		 VALUES ($1, 'channex', 'thr-r05-ws', 'Airbnb', 'Guest', '2026-12-09T10:00:00Z', '2026-12-09T10:00:00Z', '2026-12-09T10:00:00Z') RETURNING id`,
+		ownerID,
+	).Scan(&wsThread); err != nil {
+		t.Fatal(err)
+	}
+	countGuides := func() int {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM guide_item WHERE owner_user_id = $1 AND topic = 'wifi'`, ownerID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	guideForm := url.Values{"_csrf": {"ok"}, "guide_topic": {"wifi"}, "correction": {"Wi-Fi is X."}, "action": {"guide"}}
+	teachForm := url.Values{"_csrf": {"ok"}, "scope": {"all_flats"}, "topic": {"wifi"}, "title": {"Wi-Fi"}, "steps": {"UbyGuest"}}
+	deps := pgUltraDeps(pool, ownerID, nil, nil)
+	redirected := func(code int) bool { return code >= 300 && code < 400 }
+
+	loginLeonRoleForTest(&deps, ownerID, team.RoleReception, nil)
+	if rec := postLeonCorrectForTest(deps, wsThread, guideForm); rec.Code != http.StatusForbidden {
+		t.Fatalf("reception correct all_flats: code=%d, want 403", rec.Code)
+	}
+	if rec := postLeonTeachForTest(deps, flatThread, teachForm); rec.Code != http.StatusForbidden {
+		t.Fatalf("reception teach all_flats on flat thread: code=%d, want 403", rec.Code)
+	}
+	if n := countGuides(); n != 0 {
+		t.Fatalf("guide cards after 403s = %d, want 0", n)
+	}
+
+	loginLeonRoleForTest(&deps, ownerID, team.RoleReception, []int64{apts[0]})
+	if rec := postLeonCorrectForTest(deps, flatThread, guideForm); !redirected(rec.Code) {
+		t.Fatalf("property-scoped reception correct this_flat: code=%d, want redirect", rec.Code)
+	}
+
+	loginLeonRoleForTest(&deps, ownerID, team.RoleManager, nil)
+	if rec := postLeonCorrectForTest(deps, wsThread, guideForm); !redirected(rec.Code) {
+		t.Fatalf("manager correct all_flats: code=%d, want redirect", rec.Code)
+	}
+	if rec := postLeonTeachForTest(deps, wsThread, teachForm); !redirected(rec.Code) {
+		t.Fatalf("manager teach all_flats: code=%d, want redirect", rec.Code)
+	}
+	if n := countGuides(); n != 3 {
+		t.Fatalf("guide cards = %d, want 3 (flat correct, manager correct, manager teach)", n)
+	}
+}
+
+func TestClaimSerializesBehindPolicyWritePG(t *testing.T) {
+	pool := inboxTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	ownerID, apts := seedLeonGuardOwner(t, pool, "r14")
+
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Autopilot = true
+	if err := store.SaveLeonPolicy(ctx, ownerID, nil, ws, "2026-12-09T10:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	guard := AutoReplyGuard{
+		ApartmentID: &apts[1],
+		Confidence:  "strict",
+		Text:        "The Wi-Fi is UbyGuest.",
+		Cards:       []ai.LeonCard{{ID: 7, Kind: "wifi", Title: "Wi-Fi", Steps: "UbyGuest"}},
+		UsedCardIDs: []int64{7},
+	}
+	thread, guest, draft := seedLeonGuardThread(t, pool, store, ownerID, apts[1], "thr-r14")
+
+	locked := make(chan struct{})
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- store.WithLeonPolicyTx(ctx, ownerID, func(db leonPolicyDB) error {
+			if err := upsertLeonTopicOverride(ctx, db, ownerID, nil, ai.LeonTopicWifiCheckIn, ai.LeonEscalate, "2026-12-09T10:03:00Z"); err != nil {
+				return err
+			}
+			close(locked)
+			time.Sleep(300 * time.Millisecond)
+			return nil
+		})
+	}()
+	select {
+	case <-locked:
+	case err := <-writeDone:
+		t.Fatalf("policy write ended before claim: %v", err)
+	}
+	won, err := store.ClaimAutoReplyForSend(ctx, ownerID, thread, draft, guest, guard, "2026-12-09T10:04:00Z")
+	if werr := <-writeDone; werr != nil {
+		t.Fatal(werr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if won {
+		t.Fatal("claim won although the committed policy write downgraded wifi to escalate")
+	}
+}
+
 func TestLeonClaimRechecksDowngradedTopicPG(t *testing.T) {
 	pool := inboxTestPool(t)
 	ctx := context.Background()

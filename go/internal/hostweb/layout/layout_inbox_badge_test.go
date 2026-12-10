@@ -74,6 +74,63 @@ func layoutBadgePool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+func TestShellPillReflectsWorkspaceModePG(t *testing.T) {
+	pool := layoutBadgePool(t)
+	ctx := context.Background()
+	cases := []struct {
+		username string
+		wsMode   string
+		flatMode string
+		want     bool
+	}{
+		{"r15-stopped-ws@example.com", "suggest", "autopilot", false},
+		{"r15-ws-only@example.com", "autopilot", "", true},
+		{"r15-stopped-flat@example.com", "autopilot", "suggest", false},
+		{"r15-enabled-flat@example.com", "autopilot", "autopilot", true},
+	}
+	for _, tc := range cases {
+		var ownerID int64
+		if err := pool.QueryRow(ctx,
+			`INSERT INTO user_account (username, password_hash, role, active, created_at)
+			 VALUES ($1, 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+			tc.username,
+		).Scan(&ownerID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at)
+			 VALUES ($1, NULL, $2, '2026-12-09T10:00:00Z')`,
+			ownerID, tc.wsMode,
+		); err != nil {
+			t.Fatal(err)
+		}
+		if tc.flatMode != "" {
+			var aptID int64
+			if err := pool.QueryRow(ctx,
+				`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at)
+				 VALUES ($1, 'r15 flat', 1, $2, '123456', '2026-01-01T00:00:00Z') RETURNING id`,
+				ownerID, tc.username,
+			).Scan(&aptID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx,
+				`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at)
+				 VALUES ($1, $2, $3, '2026-12-09T10:00:00Z')`,
+				ownerID, aptID, tc.flatMode,
+			); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := loadLeonAutopilot(ctx, pool, ownerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Fatalf("%s: loadLeonAutopilot = %v, want %v", tc.username, got, tc.want)
+		}
+	}
+}
+
 func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	pool := layoutBadgePool(t)
 	ctx := context.Background()
