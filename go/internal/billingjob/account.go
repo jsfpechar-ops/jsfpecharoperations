@@ -144,7 +144,7 @@ func periodEnd(start time.Time, interval string) time.Time {
 }
 
 var transitions = map[string][]string{
-	"trial_pending": {"trialing"},
+	"trial_pending": {"trialing", "active"},
 	"trialing":      {"active", "paused"},
 	"active":        {"overdue", "canceling"},
 	"overdue":       {"active", "paused"},
@@ -161,26 +161,8 @@ func setStatus(ctx context.Context, pool *pgxpool.Pool, owner int64, next, actor
 		return false, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
-		return false, err
-	}
-	var old string
-	err = tx.QueryRow(ctx, `SELECT status FROM billing_account WHERE owner_user_id = $1`, owner).Scan(&old)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	allowed := false
-	for _, s := range transitions[old] {
-		allowed = allowed || s == next
-	}
-	if !allowed {
-		return false, nil
-	}
-	if _, err := tx.Exec(ctx, `UPDATE billing_account SET status = $1, updated_at = $2 WHERE owner_user_id = $3`,
-		next, ubyport.UTCNow(), owner); err != nil {
+	old, moved, err := setStatusTx(ctx, tx, owner, next)
+	if err != nil || !moved {
 		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -190,6 +172,35 @@ func setStatus(ctx context.Context, pool *pgxpool.Pool, owner int64, next, actor
 		return true, err
 	}
 	return true, nil
+}
+
+// setStatusTx moves the account inside the caller's transaction under the same
+// advisory lock as Python. It returns the old status and whether the move was
+// allowed. The caller writes the audit row after its commit.
+func setStatusTx(ctx context.Context, tx pgx.Tx, owner int64, next string) (string, bool, error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
+		return "", false, err
+	}
+	var old string
+	err := tx.QueryRow(ctx, `SELECT status FROM billing_account WHERE owner_user_id = $1`, owner).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	allowed := false
+	for _, s := range transitions[old] {
+		allowed = allowed || s == next
+	}
+	if !allowed {
+		return old, false, nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE billing_account SET status = $1, updated_at = $2 WHERE owner_user_id = $3`,
+		next, ubyport.UTCNow(), owner); err != nil {
+		return "", false, err
+	}
+	return old, true, nil
 }
 
 // auditExecer is the Exec method shared by *pgxpool.Pool and pgx.Tx, so an audit

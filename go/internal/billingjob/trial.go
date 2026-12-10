@@ -190,41 +190,91 @@ func parseStamp(stamp string) (time.Time, error) {
 
 // recoverStrandedUltraOrders activates paid Ultra orders that were saved while
 // pending before billing.Place activated them at once. Ultra never trials, so
-// these rows have no trial dates.
+// these rows have no trial dates. An order that already has a stored period
+// keeps it, so the invoice for that period is reused rather than issued again.
 func (r *Runner) recoverStrandedUltraOrders(ctx context.Context, day time.Time) error {
 	owners, err := r.ownerIDs(ctx, `SELECT owner_user_id FROM billing_account
 		WHERE status = 'trial_pending' AND plan = 'ultra' AND trial_started_at IS NULL
-		  AND trial_ends_at IS NULL AND period_start IS NULL ORDER BY owner_user_id`)
+		  AND trial_ends_at IS NULL ORDER BY owner_user_id`)
 	if err != nil {
 		return err
 	}
 	for _, owner := range owners {
-		acc, err := loadAccount(ctx, r.Pool, owner)
+		from, to, ok, err := r.activateStrandedUltra(ctx, owner, day)
 		if err != nil {
 			return err
 		}
-		if acc == nil || acc.Interval == nil || *acc.Interval == "" {
-			slog.Error("stranded ultra order not activated", "owner_user_id", owner)
+		if !ok {
 			continue
-		}
-		from, to := day.Format(isoDate), periodEnd(day, *acc.Interval).Format(isoDate)
-		if _, err := r.Pool.Exec(ctx,
-			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
-			from, to, ubyport.UTCNow(), owner); err != nil {
-			return err
-		}
-		if _, err := setStatus(ctx, r.Pool, owner, "active", "system"); err != nil {
-			return err
 		}
 		id, err := r.invoicer().IssueForPeriod(ctx, owner, from, to, day)
 		if err != nil {
-			return err
+			slog.Error("stranded ultra invoice issue", "owner_user_id", owner, "err", err)
+			continue
 		}
 		if err := r.invoicer().Send(ctx, id); err != nil {
-			return err
+			slog.Error("stranded ultra invoice send", "owner_user_id", owner, "invoice_id", id, "err", err)
 		}
 	}
 	return nil
+}
+
+// activateStrandedUltra moves one stranded Ultra account to active and stores
+// its period in one transaction, so a refused transition never leaves a period
+// behind. ok is false when the account is not activated.
+func (r *Runner) activateStrandedUltra(ctx context.Context, owner int64, day time.Time) (from, to string, ok bool, err error) {
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return "", "", false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
+		return "", "", false, err
+	}
+	var interval, storedFrom, storedTo string
+	err = tx.QueryRow(ctx,
+		`SELECT COALESCE(billing_interval, ''), COALESCE(period_start, ''), COALESCE(period_end, '')
+		 FROM billing_account WHERE owner_user_id = $1 AND status = 'trial_pending' AND plan = 'ultra'`, owner,
+	).Scan(&interval, &storedFrom, &storedTo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	if interval == "" {
+		slog.Error("stranded ultra order not activated", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	if storedFrom != "" && storedTo == "" {
+		slog.Error("stranded ultra order has a period start but no period end", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	old, moved, err := setStatusTx(ctx, tx, owner, "active")
+	if err != nil {
+		return "", "", false, err
+	}
+	if !moved {
+		slog.Error("stranded ultra order: refused transition", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	if storedFrom == "" {
+		from, to = day.Format(isoDate), periodEnd(day, interval).Format(isoDate)
+		if _, err := tx.Exec(ctx,
+			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
+			from, to, ubyport.UTCNow(), owner); err != nil {
+			return "", "", false, err
+		}
+	} else {
+		from, to = day10(storedFrom), day10(storedTo)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", false, err
+	}
+	if err := audit(ctx, r.Pool, "system", "billing_status", old+"->active", &owner); err != nil {
+		slog.Error("stranded ultra audit", "owner_user_id", owner, "err", err)
+	}
+	return from, to, true, nil
 }
 
 // finishTrial is billing_trial.finish: active on the ordered plan, else paused.
