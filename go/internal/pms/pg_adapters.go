@@ -85,10 +85,10 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 		o.attempts, o.available_at, o.processed_at, o.last_error, o.created_at
 		FROM pms_ari_outbox o
 		WHERE o.state = 'pending' AND o.available_at <= $1
-		  AND NOT EXISTS (
+		  AND EXISTS (
 		    SELECT 1 FROM pms_property_map pm
 		    WHERE pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
-		      AND pm.status NOT IN ('active', 'verifying')
+		      AND pm.status IN ('active', 'verifying')
 		  )
 		  AND NOT EXISTS (
 		    SELECT 1 FROM pms_ari_outbox older
@@ -124,6 +124,36 @@ func (s *PGStore) MarkPushing(ctx context.Context, ids []int64, listedAt time.Ti
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
+}
+
+// RelocateOrphanedOutboxRows moves pending outbox rows whose apartment has no
+// pms_property_map onto the canonical pooled sibling that does. Returns the
+// number of rows moved. Safe to call repeatedly.
+func (s *PGStore) RelocateOrphanedOutboxRows(ctx context.Context) (int64, error) {
+	tag, err := s.Pool.Exec(ctx, `WITH orphan AS (
+  SELECT o.id, o.owner_user_id, o.apartment_id, c.external_property_id
+    FROM pms_ari_outbox o
+    JOIN apartment a ON a.id = o.apartment_id AND a.owner_user_id = o.owner_user_id
+    JOIN pms_space_category c ON c.id = a.space_category_id
+     AND c.owner_user_id = a.owner_user_id
+   WHERE o.state = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM pms_property_map pm
+                     WHERE pm.owner_user_id = o.owner_user_id
+                       AND pm.apartment_id = o.apartment_id)
+     AND c.external_property_id <> ''
+), target AS (
+  SELECT orphan.id, pm.apartment_id AS canonical_apt
+    FROM orphan
+    JOIN pms_property_map pm ON pm.owner_user_id = orphan.owner_user_id
+     AND pm.external_property_id = orphan.external_property_id
+   ORDER BY orphan.id, pm.apartment_id LIMIT 10000
+)
+UPDATE pms_ari_outbox SET apartment_id = target.canonical_apt
+  FROM target WHERE pms_ari_outbox.id = target.id`)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 // MarkSynced persists the outcome of a claimed batch. The verifying->active

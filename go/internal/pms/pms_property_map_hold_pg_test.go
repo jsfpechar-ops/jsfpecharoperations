@@ -155,6 +155,140 @@ func TestMarkSyncedEmptyBatchKeepsVerifyingPG(t *testing.T) {
 	}
 }
 
+func seedPooledSiblingsPG(t *testing.T, ctx context.Context, pool *pgxpool.Pool, username string, now time.Time) (ownerID, mappedAptID, unmappedAptID int64) {
+	t.Helper()
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ($1, 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`, username,
+	).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	var catID int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO pms_space_category (owner_user_id, provider, external_property_id, external_room_type_id, title, created_at, updated_at)
+		 VALUES ($1, 'channex', 'ext-shared', 'rt-shared', 'Pooled Flats', $2, $2) RETURNING id`,
+		ownerID, stamp(now),
+	).Scan(&catID); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []struct {
+		ptr  *int64
+		name string
+	}{{&mappedAptID, "Pooled Mapped"}, {&unmappedAptID, "Pooled Sibling"}} {
+		if err := pool.QueryRow(ctx,
+			`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at, space_category_id)
+			 VALUES ($1, $2, 1, $2, '555666', '2026-01-01T00:00:00Z', $3) RETURNING id`,
+			ownerID, a.name, catID,
+		).Scan(a.ptr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO pms_property_map (apartment_id, owner_user_id, provider, external_property_id, external_room_type_id, external_rate_plan_id, status, created_at, updated_at)
+		VALUES ($1, $2, 'channex', 'ext-shared', 'rt-shared', 'rp', 'active', $3, $3)`, mappedAptID, ownerID, stamp(now)); err != nil {
+		t.Fatal(err)
+	}
+	return ownerID, mappedAptID, unmappedAptID
+}
+
+func TestPendingAndClaimFollowCanonicalPooledMapPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	ownerID, mappedAptID, unmappedAptID := seedPooledSiblingsPG(t, ctx, pool, "pooled-enqueue@example.com", now)
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EnqueueEffectiveAvailabilityTx(ctx, tx, ownerID, unmappedAptID, "channex", map[string]struct{}{"2026-12-11": {}}, now); err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pms_ari_outbox WHERE owner_user_id = $1`, ownerID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("outbox rows = %d, want 1", n)
+	}
+	var outboxID, outboxApt int64
+	if err := pool.QueryRow(ctx, `SELECT id, apartment_id FROM pms_ari_outbox WHERE owner_user_id = $1`, ownerID).Scan(&outboxID, &outboxApt); err != nil {
+		t.Fatal(err)
+	}
+	if outboxApt != mappedAptID {
+		t.Fatalf("outbox apartment_id = %d, want canonical mapped apartment %d", outboxApt, mappedAptID)
+	}
+
+	pending, err := store.Pending(ctx, now, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].ID != outboxID {
+		t.Fatalf("Pending rows = %d, want the canonical pooled row", len(pending))
+	}
+	claimed, err := store.MarkPushing(ctx, []int64{outboxID}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claimed) != 1 {
+		t.Fatalf("MarkPushing claimed %d rows, want 1", len(claimed))
+	}
+}
+
+func TestRelocateOrphanedOutboxRowsPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	ownerID, mappedAptID, unmappedAptID := seedPooledSiblingsPG(t, ctx, pool, "pooled-relocate@example.com", now)
+	var outboxID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO pms_ari_outbox (owner_user_id, apartment_id, kind, payload_json, state, attempts, available_at, created_at)
+		VALUES ($1, $2, 'availability', '[]', 'pending', 0, $3, $3) RETURNING id`, ownerID, unmappedAptID, stamp(now)).Scan(&outboxID); err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := store.RelocateOrphanedOutboxRows(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved != 1 {
+		t.Fatalf("first relocation moved %d rows, want 1", moved)
+	}
+	var aptID int64
+	if err := pool.QueryRow(ctx, `SELECT apartment_id FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&aptID); err != nil {
+		t.Fatal(err)
+	}
+	if aptID != mappedAptID {
+		t.Fatalf("relocated apartment_id = %d, want %d", aptID, mappedAptID)
+	}
+	again, err := store.RelocateOrphanedOutboxRows(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != 0 {
+		t.Fatalf("second relocation moved %d rows, want 0", again)
+	}
+	pending, err := store.Pending(ctx, now, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].ApartmentID != mappedAptID {
+		t.Fatalf("Pending rows = %d after relocation, want the canonical row", len(pending))
+	}
+	claimed, err := store.MarkPushing(ctx, []int64{outboxID}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claimed) != 1 {
+		t.Fatalf("MarkPushing claimed %d rows after relocation, want 1", len(claimed))
+	}
+}
+
 func TestVerifyingMapPromotionPG(t *testing.T) {
 	ctx := context.Background()
 	pool := pmsTestPool(t)

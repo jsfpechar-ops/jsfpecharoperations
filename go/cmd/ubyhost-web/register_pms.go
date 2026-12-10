@@ -128,6 +128,11 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		Now:          time.Now,
 	}
 	return func(ctx context.Context) {
+		if moved, err := store.RelocateOrphanedOutboxRows(ctx); err != nil {
+			slog.Error("pms ari orphan relocation failed", "error", err)
+		} else if moved > 0 {
+			slog.Info("pms ari orphan relocation", "moved", moved)
+		}
 		ariTick := time.NewTicker(pmsARIInterval)
 		feedTick := time.NewTicker(pmsFeedInterval)
 		defer ariTick.Stop()
