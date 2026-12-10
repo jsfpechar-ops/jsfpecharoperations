@@ -27,8 +27,12 @@ func TestRecoverStrandedUltraOrdersPG(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO billing_account (owner_user_id, plan, status, billing_interval, period_start, period_end, updated_at)
-			 VALUES ($1, 'ultra', 'trial_pending', $2, $3, $4, '2026-12-09T09:00:00Z')`,
+			`INSERT INTO billing_account (
+			     owner_user_id, plan, status, billing_interval, apartments_billed,
+			     period_start, period_end,
+			     buyer_name, buyer_street, buyer_city, buyer_zip, buyer_email, updated_at
+			 ) VALUES ($1, 'ultra', 'trial_pending', $2, 1, $3, $4,
+			     'Stranded Host s.r.o.', 'Dlouha 1', 'Praha', '11000', 'billing@example.test', '2026-12-09T09:00:00Z')`,
 			id, interval, periodStart, periodEnd); err != nil {
 			t.Fatal(err)
 		}
