@@ -456,6 +456,20 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 				}
 			}
 		}
+		dateMoved := prevFrom != rev.ArrivalDate || prevTo != rev.DepartureDate
+		if !isCancel && dateMoved && nextAssignState == "assigned" {
+			overlaps, oerr := findLegacyICalOverlapsTx(ctx, tx, nextAptID, rev.ArrivalDate, rev.DepartureDate)
+			if oerr != nil {
+				return oerr
+			}
+			if len(overlaps) > 0 {
+				exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+					Code:     "pms_ical_overlap",
+					Severity: "warning",
+					Detail:   fmt.Sprintf("amended channex booking overlaps %d active legacy iCal stay(s)", len(overlaps)),
+				})
+			}
+		}
 		_, err = tx.Exec(ctx, `UPDATE reservation SET apartment_id = $2, date_from = $3, date_to = $4, summary = $5,
 			declared_guests = $6, guest_email = COALESCE(NULLIF($7, ''), guest_email),
 			phone_last4 = COALESCE(NULLIF($8, ''), phone_last4), status = $9,
