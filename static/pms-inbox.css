@@ -34,13 +34,15 @@
   border-radius: var(--radius-pill); background: var(--brand-soft); color: var(--brand); font-size: var(--text-sm); font-weight: 600;
 }
 .inbox-thread-copy { min-width: 0; flex: 1 1 auto; }
-.inbox-thread-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.inbox-thread-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
 .inbox-thread-time { flex: 0 0 auto; color: var(--muted); font-size: var(--text-sm); }
 .inbox-thread-preview {
   display: block; min-width: 0; margin-top: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   color: var(--muted); font-size: var(--text-sm);
 }
-.inbox-thread-guest { display: block; overflow-wrap: anywhere; }
+.inbox-thread-guest {
+  display: block; flex: 1 1 8rem; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 .inbox-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .inbox-thread-meta { display: block; color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-1); }
 .inbox-badge {
@@ -216,9 +218,12 @@
   .inbox-composer-actions .ui-btn-primary { width: 100%; }
 }
 
-/* Tablet: two panes, with the compliance rail below as a drawer. */
+/* Tablet: two panes, with the compliance rail below as a drawer.
+   The list column keeps a readable min width so guest names are not
+   squeezed into a too-narrow column at 768px. */
 @media (min-width: 768px) {
-  .inbox { grid-template-columns: minmax(290px, 1fr) minmax(0, 1.5fr); }
+  .inbox { grid-template-columns: minmax(17.5rem, 2fr) minmax(0, 3fr); }
+  .inbox-list { min-width: 17.5rem; }
   .inbox-rail { grid-column: 1 / -1; }
   .inbox-thread-head .ui-btn.inbox-back { display: none; }
 }

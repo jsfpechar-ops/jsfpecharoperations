@@ -373,12 +373,21 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return err
 	}
 
+	poolInventory := false
+	if spaceCatID != nil && !isCancel {
+		var perr error
+		poolInventory, perr = apartmentUsesPooledInventoryTx(ctx, tx, in.OwnerUserID, in.ApartmentID)
+		if perr != nil {
+			return perr
+		}
+	}
+
 	switch {
 	case isNew:
 		targetAptID := in.ApartmentID
 		assignState := "assigned"
 		var assignedAt any = now
-		if spaceCatID != nil && !isCancel {
+		if poolInventory {
 			freeUnit, found, aerr := allocatePooledUnitTx(ctx, tx, in.OwnerUserID, *spaceCatID, rev.ArrivalDate, rev.DepartureDate, 0)
 			if aerr != nil {
 				return aerr
@@ -430,7 +439,7 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		}
 		nextAptID := curAptID
 		nextAssignState := curAssignState
-		if spaceCatID != nil && !isCancel {
+		if poolInventory {
 			// Check whether the currently assigned unit still fits the amended dates cleanly.
 			var hasConflict bool
 			if curAssignState == "assigned" {
