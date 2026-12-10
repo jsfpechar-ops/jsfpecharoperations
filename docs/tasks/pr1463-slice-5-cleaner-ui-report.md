@@ -1,50 +1,52 @@
-# PR #1463 Slice 5A report: cleaner turnover lock and share window (F06, F11)
+# PR #1463 Slice 5 report: cleaner turnover, receipts, nav gating (F06, F11, F14, F16)
 
-Status: review (5A only; 5B for F14 and F16 plus browser gate and screenshots is next turn). PR #1463 stays draft.
+Status: blocked. Slice 5A (F06, F11) is done. Slice 5B is not done: F14 is blocked on a Slice 2 dependency, and F16 is planned but not implemented (tool budget reached). PR #1463 stays draft.
 
-## Head
+## Slice 5A (done, commit `662c411a2`)
 
-- In: `a77d6f9f4` (brief's `9659a8c23` is an ancestor of it).
-- Out: this commit on `cursor/ubyhost-ultra-autopilot`.
-- `git diff --stat`: 3 files, 98 insertions, 13 deletions (`shared_turnover.go`, `turnover.go`, `turnover_test.go`).
+- F06, `go/internal/web/cleaning/turnover.go` `SetTurnover`: transaction opens first; parent `cleaning_event` row locked `FOR UPDATE` and rechecked for `state='scheduled'`, apartment scope, and the edit window in the same tx.
+- F11, `go/internal/web/cleaning/shared_turnover.go` `turnoverEditWindow`: Prague today through today+7, used by the card GET and the tap POST. Schedule route still registered at `cmd/ubyhost-web/register_web_cleaning.go:23`.
+- Tests: `go test ./internal/web/cleaning/... ./cmd/ubyhost-web/...` ok; `gofmt -l .` and `go vet` clean; `migration_guard.py origin/main` OK. New PG tests skip here (no `UBYHOST_TEST_DATABASE_URL`, no local Postgres), so they still need a CI or PG run.
+- Confirmed by owner: shared window is intended; serialized no-lost-update is sufficient (no hidden revision 409).
 
-## Source anchors
+## Slice 5B, F14: blocked (no code changed)
 
-- F06, `go/internal/web/cleaning/turnover.go` `SetTurnover`: transaction opens first; parent `cleaning_event` row locked with `FOR UPDATE` and rechecked for `state='scheduled'`, apartment scope, and the edit window in the same tx; child `cleaner_turnover_state` read `FOR UPDATE` as before.
-- F11, `go/internal/web/cleaning/shared_turnover.go` `turnoverEditWindow`: Prague `today` through `today+7` (end exclusive, +8). Used by `cleanerCard` (GET) and by `SetTurnover` (POST) SQL.
-- F11 entry point: `cmd/ubyhost-web/register_web_cleaning.go:23` still registers `GET /cleaning/shared/{token}/schedule`. `handler.go` not edited.
+Finding: the stored evidence the brief needs does not exist yet.
 
-## Tests
+- `inbox_message` has no `actor` or dispatch-outcome column. Its schema (`migrations_pg/00034_inbox_and_guide_defaults.sql`) has only `sender`, `state`, `sent_at`, and `leon_*` fields. `approved_by_user_id` lives on another table (`00038_havel_action_approval.sql`).
+- `receipt_24h_pg.go` (`ultraReceiptSQL`) still checks `leon_autonomy_policy` / `workspace_leon_settings.auto_reply_level` at read time.
+- `shadow_graduation.go:30` (`CountLeonApprovedDrafts`) counts `sender='leon' AND state IN ('approved','sending','sent')`, so automatic sends count as approvals.
+- `admin_health.go:190` counts Leon `sent` rows by `created_at` and `agent_exception` and `leon_correction_log` rows. It has no `channel_mapping` transition evidence for OAuth incidents.
+- Writing actor and outcome at dispatch means editing `go/internal/web/inbox/store.go` (`sqlTransition`, `sent_at` write) and the dispatch call site in `go/internal/web/ai/leon_inbox.go`. Both are outside this slice's file list, so the brief's stop rule applies.
+- Dependency: Slice 2 (or an explicit owner approval to widen this slice) must add an additive audit table, for example `leon_send_audit (owner_user_id, thread_id, message_id, actor, outcome, dispatched_at)` in `migrations_pg/00048_leon_send_audit.sql`. The next free number is 00048 (00047 is the last file; 00048 was removed in `9659a8c23`). It must also write the row at dispatch. Only then can F14 counters read recorded evidence.
+- Not done on purpose: a read-side table with no writers would show zero Leon replies. That is worse than the current proxy.
 
-- `gofmt -l .` -> empty.
-- `go vet ./internal/web/cleaning/...` -> empty. `go vet ./internal/web/inbox/...` -> empty (inbox calls `SetTurnover`, signature unchanged).
-- `go test ./internal/web/cleaning/... ./cmd/ubyhost-web/... -count=1` -> `ok` for both packages.
-- `python3 scripts/migration_guard.py origin/main` -> `migration guard: OK`.
-- New PG tests: `TestSetTurnoverRejectsEventOutsideEditWindow`, `TestSetTurnoverConcurrentFirstTapsWriteOnce`. Both compile and run, but they SKIP here (see Residual risks).
-- Pass/skip totals: Go unit tests pass; PG-backed tests in cleaning: 3 skipped (`UBYHOST_TEST_DATABASE_URL is not set`), 0 run.
+## Slice 5B, F16: planned, not implemented (budget reached)
 
-## Residual risks
+Facts verified:
+- Delegated gate: `go/internal/hostweb/gate.go` `DelegatedRouteAllowed` (lines 103 to 125). `/`, `/channels`, `/apartments`, `/stay-fees`, `/invoices`, `/reservations`, `/cleaning`, `/settings`, `/team`, `/guide`, and `/inbox/settings` are denied for delegated sessions. `/inbox` and `/reviews` need `inbox.write`. `/calendar` needs `calendar.read`. `/statements` needs `statements.read`. `/inbox/settings` needs `pricing.write`. `/menu` is allowed.
+- Roles (`go/internal/team/rbac.go`): owner, manager (pricing, inbox, stays, cleaning, statements, calendar), reception (inbox, stays, calendar), cleaner, read_only.
+- `go/internal/hostweb/layout` already imports `hostweb` (`layout.go:59`), so the layout can call `hostweb.DelegatedRouteAllowed` without a cycle.
+- Live shell is `go/internal/hostweb/layout/shell.html`, not the builders. `UltraSideNav*` and `UltraPhoneTabs*` in `ultra_nav.go` are called only from tests.
+- Ultra blocks in `shell.html`: `layout.shell_ultra` (line 426; sidebar nav 431 to 446, autopilot pill 448, account menu 466 to 474), `layout.shell_ultra_tabbar` (line 498; tab bar 500 to 505, More sheet 510 to 523).
+- View model: `layout.go` struct fields near 894 to 900; `v.LeonAutopilot = sh.LeonAutopilot` near 1021.
 
-- No Postgres in this sandbox. The new F06 and F11 PG tests and the existing `TestCleanerCardAndTurnoverFlow` were not executed. They must run in CI or against a PG URL before this is treated as verified.
-- Concurrency fix is not proven under load; the test asserts one transition and revision 1 only when PG is available.
-- Browser layout gate and screenshots deferred to Slice 5B, per the user's split.
+Planned change (for the next session):
+1. `ultra_nav.go`: add `delegatedNavHidden(role) map[string]bool` that calls `hostweb.DelegatedRouteAllowed(GET, href, role)` over the Ultra hrefs. Add `*For` builders that take the hidden map. Keep the More tab (its sheet holds logout).
+2. `layout.go`: add `NavHidden map[string]bool`; set it only when `sh.Delegated && !sh.Impersonating`, using `sh.RoleOrOwner()`.
+3. `shell.html`: wrap each Ultra sidebar, tab bar, account-menu, and More-sheet link in `{{if not (index .NavHidden "/x")}}`. Gate the autopilot pill on `/inbox/settings`, and `/team` on `and .CanTeam`.
+4. `ultra_nav_test.go`: owner sees the full nav; manager hidden set is `/`, `/apartments`, `/channels`, `/cleaning`, `/guide`, `/invoices`, `/reservations`, `/settings`, `/stay-fees`, `/team`; reception adds `/inbox/settings` and `/statements`.
+5. Residual risk: the More tab keeps an `href="/settings"` no-JS fallback that returns 403 for delegates. Decide whether to change it.
 
-## Deviations
+## Commands
 
-- Brief said `event_date`; the schema column is `scheduled_date` (text, ISO date). Used `scheduled_date`.
-- Brief asked for migration `00049_cleaner_turnover_revision.sql`. Not needed: `migrations_pg/00046_cleaner_turnover_state.sql` already has `revision bigint NOT NULL DEFAULT 1`. No migration added.
-- F06 409 not implemented. The brief's "later caller gets a user-visible 409" needs the client to send the revision it saw. That needs a hidden `revision` input in `cleaner_card.html`, which belongs to 5B with the template and screenshots. Until then a losing concurrent tap is a no-op: one transition, no lost update, redirect shows "saved" with the committed state.
-- F11 behaviour change: the GET card now also drops scheduled cleanings dated before today. Before, it listed any cleaning dated on or before today+7. The brief asked for one shared window, so this follows it. Owner should confirm.
-- `handler.go` was not edited: the schedule route is still registered (see anchors).
+- `gofmt -l .`, `go vet`, `go test`, `context_lint.py`: not run for 5B (no code change yet).
+- Browser layout gate and screenshots: deferred to the final verification pass after 5B is complete.
 
-## Open questions
+## Deviations and open questions
 
-- Confirm the past-date behaviour change above.
-- Confirm whether the revision-based 409 should ship in 5B (template change) or be dropped in favour of the no-op behaviour.
-
-## Screenshots
-
-- None in 5A (no template or layout change). 390 / 768 / 1280 captures for `/cleaning` and the shell go with 5B.
+- Owner decision needed: allow `leon_inbox.go` and `inbox/store.go` in this slice (plus migration 00048), or take F14 as Slice 2 and close 5B with F16 only.
+- F16 is not started in code. Next session should begin at "Planned change" above.
 
 ## Owner steps left
 
