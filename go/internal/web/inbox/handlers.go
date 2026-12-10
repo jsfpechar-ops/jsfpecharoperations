@@ -13,6 +13,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
@@ -55,7 +56,7 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		Filter:       "all",
 		Filters:      filterLinks("all"),
 		Threads:      threadRows(threads, t.ID),
-		Active:       buildThreadView(t, msgs),
+		Active:       withSuggestRights(buildThreadView(t, msgs), team.Can(h.RoleOrOwner(), team.PermPricingWrite)),
 		Topics:       ai.GuideTopics(),
 		Stay:         stayRailFromDetails(sd),
 		Rail:         railStepsForStay(sd),

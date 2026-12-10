@@ -67,6 +67,16 @@ type msgView struct {
 	// CorrectPath and Topics are set only on Leon-sent messages that can be corrected.
 	CorrectPath string
 	Topics      []string
+	CanSuggest  bool
+}
+
+// withSuggestRights sets CanSuggest on every message. Callers pass the same
+// PermPricingWrite gate that InboxCorrectHandler enforces for action=suggest.
+func withSuggestRights(v *threadView, canSuggest bool) *threadView {
+	for i := range v.Messages {
+		v.Messages[i].CanSuggest = canSuggest
+	}
+	return v
 }
 
 type pillView struct {

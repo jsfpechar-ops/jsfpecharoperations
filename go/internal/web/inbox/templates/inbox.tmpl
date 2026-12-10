@@ -70,14 +70,14 @@
               <input type="hidden" name="_csrf" value="{{csrf}}">
               <h3>{{t "inbox.correct.heading"}}</h3>
               <label>{{t "inbox.correct.topic.label"}}
-                <select name="guide_topic">{{range .Topics}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+                <select name="guide_topic">{{range .Topics}}<option value="{{.}}">{{t (printf "inbox.correct.topic.%s" .)}}</option>{{end}}</select>
               </label>
               <label>{{t "inbox.correct.text.label"}}
                 <textarea name="correction" required maxlength="4000"></textarea>
               </label>
               <div class="inbox-form-actions">
                 <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="guide">{{t "inbox.correct.guide"}}</button>
-                <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="suggest" formnovalidate>{{t "inbox.correct.suggest"}}</button>
+                {{if .CanSuggest}}<button class="ui-btn ui-btn-secondary" type="submit" name="action" value="suggest" formnovalidate>{{t "inbox.correct.suggest"}}</button>{{end}}
               </div>
             </form>
           </details>

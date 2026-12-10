@@ -1,74 +1,63 @@
-# PR #1463 Slice 2 report: Leon authorization and send-time decisions
+# PR #1463 Slice 2 report: Leon authorization, send-time decisions, and Correct & teach UI
 
-Status: review (Slice 2A, Go backend). The PG-backed tests compile and vet clean but were skipped: this sandbox has no `UBYHOST_TEST_DATABASE_URL` and no PostgreSQL binary, so they are unverified.
-
-Slice 2B (F19: localized topic labels, `CanSuggest` in `view.go`, `i18n.json`, `inbox.tmpl`) is not in this change.
+Status: review (Slice 2A backend and Slice 2B UI both done). The PG-backed tests compile and vet clean but were skipped: this sandbox has no `UBYHOST_TEST_DATABASE_URL` and no PostgreSQL binary, so they are unverified. Browser layout lint and 390 px screenshots were not run.
 
 Branch: `cursor/ubyhost-ultra-autopilot`. PR #1463 stays Draft. No new PR. Nothing pushed to `main`.
 
 ## Head SHA
 
-- In: `214313d18` (blocked report from Slice 2 turn 1).
-- Out: the commit that adds this Slice 2A change. The tip after push is the one reported with it.
-- Diff scope: `git show --stat <out-sha>`.
+- Slice 1 turn in: `214313d18` (blocked report).
+- After Slice 2A: `ba88b8ed8` (backend: F02, F03, F09, Leon part of F10).
+- After Slice 2B: the commit that follows `ba88b8ed8`. Its SHA is the branch tip reported with this turn.
 
-## Changes by finding
+## Slice 2A (backend), summary
 
 | Finding | File:lines | Change |
 |---|---|---|
-| F02 | `go/internal/web/inbox/correct.go:33-37` | Thread loads through `deps.loadThreadForHost`. Delegated roles outside their assigned flats get 403 for both `guide` and `suggest`. |
-| F02 | `go/internal/web/inbox/correct.go:41-44` | All-flats target (no `apt_id`) calls `requireWorkspaceWideSettings` from `settings.go:72`. No new permission check. |
-| F03 | `go/internal/web/inbox/store.go:101-110` | New `AutoReplyGuard` struct: captured apartment, confidence, draft text, cards, used card IDs. `ClaimAutoReplyForSend` takes it. |
-| F03 | `go/internal/web/inbox/store.go` `ClaimAutoReplyForSend` body | Inside the existing advisory lock, loads the workspace and flat policy, applies `EffectiveLeonPolicy`, then requires autopilot on, the same confidence and apartment as the drafter, and `TopicReason == ""` against the current per-topic settings. Any mismatch returns `false` and no provider send happens. |
-| F03 | `go/internal/web/inbox/autodraft.go` (claim call) | Builds `AutoReplyGuard` from the drafter's captured values. The drafter's decision stays advisory. |
-| F09 | `go/internal/web/inbox/leon_policy_store.go` (tail) | `WithLeonPolicyTx` locks the owner's `user_account` row (`FOR UPDATE`), so all Leon policy writes for an owner serialize. `UpsertTopicOverride` and `upsertLeonTopicOverride` seed a missing flat row from the effective policy, then update only the one topic column through a fixed column map. No whole-row write. |
-| F09 | `go/internal/web/inbox/leon_policy_store.go` `EffectiveLeonPolicy` | Workspace `Autopilot=false` beats any flat autopilot. Without a flat row, the workspace policy applies. |
-| F10 Leon | `go/internal/web/inbox/correct.go` (both branches) | Guide card or policy write plus `logLeonCorrection` run in one transaction. Any audit failure rolls back the Guide or policy write and returns 500. |
-| F10 Leon | `go/internal/web/inbox/settings.go` (save block) | Legacy level and tone (`saveLeonSettingsRow`) and the policy (`saveLeonPolicyRow`) save in one transaction when the store supports `LeonPolicyTxStore`. |
+| F02 | `go/internal/web/inbox/correct.go` | Loads the thread through `deps.loadThreadForHost`. Delegated roles outside their assigned flats get 403 for `guide` and `suggest`. All-flats target calls `requireWorkspaceWideSettings`. |
+| F03 | `go/internal/web/inbox/store.go` `ClaimAutoReplyForSend` | Takes an `AutoReplyGuard` (captured apartment, confidence, draft text, cards, used card IDs). Inside the advisory lock, re-checks effective autopilot, confidence, apartment, and per-topic setting via `TopicReason`. |
+| F03 | `go/internal/web/inbox/autodraft.go` | Builds the guard from the drafter's captured values. |
+| F09 | `go/internal/web/inbox/leon_policy_store.go` | `WithLeonPolicyTx` locks the owner's `user_account` row. `upsertLeonTopicOverride` seeds a missing flat row, then updates one topic column. `EffectiveLeonPolicy` makes a stopped workspace beat flat autopilot. |
+| F10 Leon | `go/internal/web/inbox/correct.go`, `settings.go` | Guide card or policy plus `logLeonCorrection` in one transaction. Settings level/tone and policy in one transaction. |
 
-Migrations: none added. No version column was needed because the lock serializes writes. `go test ./internal/schema/...` passes with no golden change.
+Tests from 2A: `leon_guard_test.go` (unit PASS, PG SKIP here), `correct_pg_test.go` call sites updated.
 
-## Tests
+## Slice 2B (F19 UI), this turn
 
-Added `go/internal/web/inbox/leon_guard_test.go`:
+| Item | File:lines | Change |
+|---|---|---|
+| CanSuggest on view model | `go/internal/web/inbox/view.go` (`msgView`, `withSuggestRights`) | New `CanSuggest bool` on `msgView`. `withSuggestRights` sets it for all messages on a thread view. |
+| CanSuggest from permission | `go/internal/web/inbox/handlers.go` (`renderThread`, import `team`) | `withSuggestRights(buildThreadView(...), team.Can(h.RoleOrOwner(), team.PermPricingWrite))`. Same gate as `correct.go` `action=suggest`. |
+| Localized topic labels | `go/internal/web/inbox/templates/inbox.tmpl` (correct form select) | `<option value="{{.}}">{{t (printf "inbox.correct.topic.%s" .)}}</option>`. Raw key stays as `value`. |
+| Suggest button gate | `go/internal/web/inbox/templates/inbox.tmpl` (correct form) | Wrapped in `{{if .CanSuggest}}...{{end}}`. Guide button unchanged. Both remain plain `type="submit"` with `name="action"`. |
+| i18n keys | `go/internal/web/inbox/i18n.json` (cs and en) | Added `inbox.correct.topic.{wifi,arrival,kitchen,heating,trash,checkout,area}`. cs: Wi-Fi, Příjezd, Kuchyně, Topení, Odpad, Odjezd, Okolí. en: Wi-Fi, Arrival, Kitchen, Heating, Trash, Check-out, Area. No dashes. |
+| Tests | `go/internal/web/inbox/correct_topics_ui_test.go` (new) | `TestCorrectTopicLabelsLocalized`, `TestCorrectSuggestFollowsCanSuggest`, `TestCorrectTemplateLocalizesTopicsAndGatesSuggest`. |
 
-- Unit (run, PASS): `TestEffectiveLeonPolicyWorkspaceOffBeatsFlatAutopilot`, `TestEffectiveLeonPolicyTopicOverrideNeedsWorkspaceAutopilot`.
-- PG (compiled, SKIP here): `TestCorrectDelegatedRoleOutsideAssignmentPG` (F02), `TestLeonTopicOverridesDoNotStompPG` (F09 serialization), `TestLeonWorkspaceOffWinsOverConcurrentCorrectionPG` (F09 precedence), `TestLeonClaimRechecksDowngradedTopicPG` (F03 barrier, with a control claim that must win first), `TestCorrectionAuditFailureRollsBackPG` (F10, forced audit failure via a trigger).
-
-Updated `go/internal/web/inbox/correct_pg_test.go` for the new `ClaimAutoReplyForSend` signature (two call sites, now passing `AutoReplyGuard`).
+The new template test checks the template source for the gate and the localized option, not a rendered page. Rendering the full page needs the shared layout, a live pool, and session wiring that these unit tests don't have. The real HTML check belongs to the browser layout lint.
 
 ## Commands and results
 
-Run from `go/` unless noted. Output tails are the last lines shown.
+Run from `go/` unless noted. Last lines shown.
 
 1. `gofmt -l .` : empty.
-2. `go vet ./internal/web/inbox/... ./internal/web/ai/...` : exit 0.
-3. `go test ./internal/web/inbox/... -count=1` : `ok`.
-4. `go test ./internal/web/ai/... -count=1` : `ok`.
-5. `go test ./internal/schema/... -count=1` : `ok`.
-6. `go test ./cmd/ubyhost-web/... -count=1` : `ok`.
-7. `go test ./internal/web/inbox/ -run 'Leon|Correct|Effective' -v -count=1` : PASS 4 (unit cases and two existing parser tests), SKIP 7 (all PG-backed, including the two existing `TestLeonPolicyUpsertInheritanceAndClaimAutoReplyPG` and `TestInboxCorrectHandlerRuntimePG`).
-8. `python3 scripts/migration_guard.py origin/main` (from repo root): `migration guard: OK`.
+2. `go vet ./internal/web/inbox/...` : exit 0.
+3. `go test ./internal/web/inbox/... -count=1` : `ok`. The new 2B tests and the 2A unit tests PASS. The PG-backed tests SKIP (no test database).
+4. `go test ./cmd/ubyhost-web/... -count=1` : `ok`.
+5. `python3 scripts/context_lint.py` (repo root) : `context lint: OK`. Warnings are pre-existing and about open briefs and status freshness, not this change. The output lists `next free: task 2163 | goose migration 00047`.
 
-Pass/skip totals: Go inbox package has PASS for all non-PG tests and SKIP for all PG tests. PG pass count is 0 of 9 in this sandbox.
+Pass/skip totals: Go inbox, all non-PG tests PASS. PG-backed tests: 0 of 9 run in this sandbox (SKIP).
 
-Not run: `go test ./internal/retention/...` and the browser layout lint (brief §6 items 5 and 6). Slice 2A does not change templates, so the browser lint is Slice 2B's gate. The retention package was not in this turn's command list.
+Not run: `go test ./internal/web/ai/...` and `go test ./internal/schema/...` were run in 2A and not re-run here (no ai or schema change in 2B). Browser layout lint (`test_layout_lint_browser.py`) and 390 px screenshots of `/inbox` with Correct & teach open, in en and cs: not run. The brief's screenshot requirement applies because a template changed. This is the main open gap for 2B.
 
 ## Residual risks
 
-- PG-backed tests are unverified. Run them with `UBYHOST_TEST_DATABASE_URL` set before merge. The trigger-based audit test and the concurrency tests depend on a real database.
-- Claim topic check relies on `TopicReason` and card kinds. The control claim in the F03 test is the guard: if `wifi` kind does not map to `wifi_checkin`, the control fails and the test points at that mapping.
-- Assignment at claim time compares the thread's effective apartment with the apartment the drafter captured (`t.ApartmentID`). If `t.ApartmentID` ever differs from the claim's `effectiveThreadApartmentExpr`, autopilot will fail closed (no send). The existing autopilot PG test will show that.
-- A flat row seeded from the workspace copies workspace values at seed time. Later workspace changes to confidence or quiet hours do not reach that flat. Workspace shutdown is still handled by `EffectiveLeonPolicy`.
-- Settings save falls back to the two-call non-atomic path when the store does not implement `LeonPolicyTxStore` (test fakes only; PG store is atomic).
-- No idempotency on repeated correction submits. The brief's idempotency option needed a unique key or migration; not added in this slice.
-- Other whole-row writers of `leon_autonomy_policy` (for example `SaveLeonPolicy` from settings with a full form) still exist and are not part of F09's per-topic path.
-- `teach.go` calls `SaveGuideCard` outside the transaction. It is not on the Correct & teach path and is untouched.
+- PG-backed tests from 2A are unverified (see Slice 2A). Run them with `UBYHOST_TEST_DATABASE_URL` set before merge.
+- The Correct & teach template is verified by source assertions only. The browser lint and screenshots must confirm the rendered label, the `CanSuggest` gate, and the layout at 390 px.
+- Teach form at `inbox.tmpl` (`inbox.save.topic` select, `$.Topics`, `pageData.Topics = ai.GuideTopics()`) still shows raw topic keys. It uses the full guide topic list, not the correctable seven, and it is not the Correct & teach form. Out of scope for F19 as briefed. Needs keys for every guide topic before it can be localized.
+- Idempotency of repeated correction submits is not implemented (carried from 2A).
 
 ## Deviations
 
-1. The brief asked for `EffectiveLevel` returning `ai.LeonLevel`. That type does not exist. Implemented as `EffectiveLeonPolicy(workspace, flat, hasFlat) ai.LeonAutonomyPolicy`.
-2. The brief asked for `UpsertTopicOverride` with a version column or migration. Used the user_account row lock and a single-column update instead, so no migration `00047` was added.
-3. The brief asked for an idempotency key on corrections. Not implemented (see residual risks).
-4. New test file `leon_guard_test.go` rather than adding cases only to `correct_pg_test.go`.
-5. The F19 `view.go` change is Slice 2B and not included here.
+1. The Suggest gate is a `msgView` field set through `withSuggestRights`, not a constructor argument on `buildThreadView`. This keeps `batch3_safety_test.go` untouched.
+2. Template verification is by source assertion, not rendered HTML (see Residual risks).
+3. The teach form's raw topic list is left as is (see Residual risks).
