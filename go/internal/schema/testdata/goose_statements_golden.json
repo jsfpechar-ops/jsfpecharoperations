@@ -611,6 +611,12 @@
    "ok": [
     "695463dae176133c76ba5c5c3819f63da5571a7a1647e4470eb1448a2ccea20a"
    ]
+  },
+  "00052_pms_property_map_reconnect_gen.sql": {
+   "ok": [
+    "aa7bcfe1061b9574caa26bb0796b1bab558c6447436e702681296376c4f515d2",
+    "2dc536af6f582073172af89b4bc6ae321a69bfecdceddb5301d158c87ebaeb1d"
+   ]
   }
  },
  "goose": [
