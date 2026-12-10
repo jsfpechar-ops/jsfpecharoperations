@@ -58,7 +58,7 @@ func (q *fakeARIQueue) Pending(_ context.Context, now time.Time, _ int) ([]ARIOu
 	return out, nil
 }
 
-func (q *fakeARIQueue) MarkPushing(_ context.Context, ids []int64) ([]int64, error) {
+func (q *fakeARIQueue) MarkPushing(_ context.Context, ids []int64, _ time.Time) ([]int64, error) {
 	var claimed []int64
 	for _, id := range ids {
 		if r := q.find(id); r != nil && r.State == "pending" {
@@ -146,7 +146,7 @@ func TestARIForbiddenRequeuesRowsWithoutFailing(t *testing.T) {
 	p := &fakePusher{always: ErrForbidden}
 	e := &fakeExc{}
 	w := newARIWorker(c, q, p, e)
-	retry, err := w.pushBatch(context.Background(), []ARIOutboxItem{*q.find(1)})
+	retry, err := w.pushBatch(context.Background(), []ARIOutboxItem{*q.find(1)}, time.Now())
 	if err != nil || !retry {
 		t.Fatalf("pushBatch retry=%v err=%v, want retry=true err=nil", retry, err)
 	}

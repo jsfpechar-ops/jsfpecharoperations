@@ -31,6 +31,13 @@ func TestStaleWorkerCannotOverwriteReclaimedARIOrWebhookLease(t *testing.T) {
 	workerB := &PGStore{Pool: pool, ClaimToken: "worker-B"}
 
 	now := time.Now().UTC()
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO pms_property_map (apartment_id, owner_user_id, provider, external_property_id, external_room_type_id, external_rate_plan_id, status, created_at, updated_at)
+		 VALUES ($1, $2, 'channex', 'ext-r2', 'rt', 'rp', 'active', $3, $3)`,
+		aptID, ownerID, stamp(now),
+	); err != nil {
+		t.Fatal(err)
+	}
 	var outboxID int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO pms_ari_outbox (owner_user_id, apartment_id, kind, payload_json, state, attempts, available_at, created_at)
@@ -41,7 +48,7 @@ func TestStaleWorkerCannotOverwriteReclaimedARIOrWebhookLease(t *testing.T) {
 	}
 
 	// Worker A claims row; then lease expires and Worker B reclaims it!
-	claimedA, err := workerA.MarkPushing(ctx, []int64{outboxID})
+	claimedA, err := workerA.MarkPushing(ctx, []int64{outboxID}, now)
 	if err != nil || len(claimedA) != 1 {
 		t.Fatalf("worker A claim: %v %v", claimedA, err)
 	}
@@ -49,7 +56,7 @@ func TestStaleWorkerCannotOverwriteReclaimedARIOrWebhookLease(t *testing.T) {
 	if _, err := workerB.Pending(ctx, now.Add(5*time.Minute), 10); err != nil {
 		t.Fatal(err)
 	}
-	claimedB, err := workerB.MarkPushing(ctx, []int64{outboxID})
+	claimedB, err := workerB.MarkPushing(ctx, []int64{outboxID}, now)
 	if err != nil || len(claimedB) != 1 {
 		t.Fatalf("worker B reclaim: %v %v", claimedB, err)
 	}

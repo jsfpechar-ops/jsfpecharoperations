@@ -24,7 +24,7 @@ var ariBackoff = []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Mi
 // still in state pending, in one atomic UPDATE, so a row is never pushed twice.
 type ARIQueue interface {
 	Pending(ctx context.Context, now time.Time, limit int) ([]ARIOutboxItem, error)
-	MarkPushing(ctx context.Context, ids []int64) ([]int64, error)
+	MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error)
 	MarkSynced(ctx context.Context, ids []int64, at time.Time) error
 	Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error
 	Fail(ctx context.Context, id int64, attempts int, lastError string) error
@@ -60,6 +60,7 @@ type ARIWorker struct {
 func (w *ARIWorker) Drain(ctx context.Context) error {
 	blocked := map[int64]bool{}
 	for pass := 0; pass < ariMaxPasses; pass++ {
+		listedAt := w.Now()
 		items, err := w.Queue.Pending(ctx, w.Now(), ariFetchLimit)
 		if err != nil {
 			return err
@@ -73,7 +74,7 @@ func (w *ARIWorker) Drain(ctx context.Context) error {
 			if blocked[apt] {
 				continue
 			}
-			retry, err := w.pushBatch(ctx, batch)
+			retry, err := w.pushBatch(ctx, batch, listedAt)
 			if err != nil {
 				return err
 			}
@@ -104,12 +105,13 @@ func ariBatches(items []ARIOutboxItem) [][]ARIOutboxItem {
 }
 
 // pushBatch returns retry=true when the batch was requeued with backoff.
-func (w *ARIWorker) pushBatch(ctx context.Context, batch []ARIOutboxItem) (bool, error) {
+// listedAt is when the batch was read; a map changed after that is not claimed.
+func (w *ARIWorker) pushBatch(ctx context.Context, batch []ARIOutboxItem, listedAt time.Time) (bool, error) {
 	ids := make([]int64, 0, len(batch))
 	for _, it := range batch {
 		ids = append(ids, it.ID)
 	}
-	claimed, err := w.Queue.MarkPushing(ctx, ids)
+	claimed, err := w.Queue.MarkPushing(ctx, ids, listedAt)
 	if err != nil {
 		return false, err
 	}

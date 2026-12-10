@@ -107,11 +107,18 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 
 // MarkPushing atomically claims pending rows with a unique per-worker claim
 // token and durable lease so a crash cannot strand rows and an expired worker
-// can never complete or reschedule a replacement worker's claim.
-func (s *PGStore) MarkPushing(ctx context.Context, ids []int64) ([]int64, error) {
+// can never complete or reschedule a replacement worker's claim. A row is
+// claimed only while its property map is still eligible (active or verifying)
+// and was not updated after the list was read at listedAt.
+func (s *PGStore) MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error) {
 	lease := stamp(time.Now().Add(ariLeaseDuration))
-	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', lease_until = $2, claimed_by = $3
-		WHERE id = ANY($1) AND state = 'pending' RETURNING id`, ids, lease, s.claimID())
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pushing', lease_until = $2, claimed_by = $3
+		FROM pms_property_map pm
+		WHERE o.id = ANY($1) AND o.state = 'pending'
+		  AND pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
+		  AND pm.status IN ('active', 'verifying')
+		  AND pm.updated_at <= $4
+		RETURNING o.id`, ids, lease, s.claimID(), stamp(listedAt))
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +126,13 @@ func (s *PGStore) MarkPushing(ctx context.Context, ids []int64) ([]int64, error)
 }
 
 func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
 		WHERE id = ANY($1) AND state = 'pushing' AND claimed_by = $3`, ids, stamp(at), s.claimID())
 	if err != nil {
 		return err
@@ -127,12 +140,14 @@ func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) err
 	if tag.RowsAffected() == 0 && len(ids) > 0 {
 		return ErrNotFound
 	}
-	_, err = s.Pool.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
+	if _, err := tx.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
 		WHERE pm.status = 'verifying' AND EXISTS (
 		  SELECT 1 FROM pms_ari_outbox o
-		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id
-		)`, ids, stamp(at))
-	return err
+		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id AND o.state = 'synced'
+		)`, ids, stamp(at)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *PGStore) Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error {
