@@ -69,8 +69,18 @@ func filterJourneyPropsForHost(props []PropertyJourneySetting, h *session.Host) 
 	return out
 }
 
-func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
+// canWriteWorkspaceGuide reports whether this session may write workspace-default
+// Guide content: no apartment restriction and the pricing-write permission the
+// central router enforces for /inbox/settings.
+func canWriteWorkspaceGuide(h *session.Host) bool {
 	if len(h.AllowedApartmentIDs) > 0 {
+		return false
+	}
+	return team.Can(h.RoleOrOwner(), team.PermPricingWrite)
+}
+
+func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
+	if !canWriteWorkspaceGuide(h) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return false
 	}

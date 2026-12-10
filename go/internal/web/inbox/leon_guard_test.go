@@ -19,6 +19,25 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
+func TestCanWriteWorkspaceGuideRequiresPricingWrite(t *testing.T) {
+	cases := []struct {
+		name string
+		host *session.Host
+		want bool
+	}{
+		{"owner workspace-wide", &session.Host{WorkspaceRole: team.RoleOwner}, true},
+		{"manager workspace-wide", &session.Host{WorkspaceRole: team.RoleManager}, true},
+		{"reception workspace-wide", &session.Host{WorkspaceRole: team.RoleReception}, false},
+		{"reception property-scoped", &session.Host{WorkspaceRole: team.RoleReception, AllowedApartmentIDs: []int64{1}}, false},
+		{"owner property-scoped", &session.Host{WorkspaceRole: team.RoleOwner, AllowedApartmentIDs: []int64{1}}, false},
+	}
+	for _, tc := range cases {
+		if got := canWriteWorkspaceGuide(tc.host); got != tc.want {
+			t.Errorf("%s: canWriteWorkspaceGuide = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestEffectiveLeonPolicyWorkspaceOffBeatsFlatAutopilot(t *testing.T) {
 	ws := ai.DefaultLeonAutonomyPolicy()
 	flat := ai.DefaultLeonAutonomyPolicy()
