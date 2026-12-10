@@ -41,6 +41,9 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 			c.started++
 		}
 	}
+	if err := r.recoverStrandedUltraOrders(ctx, day); err != nil {
+		return c, err
+	}
 	rows, err := r.Pool.Query(ctx,
 		`SELECT owner_user_id, COALESCE(trial_ends_at, ''), COALESCE(plan, '') FROM billing_account
 		 WHERE status = 'trialing' ORDER BY owner_user_id`)
@@ -112,8 +115,8 @@ func (r *Runner) ownerIDs(ctx context.Context, query string) ([]int64, error) {
 }
 
 // startTrial is billing_trial.start: recover a pending trial from its verified
-// date. Free trials are standard only: a paid plan ordered while pending stays
-// pending and is never trialled. The trial write and its audit row commit together,
+// date. Free trials are standard and Max only: a pending Ultra order is never
+// trialled and is activated as paid by billing.Place. The trial write and its audit row commit together,
 // so a competing job cannot reset a started trial.
 func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bool, error) {
 	var stamp *string
@@ -143,7 +146,7 @@ func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bo
 	tag, err := tx.Exec(ctx,
 		`UPDATE billing_account SET status = 'trialing', trial_started_at = $1, trial_ends_at = $2, updated_at = $3
 		 WHERE owner_user_id = $4 AND status = 'trial_pending' AND trial_started_at IS NULL AND trial_ends_at IS NULL
-		   AND COALESCE(plan, '') IN ('', 'standard')`,
+		   AND COALESCE(plan, '') IN ('', 'standard', 'max')`,
 		first.Format(isoDate), last.Format(isoDate), ubyport.UTCNow(), owner)
 	if err != nil {
 		return false, err
@@ -183,6 +186,45 @@ func parseStamp(stamp string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, fmt.Errorf("invalid isoformat string %q", stamp)
+}
+
+// recoverStrandedUltraOrders activates paid Ultra orders that were saved while
+// pending before billing.Place activated them at once. Ultra never trials, so
+// these rows have no trial dates.
+func (r *Runner) recoverStrandedUltraOrders(ctx context.Context, day time.Time) error {
+	owners, err := r.ownerIDs(ctx, `SELECT owner_user_id FROM billing_account
+		WHERE status = 'trial_pending' AND plan = 'ultra' AND trial_started_at IS NULL
+		  AND trial_ends_at IS NULL AND period_start IS NULL ORDER BY owner_user_id`)
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		acc, err := loadAccount(ctx, r.Pool, owner)
+		if err != nil {
+			return err
+		}
+		if acc == nil || acc.Interval == nil || *acc.Interval == "" {
+			slog.Error("stranded ultra order not activated", "owner_user_id", owner)
+			continue
+		}
+		from, to := day.Format(isoDate), periodEnd(day, *acc.Interval).Format(isoDate)
+		if _, err := r.Pool.Exec(ctx,
+			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
+			from, to, ubyport.UTCNow(), owner); err != nil {
+			return err
+		}
+		if _, err := setStatus(ctx, r.Pool, owner, "active", "system"); err != nil {
+			return err
+		}
+		id, err := r.invoicer().IssueForPeriod(ctx, owner, from, to, day)
+		if err != nil {
+			return err
+		}
+		if err := r.invoicer().Send(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // finishTrial is billing_trial.finish: active on the ordered plan, else paused.

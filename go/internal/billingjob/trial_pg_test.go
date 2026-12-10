@@ -38,8 +38,8 @@ func TestStartTrialIsStandardOnlyPG(t *testing.T) {
 	}{
 		{"standard pending starts a trial", "standard", true, "trialing"},
 		{"no plan pending starts a trial", "", true, "trialing"},
-		{"max pending stays pending", "max", false, "trial_pending"},
-		{"ultra pending stays pending", "ultra", false, "trial_pending"},
+		{"max pending starts a trial", "max", true, "trialing"},
+		{"ultra pending stays pending (no free trial)", "ultra", false, "trial_pending"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

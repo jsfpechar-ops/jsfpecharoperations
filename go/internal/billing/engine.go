@@ -30,7 +30,7 @@ var Statuses = []string{"trial_pending", "trialing", "active", "overdue", "cance
 
 // Transitions is billing.TRANSITIONS: the moves SetStatus allows.
 var Transitions = map[string][]string{
-	"trial_pending": {"trialing"},
+	"trial_pending": {"trialing", "active"},
 	"trialing":      {"active", "paused"},
 	"active":        {"overdue", "canceling"},
 	"overdue":       {"active", "paused"},

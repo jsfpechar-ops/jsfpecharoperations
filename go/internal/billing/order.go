@@ -238,7 +238,8 @@ func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v
 	if err := audit(ctx, pool, actor, "billing_order", v.Plan+" "+v.BillingInterval, owner); err != nil {
 		return PlaceResult{}, err
 	}
-	if acc.Status != "paused" {
+	immediatePaid := acc.Status == "paused" || (v.Plan == "ultra" && acc.Status == "trial_pending")
+	if !immediatePaid {
 		return PlaceResult{Starts: "trial_end", Date: first10(acc.TrialEndsAt)}, nil
 	}
 	end := PeriodEnd(day, v.BillingInterval)
