@@ -120,17 +120,26 @@ func CollectInclusiveRange(dst map[string]struct{}, from, to, today string) {
 
 // ComputeEffectiveAvailabilityForApartmentTx is the canonical availability for
 // one apartment on one day. A standalone apartment is 1 minus its overlapping
-// active reservations. An apartment in a Space Category is pooled: the category's
-// active units minus the category's overlapping reservations minus the units
-// manually blocked that day, clamped at zero. Any manual block on a standalone
-// apartment forces zero. Caller should hold LockApartmentInventoryTx.
+// active reservations. An apartment in a Space Category with a canonical
+// Channex room type is pooled: the category's active units minus the
+// category's overlapping reservations minus the units manually blocked that
+// day, clamped at zero. A title-only category (calendar grouping) keeps
+// per-unit availability so independently mapped listings cannot overbook.
+// Any manual block on a standalone apartment forces zero. Caller should hold
+// LockApartmentInventoryTx.
 func ComputeEffectiveAvailabilityForApartmentTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64, day string) (int, error) {
 	var categoryID *int64
 	if err := tx.QueryRow(ctx, `SELECT space_category_id FROM apartment WHERE id = $1`, apartmentID).Scan(&categoryID); err != nil {
 		return 0, err
 	}
 	if categoryID != nil {
-		return computePooledAvailabilityTx(ctx, tx, ownerID, *categoryID, day)
+		pooled, err := apartmentUsesPooledInventoryTx(ctx, tx, ownerID, apartmentID)
+		if err != nil {
+			return 0, err
+		}
+		if pooled {
+			return computePooledAvailabilityTx(ctx, tx, ownerID, *categoryID, day)
+		}
 	}
 	var activeCount int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM reservation
@@ -282,9 +291,9 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 }
 
 // resolveCanonicalInventoryTargetTx resolves the Channex property and room type
-// for apartmentID. For pooled units it checks the space category and any mapped
-// sibling in that category even when apartmentID has no direct pms_property_map
-// row; for standalone units it falls back to apartmentID's own property map.
+// for apartmentID. Pooled categories (canonical room type on pms_space_category)
+// push to that shared room type even when apartmentID has no direct map.
+// Title-only grouping categories and standalone units use apartmentID's own map.
 func resolveCanonicalInventoryTargetTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64, provider string) (string, string, error) {
 	catPropID, catRoomTypeID, err := pooledRoomTypeTx(ctx, tx, ownerID, apartmentID)
 	if err != nil {
@@ -292,22 +301,6 @@ func resolveCanonicalInventoryTargetTx(ctx context.Context, tx pgx.Tx, ownerID, 
 	}
 	if catPropID != "" && catRoomTypeID != "" {
 		return catPropID, catRoomTypeID, nil
-	}
-	var sibProp, sibRoom string
-	err = tx.QueryRow(ctx, `SELECT pm.external_property_id, pm.external_room_type_id
-		FROM apartment a
-		JOIN apartment sib ON sib.space_category_id = a.space_category_id
-		  AND sib.owner_user_id = a.owner_user_id AND sib.archived_at IS NULL
-		JOIN pms_property_map pm ON pm.apartment_id = sib.id
-		  AND pm.owner_user_id = a.owner_user_id AND pm.provider = $3
-		WHERE a.id = $1 AND a.owner_user_id = $2 AND a.space_category_id IS NOT NULL
-		  AND pm.external_property_id <> '' AND pm.external_room_type_id <> ''
-		ORDER BY sib.id ASC LIMIT 1`, apartmentID, ownerID, provider).Scan(&sibProp, &sibRoom)
-	if err == nil && sibProp != "" && sibRoom != "" {
-		return sibProp, sibRoom, nil
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return "", "", err
 	}
 	var extPropID, extRoomTypeID string
 	err = tx.QueryRow(ctx, `SELECT external_property_id, external_room_type_id
@@ -317,6 +310,18 @@ func resolveCanonicalInventoryTargetTx(ctx context.Context, tx pgx.Tx, ownerID, 
 		return "", "", nil
 	}
 	return extPropID, extRoomTypeID, err
+}
+
+// apartmentUsesPooledInventoryTx is true only when the apartment's space
+// category has a canonical Channex property and room type. Hosts can group
+// independently mapped listings under a title-only category for the calendar;
+// those groups must not reassign bookings or push pooled availability.
+func apartmentUsesPooledInventoryTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64) (bool, error) {
+	propID, roomTypeID, err := pooledRoomTypeTx(ctx, tx, ownerID, apartmentID)
+	if err != nil {
+		return false, err
+	}
+	return propID != "" && roomTypeID != "", nil
 }
 
 // pooledRoomTypeTx returns the Channex property and room type that a Space
