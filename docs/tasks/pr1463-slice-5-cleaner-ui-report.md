@@ -1,6 +1,6 @@
 # PR #1463 Slice 5 report: cleaner turnover, receipts, nav gating (F06, F11, F14, F16)
 
-Status: blocked. Slice 5A (F06, F11) is done. Slice 5B is not done: F14 is blocked on a Slice 2 dependency, and F16 is planned but not implemented (tool budget reached). PR #1463 stays draft.
+Status: review for Slice 5B1 (F16). Slice 5A (F06, F11) is done. F14 is still open and is the next turn (5B2), approved by the orchestrator for `go/internal/web/inbox/store.go`, `go/internal/web/ai/leon_inbox.go`, migration `00048`, and the schema golden. PR #1463 stays draft.
 
 ## Slice 5A (done, commit `662c411a2`)
 
@@ -21,7 +21,9 @@ Finding: the stored evidence the brief needs does not exist yet.
 - Dependency: Slice 2 (or an explicit owner approval to widen this slice) must add an additive audit table, for example `leon_send_audit (owner_user_id, thread_id, message_id, actor, outcome, dispatched_at)` in `migrations_pg/00048_leon_send_audit.sql`. The next free number is 00048 (00047 is the last file; 00048 was removed in `9659a8c23`). It must also write the row at dispatch. Only then can F14 counters read recorded evidence.
 - Not done on purpose: a read-side table with no writers would show zero Leon replies. That is worse than the current proxy.
 
-## Slice 5B, F16: planned, not implemented (budget reached)
+## Slice 5B1, F16: implemented (commit on top of `88348f223`)
+
+What changed: `hostweb/layout/ultra_nav.go` (`delegatedNavHidden` reads `hostweb.DelegatedRouteAllowed`; `*For` builders take a hidden map; More tab kept for logout), `layout/layout.go` (`shell.NavHidden` set only for `Delegated && !Impersonating`, passed to the view), `layout/shell.html` (sidebar, tab bar, More sheet, account menu, and autopilot pill wrapped in `index .NavHidden` checks), `layout/ultra_nav_test.go` (manager and reception hidden sets, owner full nav, delegated visible links).
 
 Facts verified:
 - Delegated gate: `go/internal/hostweb/gate.go` `DelegatedRouteAllowed` (lines 103 to 125). `/`, `/channels`, `/apartments`, `/stay-fees`, `/invoices`, `/reservations`, `/cleaning`, `/settings`, `/team`, `/guide`, and `/inbox/settings` are denied for delegated sessions. `/inbox` and `/reviews` need `inbox.write`. `/calendar` needs `calendar.read`. `/statements` needs `statements.read`. `/inbox/settings` needs `pricing.write`. `/menu` is allowed.
@@ -40,7 +42,11 @@ Planned change (for the next session):
 
 ## Commands
 
-- `gofmt -l .`, `go vet`, `go test`, `context_lint.py`: not run for 5B (no code change yet).
+- `gofmt -l .`: empty.
+- `go vet ./internal/hostweb/...`: empty.
+- `go test ./internal/hostweb/... ./cmd/ubyhost-web/... -count=1`: `ok` for `hostweb`, `hostweb/layout`, and `cmd/ubyhost-web`.
+- `python3 scripts/context_lint.py`: `context lint: OK` (warnings only, pre-existing).
+- Not run: browser layout gate and 390/768/1280 screenshots (deferred to the final verification pass, per the orchestrator). The shell template is not rendered by a dedicated test, so the `index .NavHidden` branches are verified only by parse and build. Render check belongs to that pass.
 - Browser layout gate and screenshots: deferred to the final verification pass after 5B is complete.
 
 ## Deviations and open questions

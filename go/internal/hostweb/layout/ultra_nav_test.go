@@ -2,7 +2,10 @@ package layout
 
 import (
 	"reflect"
+	"sort"
 	"testing"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 func labels(links []navLink) []string {
@@ -10,6 +13,15 @@ func labels(links []navLink) []string {
 	for _, l := range links {
 		out = append(out, l.Label)
 	}
+	return out
+}
+
+func hiddenHrefs(hidden map[string]bool) []string {
+	out := make([]string, 0, len(hidden))
+	for href := range hidden {
+		out = append(out, href)
+	}
+	sort.Strings(out)
 	return out
 }
 
@@ -71,5 +83,50 @@ func TestUltraNavUsesTranslatorWithFallback(t *testing.T) {
 	phone := UltraPhoneTabsWith(true, tr)
 	if phone[0].Label != "Dnes" {
 		t.Fatalf("phone translated label = %q, want Dnes", phone[0].Label)
+	}
+}
+
+func TestDelegatedNavHiddenByRole(t *testing.T) {
+	manager := []string{"/", "/apartments", "/channels", "/cleaning", "/guide", "/invoices", "/reservations", "/settings", "/stay-fees", "/team"}
+	reception := append([]string{"/inbox/settings", "/statements"}, manager...)
+	sort.Strings(reception)
+	cases := []struct {
+		name, role string
+		want       []string
+	}{
+		{"manager", team.RoleManager, manager},
+		{"reception", team.RoleReception, reception},
+	}
+	for _, c := range cases {
+		if got := hiddenHrefs(delegatedNavHidden(c.role)); !reflect.DeepEqual(got, c.want) {
+			t.Fatalf("%s hidden = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestUltraNavOwnerSeesFullNav(t *testing.T) {
+	side := labels(UltraSideNavFor(true, 0, nil, nil))
+	if want := []string{"Today", "Messages", "Calendar", "Channels", "Properties"}; !reflect.DeepEqual(side, want) {
+		t.Fatalf("owner side nav = %v, want %v", side, want)
+	}
+	phone := labels(UltraPhoneTabsFor(true, nil, nil))
+	if want := []string{"Today", "Messages", "Calendar", "Channels", "More"}; !reflect.DeepEqual(phone, want) {
+		t.Fatalf("owner phone tabs = %v, want %v", phone, want)
+	}
+}
+
+func TestUltraNavDelegatedRolesSeeOnlyPermittedLinks(t *testing.T) {
+	for _, role := range []string{team.RoleManager, team.RoleReception} {
+		hidden := delegatedNavHidden(role)
+		side := UltraSideNavFor(true, 2, nil, hidden)
+		if want := []string{"Messages", "Calendar"}; !reflect.DeepEqual(labels(side), want) {
+			t.Fatalf("%s side nav = %v, want %v", role, labels(side), want)
+		}
+		if side[0].Count != "2" {
+			t.Fatalf("%s inbox count = %q, want 2", role, side[0].Count)
+		}
+		if want := []string{"Messages", "Calendar", "More"}; !reflect.DeepEqual(labels(UltraPhoneTabsFor(true, nil, hidden)), want) {
+			t.Fatalf("%s phone tabs = %v, want %v", role, labels(UltraPhoneTabsFor(true, nil, hidden)), want)
+		}
 	}
 }

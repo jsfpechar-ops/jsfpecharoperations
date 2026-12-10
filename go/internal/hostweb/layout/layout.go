@@ -163,9 +163,10 @@ type shell struct {
 	Billing            billingRow // the workspace's billing_account row
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
-	InboxUnread        int    // open inbox_thread rows with needs_host = true (Ultra only)
-	LeonAutopilot      bool   // true when workspace or flat Leon policy is set to autopilot (Ultra only)
-	WorkspaceRole      string // "owner" or team member role
+	InboxUnread        int             // open inbox_thread rows with needs_host = true (Ultra only)
+	LeonAutopilot      bool            // true when workspace or flat Leon policy is set to autopilot (Ultra only)
+	NavHidden          map[string]bool // Ultra shell routes a delegated role may not open
+	WorkspaceRole      string          // "owner" or team member role
 }
 
 // shellSQL is auth.workspace_user's display_name and deletion_due_at, the
@@ -421,6 +422,9 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 
 	s.InboxUnread = inboxUnread
 	s.LeonAutopilot = leonAutopilot
+	if host.Delegated && !host.Impersonating {
+		s.NavHidden = delegatedNavHidden(host.RoleOrOwner())
+	}
 
 	s.Alerts = alerts
 	s.Progress = progress
@@ -896,6 +900,7 @@ type view struct {
 	PaymentsHidden                             bool
 	HasPMS, CanReviews, CanStatements, CanTeam bool
 	LeonAutopilot                              bool
+	NavHidden                                  map[string]bool
 	NavBadge, NavCount, InboxBadge             string
 	SideNav                                    []navLink
 	Body, H1, Meta, Primary                    template.HTML
@@ -1019,6 +1024,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			v.CanStatements = team.Can(role, team.PermStatementsRead)
 			v.CanTeam = team.Can(role, team.PermTeamManage)
 			v.LeonAutopilot = sh.LeonAutopilot
+			v.NavHidden = sh.NavHidden
 		}
 		if v.HasPMS && sh.InboxUnread > 0 {
 			if sh.InboxUnread >= 10 {
