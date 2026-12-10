@@ -179,17 +179,38 @@ func TurnoverStates(ctx context.Context, pool *pgxpool.Pool, eventIDs []int64) (
 	return out, rows.Err()
 }
 
+// TurnoverOnDateWithNote is the cleaner's state and encrypted issue note for the
+// scheduled cleaning of an apartment on a date. Both come from the same event: the
+// newest scheduled one by id. noteEnc is empty when that event has no issue note.
+func TurnoverOnDateWithNote(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, date string) (state, noteEnc, reportedAt string, found bool, err error) {
+	var sState, sNote, sAt *string
+	err = pool.QueryRow(ctx, `SELECT COALESCE(t.state, 'scheduled'), t.issue_note_enc, t.issue_reported_at
+		FROM cleaning_event e LEFT JOIN cleaner_turnover_state t ON t.cleaning_event_id = e.id
+		WHERE e.apartment_id = $1 AND e.scheduled_date = $2 AND e.state = 'scheduled'
+		ORDER BY e.id DESC LIMIT 1`, apartmentID, date).Scan(&sState, &sNote, &sAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", "", false, nil
+	}
+	if err != nil {
+		return "", "", "", false, err
+	}
+	if sState != nil {
+		state = *sState
+	}
+	if sNote != nil {
+		noteEnc = *sNote
+	}
+	if sAt != nil {
+		reportedAt = *sAt
+	}
+	return state, noteEnc, reportedAt, true, nil
+}
+
 // TurnoverOnDate is the non-PII turnover state of the scheduled cleaning of an
 // apartment on a date, for Leon's stay context. found is false when none is scheduled.
 func TurnoverOnDate(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, date string) (state string, found bool, err error) {
-	err = pool.QueryRow(ctx, `SELECT COALESCE(t.state, 'scheduled')
-		FROM cleaning_event e LEFT JOIN cleaner_turnover_state t ON t.cleaning_event_id = e.id
-		WHERE e.apartment_id = $1 AND e.scheduled_date = $2 AND e.state = 'scheduled'
-		ORDER BY e.id DESC LIMIT 1`, apartmentID, date).Scan(&state)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
-	return state, err == nil, err
+	state, _, _, found, err = TurnoverOnDateWithNote(ctx, pool, apartmentID, date)
+	return state, found, err
 }
 
 var turnoverCopy = map[string]map[string]string{

@@ -103,24 +103,11 @@ func (s StayDetails) PromptContext(channel string) ai.InboxStayContext {
 // loadCleanerIssueNote reads the note of the cleaning that TurnoverOnDate picks for
 // the stay's date, so the state and the note always come from the same event.
 func loadCleanerIssueNote(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, apartmentID int64, date string, now time.Time) (note, reportedAt string, err error) {
-	var enc, at *string
-	err = pool.QueryRow(ctx, `SELECT s.issue_note_enc, s.issue_reported_at
-		FROM cleaning_event e JOIN cleaner_turnover_state s ON s.cleaning_event_id = e.id
-		WHERE e.apartment_id = $1 AND e.scheduled_date = $2 AND e.state = 'scheduled'
-		ORDER BY e.id DESC LIMIT 1`, apartmentID, date).Scan(&enc, &at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", nil
-	}
-	if err != nil {
+	_, enc, reportedAt, found, err := cleaning.TurnoverOnDateWithNote(ctx, pool, apartmentID, date)
+	if err != nil || !found || enc == "" {
 		return "", "", err
 	}
-	if enc == nil {
-		return "", "", nil
-	}
-	if at != nil {
-		reportedAt = *at
-	}
-	return decryptCleanerIssueNote(getenv, *enc, now), reportedAt, nil
+	return decryptCleanerIssueNote(getenv, enc, now), reportedAt, nil
 }
 
 // decryptCleanerIssueNote opens the cleaner's note for the host. A missing key, an
