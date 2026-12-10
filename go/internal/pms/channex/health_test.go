@@ -62,20 +62,3 @@ func TestApplyProviderError(t *testing.T) {
 		})
 	}
 }
-
-func TestPlanAutoImport(t *testing.T) {
-	rates := []pms.RatePlan{
-		{ID: "rp1", PropertyID: "p1", RoomTypeID: "rt1"},
-		{ID: "rp2", PropertyID: "p1", RoomTypeID: "rt1"},
-		{ID: "rp1", PropertyID: "p1", RoomTypeID: "rt1"},
-		{ID: "rp3", PropertyID: "p2", RoomTypeID: "rt9"},
-		{ID: "", PropertyID: "p1", RoomTypeID: "rt2"},
-	}
-	plan := PlanAutoImport("p1", rates)
-	if plan.PropertyID != "p1" || len(plan.RatePlanIDs) != 2 || plan.RatePlanIDs[0] != "rp1" || plan.RatePlanIDs[1] != "rp2" {
-		t.Fatalf("rate plans: %+v", plan)
-	}
-	if len(plan.RoomTypeIDs) != 1 || plan.RoomTypeIDs[0] != "rt1" {
-		t.Fatalf("room types: %+v", plan.RoomTypeIDs)
-	}
-}

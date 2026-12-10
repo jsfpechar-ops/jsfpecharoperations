@@ -21,13 +21,6 @@ const (
 	TurnoverIssue      = "issue_reported"
 )
 
-// Alerts from TurnoverAlert. Sending them is the job runner's concern.
-const (
-	AlertNone          = ""
-	AlertRemindCleaner = "remind_cleaner_t2h"
-	AlertEscalateHost  = "escalate_host_t45m"
-)
-
 const turnoverNoteMax = 280
 
 var (
@@ -169,20 +162,6 @@ func TurnoverOnDate(ctx context.Context, pool *pgxpool.Pool, apartmentID int64, 
 		return "", false, nil
 	}
 	return state, err == nil, err
-}
-
-// TurnoverAlert decides the gentle T-2h reminder and the T-45m escalation for one
-// cleaning. A ready cleaning never alerts. checkin is the guest arrival instant.
-func TurnoverAlert(state string, checkin, now time.Time) string {
-	switch {
-	case state == TurnoverReady:
-		return AlertNone
-	case !now.Before(checkin.Add(-45 * time.Minute)):
-		return AlertEscalateHost
-	case state == TurnoverScheduled && !now.Before(checkin.Add(-2*time.Hour)):
-		return AlertRemindCleaner
-	}
-	return AlertNone
 }
 
 var turnoverCopy = map[string]map[string]string{

@@ -23,7 +23,6 @@ type PMSRetentionSummary struct {
 	ClosedInquiries  int
 	WebhookInbox     int
 	ResolvedUnmapped int
-	HostActionTokens int
 }
 
 // PMSCutoffs returns the text cutoffs (pyISO format, as the columns store them)
@@ -78,31 +77,10 @@ func PurgePMSData(ctx context.Context, pool *pgxpool.Pool, today time.Time, dryR
 			}
 		}
 	}
-	var tokReg *string
-	if err := tx.QueryRow(ctx, `SELECT to_regclass('public.host_action_token')::text`).Scan(&tokReg); err != nil {
-		return sum, err
-	}
-	if tokReg != nil {
-		if sum.HostActionTokens, err = pmsPurgeTenant(ctx, tx, dryRun, "host_action_token",
-			`(expires_at < $2 OR (used_at IS NOT NULL AND used_at < $2))`, owner, today.Add(-24*time.Hour)); err != nil {
-			return sum, err
-		}
-	}
 	if dryRun {
 		return sum, nil
 	}
 	return sum, tx.Commit(ctx)
-}
-
-func pmsPurgeTenant(ctx context.Context, db pmsExecer, dryRun bool, table, cond string, tenant *int64, cutoff time.Time) (int, error) {
-	where := `($1::bigint IS NULL OR tenant_id = $1::bigint) AND ` + cond
-	if dryRun {
-		var n int
-		err := db.QueryRow(ctx, `SELECT count(*) FROM `+table+` WHERE `+where, tenant, cutoff).Scan(&n)
-		return n, err
-	}
-	tag, err := db.Exec(ctx, `DELETE FROM `+table+` WHERE `+where, tenant, cutoff)
-	return int(tag.RowsAffected()), err
 }
 
 func pmsPurgeGlobal(ctx context.Context, db pmsExecer, dryRun bool, table, cond, cutoff string) (int, error) {

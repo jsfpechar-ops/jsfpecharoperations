@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"testing"
-	"time"
 )
 
 func TestDefaultLeonAutonomyPolicy(t *testing.T) {
@@ -125,31 +124,6 @@ func TestStrictConfidenceHoldsUncertainReplies(t *testing.T) {
 	balancedPol.Confidence = "balanced"
 	if dec := EvaluateLevel2AutoReply(context.Background(), hedged, l2Cards, []int64{1}, balancedPol, approve); !dec.Allowed {
 		t.Fatalf("balanced mode on hedged reply = %+v, want approved", dec)
-	}
-}
-
-func TestLeonPolicyQuietHoursPrague(t *testing.T) {
-	p := DefaultLeonAutonomyPolicy() // 22:00-07:30 Europe/Prague
-	loc, err := time.LoadLocation("Europe/Prague")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		hour, min int
-		want      bool
-	}{
-		{21, 59, false},
-		{22, 0, true},
-		{2, 15, true},
-		{7, 29, true},
-		{7, 30, false},
-		{14, 0, false},
-	}
-	for _, tc := range cases {
-		at := time.Date(2026, 12, 9, tc.hour, tc.min, 0, 0, loc)
-		if got := p.InQuietHours(at); got != tc.want {
-			t.Fatalf("InQuietHours(%02d:%02d Prague) = %v, want %v", tc.hour, tc.min, got, tc.want)
-		}
 	}
 }
 

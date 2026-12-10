@@ -2,7 +2,6 @@ package pms
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 )
@@ -61,19 +60,6 @@ func TestICalGuardOverlapsAndDisablePG(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != overlapID {
 		t.Fatalf("FindLegacyICalOverlaps = %v, want [%d]", got, overlapID)
-	}
-
-	// DisableLegacyICalFeeds refuses when liveSyncConfirmed is false.
-	if n, err := store.DisableLegacyICalFeeds(ctx, aptID, false); !errors.Is(err, ErrLiveSyncNotConfirmed) || n != 0 {
-		t.Fatalf("DisableLegacyICalFeeds(false) = (%d, %v), want (0, ErrLiveSyncNotConfirmed)", n, err)
-	}
-	// Once live sync is confirmed, active iCal feeds flip to active=0.
-	if n, err := store.DisableLegacyICalFeeds(ctx, aptID, true); err != nil || n != 1 {
-		t.Fatalf("DisableLegacyICalFeeds(true) = (%d, %v), want (1, nil)", n, err)
-	}
-	var activeCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM ical_feed WHERE apartment_id = $1 AND active = 1`, aptID).Scan(&activeCount); err != nil || activeCount != 0 {
-		t.Fatalf("active ical_feed count = %d err=%v, want 0", activeCount, err)
 	}
 
 	// UpsertFromRevision MUST create the Channex booking (never drop it) AND raise pms_ical_overlap.

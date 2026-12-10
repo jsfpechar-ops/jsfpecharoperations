@@ -574,13 +574,6 @@
    "ok": [
     "1ec1c7134f00cf11cabff5830b12cd8678462591d1e4d3fa7d51f4b947826de1"
    ]
-  },
-  "00047_host_action_tokens.sql": {
-   "ok": [
-    "796bcaa00d72c1ebae0056b4acc7b747d3eb9d2374e3121f69411be6e6d2177c",
-    "8ad23da1c84cd0f27f6588245cd4a34a66e16550a7a99448c20f18d6f8c3cbac",
-    "c66159caf69fc409d1ffd44a510fdab6c1235b7e4e11bbb5426b35481101d3cf"
-   ]
   }
  },
  "goose": [

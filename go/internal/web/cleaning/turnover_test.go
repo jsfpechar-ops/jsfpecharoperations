@@ -31,28 +31,6 @@ func TestTurnoverNext(t *testing.T) {
 	}
 }
 
-func TestTurnoverAlert(t *testing.T) {
-	checkin := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
-	cases := []struct {
-		state string
-		at    time.Time
-		want  string
-	}{
-		{TurnoverScheduled, checkin.Add(-2*time.Hour - time.Minute), AlertNone},
-		{TurnoverScheduled, checkin.Add(-2 * time.Hour), AlertRemindCleaner},
-		{TurnoverInProgress, checkin.Add(-2 * time.Hour), AlertNone},
-		{TurnoverScheduled, checkin.Add(-45 * time.Minute), AlertEscalateHost},
-		{TurnoverInProgress, checkin.Add(-45 * time.Minute), AlertEscalateHost},
-		{TurnoverIssue, checkin.Add(-30 * time.Minute), AlertEscalateHost},
-		{TurnoverReady, checkin.Add(-30 * time.Minute), AlertNone},
-	}
-	for _, c := range cases {
-		if got := TurnoverAlert(c.state, checkin, c.at); got != c.want {
-			t.Errorf("TurnoverAlert(%s, %s) = %q, want %q", c.state, c.at.Format(time.RFC3339), got, c.want)
-		}
-	}
-}
-
 func TestTurnoverCopyCoversCzechAndEnglish(t *testing.T) {
 	for key := range turnoverCopy["en"] {
 		if _, ok := turnoverCopy["cs"][key]; !ok {

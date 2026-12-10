@@ -1,9 +1,7 @@
 package ai
 
 import (
-	"strconv"
 	"strings"
-	"time"
 )
 
 // LeonTopic is one row of the host-facing Leon autonomy matrix.
@@ -162,40 +160,6 @@ func leonUncertainReply(text string) bool {
 		}
 	}
 	return false
-}
-
-// InQuietHours reports whether now (converted to Europe/Prague local time) falls
-// inside the policy's quiet-hours window [QuietStart, QuietEnd). Emergencies
-// always bypass quiet hours in the caller.
-func (p LeonAutonomyPolicy) InQuietHours(now time.Time) bool {
-	startMin, okStart := parseClockMinutes(p.QuietStart)
-	endMin, okEnd := parseClockMinutes(p.QuietEnd)
-	if !okStart || !okEnd || startMin == endMin {
-		return false
-	}
-	loc, err := time.LoadLocation("Europe/Prague")
-	if err != nil {
-		loc = time.UTC
-	}
-	local := now.In(loc)
-	cur := local.Hour()*60 + local.Minute()
-	if startMin < endMin {
-		return cur >= startMin && cur < endMin
-	}
-	return cur >= startMin || cur < endMin
-}
-
-func parseClockMinutes(raw string) (int, bool) {
-	parts := strings.Split(strings.TrimSpace(raw), ":")
-	if len(parts) != 2 || len(parts[0]) != 2 || len(parts[1]) != 2 {
-		return 0, false
-	}
-	h, errH := strconv.Atoi(parts[0])
-	m, errM := strconv.Atoi(parts[1])
-	if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
-		return 0, false
-	}
-	return h*60 + m, true
 }
 
 func leonAccessTerm(text string) bool {
