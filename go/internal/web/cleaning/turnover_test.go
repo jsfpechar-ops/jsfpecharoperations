@@ -2,13 +2,17 @@ package cleaning
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestTurnoverNext(t *testing.T) {
@@ -54,6 +58,76 @@ func goldenShareToken(t *testing.T, g goldenFile) string {
 	}
 	t.Fatal("golden fixture has no shared cleaner page")
 	return ""
+}
+
+// turnoverFixture returns a scheduled cleaning on the golden share's properties.
+func turnoverFixture(t *testing.T) (pool *pgxpool.Pool, getenv func(string) string, ids []int64, eventID int64) {
+	t.Helper()
+	g := loadGolden(t)
+	pool = testPool(t)
+	goldenSeed(t, pool, g)
+	getenv = goldenEnv(g)
+	_, ids, ok, err := sharedLink(context.Background(), pool, goldenShareToken(t, g), goldenNow)
+	if err != nil || !ok || len(ids) == 0 {
+		t.Fatalf("sharedLink ok=%v ids=%v err=%v", ok, ids, err)
+	}
+	if err := pool.QueryRow(context.Background(),
+		`SELECT id FROM cleaning_event WHERE apartment_id = ANY($1) AND state = 'scheduled' ORDER BY id LIMIT 1`,
+		ids).Scan(&eventID); err != nil {
+		t.Fatalf("no scheduled cleaning for share: %v", err)
+	}
+	return pool, getenv, ids, eventID
+}
+
+func TestSetTurnoverRejectsEventOutsideEditWindow(t *testing.T) {
+	pool, getenv, ids, eventID := turnoverFixture(t)
+	ctx := context.Background()
+	if _, found, err := SetTurnover(ctx, pool, getenv, ids, eventID, "start", "", goldenNow.AddDate(0, 0, 30)); err != nil || found {
+		t.Fatalf("tap 30 days out: found=%v err=%v, want not found", found, err)
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cleaner_turnover_state WHERE cleaning_event_id = $1`, eventID).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Fatalf("out-of-window tap wrote %d turnover rows, want 0", rows)
+	}
+}
+
+func TestSetTurnoverConcurrentFirstTapsWriteOnce(t *testing.T) {
+	pool, getenv, ids, eventID := turnoverFixture(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `DELETE FROM cleaner_turnover_state WHERE cleaning_event_id = $1`, eventID); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, found, err := SetTurnover(ctx, pool, getenv, ids, eventID, "start", "", goldenNow)
+			if err == nil && !found {
+				err = errors.New("first tap not found")
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var state string
+	var revision int64
+	if err := pool.QueryRow(ctx, `SELECT state, revision FROM cleaner_turnover_state WHERE cleaning_event_id = $1`, eventID).Scan(&state, &revision); err != nil {
+		t.Fatal(err)
+	}
+	if state != TurnoverInProgress || revision != 1 {
+		t.Fatalf("state=%s revision=%d, want in_progress at revision 1 (one transition)", state, revision)
+	}
 }
 
 func TestCleanerCardAndTurnoverFlow(t *testing.T) {

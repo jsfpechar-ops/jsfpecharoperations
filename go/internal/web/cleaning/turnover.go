@@ -43,8 +43,10 @@ func turnoverNext(state, action string) string {
 }
 
 // SetTurnover applies a cleaner tap to a scheduled cleaning on one of the share's
-// properties. found is false when the event is not on those properties. The issue
-// note is encrypted before it is written, and no external call happens here.
+// properties, inside the card's edit window. found is false when the event is not
+// on those properties or outside that window. The parent cleaning_event row is
+// locked first, so concurrent taps on one event run one after another and the
+// later tap reads the state the earlier one committed.
 func SetTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ids []int64,
 	eventID int64, action, note string, at time.Time) (state string, found bool, err error) {
 	switch action {
@@ -59,10 +61,18 @@ func SetTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) st
 	if len([]rune(note)) > turnoverNoteMax {
 		note = string([]rune(note)[:turnoverNoteMax])
 	}
+	start, end := turnoverEditWindow(at)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return "", true, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
 	var apartmentID int64
-	err = pool.QueryRow(ctx,
-		`SELECT apartment_id FROM cleaning_event WHERE id = $1 AND state = 'scheduled' AND apartment_id = ANY($2)`,
-		eventID, ids).Scan(&apartmentID)
+	err = tx.QueryRow(ctx,
+		`SELECT apartment_id FROM cleaning_event WHERE id = $1 AND state = 'scheduled' AND apartment_id = ANY($2)
+		 AND scheduled_date >= $3 AND scheduled_date < $4 FOR UPDATE`,
+		eventID, ids, start, end).Scan(&apartmentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
@@ -82,12 +92,6 @@ func SetTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) st
 		}
 		noteEnc = &enc
 	}
-
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return "", true, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 
 	current := TurnoverScheduled
 	err = tx.QueryRow(ctx,

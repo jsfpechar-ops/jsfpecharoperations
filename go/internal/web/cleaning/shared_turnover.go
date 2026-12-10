@@ -31,14 +31,21 @@ type cardPage struct {
 	Rows         []cardRow
 }
 
+// turnoverEditWindow is the Prague-local window the cleaner card shows: today
+// through the next seven days. The card's GET and the tap POST both filter on it.
+func turnoverEditWindow(at time.Time) (start, end string) {
+	d := today(at)
+	return iso(d), iso(d.AddDate(0, 0, 8))
+}
+
 // cleanerCard builds the zero-login action card for the share's cleanings from
 // today through the next seven days.
 func cleanerCard(ctx context.Context, pool *pgxpool.Pool, p *payload, lang, token string, at time.Time, notice string) (cardPage, error) {
-	last := iso(today(at).AddDate(0, 0, 7))
+	start, end := turnoverEditWindow(at)
 	var list []*cleaningItem
 	ids := []int64{}
 	for _, c := range p.Cleanings {
-		if c.Date <= last {
+		if c.Date >= start && c.Date < end {
 			list = append(list, c)
 			ids = append(ids, c.EventID)
 		}
