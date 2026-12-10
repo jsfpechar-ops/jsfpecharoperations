@@ -36,9 +36,10 @@ func TestPGAdminHealthSourceLoadsLeonAndOTACountersPG(t *testing.T) {
 	).Scan(&threadID); err != nil {
 		t.Fatal(err)
 	}
+	// F14: admin counters read send_actor recorded at dispatch, not today's policy.
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO inbox_message (thread_id, owner_user_id, external_message_id, sender, body, state, created_at, sent_at)
-		 VALUES ($1, $2, 'm-ac', 'leon', 'Secret Body', 'sent', $3, $3)`, threadID, owner, recent); err != nil {
+		`INSERT INTO inbox_message (thread_id, owner_user_id, external_message_id, sender, body, state, send_actor, created_at, sent_at)
+		 VALUES ($1, $2, 'm-ac', 'leon', 'Secret Body', 'sent', 'leon_auto', $3, $3)`, threadID, owner, recent); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx,

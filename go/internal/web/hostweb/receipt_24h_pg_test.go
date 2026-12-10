@@ -105,11 +105,14 @@ func TestCountReceipt24hPG(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Seed 2 recent Leon sent messages + 1 old Leon sent message.
-	if _, err := pool.Exec(ctx, `INSERT INTO inbox_message (thread_id, owner_user_id, external_message_id, sender, body, state, created_at, sent_at) VALUES
-		($1, $2, 'm1', 'leon', 'Reply 1', 'sent', $3, $3),
-		($1, $2, 'm2', 'leon', 'Reply 2', 'sent', $3, $3),
-		($1, $2, 'm3', 'leon', 'Old reply', 'sent', $4, $4)`,
+	// Slice 5B2 (F14): receipts count send_actor='leon_auto' only. Seed 2 recent
+	// autopilot replies, 1 recent host-approved reply (must be excluded), and 1 old
+	// autopilot reply (outside the 24h window, excluded).
+	if _, err := pool.Exec(ctx, `INSERT INTO inbox_message (thread_id, owner_user_id, external_message_id, sender, body, state, send_actor, created_at, sent_at) VALUES
+		($1, $2, 'm1', 'leon', 'Reply 1', 'sent', 'leon_auto', $3, $3),
+		($1, $2, 'm2', 'leon', 'Reply 2', 'sent', 'leon_auto', $3, $3),
+		($1, $2, 'm-host', 'leon', 'Host-approved reply', 'sent', 'host_manual_approve', $3, $3),
+		($1, $2, 'm3', 'leon', 'Old reply', 'sent', 'leon_auto', $4, $4)`,
 		threadID, ownerID, within, old,
 	); err != nil {
 		t.Fatal(err)
@@ -148,16 +151,18 @@ func TestCountReceipt24hPG(t *testing.T) {
 	}
 
 	store := PGUltraTodayStore{Pool: pool}
-	// Suggest mode: LeonReplies stays 0, filings=2, pins=2.
+	// F14: receipts read dispatch-time actor, not today's policy. With Suggest the
+	// 2 recorded leon_auto sends already count; the 1 host_manual_approve and the
+	// old leon_auto are excluded.
 	rcSuggest, err := store.CountReceipt24h(ctx, ownerID, now.Add(-24*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rcSuggest.LeonReplies != 0 || rcSuggest.UbyportAccepted != 2 || rcSuggest.PINsScheduled != 2 {
-		t.Fatalf("suggest receipt = %+v, want {0 2 2}", rcSuggest)
+	if rcSuggest.LeonReplies != 2 || rcSuggest.UbyportAccepted != 2 || rcSuggest.PINsScheduled != 2 {
+		t.Fatalf("suggest receipt = %+v, want {2 2 2}", rcSuggest)
 	}
 
-	// Enable Autopilot on the flat: LeonReplies now counts the 2 recent replies.
+	// Flipping to Autopilot must not retroactively change the count (F14 invariant).
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at) VALUES ($1, $2, 'autopilot', $3)`,
 		ownerID, aptID, within,

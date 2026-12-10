@@ -152,8 +152,19 @@ func TestARIWorkerMarksPropertyErrorOnForbiddenPG(t *testing.T) {
 		t.Fatalf("property map status = %q, want error", pm.Status)
 	}
 	var outboxState string
-	if err := pool.QueryRow(ctx, `SELECT state FROM pms_ari_outbox WHERE apartment_id = $1`, aptID).Scan(&outboxState); err != nil || outboxState != "failed" {
-		t.Fatalf("outbox state = %q err=%v, want failed (no retry storm on 401/403)", outboxState, err)
+	if err := pool.QueryRow(ctx, `SELECT state FROM pms_ari_outbox WHERE apartment_id = $1`, aptID).Scan(&outboxState); err != nil || outboxState != "pending" {
+		t.Fatalf("outbox state = %q err=%v, want pending (held for reconnect, not failed)", outboxState, err)
+	}
+	// Slice 4B: no retry storm — the property map hold must suppress further
+	// Pending() claims for this apartment even though the row is still pending.
+	due, err := store.Pending(ctx, now.Add(time.Hour), 10)
+	if err != nil {
+		t.Fatalf("Pending after hold: %v", err)
+	}
+	for _, r := range due {
+		if r.ApartmentID == aptID {
+			t.Fatalf("Pending returned held apartment row %+v, want hold to suppress it", r)
+		}
 	}
 	var excCount int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM agent_exception WHERE owner_user_id = $1 AND code = 'pms_channel_reconnect'`, ownerID).Scan(&excCount); err != nil || excCount != 1 {
