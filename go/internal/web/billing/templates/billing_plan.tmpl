@@ -10,14 +10,6 @@
   <h1 class="airbnb-title">{{t "billing.plan.title"}}</h1>
 </div>
 {{if .Note}}{{ui_banner "neutral" .Note}}{{end}}
-{{if .ShowUltraTrial}}
-<div class="ui-upgrade-card" data-ultra-trial>
-  <h3 class="ui-upgrade-name">{{t "billing.plan.name.ultra"}}</h3>
-  <p class="ui-sub">{{t "billing.ultra_trial.body"}}</p>
-  <form method="post" action="/predplatne/trial"><input type="hidden" name="_csrf" value="{{csrf}}">
-  <div class="ui-form-actions">{{ui_button (t "billing.ultra_trial.submit") "primary" (kv "type" "submit")}}</div></form>
-</div>
-{{end}}
 
 {{if not .HasAcc}}
 {{sec_head (t "billing.plan.title") "" ""}}

@@ -112,7 +112,9 @@ func (r *Runner) ownerIDs(ctx context.Context, query string) ([]int64, error) {
 }
 
 // startTrial is billing_trial.start: recover a pending trial from its verified
-// date. One conditional write, so a competing job cannot reset a started trial.
+// date. Free trials are standard only: a paid plan ordered while pending stays
+// pending and is never trialled. The trial write and its audit row commit together,
+// so a competing job cannot reset a started trial.
 func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bool, error) {
 	var stamp *string
 	err := r.Pool.QueryRow(ctx,
@@ -133,9 +135,15 @@ func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bo
 	if first.After(day) {
 		return false, nil
 	}
-	tag, err := r.Pool.Exec(ctx,
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
 		`UPDATE billing_account SET status = 'trialing', trial_started_at = $1, trial_ends_at = $2, updated_at = $3
-		 WHERE owner_user_id = $4 AND status = 'trial_pending' AND trial_started_at IS NULL AND trial_ends_at IS NULL`,
+		 WHERE owner_user_id = $4 AND status = 'trial_pending' AND trial_started_at IS NULL AND trial_ends_at IS NULL
+		   AND COALESCE(plan, '') IN ('', 'standard')`,
 		first.Format(isoDate), last.Format(isoDate), ubyport.UTCNow(), owner)
 	if err != nil {
 		return false, err
@@ -143,8 +151,11 @@ func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bo
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
-	if err := audit(ctx, r.Pool, "system", "billing_status", "trial_pending->trialing", &owner); err != nil {
-		return true, err
+	if err := audit(ctx, tx, "system", "billing_status", "trial_pending->trialing", &owner); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
 	}
 	return true, nil
 }

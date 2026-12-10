@@ -33,7 +33,6 @@ func newRoutes(d deps) []Route {
 		{"GET /predplatne/faktury/{file}", d.hostInvoicePDF},
 		{"POST /predplatne/zrusit", d.hostCancel},
 		{"POST /predplatne/obnovit", d.hostResume},
-		{"POST /predplatne/trial", d.hostUltraTrial},
 		{"GET /admin/fakturace/{file}", d.adminInvoicePDF},
 		{"GET /predplatne", d.hostPlanPage},
 		{"POST /predplatne", d.hostPlanOrder},

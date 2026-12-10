@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -191,10 +192,16 @@ func setStatus(ctx context.Context, pool *pgxpool.Pool, owner int64, next, actor
 	return true, nil
 }
 
+// auditExecer is the Exec method shared by *pgxpool.Pool and pgx.Tx, so an audit
+// row can join the transaction that wrote the change it records.
+type auditExecer interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
+
 // audit is db.audit for a background caller: no signed-in user, so both user ids
 // are NULL.
-func audit(ctx context.Context, pool *pgxpool.Pool, actor, action, detail string, owner *int64) error {
-	_, err := pool.Exec(ctx,
+func audit(ctx context.Context, db auditExecer, actor, action, detail string, owner *int64) error {
+	_, err := db.Exec(ctx,
 		`INSERT INTO audit (at, actor, action, detail, owner_user_id, actor_user_id, impersonator_user_id)
 		 VALUES ($1, $2, $3, $4, $5, NULL, NULL)`, ubyport.UTCNow(), actor, action, detail, owner)
 	return err

@@ -262,7 +262,7 @@ func (s *Pages) apartmentDetail(w http.ResponseWriter, r *http.Request) {
 		hostweb.NotFoundPage(w, r)
 		return
 	}
-	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, s.getenv)}
+	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, now, s.getenv)}
 	settings := onboarding.PoolSettings(s.pool)
 	// _property_copy_form_context: copying is a first-time step.
 	stored, err := onboarding.Load(ctx, settings, a.ID)

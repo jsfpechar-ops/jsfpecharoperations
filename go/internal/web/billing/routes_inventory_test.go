@@ -8,7 +8,6 @@ var wantRoutes = []string{
 	"GET /predplatne/faktury/{file}",
 	"POST /predplatne/zrusit",
 	"POST /predplatne/obnovit",
-	"POST /predplatne/trial",
 	"GET /admin/fakturace/{file}",
 	"GET /predplatne",
 	"POST /predplatne",

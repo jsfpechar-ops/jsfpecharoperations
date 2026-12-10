@@ -16,7 +16,6 @@ var billingRoutes = []struct{ method, path, pattern string }{
 	{http.MethodGet, "/predplatne", "GET /predplatne"},
 	{http.MethodPost, "/predplatne", "POST /predplatne"},
 	{http.MethodPost, "/predplatne/zmena", "POST /predplatne/zmena"},
-	{http.MethodPost, "/predplatne/trial", "POST /predplatne/trial"},
 	{http.MethodPost, "/admin/fakturace/vypis", "POST /admin/fakturace/vypis"},
 	{http.MethodPost, "/admin/fakturace/5/zaplaceno", "POST /admin/fakturace/{invoice_id}/zaplaceno"},
 	{http.MethodPost, "/admin/fakturace/5/storno", "POST /admin/fakturace/{invoice_id}/storno"},

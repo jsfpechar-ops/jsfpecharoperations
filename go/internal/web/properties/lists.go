@@ -279,7 +279,7 @@ func (s *Pages) apartments(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	d := apartmentsData{Banner: banner, HasOperator: operators > 0, Rows: rows, HasPMS: hostHasPMS(host, s.getenv)}
+	d := apartmentsData{Banner: banner, HasOperator: operators > 0, Rows: rows, HasPMS: hostHasPMS(host, now, s.getenv)}
 	page := layout.Page{Title: catalog.T(lang, "apartments.title", nil), Nav: "apartments", BodyKind: "list", V2: true, HowKey: "properties", TurboCache: "cache"}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, pages, "apartments", d); err != nil {
 		fail(w, err)
