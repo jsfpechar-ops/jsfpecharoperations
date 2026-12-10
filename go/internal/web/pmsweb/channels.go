@@ -61,22 +61,19 @@ func (d ChannelsDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsPageData, error) {
 	pm, err := d.store().GetPropertyMap(ctx, sc.host.Workspace.ID, sc.aptID, channexProviderName)
 	mapped := err == nil
-	chat := mapped && pm.ChatEnabled
 	health := channex.HealthFromPropertyMap(pm, mapped)
 	status := "channels.status.not_connected"
 	done := 0
+	ev := channelsEvidence{Status: pm.Status, ChatEnabled: pm.ChatEnabled}
 	switch {
 	case err == nil:
-		if health.NeedsReconnect {
-			status = "channels.status.reconnect"
-			done = 2
-		} else if pm.ChatEnabled {
-			status = "channels.status.connected"
-			done = 4
-		} else {
-			status = "channels.status.messages_pending"
-			done = 2
+		if d.Pool != nil {
+			if serr := d.fillChannelsStamps(ctx, sc.host.Workspace.ID, sc.aptID, &ev); serr != nil {
+				return channelsPageData{}, serr
+			}
 		}
+		agg := channelsRowAggregate(ev, time.Now())
+		status, done = agg.StatusKey, agg.Done
 	case !errors.Is(err, pms.ErrNotFound):
 		return channelsPageData{}, err
 	}
@@ -89,7 +86,7 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		BackPath:       base,
 		HubPath:        "/channels",
 		Steps:          channelsSteps(done),
-		Pills:          channelsPills(mapped, chat, health.NeedsReconnect),
+		Pills:          channelsPills(mapped, ev, time.Now()),
 		NeedsReconnect: health.NeedsReconnect,
 	}, nil
 }
