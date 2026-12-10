@@ -243,6 +243,9 @@ func EffectiveLeonPolicy(workspace, flat ai.LeonAutonomyPolicy, hasFlat bool) ai
 	}
 	out := flat
 	out.Autopilot = flat.Autopilot && workspace.Autopilot
+	if flat.Confidence == ai.LeonConfidenceInherit || flat.Confidence == "" {
+		out.Confidence = workspace.Confidence
+	}
 	out.Topics = make(map[ai.LeonTopic]ai.LeonTopicSetting, len(workspace.Topics)+len(flat.Topics))
 	for topic, setting := range workspace.Topics {
 		out.Topics[topic] = setting
@@ -265,10 +268,11 @@ func cloneLeonPolicy(p ai.LeonAutonomyPolicy) ai.LeonAutonomyPolicy {
 	return out
 }
 
-// inheritingFlatSeed keeps the flat's mode, confidence and quiet hours but marks
-// every matrix topic 'inherit', so a later workspace topic change still reaches the flat.
+// inheritingFlatSeed keeps the flat's mode and quiet hours but marks confidence and
+// every matrix topic 'inherit', so later workspace changes still reach the flat.
 func inheritingFlatSeed(p ai.LeonAutonomyPolicy) ai.LeonAutonomyPolicy {
 	out := cloneLeonPolicy(p)
+	out.Confidence = ai.LeonConfidenceInherit
 	for topic := range leonTopicColumns {
 		out.Topics[topic] = leonInherit
 	}

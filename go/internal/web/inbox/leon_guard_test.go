@@ -38,6 +38,37 @@ func TestCanWriteWorkspaceGuideRequiresPricingWrite(t *testing.T) {
 	}
 }
 
+func TestEffectiveLeonPolicyWorkspaceConfidenceReachesInheritingFlat(t *testing.T) {
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Confidence = "balanced"
+	flat := inheritingFlatSeed(ws)
+	ws.Confidence = "strict"
+	if got := EffectiveLeonPolicy(ws, flat, true); got.Confidence != "strict" {
+		t.Fatalf("inheriting flat confidence = %q, want strict", got.Confidence)
+	}
+}
+
+func TestEffectiveLeonPolicyExplicitFlatConfidencePersists(t *testing.T) {
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Confidence = "strict"
+	flat := ai.DefaultLeonAutonomyPolicy()
+	flat.Confidence = "balanced"
+	if got := EffectiveLeonPolicy(ws, flat, true); got.Confidence != "balanced" {
+		t.Fatalf("explicit flat confidence = %q, want balanced", got.Confidence)
+	}
+}
+
+func TestInheritingFlatSeedMarksConfidenceInherit(t *testing.T) {
+	ws := ai.DefaultLeonAutonomyPolicy()
+	ws.Confidence = "balanced"
+	if got := inheritingFlatSeed(ws); got.Confidence != ai.LeonConfidenceInherit {
+		t.Fatalf("seed confidence = %q, want %q", got.Confidence, ai.LeonConfidenceInherit)
+	}
+	if ws.Confidence != "balanced" {
+		t.Fatalf("workspace confidence mutated to %q", ws.Confidence)
+	}
+}
+
 func TestEffectiveLeonPolicyWorkspaceOffBeatsFlatAutopilot(t *testing.T) {
 	ws := ai.DefaultLeonAutonomyPolicy()
 	flat := ai.DefaultLeonAutonomyPolicy()

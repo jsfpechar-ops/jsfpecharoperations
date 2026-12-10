@@ -55,6 +55,10 @@ type LeonAutonomyPolicy struct {
 	QuietEnd   string
 }
 
+// LeonConfidenceInherit is the PG-only storage value for a flat whose confidence
+// follows the workspace. The policy form accepts only "strict" and "balanced".
+const LeonConfidenceInherit = "inherit"
+
 // DefaultLeonAutonomyPolicy is Suggest mode with the matrix defaults. The two
 // Auto-send rows are the topics the inbox already answered without a host.
 func DefaultLeonAutonomyPolicy() LeonAutonomyPolicy {
