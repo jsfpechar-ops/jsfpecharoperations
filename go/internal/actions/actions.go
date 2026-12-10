@@ -1000,14 +1000,6 @@ func apartmentPMSMapped(ctx context.Context, tx pgx.Tx, ownerID, aptID int64) (b
 		JOIN pms_space_category c ON c.id = a.space_category_id AND c.owner_user_id = a.owner_user_id
 		WHERE a.id = $2 AND a.owner_user_id = $1
 		  AND c.external_property_id <> '' AND c.external_room_type_id <> ''
-	) OR EXISTS (
-		SELECT 1 FROM apartment a
-		JOIN apartment sib ON sib.space_category_id = a.space_category_id
-		  AND sib.owner_user_id = a.owner_user_id AND sib.archived_at IS NULL
-		JOIN pms_property_map pm ON pm.apartment_id = sib.id
-		  AND pm.owner_user_id = a.owner_user_id AND pm.provider = 'channex'
-		WHERE a.id = $2 AND a.owner_user_id = $1 AND a.space_category_id IS NOT NULL
-		  AND pm.external_property_id <> '' AND pm.external_room_type_id <> ''
 	)`, ownerID, aptID).Scan(&mapped)
 	return mapped, err
 }

@@ -229,6 +229,63 @@ func TestPooledBookingAllocationAndLifecyclePG(t *testing.T) {
 	}
 }
 
+// TestGroupingCategoryIngestStaysOnMappedApartment: a title-only space category
+// must not reassign a Channex booking onto a sibling unit. That would file
+// UbyPort against the wrong Czech IDUB and issue the wrong door code.
+func TestGroupingCategoryIngestStaysOnMappedApartment(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	store := &PGStore{Pool: pool}
+	now := time.Now().UTC()
+
+	var ownerID, aptLow, aptMapped int64
+	if err := pool.QueryRow(ctx, `INSERT INTO user_account (username, password_hash, role, active, created_at)
+		VALUES ('group-ingest@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	catID, err := store.CreateSpaceCategory(ctx, SpaceCategory{
+		OwnerUserID: ownerID, Title: "Calendar group", CreatedAt: stamp(now), UpdatedAt: stamp(now),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, space_category_id, created_at)
+		VALUES ($1, 'Other Unit', 1, 'tok-gi-low', $2, '2026-01-01T00:00:00Z') RETURNING id`, ownerID, catID).Scan(&aptLow); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, space_category_id, created_at)
+		VALUES ($1, 'Mapped Unit', 1, 'tok-gi-map', $2, '2026-01-01T00:00:00Z') RETURNING id`, ownerID, catID).Scan(&aptMapped); err != nil {
+		t.Fatal(err)
+	}
+	if aptLow >= aptMapped {
+		t.Fatalf("expected lower-id sibling %d < mapped %d so a pooled allocator would pick the sibling", aptLow, aptMapped)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO pms_property_map (apartment_id, owner_user_id, provider, external_property_id, external_room_type_id, external_rate_plan_id, status, created_at, updated_at)
+		VALUES ($1, $2, 'channex', 'ext-gi', 'rt-gi', 'rp-gi', 'active', $3, $3)`, aptMapped, ownerID, stamp(now)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.UpsertFromRevision(ctx, BookingInput{
+		OwnerUserID: ownerID, ApartmentID: aptMapped, Provider: "channex",
+		Revision: BookingRevision{
+			ID: "rev-gi-1", BookingID: "bk-gi-1", PropertyID: "ext-gi", Status: "new",
+			OTAName: "Airbnb", ArrivalDate: "2026-12-20", DepartureDate: "2026-12-23",
+			InsertedAt: "2026-12-10T12:00:00Z",
+			Rooms:      []RoomStay{{Occupancy: Occupancy{Adults: 2}}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var gotApt int64
+	var state string
+	if err := pool.QueryRow(ctx, `SELECT apartment_id, unit_assignment_state FROM reservation WHERE uid = 'channex:bk-gi-1'`).Scan(&gotApt, &state); err != nil {
+		t.Fatal(err)
+	}
+	if gotApt != aptMapped || state != "assigned" {
+		t.Fatalf("grouping ingest assigned stay to apartment %d state %q; want mapped apartment %d assigned (not lower-id sibling %d)", gotApt, state, aptMapped, aptLow)
+	}
+}
+
 // TestChannelRatePlanOutboundRecalculationPG covers Finding #6: OTA channel
 // rules apply to channel-bound rate plans and RecalculatePricingRules enqueues
 // updated outbound payloads after create, edit, and delete.
