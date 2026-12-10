@@ -3,6 +3,8 @@ package pms
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +81,17 @@ func journeyStagesInsertStay(t *testing.T, pool *pgxpool.Pool, ownerID, aptID in
 	return rid
 }
 
+func journeyStagesSeedRow(t *testing.T, pool *pgxpool.Pool, ownerID, aptID, reservationID int64, kind, state string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `INSERT INTO pms_journey_message (
+		owner_user_id, reservation_id, apartment_id, provider, external_booking_id,
+		kind, lang, state, external_message_id, last_error, created_at, sent_at
+	) VALUES ($1, $2, $3, 'channex', 'ext-seeded', $4, 'en', $5, '', '', '2026-12-09T09:00:00Z', NULL)`,
+		ownerID, reservationID, aptID, kind, state); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func journeyStagesState(t *testing.T, pool *pgxpool.Pool, reservationID int64, kind string) string {
 	t.Helper()
 	var st string
@@ -95,11 +108,12 @@ func journeyStagesState(t *testing.T, pool *pgxpool.Pool, reservationID int64, k
 
 func journeyStagesRunner(pool *pgxpool.Pool, sender *fakeBookingSender, now time.Time) *JourneyRunner {
 	return &JourneyRunner{
-		Pool:         pool,
-		Sender:       sender,
-		ProviderName: "channex",
-		PublicBase:   "https://ubyhost.com",
-		Now:          func() time.Time { return now },
+		Pool:           pool,
+		Sender:         sender,
+		ProviderName:   "channex",
+		PublicBase:     "https://ubyhost.com",
+		Now:            func() time.Time { return now },
+		ExpandedStages: true,
 	}
 }
 
@@ -135,8 +149,8 @@ func TestJourneyAccessReadyGatedOnRegistrationAndDoorCodePG(t *testing.T) {
 	if got := journeyStagesState(t, pool, ready, JourneyKindAccessReady); got != "sent" {
 		t.Fatalf("registered stay with issued code: access_ready state=%q, want sent", got)
 	}
-	if got := journeyStagesState(t, pool, noLock, JourneyKindAccessReady); got != "sent" {
-		t.Fatalf("registered stay without door code: access_ready state=%q, want sent", got)
+	if got := journeyStagesState(t, pool, noLock, JourneyKindAccessReady); got != "" {
+		t.Fatalf("registered stay without a door code row: access_ready state=%q, want none (no default-to-issued)", got)
 	}
 	if got := journeyStagesState(t, pool, noReg, JourneyKindAccessReady); got != "" {
 		t.Fatalf("unregistered stay: access_ready state=%q, want none", got)
@@ -145,8 +159,8 @@ func TestJourneyAccessReadyGatedOnRegistrationAndDoorCodePG(t *testing.T) {
 		t.Fatalf("registered stay with pending code: access_ready state=%q, want none", got)
 	}
 	var accessEvents int
-	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = 'ota_access_ready_sent'`, ownerID).Scan(&accessEvents); err != nil || accessEvents != 2 {
-		t.Fatalf("stay_event ota_access_ready_sent count = %d err=%v, want 2", accessEvents, err)
+	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = 'ota_access_ready_sent'`, ownerID).Scan(&accessEvents); err != nil || accessEvents != 1 {
+		t.Fatalf("stay_event ota_access_ready_sent count = %d err=%v, want 1", accessEvents, err)
 	}
 
 	for _, m := range sender.sent {
@@ -163,17 +177,18 @@ func TestJourneyAccessReadyGatedOnRegistrationAndDoorCodePG(t *testing.T) {
 
 func TestJourneyCheckoutMorningAndPostStayPulseGatedByDatePG(t *testing.T) {
 	pool := pmsTestPool(t)
-	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	// 08:00 UTC is 09:00 Prague, inside the 07:00-11:00 checkout-morning window.
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
 	ownerID, aptID := journeyStagesOwner(t, pool, "stay-edges@example.com", "edge-tok")
 
 	checkoutToday := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
-		ExtBookingID: "ext-checkout", OTA: "Airbnb", Country: "CZ", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+		ExtBookingID: "ext-checkout", OTA: "Airbnb", Country: "CZ", DateFrom: "2026-12-05", DateTo: "2026-12-09", DoorState: "issued",
 	})
 	checkoutTomorrow := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
-		ExtBookingID: "ext-not-yet", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-10",
+		ExtBookingID: "ext-not-yet", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-10", DoorState: "issued",
 	})
 	departed := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
-		ExtBookingID: "ext-departed", OTA: "Booking.com", DateFrom: "2026-12-03", DateTo: "2026-12-08",
+		ExtBookingID: "ext-departed", OTA: "Booking.com", DateFrom: "2026-12-03", DateTo: "2026-12-08", DoorState: "issued",
 	})
 
 	sender := &fakeBookingSender{}
@@ -223,6 +238,113 @@ func TestJourneyCheckoutMorningAndPostStayPulseGatedByDatePG(t *testing.T) {
 		if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = $2`, ownerID, wantStage).Scan(&cnt); err != nil || cnt == 0 {
 			t.Fatalf("stay_event stage %q count = %d err=%v, want >= 1", wantStage, cnt, err)
 		}
+	}
+}
+
+func TestJourneyExpandedStagesOffByDefaultPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "expanded-off@example.com", "off-tok")
+	rid := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-off-checkout", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+		RegisteredAt: "2026-12-05T08:00:00Z", DoorState: "issued",
+	})
+
+	runner := journeyStagesRunner(pool, &fakeBookingSender{}, now)
+	runner.ExpandedStages = false
+	if _, failed, err := runner.ProcessPendingJourneys(context.Background()); err != nil || failed != 0 {
+		t.Fatalf("sweep failed=%d err=%v", failed, err)
+	}
+	for _, kind := range []string{JourneyKindAccessReady, JourneyKindCheckoutMorning, JourneyKindPostStayPulse} {
+		if got := journeyStagesState(t, pool, rid, kind); got != "" {
+			t.Fatalf("%s sent with expanded stages off: state=%q", kind, got)
+		}
+	}
+}
+
+func TestJourneyFailedWelcomeLeavesSameDayReminderEligiblePG(t *testing.T) {
+	pool := pmsTestPool(t)
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "welcome-failed@example.com", "failed-tok")
+
+	refused := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-wf-refused", OTA: "Airbnb", DateFrom: "2026-12-09", DateTo: "2026-12-11",
+	})
+	journeyStagesSeedRow(t, pool, ownerID, aptID, refused, JourneyKindWelcome, "failed")
+	ambiguous := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-wf-ambiguous", OTA: "Booking.com", DateFrom: "2026-12-09", DateTo: "2026-12-11",
+	})
+	journeyStagesSeedRow(t, pool, ownerID, aptID, ambiguous, JourneyKindWelcome, "unknown_outcome")
+	delivered := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-wf-delivered", OTA: "Booking.com", DateFrom: "2026-12-09", DateTo: "2026-12-11",
+	})
+	journeyStagesSeedRow(t, pool, ownerID, aptID, delivered, JourneyKindWelcome, "sent")
+
+	if !isConfirmedFailure("failed") || isConfirmedDelivered("failed") || !isConfirmedDelivered("sent") {
+		t.Fatal("confirmed delivery and failure helpers disagree with the journey states")
+	}
+
+	if _, failed, err := journeyStagesRunner(pool, &fakeBookingSender{}, now).ProcessPendingJourneys(context.Background()); err != nil || failed != 0 {
+		t.Fatalf("sweep failed=%d err=%v", failed, err)
+	}
+	if got := journeyStagesState(t, pool, refused, JourneyKindReminder24h); got != "sent" {
+		t.Fatalf("definitive welcome failure: reminder state=%q, want sent (fallback eligible)", got)
+	}
+	if got := journeyStagesState(t, pool, ambiguous, JourneyKindReminder24h); got != "" {
+		t.Fatalf("ambiguous welcome: reminder state=%q, want none (at-most-once)", got)
+	}
+	if got := journeyStagesState(t, pool, delivered, JourneyKindReminder24h); got != "" {
+		t.Fatalf("delivered welcome: reminder state=%q, want none", got)
+	}
+}
+
+func TestJourneyRollbackRelabelsStageRowsWithoutDeletingPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	ownerID, aptID := journeyStagesOwner(t, pool, "rollback@example.com", "rollback-tok")
+	rid := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-rollback", OTA: "Airbnb", DateFrom: "2026-12-10", DateTo: "2026-12-12",
+	})
+
+	newStages := []string{"ota_welcome_sent", "ota_reminder_sent", "ota_access_ready_sent", "ota_checkout_morning_sent", "ota_post_stay_pulse_sent"}
+	for _, stage := range newStages {
+		if _, err := pool.Exec(ctx, `INSERT INTO stay_event (
+			owner_user_id, apartment_id, reservation_id, stage, actor_type, grant_id, meta_json, occurred_at
+		) VALUES ($1, $2, $3, $4, 'system', '', '{}', '2026-12-09T09:00:00Z')`, ownerID, aptID, rid, stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newKinds := []string{JourneyKindAccessReady, JourneyKindCheckoutMorning, JourneyKindPostStayPulse}
+	for _, kind := range newKinds {
+		journeyStagesSeedRow(t, pool, ownerID, aptID, rid, kind, "sent")
+	}
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations_pg", "00045_pms_journey_stage_kinds.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const downMarker = "-- +goose Down"
+	idx := strings.Index(string(raw), downMarker)
+	if idx < 0 {
+		t.Fatal("00045 has no Down section")
+	}
+	if _, err := pool.Exec(ctx, string(raw)[idx+len(downMarker):]); err != nil {
+		t.Fatalf("00045 Down failed on seeded rows: %v", err)
+	}
+
+	var stayTotal, stayInvited, stayNew int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*), COUNT(*) FILTER (WHERE stage = 'invited'), COUNT(*) FILTER (WHERE stage = ANY($2))
+		FROM stay_event WHERE owner_user_id = $1`, ownerID, newStages).Scan(&stayTotal, &stayInvited, &stayNew); err != nil {
+		t.Fatal(err)
+	}
+	if stayTotal != len(newStages) || stayInvited != len(newStages) || stayNew != 0 {
+		t.Fatalf("stay_event after Down: total=%d invited=%d expanded-left=%d, want %d/%d/0",
+			stayTotal, stayInvited, stayNew, len(newStages), len(newStages))
+	}
+
+	var kindRows int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM pms_journey_message WHERE reservation_id = $1`, rid).Scan(&kindRows); err != nil || kindRows != len(newKinds) {
+		t.Fatalf("pms_journey_message rows after Down = %d err=%v, want %d preserved", kindRows, err, len(newKinds))
 	}
 }
 

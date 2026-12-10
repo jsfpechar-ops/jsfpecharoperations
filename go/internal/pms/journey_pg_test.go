@@ -107,9 +107,9 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 	if err != nil || failed != 0 {
 		t.Fatalf("first sweep: sent=%d failed=%d err=%v", sent, failed, err)
 	}
-	// Expect 3 welcomes (res1, res2, res3) + 1 reminder (res1 only) + 1 access_ready (res3, registration complete, no door code) = 5 total!
-	if sent != 5 || len(sender.sent) != 5 {
-		t.Fatalf("sent = %d (calls=%d), want 5", sent, len(sender.sent))
+	// Expect 3 welcomes (res1, res2, res3) + 1 reminder (res1 only) = 4 total. Expanded stages are off by default.
+	if sent != 4 || len(sender.sent) != 4 {
+		t.Fatalf("sent = %d (calls=%d), want 4", sent, len(sender.sent))
 	}
 
 	// Verify Czech localization + permanent check-in URL on res1, English on res2, zero on ext-bk-4.
@@ -138,7 +138,7 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 
 	// Second sweep MUST send ZERO duplicates!
 	sent2, failed2, err := runner.ProcessPendingJourneys(ctx)
-	if err != nil || sent2 != 0 || failed2 != 0 || len(sender.sent) != 5 {
+	if err != nil || sent2 != 0 || failed2 != 0 || len(sender.sent) != 4 {
 		t.Fatalf("second sweep duplicated sends: sent=%d failed=%d total=%d err=%v", sent2, failed2, len(sender.sent), err)
 	}
 
@@ -161,5 +161,40 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 	sent4, failed4, _ := runner.ProcessPendingJourneys(ctx)
 	if sent4 != 0 || failed4 != 0 {
 		t.Fatalf("retried unknown_outcome journey: sent=%d failed=%d", sent4, failed4)
+	}
+}
+
+func TestJourneyStayWindowsUsePragueLocalDates(t *testing.T) {
+	prague := func(y int, m time.Month, d, h, min int) time.Time {
+		return time.Date(y, m, d, h, min, 0, 0, pragueLoc)
+	}
+	cases := []struct {
+		name       string
+		kind       string
+		dateFrom   string
+		dateTo     string
+		registered bool
+		local      time.Time
+		want       bool
+	}{
+		{"checkout 01:00 Prague on checkout day is suppressed", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 1, 0), false},
+		{"UTC midnight is 01:30 Prague and stays suppressed", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-10", true, time.Date(2026, 12, 10, 0, 30, 0, 0, time.UTC).In(pragueLoc), false},
+		{"checkout morning opens at 07:00", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 7, 0), true},
+		{"checkout morning still open at 10:59", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 10, 59), true},
+		{"checkout morning closes at 11:00", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 11, 0), false},
+		{"checkout morning needs checkout day", JourneyKindCheckoutMorning, "2026-12-05", "2026-12-11", true, prague(2026, 12, 10, 8, 0), false},
+		{"spring forward 03:30 CEST is before the window", JourneyKindCheckoutMorning, "2026-03-25", "2026-03-29", true, prague(2026, 3, 29, 3, 30), false},
+		{"spring forward 07:30 CEST opens the window", JourneyKindCheckoutMorning, "2026-03-25", "2026-03-29", true, prague(2026, 3, 29, 7, 30), true},
+		{"fall back 07:00 CET opens the window", JourneyKindCheckoutMorning, "2026-10-20", "2026-10-25", true, prague(2026, 10, 25, 7, 0), true},
+		{"late registration at 21:00 on arrival day is access-ready", JourneyKindAccessReady, "2026-12-10", "2026-12-12", true, prague(2026, 12, 10, 21, 0), true},
+		{"access-ready closes at checkout time on checkout day", JourneyKindAccessReady, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 11, 0), false},
+		{"access-ready open before checkout time on checkout day", JourneyKindAccessReady, "2026-12-05", "2026-12-10", true, prague(2026, 12, 10, 10, 30), true},
+		{"access-ready needs registration", JourneyKindAccessReady, "2026-12-10", "2026-12-12", false, prague(2026, 12, 10, 9, 0), false},
+		{"post-stay pulse fires on the day after checkout", JourneyKindPostStayPulse, "2026-12-05", "2026-12-09", true, prague(2026, 12, 10, 0, 30), true},
+	}
+	for _, tc := range cases {
+		if got := journeyStayWindowOpen(tc.kind, tc.dateFrom, tc.dateTo, tc.registered, tc.local); got != tc.want {
+			t.Errorf("%s: journeyStayWindowOpen = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
