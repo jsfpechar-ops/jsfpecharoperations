@@ -26,6 +26,7 @@ type ARIQueue interface {
 	Pending(ctx context.Context, now time.Time, limit int) ([]ARIOutboxItem, error)
 	MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error)
 	MarkSynced(ctx context.Context, ids []int64, at time.Time, verified bool) error
+	ReleaseStale(ctx context.Context, ids []int64) ([]int64, error)
 	Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error
 	Fail(ctx context.Context, id int64, attempts int, lastError string) error
 }
@@ -40,7 +41,8 @@ type PropertyErrorMarker interface {
 // promotes one to active.
 type VerifyingMapStore interface {
 	VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecord, error)
-	MarkPropertyMapActive(ctx context.Context, ownerID, apartmentID int64, at time.Time) error
+	MarkPropertyMapActiveGen(ctx context.Context, ownerID, apartmentID, gen int64, at time.Time) error
+	MarkPropertyMapErrorGen(ctx context.Context, ownerID, apartmentID, gen int64, lastError string, at time.Time) (bool, error)
 }
 
 // ARIAvailabilityProbe is a real provider read. Only its success proves the
@@ -142,7 +144,7 @@ func (w *ARIWorker) verifyMaps(ctx context.Context) error {
 		_, err := probe.GetAvailability(ctx, pm.ExternalPropertyID, from, to)
 		switch {
 		case err == nil:
-			if err := store.MarkPropertyMapActive(ctx, pm.OwnerUserID, pm.ApartmentID, now); err != nil {
+			if err := store.MarkPropertyMapActiveGen(ctx, pm.OwnerUserID, pm.ApartmentID, pm.ReconnectGen, now); err != nil {
 				return err
 			}
 		case errors.Is(err, ErrForbidden):
@@ -158,8 +160,9 @@ func (w *ARIWorker) verifyMaps(ctx context.Context) error {
 }
 
 func (w *ARIWorker) markVerifyForbidden(ctx context.Context, pm PropertyMapRecord, at time.Time) error {
-	if marker, ok := w.Queue.(PropertyErrorMarker); ok {
-		if err := marker.MarkPropertyMapError(ctx, pm.OwnerUserID, pm.ApartmentID, "provider refused credentials", at); err != nil {
+	if store, ok := w.Queue.(VerifyingMapStore); ok {
+		applied, err := store.MarkPropertyMapErrorGen(ctx, pm.OwnerUserID, pm.ApartmentID, pm.ReconnectGen, "provider refused credentials", at)
+		if err != nil || !applied {
 			return err
 		}
 	}
@@ -241,6 +244,17 @@ func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) (bool, erro
 // ariMaxAttempts become failed and raise pms_ari_failed.
 func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.Time, cause error) (bool, error) {
 	class := ariErrorClass(cause)
+	released, err := w.Queue.ReleaseStale(ctx, idsOf(rows))
+	if err != nil {
+		return false, err
+	}
+	if len(released) > 0 {
+		slog.Info("ari push from an older reconnect generation released", "apartment_id", rows[0].ApartmentID, "rows", len(released))
+		rows = withoutIDs(rows, released)
+		if len(rows) == 0 {
+			return true, nil
+		}
+	}
 	if errors.Is(cause, ErrForbidden) {
 		if marker, ok := w.Queue.(PropertyErrorMarker); ok {
 			if err := marker.MarkPropertyMapError(ctx, rows[0].OwnerUserID, rows[0].ApartmentID, "provider refused credentials", now); err != nil {
@@ -282,6 +296,20 @@ func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.
 	slog.Warn("ari push failed", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind,
 		"error_class", class, "rows", len(rows))
 	return retry, nil
+}
+
+func withoutIDs(rows []ARIOutboxItem, drop []int64) []ARIOutboxItem {
+	gone := make(map[int64]bool, len(drop))
+	for _, id := range drop {
+		gone[id] = true
+	}
+	var out []ARIOutboxItem
+	for _, it := range rows {
+		if !gone[it.ID] {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 func ariDelay(attempts int) time.Duration {

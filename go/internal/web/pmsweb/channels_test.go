@@ -199,6 +199,32 @@ func TestChannelsReconnectOfErroredMapStaysVerifying(t *testing.T) {
 	}
 }
 
+func TestChannelsReconnectTokenFailureKeepsErrorAndGen(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "error"
+	pm.LastError = ""
+	pm.ReconnectGen = 2
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	fx.prov.tokenErr = pms.ErrForbidden
+	chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7")
+	if got := fx.store.pmap[[2]int64{7, 7}]; got.Status != "error" || got.ReconnectGen != 2 {
+		t.Fatalf("token failure moved map: status=%q gen=%d, want error and gen 2", got.Status, got.ReconnectGen)
+	}
+
+	fx.prov.tokenErr = nil
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("reconnect after token success: got %d", rec.Code)
+	}
+	if got := fx.store.pmap[[2]int64{7, 7}]; got.Status != "verifying" || got.ReconnectGen != 3 {
+		t.Fatalf("after token success status=%q gen=%d, want verifying and gen 3", got.Status, got.ReconnectGen)
+	}
+}
+
 func TestChannelsPendingWithRatePlanStillProvisions(t *testing.T) {
 	fx := newChFixture("ultra", "active")
 	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {

@@ -1,8 +1,17 @@
 # PR #1463 Round 3 slice 4 (T04 + T05): executor report
 
-Status: blocked (handover at the executor tool-call checkpoint)
+Status: review (steps 1 to 7 done; the three new PG tests are unverified because no Postgres is available here)
 
-Done: steps 1 and 2. Left: steps 3 to 7 and the PG tests.
+Done: steps 1 to 7 and the handler test. Decisions from the owner applied: stale push failure releases the row to pending without demoting the map; stale push success marks the row synced and gates only the promotion; a stale probe is a no-op. See the addendum below.
+
+## Addendum: steps 3 to 7
+
+- `channels.go`: the reconnect path no longer writes `verifying` before the token. `ReconnectApartmentAfterToken` runs after the token succeeds.
+- `provision.go`: `ReconnectApartmentAfterToken` replaces `ReconnectApartment` and bumps `reconnect_gen`.
+- `ari_worker.go`: the probe passes `pm.ReconnectGen` to `MarkPropertyMapActiveGen` and `MarkPropertyMapErrorGen`. A stale 403 does not raise the reconnect exception. `requeue` calls `ReleaseStale` first.
+- `pg_adapters.go`: `MarkPushing` stores `claimed_reconnect_gen`. `MarkSynced` promotes only when `o.claimed_reconnect_gen = pm.reconnect_gen`. New `ReleaseStale`. `MarkPropertyMapActive` removed (no callers left).
+- Tests: `ari_worker_test.go` and `certification_test.go` fakes updated. The deferred-token test is a non-PG handler test in `channels_test.go`. The three PG tests are in `pms_property_map_hold_pg_test.go`.
+- Known residual window: a non-stale 401/403 from a push still demotes through the unversioned `MarkPropertyMapError`. A reconnect committed between `ReleaseStale` and that write could be demoted. This is milliseconds wide and is not fenced.
 
 ## Files changed
 

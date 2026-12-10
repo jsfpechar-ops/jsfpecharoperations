@@ -289,6 +289,119 @@ func TestRelocateOrphanedOutboxRowsPG(t *testing.T) {
 	}
 }
 
+func mapStatusAndGenPG(t *testing.T, ctx context.Context, pool *pgxpool.Pool, aptID int64) (string, int64) {
+	t.Helper()
+	var status string
+	var gen int64
+	if err := pool.QueryRow(ctx, `SELECT status, reconnect_gen FROM pms_property_map WHERE apartment_id = $1`, aptID).Scan(&status, &gen); err != nil {
+		t.Fatal(err)
+	}
+	return status, gen
+}
+
+func TestStaleProbeOutcomeIgnoredAfterNewReconnectPG(t *testing.T) {
+	ctx := context.Background()
+	pool := pmsTestPool(t)
+	store := &PGStore{Pool: pool}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "gen-probe@example.com", "verifying", now)
+	var ownerID, aptID int64
+	if err := pool.QueryRow(ctx, `SELECT owner_user_id, apartment_id FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&ownerID, &aptID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_property_map SET reconnect_gen = 5 WHERE apartment_id = $1`, aptID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.MarkPropertyMapActiveGen(ctx, ownerID, aptID, 4, now); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := mapStatusAndGenPG(t, ctx, pool, aptID); status != "verifying" {
+		t.Fatalf("stale probe promoted map to %q, want verifying", status)
+	}
+	if applied, err := store.MarkPropertyMapErrorGen(ctx, ownerID, aptID, 4, "provider refused credentials", now); err != nil || applied {
+		t.Fatalf("stale probe error applied=%v err=%v, want no-op", applied, err)
+	}
+	if status, _ := mapStatusAndGenPG(t, ctx, pool, aptID); status != "verifying" {
+		t.Fatalf("stale probe demoted map to %q, want verifying", status)
+	}
+
+	if err := store.MarkPropertyMapActiveGen(ctx, ownerID, aptID, 5, now); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := mapStatusAndGenPG(t, ctx, pool, aptID); status != "active" {
+		t.Fatalf("current-gen probe left map %q, want active", status)
+	}
+}
+
+func TestStalePushOutcomeIgnoredAfterNewReconnectPG(t *testing.T) {
+	ctx := context.Background()
+	pool := pmsTestPool(t)
+	store := &PGStore{Pool: pool, ClaimToken: "stale-push-claim"}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "gen-push@example.com", "verifying", now)
+	var ownerID, aptID int64
+	if err := pool.QueryRow(ctx, `SELECT owner_user_id, apartment_id FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&ownerID, &aptID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', claimed_by = $2, claimed_reconnect_gen = 3 WHERE id = $1`, outboxID, store.claimID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_property_map SET reconnect_gen = 4 WHERE apartment_id = $1`, aptID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.MarkSynced(ctx, []int64{outboxID}, now, true); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := mapStatusAndGenPG(t, ctx, pool, aptID); status != "verifying" {
+		t.Fatalf("stale push success promoted map to %q, want verifying", status)
+	}
+	var state string
+	if err := pool.QueryRow(ctx, `SELECT state FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "synced" {
+		t.Fatalf("stale push outbox state %q, want synced", state)
+	}
+}
+
+func TestStalePushFailureReleasesOutboxPG(t *testing.T) {
+	ctx := context.Background()
+	pool := pmsTestPool(t)
+	store := &PGStore{Pool: pool, ClaimToken: "stale-fail-claim"}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "gen-fail@example.com", "verifying", now)
+	var aptID int64
+	if err := pool.QueryRow(ctx, `SELECT apartment_id FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&aptID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', claimed_by = $2, claimed_reconnect_gen = 3 WHERE id = $1`, outboxID, store.claimID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE pms_property_map SET reconnect_gen = 4 WHERE apartment_id = $1`, aptID); err != nil {
+		t.Fatal(err)
+	}
+
+	released, err := store.ReleaseStale(ctx, []int64{outboxID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(released) != 1 {
+		t.Fatalf("released %d rows, want 1", len(released))
+	}
+	var state string
+	if err := pool.QueryRow(ctx, `SELECT state FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "pending" {
+		t.Fatalf("stale failure outbox state %q, want pending", state)
+	}
+	if status, _ := mapStatusAndGenPG(t, ctx, pool, aptID); status != "verifying" {
+		t.Fatalf("stale failure changed map to %q, want verifying", status)
+	}
+}
+
 func TestVerifyingMapPromotionPG(t *testing.T) {
 	ctx := context.Background()
 	pool := pmsTestPool(t)
@@ -310,7 +423,7 @@ func TestVerifyingMapPromotionPG(t *testing.T) {
 	if !listed {
 		t.Fatal("VerifyingPropertyMaps did not list the verifying map")
 	}
-	if err := store.MarkPropertyMapActive(ctx, ownerID, aptID, now); err != nil {
+	if err := store.MarkPropertyMapActiveGen(ctx, ownerID, aptID, 0, now); err != nil {
 		t.Fatal(err)
 	}
 	var status string

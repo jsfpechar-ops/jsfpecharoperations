@@ -40,11 +40,23 @@ func (q *fakeARIQueue) VerifyingPropertyMaps(_ context.Context) ([]PropertyMapRe
 	return out, nil
 }
 
-func (q *fakeARIQueue) MarkPropertyMapActive(_ context.Context, _, apt int64, _ time.Time) error {
-	if m := q.maps[apt]; m != nil && m.Status == "verifying" {
+func (q *fakeARIQueue) MarkPropertyMapActiveGen(_ context.Context, _, apt, gen int64, _ time.Time) error {
+	if m := q.maps[apt]; m != nil && m.Status == "verifying" && m.ReconnectGen == gen {
 		m.Status = "active"
 	}
 	return nil
+}
+
+func (q *fakeARIQueue) MarkPropertyMapErrorGen(_ context.Context, _, apt, gen int64, msg string, _ time.Time) (bool, error) {
+	if m := q.maps[apt]; m != nil && m.ReconnectGen == gen {
+		m.Status, m.LastError = "error", msg
+		return true, nil
+	}
+	return false, nil
+}
+
+func (q *fakeARIQueue) ReleaseStale(_ context.Context, _ []int64) ([]int64, error) {
+	return nil, nil
 }
 
 func (q *fakeARIQueue) MarkPropertyMapError(_ context.Context, _, apt int64, msg string, _ time.Time) error {

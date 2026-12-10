@@ -164,8 +164,9 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			return
 		}
 		var pm pms.PropertyMapRecord
-		if getErr == nil && pms.ReconnectEligible(existing) {
-			pm, err = pms.ReconnectApartment(ctx, deps.store(), ownerID, sc.aptID, channexProviderName, at)
+		isReconnect := getErr == nil && pms.ReconnectEligible(existing)
+		if isReconnect {
+			pm = existing
 		} else {
 			pm, err = pms.ProvisionApartment(ctx, deps.store(), deps.Provider, ownerID, sc.aptID, channexProviderName, sc.name, channelsCurrency, channelsTimezone, channelsMaxAdults, at)
 		}
@@ -213,6 +214,14 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			log.Printf("channels one-time token: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
+		}
+		if isReconnect {
+			pm, err = pms.ReconnectApartmentAfterToken(ctx, deps.store(), ownerID, sc.aptID, channexProviderName, at)
+			if err != nil {
+				log.Printf("channels reconnect apartment %d: %v", sc.aptID, err)
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
 		}
 		data, err := deps.baseData(ctx, sc)
 		if err != nil {

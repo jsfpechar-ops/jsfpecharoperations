@@ -119,6 +119,10 @@ func (w *world) MarkPushing(_ context.Context, ids []int64, _ time.Time) ([]int6
 	return got, nil
 }
 
+func (w *world) ReleaseStale(_ context.Context, _ []int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (w *world) MarkSynced(_ context.Context, ids []int64, _ time.Time, _ bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()

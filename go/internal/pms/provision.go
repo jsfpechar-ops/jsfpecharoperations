@@ -139,17 +139,17 @@ func ProvisionApartment(ctx context.Context, store ProvisionStore, prov Provider
 	return rec, nil
 }
 
-// ReconnectEligible reports whether a map must be resumed with ReconnectApartment:
+// ReconnectEligible reports whether a map must be resumed with ReconnectApartmentAfterToken:
 // a fully provisioned map already in error or verifying.
 func ReconnectEligible(rec PropertyMapRecord) bool {
 	return (rec.Status == "error" || rec.Status == "verifying") &&
 		rec.ExternalPropertyID != "" && rec.ExternalRoomTypeID != "" && rec.ExternalRatePlanID != ""
 }
 
-// ReconnectApartment moves an errored or verifying map to verifying. It never
-// promotes to active: only the ARI verification probe promotes after a real
-// provider response.
-func ReconnectApartment(ctx context.Context, store ProvisionStore, ownerID, apartmentID int64, providerName string, now time.Time) (PropertyMapRecord, error) {
+// ReconnectApartmentAfterToken moves an errored or verifying map to verifying and
+// bumps reconnect_gen so probe and push outcomes from an older generation are ignored.
+// Call it only after the provider issued a one-time token. It never promotes to active.
+func ReconnectApartmentAfterToken(ctx context.Context, store ProvisionStore, ownerID, apartmentID int64, providerName string, now time.Time) (PropertyMapRecord, error) {
 	unlock := lockProvision(fmt.Sprintf("%s:%d:%d", providerName, ownerID, apartmentID))
 	defer unlock()
 
@@ -162,6 +162,7 @@ func ReconnectApartment(ctx context.Context, store ProvisionStore, ownerID, apar
 	}
 	rec.Status = "verifying"
 	rec.LastError = ""
+	rec.ReconnectGen++
 	rec.UpdatedAt = now.UTC().Format(time.RFC3339)
 	if err := store.UpsertPropertyMap(ctx, rec); err != nil {
 		return PropertyMapRecord{}, err

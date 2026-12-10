@@ -113,7 +113,7 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 // and was not updated after the list was read at listedAt.
 func (s *PGStore) MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error) {
 	lease := stamp(time.Now().Add(ariLeaseDuration))
-	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pushing', lease_until = $2, claimed_by = $3
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pushing', lease_until = $2, claimed_by = $3, claimed_reconnect_gen = pm.reconnect_gen
 		FROM pms_property_map pm
 		WHERE o.id = ANY($1) AND o.state = 'pending'
 		  AND pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
@@ -179,11 +179,25 @@ func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time, ver
 	if _, err := tx.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
 		WHERE pm.status = 'verifying' AND EXISTS (
 		  SELECT 1 FROM pms_ari_outbox o
-		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id AND o.state = 'synced'
+		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id AND o.state = 'synced' AND o.claimed_reconnect_gen = pm.reconnect_gen
 		)`, ids, stamp(at)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// ReleaseStale returns claimed rows whose reconnect generation no longer matches
+// the property map to pending at once, so the new generation picks them up.
+func (s *PGStore) ReleaseStale(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pending', lease_until = '', claimed_by = ''
+		WHERE o.id = ANY($1) AND o.state = 'pushing' AND o.claimed_by = $2
+		  AND o.claimed_reconnect_gen <> (SELECT pm.reconnect_gen FROM pms_property_map pm
+		    WHERE pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id)
+		RETURNING o.id`, ids, s.claimID())
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
 func (s *PGStore) Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error {
@@ -646,14 +660,28 @@ func (s *PGStore) VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecor
 	return out, rows.Err()
 }
 
-// MarkPropertyMapActive promotes a verifying map. It never touches a map that
-// moved to error or paused in the meantime.
-func (s *PGStore) MarkPropertyMapActive(ctx context.Context, ownerID, apartmentID int64, at time.Time) error {
+// MarkPropertyMapActiveGen promotes a verifying map only when the probe's
+// generation is still current. A stale probe is a no-op.
+func (s *PGStore) MarkPropertyMapActiveGen(ctx context.Context, ownerID, apartmentID, gen int64, at time.Time) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
-		SET status = 'active', last_error = '', updated_at = $3
-		WHERE owner_user_id = $1 AND apartment_id = $2 AND status = 'verifying'`,
-		ownerID, apartmentID, stamp(at))
+		SET status = 'active', last_error = '', updated_at = $4
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND status = 'verifying' AND reconnect_gen = $3`,
+		ownerID, apartmentID, gen, stamp(at))
 	return err
+}
+
+// MarkPropertyMapErrorGen moves a map to error only when the probe's generation
+// is still current. It reports whether a row changed.
+func (s *PGStore) MarkPropertyMapErrorGen(ctx context.Context, ownerID, apartmentID, gen int64, lastError string, at time.Time) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'error', last_error = $4, updated_at = $5
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND reconnect_gen = $3
+		  AND status IN ('pending', 'active', 'paused', 'verifying')`,
+		ownerID, apartmentID, gen, lastError, stamp(at))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error {
