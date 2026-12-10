@@ -137,6 +137,15 @@
 .inbox-stay-name { font-weight: 600; color: var(--ink); }
 .inbox-stay-meta { font-size: var(--text-sm); color: var(--muted); }
 .inbox-turnaround { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.stay-cleaner-issue {
+  margin-top: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-1); border-left: 3px solid var(--warn);
+  border-radius: var(--card-radius); background: var(--surface-2);
+  display: grid; gap: var(--space-1);
+}
+.stay-cleaner-issue strong { font-size: var(--text-sm); color: var(--ink); }
+.stay-cleaner-issue p { margin: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
+.stay-cleaner-issue small { font-size: var(--text-xs); color: var(--muted); }
 .inbox-stay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-3); }
 
 .inbox-rail-step {
