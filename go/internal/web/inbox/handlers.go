@@ -262,7 +262,7 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 
 		var won bool
 		if claimer, ok := deps.store().(DraftEditClaimer); ok {
-			won, err = claimer.ClaimDraftForSend(r.Context(), owner, t.ID, m.ID, m.State, editedBody, stamp(at))
+			won, err = claimer.ClaimDraftForSend(r.Context(), owner, t.ID, m.ID, m.State, editedBody, HostSendActor(editedBody), stamp(at))
 		} else {
 			won, err = deps.store().TransitionMessageState(r.Context(), owner, m.ID, m.State, "sending", stamp(at))
 		}

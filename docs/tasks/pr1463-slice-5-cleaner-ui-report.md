@@ -1,6 +1,6 @@
 # PR #1463 Slice 5 report: cleaner turnover, receipts, nav gating (F06, F11, F14, F16)
 
-Status: review for Slice 5B1 (F16). Slice 5A (F06, F11) is done. F14 is still open and is the next turn (5B2), approved by the orchestrator for `go/internal/web/inbox/store.go`, `go/internal/web/ai/leon_inbox.go`, migration `00048`, and the schema golden. PR #1463 stays draft.
+Status: review. Slices 5A (F06, F11), 5B1 (F16), and 5B2 (F14) are done. PR #1463 stays draft.
 
 ## Slice 5A (done, commit `662c411a2`)
 
@@ -20,6 +20,28 @@ Finding: the stored evidence the brief needs does not exist yet.
 - Writing actor and outcome at dispatch means editing `go/internal/web/inbox/store.go` (`sqlTransition`, `sent_at` write) and the dispatch call site in `go/internal/web/ai/leon_inbox.go`. Both are outside this slice's file list, so the brief's stop rule applies.
 - Dependency: Slice 2 (or an explicit owner approval to widen this slice) must add an additive audit table, for example `leon_send_audit (owner_user_id, thread_id, message_id, actor, outcome, dispatched_at)` in `migrations_pg/00048_leon_send_audit.sql`. The next free number is 00048 (00047 is the last file; 00048 was removed in `9659a8c23`). It must also write the row at dispatch. Only then can F14 counters read recorded evidence.
 - Not done on purpose: a read-side table with no writers would show zero Leon replies. That is worse than the current proxy.
+
+## Slice 5B2, F14: implemented
+
+What changed:
+- Migration `migrations_pg/00048_inbox_message_send_actor.sql`: adds `inbox_message.send_actor` with a CHECK for `leon_auto`, `host_manual_approve`, `host_manual_send` (NULL allowed). Down drops only this column and its check; other data is untouched.
+- Dispatch recording (`go/internal/web/inbox/store.go`): `ClaimAutoReplyForSend` sets `send_actor = 'leon_auto'` in the same UPDATE that claims the draft. `ClaimDraftForSend` takes an `actor` argument and writes it the same way. Constants and `HostSendActor(editedBody)` live in `store.go`.
+- Callers: `inbox/handlers.go` (host send) passes `HostSendActor`, so an edited body is `host_manual_send` and an unchanged draft is `host_manual_approve`. `inbox/autodraft.go` (auto-send fallback) passes `leon_auto`.
+- Readers: `hostweb/receipt_24h_pg.go` counts `sender='leon' AND state='sent' AND send_actor='leon_auto'` (no policy flag). `inbox/shadow_graduation.go` counts `state='sent' AND send_actor IN (host_manual_approve, host_manual_send)`. `pmsweb/admin_health.go` `autoSent` counts `send_actor='leon_auto'` by `sent_at`.
+- Outcome is the existing `inbox_message.state` (`sent`, `failed`, `unknown_outcome`). I did not add a second outcome column: the state is already written on every terminal transition, including the provider-echo path in `ingest.go`, which a separate column would miss.
+- Schema golden regenerated: `go test ./internal/schema/ -count=1 -run TestGooseFilesMatchPython -args -update-golden`. The diff in `go/internal/schema/testdata/goose_statements_golden.json` is 6 added lines.
+- `ai/leon_inbox.go` not edited: it only decides eligibility. The claim sites are in `store.go` and `autodraft.go`.
+
+Tests and checks:
+- `gofmt -l .`: empty. `go vet` on hostweb, inbox, ai, pmsweb: empty.
+- `go test` on hostweb, inbox, ai, pmsweb, schema, and `cmd/ubyhost-web`: all `ok`. New unit test `TestHostSendActor` in `inbox/send_actor_test.go`.
+- `python3 scripts/migration_guard.py origin/main`: `migration guard: OK`.
+- Not done: PG tests for the policy flip (manual approve plus auto send) and for the receipt and admin counters. No Postgres here, so they could not run. Writing them blind would not verify anything. They must be added and run in CI or against a PG URL.
+
+Decisions for the owner:
+- Historic rows have `send_actor` NULL and are not backfilled. Receipts, graduation, and the admin auto-sent count start from zero on deploy. Backfilling `leon_auto` from old rows would guess, so I did not.
+- The receipt's "Leon replies" now means autopilot's own sends (`leon_auto`), matching the receipt's "autopilot" label. Host-approved sends no longer appear there.
+- Admin `otaErrors` still counts the currently-errored property-map inventory. Replacing it needs `channel_mapping` transition evidence, which does not exist yet. Left unchanged and flagged.
 
 ## Slice 5B1, F16: implemented (commit on top of `88348f223`)
 

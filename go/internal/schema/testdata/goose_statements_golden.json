@@ -580,6 +580,12 @@
     "b90a4d515477317fa0bacffa200c687b5f8629554e7421a71554618b4dfc6795",
     "0a255555cdbceb82852ca121626375c28186f7beb1727f217bfa03d6792d9d6b"
    ]
+  },
+  "00048_inbox_message_send_actor.sql": {
+   "ok": [
+    "b35bee6c0d5338948e240d36219aee579b685b7b68c205b12be7b6ca46b07afe",
+    "ef03f0c4a0fc10cbb956dab9b7ed89edea91eb24c701da3dfcdd0f03e9d73c98"
+   ]
   }
  },
  "goose": [

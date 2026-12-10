@@ -193,7 +193,7 @@ const adminHealthSQL = `SELECT w.owner_user_id,
 	(SELECT count(*) FROM pms_ari_outbox o WHERE o.owner_user_id = w.owner_user_id AND o.state = 'pending'),
 	(SELECT count(*) FROM pms_ari_outbox o WHERE o.owner_user_id = w.owner_user_id AND o.state = 'failed'),
 	(SELECT min(r.received_at) FROM pms_revision_log r WHERE r.owner_user_id = w.owner_user_id AND r.acked_at IS NULL),
-	(SELECT count(*) FROM inbox_message im WHERE im.owner_user_id = w.owner_user_id AND im.sender = 'leon' AND im.state = 'sent' AND im.created_at::timestamptz >= $2::timestamptz),
+	(SELECT count(*) FROM inbox_message im WHERE im.owner_user_id = w.owner_user_id AND im.sender = 'leon' AND im.state = 'sent' AND im.send_actor = 'leon_auto' AND im.sent_at::timestamptz >= $2::timestamptz),
 	(SELECT count(*) FROM public.agent_exception e WHERE e.owner_user_id = w.owner_user_id AND e.created_at::timestamptz >= $2::timestamptz),
 	(SELECT count(*) FROM public.leon_correction_log c WHERE c.owner_user_id = w.owner_user_id AND c.created_at::timestamptz >= $2::timestamptz),
 	(SELECT count(*) FROM pms_property_map m WHERE m.owner_user_id = w.owner_user_id AND m.status = 'error')

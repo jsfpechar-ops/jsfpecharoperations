@@ -281,7 +281,7 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, guard, atStr)
 			} else if a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
 				if claimer, ok := a.Store.(DraftEditClaimer); ok {
-					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", atStr)
+					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", SendActorLeonAuto, atStr)
 				} else {
 					won, claimErr = a.Store.TransitionMessageState(ctx, ownerID, draftID, "draft", "sending", atStr)
 				}

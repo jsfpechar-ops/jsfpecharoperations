@@ -31,6 +31,7 @@ func shadowGraduationEligible(autopilot bool, approvals int) bool {
 func (s *PGStore) CountLeonApprovedDrafts(ctx context.Context, ownerID int64) (int, error) {
 	var n int
 	err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM inbox_message
-		WHERE owner_user_id = $1 AND sender = 'leon' AND state IN ('approved', 'sending', 'sent')`, ownerID).Scan(&n)
+		WHERE owner_user_id = $1 AND sender = 'leon' AND state = 'sent'
+		AND send_actor IN ('host_manual_approve', 'host_manual_send')`, ownerID).Scan(&n)
 	return n, err
 }

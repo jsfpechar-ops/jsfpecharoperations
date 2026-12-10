@@ -95,7 +95,23 @@ type UnresolvedSendChecker interface {
 }
 
 type DraftEditClaimer interface {
-	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error)
+	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, actor, at string) (bool, error)
+}
+
+// Send actors written to inbox_message.send_actor when a Leon draft is claimed for send.
+const (
+	SendActorLeonAuto          = "leon_auto"
+	SendActorHostManualApprove = "host_manual_approve"
+	SendActorHostManualSend    = "host_manual_send"
+)
+
+// HostSendActor is the actor of a host-initiated send: an edited body is a manual
+// send, and a draft sent as written is an approval.
+func HostSendActor(editedBody string) string {
+	if editedBody != "" {
+		return SendActorHostManualSend
+	}
+	return SendActorHostManualApprove
 }
 
 // AutoReplyGuard is what the drafter saw. The claim re-checks it against current state.
@@ -303,7 +319,7 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 		return false, nil
 	}
 	tag, err := tx.Exec(ctx, `UPDATE inbox_message
-		SET state = 'sending', created_at = $4::text
+		SET state = 'sending', created_at = $4::text, send_actor = 'leon_auto'
 		WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3 AND state = 'draft'
 		  AND NOT EXISTS (
 		      SELECT 1 FROM inbox_message other
@@ -326,7 +342,7 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 // and transitions the draft from->sending ONLY when no other message in the
 // thread is currently in sending or unknown_outcome. Serializes per-thread
 // sends with the same advisory transaction lock as InsertHostReplySending.
-func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error) {
+func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, actor, at string) (bool, error) {
 	if !statemachine.Allowed("inbox_message.state", from, "sending") {
 		return false, nil
 	}
@@ -342,14 +358,15 @@ func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, mess
 	tag, err := tx.Exec(ctx, `UPDATE inbox_message
 		SET state = 'sending',
 		    body = CASE WHEN $5::text <> '' THEN $5::text ELSE body END,
-		    created_at = $6::text
+		    created_at = $6::text,
+		    send_actor = $7::text
 		WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3 AND state = $4
 		  AND NOT EXISTS (
 		      SELECT 1 FROM inbox_message other
 		      WHERE other.owner_user_id = $1 AND other.thread_id = $2
 		        AND other.state IN ('sending', 'unknown_outcome')
 		  )`,
-		ownerID, threadID, messageID, from, editedBody, at)
+		ownerID, threadID, messageID, from, editedBody, at, actor)
 	if err != nil {
 		return false, fmt.Errorf("inbox claim draft for send: %w", err)
 	}

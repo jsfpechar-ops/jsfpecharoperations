@@ -6,20 +6,14 @@ import (
 )
 
 // ultraReceiptSQL counts the last 24 hours. Timestamps are RFC3339 UTC text, so
-// string comparison against the cutoff is ordered. Leon counts only when autopilot
-// is enabled (workspace/flat policy or legacy level 2 fallback); door_code counts
-// only live scheduled/issued codes, excluding failed, expired, and revoked rows.
+// string comparison against the cutoff is ordered. Leon counts only the replies
+// the autopilot sent on its own (send_actor recorded at dispatch), never a
+// host-approved send and never a row classified under the policy in force today.
+// door_code counts only live scheduled/issued codes, excluding failed, expired, and revoked rows.
 const ultraReceiptSQL = `SELECT
   (SELECT count(*) FROM inbox_message m
-    WHERE m.owner_user_id = $1 AND m.sender = 'leon' AND m.state = 'sent' AND m.sent_at >= $2
-      AND (
-        EXISTS (SELECT 1 FROM leon_autonomy_policy p
-          WHERE p.owner_user_id = $1 AND p.mode = 'autopilot')
-        OR (
-          NOT EXISTS (SELECT 1 FROM leon_autonomy_policy p WHERE p.owner_user_id = $1)
-          AND EXISTS (SELECT 1 FROM workspace_leon_settings w WHERE w.owner_user_id = $1 AND w.auto_reply_level = 2)
-        )
-      )),
+    WHERE m.owner_user_id = $1 AND m.sender = 'leon' AND m.state = 'sent'
+      AND m.send_actor = 'leon_auto' AND m.sent_at >= $2),
   (SELECT count(*) FROM stay_event e
     WHERE e.owner_user_id = $1 AND e.stage = 'accepted' AND e.occurred_at >= $2),
   (SELECT count(*) FROM door_code d
