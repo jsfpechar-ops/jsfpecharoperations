@@ -600,6 +600,17 @@
     "75de6b31d1ba2a08fd81fd1d11c8301398d85cec77d432c0594b0151520a5e2c",
     "8bc7805e7dbd1ba1b369706f203c1a7c9640189a27ad7dc21ffc654d56690d35"
    ]
+  },
+  "00050_pms_journey_message_blocked.sql": {
+   "ok": [
+    "11f7c204352748dc9612b616273535807a6a1675341c36897425b97a32769a50",
+    "9b359816c3984162c9083fb92c750b437e3810435dfd18bc10fff969e1ed7a49"
+   ]
+  },
+  "00051_apartment_ota_expanded_stages_consent.sql": {
+   "ok": [
+    "695463dae176133c76ba5c5c3819f63da5571a7a1647e4470eb1448a2ccea20a"
+   ]
   }
  },
  "goose": [

@@ -97,6 +97,10 @@ func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, faile
 	today := local.Format(time.DateOnly)
 	tomorrow := local.AddDate(0, 0, 1).Format(time.DateOnly)
 
+	if err := j.recoverBlocked(ctx, now); err != nil {
+		slog.Warn("pms journey blocked sweep failed", "error", err)
+	}
+
 	welcomes, err := j.queryWelcomeCandidates(ctx, today, now)
 	if err != nil {
 		return 0, 0, fmt.Errorf("pms journey welcome query: %w", err)
@@ -307,7 +311,6 @@ const journeyStayCandidatesSQL = `SELECT DISTINCT ON (r.id)
 	      SELECT 1 FROM pms_journey_message jm
 	      WHERE jm.reservation_id = r.id AND jm.kind = $2
 	  )
-	  AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'
 	  %s
 	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
 	LIMIT $%d`
@@ -332,21 +335,30 @@ func (j *JourneyRunner) queryAccessReadyCandidates(ctx context.Context, today, t
 	}
 	return j.queryStayCandidates(ctx, JourneyKindAccessReady, fmt.Sprintf(`AND r.date_from <= $3
 	  AND r.date_to %s $4
-	  AND COALESCE(r.registration_completed_at, '') <> ''`, dateToOp), tomorrow, today)
+	  AND COALESCE(r.registration_completed_at, '') <> ''
+	  AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'
+	  AND a.ota_expanded_stages_enabled`, dateToOp), tomorrow, today)
 }
 
+// queryCheckoutCandidates does not require a door code: key-based homes can still be checked out.
 func (j *JourneyRunner) queryCheckoutCandidates(ctx context.Context, today string) ([]journeyCandidate, error) {
-	return j.queryStayCandidates(ctx, JourneyKindCheckoutMorning, `AND r.date_to = $3`, today)
+	return j.queryStayCandidates(ctx, JourneyKindCheckoutMorning, `AND r.date_to = $3
+	  AND a.ota_expanded_stages_enabled`, today)
 }
 
 func (j *JourneyRunner) queryPostStayCandidates(ctx context.Context, yesterday string) ([]journeyCandidate, error) {
-	return j.queryStayCandidates(ctx, JourneyKindPostStayPulse, `AND r.date_to = $3`, yesterday)
+	return j.queryStayCandidates(ctx, JourneyKindPostStayPulse, `AND r.date_to = $3
+	  AND a.ota_expanded_stages_enabled`, yesterday)
 }
 
 // revalidateReady re-reads the stay at send time: assignment, chat mapping, lock code
 // and the Prague-local window. It runs after the claim, so a failure leaves the claim for recovery.
 func (j *JourneyRunner) revalidateReady(ctx context.Context, c journeyCandidate, kind string, at time.Time) (bool, error) {
 	var dateFrom, dateTo, registeredAt string
+	doorCheck := ""
+	if kind == JourneyKindAccessReady {
+		doorCheck = ` AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'`
+	}
 	err := j.Pool.QueryRow(ctx, `SELECT r.date_from::text, r.date_to::text, COALESCE(r.registration_completed_at, '')
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = $2 AND a.archived_at IS NULL
@@ -360,7 +372,7 @@ func (j *JourneyRunner) revalidateReady(ctx context.Context, c journeyCandidate,
 		            WHERE sib.owner_user_id = $2 AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
 		        )))
 		  )
-		  AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'`,
+		  AND a.ota_expanded_stages_enabled`+doorCheck,
 		c.ReservationID, c.OwnerUserID, j.ProviderName).Scan(&dateFrom, &dateTo, &registeredAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -388,6 +400,15 @@ func journeyStayWindowOpen(kind, dateFrom, dateTo string, registered bool, local
 		return dateTo == yesterday
 	}
 	return false
+}
+
+// recoverBlocked deletes claim rows that send-time revalidation refused. A blocked row
+// never reached Channex, so deleting it after an hour keeps the at-most-once guarantee and
+// lets a later sweep select the stay again if its window, lock or consent has been restored.
+func (j *JourneyRunner) recoverBlocked(ctx context.Context, now time.Time) error {
+	_, err := j.Pool.Exec(ctx, `DELETE FROM pms_journey_message WHERE state = 'blocked' AND created_at < $1`,
+		stamp(now.Add(-time.Hour)))
+	return err
 }
 
 func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, base string, now time.Time) (bool, error) {
@@ -443,6 +464,10 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 			detail := "stay no longer matches its window, lock or chat mapping at send time (" + kind + ")"
 			if rerr != nil {
 				detail = "send-time revalidation failed (" + kind + ")"
+			}
+			if _, uerr := j.Pool.Exec(ctx, `UPDATE pms_journey_message SET state = 'blocked', last_error = $2
+				WHERE id = $1 AND state = 'sending'`, rowID, detail); uerr != nil {
+				return false, uerr
 			}
 			_ = insertException(ctx, j.Pool, c.OwnerUserID, c.ApartmentID, c.ReservationID, journeyAccessBlockedMsg, "warning", detail)
 			return false, rerr

@@ -123,9 +123,10 @@ var Tables = map[string]map[string][]string{
 	"pms_journey_message.state": {
 		"<none>":          {"sending"},
 		"failed":          {},
-		"sending":         {"failed", "sent", "unknown_outcome"},
+		"sending":         {"blocked", "failed", "sent", "unknown_outcome"},
 		"sent":            {},
 		"unknown_outcome": {"failed", "sent"},
+		"blocked":         {},
 	},
 	"pms_property_map.status": {
 		"<none>":    {"pending"},

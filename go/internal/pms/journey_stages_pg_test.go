@@ -35,8 +35,8 @@ func journeyStagesOwner(t *testing.T, pool *pgxpool.Pool, username, token string
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx,
-		`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at)
-		 VALUES ($1, 'Stage Test Flat', 1, $2, '111111', '2026-01-01T00:00:00Z') RETURNING id`, ownerID, token,
+		`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at, ota_expanded_stages_enabled)
+		 VALUES ($1, 'Stage Test Flat', 1, $2, '111111', '2026-01-01T00:00:00Z', true) RETURNING id`, ownerID, token,
 	).Scan(&aptID); err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +172,109 @@ func TestJourneyAccessReadyGatedOnRegistrationAndDoorCodePG(t *testing.T) {
 		if m.bookingID == "ext-access-ready" && strings.Contains(m.body, "/l/access-tok/") && !strings.Contains(m.body, "arrival") && !strings.Contains(m.body, "příjezd") {
 			t.Fatalf("access_ready body missing arrival wording: %q", m.body)
 		}
+	}
+}
+
+func TestJourneyCheckoutAndPostStayEligibleWithoutDoorCodePG(t *testing.T) {
+	pool := pmsTestPool(t)
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "keyless-edges@example.com", "keyless-tok")
+
+	checkoutKeyless := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-keyless-checkout", OTA: "Booking.com", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+	})
+	departedKeyless := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-keyless-departed", OTA: "Booking.com", DateFrom: "2026-12-03", DateTo: "2026-12-08",
+	})
+
+	sender := &fakeBookingSender{}
+	if _, failed, err := journeyStagesRunner(pool, sender, now).ProcessPendingJourneys(context.Background()); err != nil || failed != 0 {
+		t.Fatalf("sweep: failed=%d err=%v", failed, err)
+	}
+	if got := journeyStagesState(t, pool, checkoutKeyless, JourneyKindCheckoutMorning); got != "sent" {
+		t.Fatalf("keyless checkout day: checkout_morning state=%q, want sent", got)
+	}
+	if got := journeyStagesState(t, pool, departedKeyless, JourneyKindPostStayPulse); got != "sent" {
+		t.Fatalf("keyless departed yesterday: post_stay_pulse state=%q, want sent", got)
+	}
+}
+
+func TestExpandedStagesConsentGatesCandidatesPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "consent-off@example.com", "consent-tok")
+	if _, err := pool.Exec(context.Background(), `UPDATE apartment SET ota_expanded_stages_enabled = false WHERE id = $1`, aptID); err != nil {
+		t.Fatal(err)
+	}
+	checkout := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-consent-checkout", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-09", DoorState: "issued",
+	})
+	departed := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-consent-departed", OTA: "Airbnb", DateFrom: "2026-12-03", DateTo: "2026-12-08", DoorState: "issued",
+	})
+
+	sender := &fakeBookingSender{}
+	if _, failed, err := journeyStagesRunner(pool, sender, now).ProcessPendingJourneys(context.Background()); err != nil || failed != 0 {
+		t.Fatalf("sweep: failed=%d err=%v", failed, err)
+	}
+	if got := journeyStagesState(t, pool, checkout, JourneyKindCheckoutMorning); got != "" {
+		t.Fatalf("consent off: checkout_morning state=%q, want none", got)
+	}
+	if got := journeyStagesState(t, pool, departed, JourneyKindPostStayPulse); got != "" {
+		t.Fatalf("consent off: post_stay_pulse state=%q, want none", got)
+	}
+}
+
+func TestExpandedSendRevalidationBlocksWithoutSendingPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	now := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "send-revalidate@example.com", "revalidate-tok")
+	rid := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-revalidate", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+	})
+	if _, err := pool.Exec(context.Background(), `UPDATE apartment SET ota_expanded_stages_enabled = false WHERE id = $1`, aptID); err != nil {
+		t.Fatal(err)
+	}
+
+	sender := &fakeBookingSender{}
+	c := journeyCandidate{OwnerUserID: ownerID, ReservationID: rid, ApartmentID: aptID, ExternalBookingID: "ext-revalidate", LinkKey: "revalidate-tok"}
+	ok, err := journeyStagesRunner(pool, sender, now).sendOne(context.Background(), c, JourneyKindCheckoutMorning, "https://ubyhost.com", now)
+	if ok || err != nil {
+		t.Fatalf("sendOne ok=%v err=%v, want refused without error", ok, err)
+	}
+	if got := journeyStagesState(t, pool, rid, JourneyKindCheckoutMorning); got != "blocked" {
+		t.Fatalf("refused send: checkout_morning state=%q, want blocked", got)
+	}
+	if len(sender.sent) != 0 {
+		t.Fatalf("sender called %d times for a refused stay, want 0", len(sender.sent))
+	}
+}
+
+func TestRecoverBlockedDeletesOnlyStaleRowsPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	ownerID, aptID := journeyStagesOwner(t, pool, "recover-blocked@example.com", "recover-tok")
+	stale := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-stale-blocked", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+	})
+	fresh := journeyStagesInsertStay(t, pool, ownerID, aptID, journeyStayFixture{
+		ExtBookingID: "ext-fresh-blocked", OTA: "Airbnb", DateFrom: "2026-12-05", DateTo: "2026-12-09",
+	})
+	journeyStagesSeedRow(t, pool, ownerID, aptID, stale, JourneyKindCheckoutMorning, "blocked")
+	journeyStagesSeedRow(t, pool, ownerID, aptID, fresh, JourneyKindCheckoutMorning, "blocked")
+	if _, err := pool.Exec(ctx, `UPDATE pms_journey_message SET created_at = '2026-12-09T11:30:00Z' WHERE reservation_id = $1`, fresh); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := (&JourneyRunner{Pool: pool}).recoverBlocked(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := journeyStagesState(t, pool, stale, JourneyKindCheckoutMorning); got != "" {
+		t.Fatalf("stale blocked row: state=%q, want deleted", got)
+	}
+	if got := journeyStagesState(t, pool, fresh, JourneyKindCheckoutMorning); got != "blocked" {
+		t.Fatalf("fresh blocked row: state=%q, want blocked", got)
 	}
 }
 

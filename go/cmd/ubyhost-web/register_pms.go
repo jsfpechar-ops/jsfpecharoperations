@@ -98,11 +98,12 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		Now:            time.Now,
 	}
 	journey := &pms.JourneyRunner{
-		Pool:         pool,
-		Sender:       client,
-		ProviderName: pmsProviderName,
-		PublicBase:   os.Getenv("UBYHOST_PUBLIC_BASE_URL"),
-		Now:          time.Now,
+		Pool:           pool,
+		Sender:         client,
+		ProviderName:   pmsProviderName,
+		PublicBase:     os.Getenv("UBYHOST_PUBLIC_BASE_URL"),
+		Now:            time.Now,
+		ExpandedStages: false, // R12 release gate: enable only with per-property consent and stage-specific tests.
 	}
 	reviewSvc := reviews.Service{
 		Store: reviews.PGStore{Pool: pool},
