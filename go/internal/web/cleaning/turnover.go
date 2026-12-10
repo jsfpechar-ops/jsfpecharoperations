@@ -23,9 +23,18 @@ const (
 
 const turnoverNoteMax = 280
 
+// resetMovedTurnoverSQL starts a moved cleaning's turnover over: the cleaner's
+// progress and any stored note belonged to the old slot.
+const resetMovedTurnoverSQL = `UPDATE cleaner_turnover_state
+	SET state = 'scheduled', started_at = NULL, ready_at = NULL,
+	    issue_reported_at = NULL, issue_note_enc = NULL,
+	    revision = revision + 1, updated_at = $2
+	WHERE cleaning_event_id = $1`
+
 var (
 	errTurnoverAction = errors.New("unknown turnover action")
 	errTurnoverNote   = errors.New("turnover note required")
+	errTurnoverStale  = errors.New("turnover revision is stale")
 )
 
 // turnoverNext applies one cleaner tap. A tap that does not fit the current state
@@ -49,6 +58,18 @@ func turnoverNext(state, action string) string {
 // later tap reads the state the earlier one committed.
 func SetTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ids []int64,
 	eventID int64, action, note string, at time.Time) (state string, found bool, err error) {
+	return setTurnover(ctx, pool, getenv, ids, eventID, action, note, nil, at)
+}
+
+// SetTurnoverIfRevision is the cleaner's tap: it applies only when the revision the
+// cleaner's page showed still matches the cleaning event, else errTurnoverStale.
+func SetTurnoverIfRevision(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ids []int64,
+	eventID int64, action, note string, revision int64, at time.Time) (state string, found bool, err error) {
+	return setTurnover(ctx, pool, getenv, ids, eventID, action, note, &revision, at)
+}
+
+func setTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, ids []int64,
+	eventID int64, action, note string, expected *int64, at time.Time) (state string, found bool, err error) {
 	switch action {
 	case "start", "ready", "issue":
 	default:
@@ -68,16 +89,19 @@ func SetTurnover(ctx context.Context, pool *pgxpool.Pool, getenv func(string) st
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var apartmentID int64
+	var apartmentID, currentRev int64
 	err = tx.QueryRow(ctx,
-		`SELECT apartment_id FROM cleaning_event WHERE id = $1 AND state = 'scheduled' AND apartment_id = ANY($2)
+		`SELECT apartment_id, revision FROM cleaning_event WHERE id = $1 AND state = 'scheduled' AND apartment_id = ANY($2)
 		 AND scheduled_date >= $3 AND scheduled_date < $4 FOR UPDATE`,
-		eventID, ids, start, end).Scan(&apartmentID)
+		eventID, ids, start, end).Scan(&apartmentID, &currentRev)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
 	if err != nil {
 		return "", false, err
+	}
+	if expected != nil && *expected != currentRev {
+		return "", true, errTurnoverStale
 	}
 
 	var noteEnc *string
@@ -185,6 +209,13 @@ var turnoverCopy = map[string]map[string]string{
 		"state_issue_reported": "Problém nahlášen",
 		"code":                 "Kód",
 		"empty":                "Žádný úklid v příštích dnech.",
+		"stale":                "Úklid byl přesunut. Obnovte stránku.",
+		"schedule_title":       "Rozpis úklidů",
+		"schedule_lead":        "Pouze ke čtení · příštích 30 dní",
+		"schedule_refresh":     "Obnovit rozpis",
+		"schedule_empty":       "Žádné úklidy.",
+		"lang_label":           "Jazyk",
+		"back_to_actions":      "Dnešní akce",
 	},
 	"en": {
 		"title":                "Cleaning",
@@ -202,6 +233,13 @@ var turnoverCopy = map[string]map[string]string{
 		"state_issue_reported": "Issue reported",
 		"code":                 "Code",
 		"empty":                "No cleanings in the next few days.",
+		"stale":                "The cleaning was moved. Refresh to see the new date before marking ready.",
+		"schedule_title":       "Cleaning schedule",
+		"schedule_lead":        "Read-only · next 30 days",
+		"schedule_refresh":     "Refresh schedule",
+		"schedule_empty":       "No cleanings scheduled.",
+		"lang_label":           "Language",
+		"back_to_actions":      "Open today's actions",
 	},
 }
 

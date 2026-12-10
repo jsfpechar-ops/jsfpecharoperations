@@ -187,6 +187,33 @@ func reconcile(ctx context.Context, pool *pgxpool.Pool, owner *int64, at time.Ti
 		return err
 	}
 
+	// Reset turnover only for events whose scheduled_date the update below changes.
+	if _, err = tx.Exec(ctx,
+		`UPDATE cleaner_turnover_state t
+		    SET state = 'scheduled', started_at = NULL, ready_at = NULL,
+		        issue_reported_at = NULL, issue_note_enc = NULL,
+		        revision = t.revision + 1, updated_at = $3
+		   FROM cleaning_event ce
+		   JOIN (
+		        SELECT r.id, r.apartment_id, r.date_to
+		          FROM reservation r
+		          JOIN apartment a ON a.id = r.apartment_id
+		         WHERE r.status = 'active'
+		           AND r.archived_at IS NULL
+		           AND a.active = 1
+		           AND a.archived_at IS NULL
+		           AND COALESCE(r.source, '') <> 'demo'
+		           AND r.date_to >= $1
+		           AND a.owner_user_id IS NOT DISTINCT FROM $2
+		   ) s ON s.id = ce.source_reservation_id
+		  WHERE t.cleaning_event_id = ce.id
+		    AND ce.overridden = 0
+		    AND ce.scheduled_date <> s.date_to
+		    AND (ce.apartment_id <> s.apartment_id OR ce.source_date <> s.date_to OR ce.state = 'source_cancelled')`,
+		cutoff, owner, now); err != nil {
+		return err
+	}
+
 	if _, err = tx.Exec(ctx,
 		`UPDATE cleaning_event ce
 		    SET apartment_id = s.apartment_id,

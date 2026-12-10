@@ -167,6 +167,11 @@ func (s *hostServer) saveEvent(ctx context.Context, apartmentID int64, values ma
 	if tag.RowsAffected() != 1 {
 		return 0, keyChanged, nil
 	}
+	if day != existing.Date {
+		if _, err := s.pool.Exec(ctx, resetMovedTurnoverSQL, existing.ID, now); err != nil {
+			return 0, "", err
+		}
+	}
 	return existing.ID, "", nil
 }
 

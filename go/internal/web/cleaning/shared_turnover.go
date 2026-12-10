@@ -22,13 +22,14 @@ type cardRow struct {
 	State, StateLabel      string
 	Action                 string
 	CanStart, CanReady     bool
+	Revision               int64
 }
 
 // cardPage is everything cleaner_card.html reads.
 type cardPage struct {
-	Lang, Notice string
-	T            map[string]string
-	Rows         []cardRow
+	Lang, Notice, Token string
+	T                   map[string]string
+	Rows                []cardRow
 }
 
 // turnoverEditWindow is the Prague-local window the cleaner card shows: today
@@ -54,7 +55,7 @@ func cleanerCard(ctx context.Context, pool *pgxpool.Pool, p *payload, lang, toke
 	if err != nil {
 		return cardPage{}, err
 	}
-	pg := cardPage{Lang: lang, T: map[string]string{}}
+	pg := cardPage{Lang: lang, Token: token, T: map[string]string{}}
 	for key := range turnoverCopy["en"] {
 		pg.T[key] = turnoverText(lang, key)
 	}
@@ -63,6 +64,8 @@ func cleanerCard(ctx context.Context, pool *pgxpool.Pool, p *payload, lang, toke
 		pg.Notice = pg.T["saved"]
 	case "note":
 		pg.Notice = pg.T["note_required"]
+	case "stale":
+		pg.Notice = pg.T["stale"]
 	}
 	for _, c := range list {
 		state, ok := states[c.EventID]
@@ -75,9 +78,52 @@ func cleanerCard(ctx context.Context, pool *pgxpool.Pool, p *payload, lang, toke
 			State: state, StateLabel: turnoverText(lang, "state_"+state),
 			Action:   "/cleaning/shared/" + url.PathEscape(token) + "/events/" + strconv.FormatInt(c.EventID, 10) + "/turnover?lang=" + url.QueryEscape(lang),
 			CanStart: state == TurnoverScheduled, CanReady: state != TurnoverReady,
+			Revision: c.Revision,
 		})
 	}
 	return pg, nil
+}
+
+// parseTurnoverRevision reads the revision the cleaner's page showed. A missing or
+// malformed value is refused rather than read as zero.
+func parseTurnoverRevision(raw string) (int64, bool) {
+	n, err := strconv.ParseInt(raw, 10, 64)
+	return n, err == nil && n >= 0
+}
+
+// scheduleRow is one cleaning on the read-only schedule view.
+type scheduleRow struct {
+	Property, Date, Window string
+	Code, Instructions     string
+}
+
+// schedulePage is everything cleaner_schedule.html reads.
+type schedulePage struct {
+	Lang, Token string
+	T           map[string]string
+	Rows        []scheduleRow
+}
+
+func schedulePageOf(p *payload, lang, token string) schedulePage {
+	pg := schedulePage{Lang: lang, Token: token, T: map[string]string{}}
+	for key := range turnoverCopy["en"] {
+		pg.T[key] = turnoverText(lang, key)
+	}
+	for _, c := range p.Cleanings {
+		pg.Rows = append(pg.Rows, scheduleRow{
+			Property: c.Property, Date: cdate(lang, c.Date), Window: window(lang, itemOf(c)),
+			Code: c.Code, Instructions: c.Instructions,
+		})
+	}
+	return pg
+}
+
+func renderSchedule(pg schedulePage) (string, error) {
+	var b bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&b, "cleaner_schedule.html", pg); err != nil {
+		return "", err
+	}
+	return b.String(), nil
 }
 
 func renderCard(pg cardPage) (string, error) {
@@ -112,13 +158,20 @@ func SharedTurnoverHandler(pool *pgxpool.Pool, getenv func(string) string, now f
 			return
 		}
 		setPrivate(w)
-		_, found, err := SetTurnover(r.Context(), pool, getenv, ids, eventID,
-			r.PostFormValue("action"), r.PostFormValue("note"), at)
+		revision, ok := parseTurnoverRevision(r.PostFormValue("revision"))
+		if !ok {
+			turnoverRedirect(w, r, token, hostweb.Lang(r), eventID, "stale")
+			return
+		}
+		_, found, err := SetTurnoverIfRevision(r.Context(), pool, getenv, ids, eventID,
+			r.PostFormValue("action"), r.PostFormValue("note"), revision, at)
 		switch {
 		case errors.Is(err, errTurnoverAction):
 			writeDetail(w, http.StatusUnprocessableEntity, "Unprocessable Entity")
 		case errors.Is(err, errTurnoverNote):
 			turnoverRedirect(w, r, token, hostweb.Lang(r), eventID, "note")
+		case errors.Is(err, errTurnoverStale):
+			turnoverRedirect(w, r, token, hostweb.Lang(r), eventID, "stale")
 		case err != nil:
 			serverError(w)
 		case !found:
