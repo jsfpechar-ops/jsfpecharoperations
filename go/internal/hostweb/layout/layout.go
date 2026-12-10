@@ -262,23 +262,41 @@ func loadLeonAutopilot(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (
 	if pool == nil {
 		return false, nil
 	}
-	var hasPolicy, anyAutopilot bool
+	var wsMode string
 	err := pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1),
-		        EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND mode = 'autopilot')`,
+		`SELECT mode FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NULL`,
 		ownerID,
-	).Scan(&hasPolicy, &anyAutopilot)
-	if err == nil && hasPolicy {
-		return anyAutopilot, nil
-	}
-	if err != nil {
+	).Scan(&wsMode)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return loadLeonAutopilotLegacy(ctx, pool, ownerID)
+	case err != nil:
 		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "42P01" {
-			return false, err
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return loadLeonAutopilotLegacy(ctx, pool, ownerID)
 		}
+		return false, err
 	}
+	if wsMode != "autopilot" {
+		return false, nil
+	}
+	var anyFlat, anyFlatOn bool
+	if err := pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NOT NULL),
+		        EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NOT NULL AND mode = 'autopilot')`,
+		ownerID,
+	).Scan(&anyFlat, &anyFlatOn); err != nil {
+		return false, err
+	}
+	if !anyFlat {
+		return true, nil
+	}
+	return anyFlatOn, nil
+}
+
+func loadLeonAutopilotLegacy(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (bool, error) {
 	var level int
-	err = pool.QueryRow(ctx,
+	err := pool.QueryRow(ctx,
 		`SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`,
 		ownerID,
 	).Scan(&level)
