@@ -147,7 +147,7 @@ func TestLoadStayDetailsAndLiveComplianceRailPG(t *testing.T) {
 
 	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	thr := Thread{ID: 1, ApartmentID: &aptID, ReservationID: &resID, Channel: "ABB"}
-	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", ownerID, thr, now)
+	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", nil, ownerID, thr, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestLoadStayDetailsAndLiveComplianceRailPG(t *testing.T) {
 	}
 
 	// Cross-tenant check: other owner gets zero stay data.
-	otherSD, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", otherID, thr, now)
+	otherSD, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", nil, otherID, thr, now)
 	if err != nil || otherSD.HasStay {
 		t.Fatalf("cross-tenant LoadStayDetails leaked: %+v err=%v", otherSD, err)
 	}

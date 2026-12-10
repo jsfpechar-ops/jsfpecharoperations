@@ -99,15 +99,17 @@ type sourceChip struct {
 }
 
 type stayRailView struct {
-	ReservationID         int64
-	ApartmentName         string
-	DateRangeDisplay      string
-	Nights                int
-	GuestProgress         string
-	StayHref              string
-	CheckInURL            string
-	SameDayCheckoutBefore bool
-	SameDayCheckinAfter   bool
+	ReservationID          int64
+	ApartmentName          string
+	DateRangeDisplay       string
+	Nights                 int
+	GuestProgress          string
+	StayHref               string
+	CheckInURL             string
+	SameDayCheckoutBefore  bool
+	SameDayCheckinAfter    bool
+	CleanerIssueNote       string
+	CleanerIssueReportedAt string
 }
 
 type railStep struct {
@@ -299,15 +301,17 @@ func stayRailFromDetails(sd StayDetails) *stayRailView {
 		return nil
 	}
 	return &stayRailView{
-		ReservationID:         sd.ReservationID,
-		ApartmentName:         sd.ApartmentName,
-		DateRangeDisplay:      sd.DateRangeDisplay,
-		Nights:                sd.Nights,
-		GuestProgress:         sd.GuestProgress(),
-		StayHref:              sd.StayHref,
-		CheckInURL:            sd.PermanentCheckInURL,
-		SameDayCheckoutBefore: sd.SameDayCheckoutBefore,
-		SameDayCheckinAfter:   sd.SameDayCheckinAfter,
+		ReservationID:          sd.ReservationID,
+		ApartmentName:          sd.ApartmentName,
+		DateRangeDisplay:       sd.DateRangeDisplay,
+		Nights:                 sd.Nights,
+		GuestProgress:          sd.GuestProgress(),
+		StayHref:               sd.StayHref,
+		CheckInURL:             sd.PermanentCheckInURL,
+		SameDayCheckoutBefore:  sd.SameDayCheckoutBefore,
+		SameDayCheckinAfter:    sd.SameDayCheckinAfter,
+		CleanerIssueNote:       sd.CleanerIssueNote,
+		CleanerIssueReportedAt: sd.CleanerIssueReportedAt,
 	}
 }
 

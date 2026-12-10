@@ -161,6 +161,8 @@ type shell struct {
 	HavelOn            bool
 	HavelState         string     // _havel_panel_state state: "off", a limit, or "" (may send)
 	Billing            billingRow // the workspace's billing_account row
+	Delegated          bool       // a team member switched into another owner's workspace
+	HomeHref           string     // where the brand links for a delegated member
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
 	InboxUnread        int             // open inbox_thread rows with needs_host = true (Ultra only)
@@ -330,6 +332,10 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		HavelState:         "off",
 	}
 
+	if host.Delegated && !host.Impersonating {
+		s.Delegated = true
+		s.HomeHref = hostweb.DelegatedLandingPath(host.RoleOrOwner())
+	}
 	haveBilling := host.WorkspaceBilling != nil && host.WorkspaceBilling.Loaded && !host.Impersonating
 	if haveBilling {
 		s.Billing = billingRow{
@@ -903,6 +909,8 @@ type view struct {
 	AccountID                                  int64
 	Alerts                                     alertStack
 	Billing                                    *billingLine
+	Delegated                                  bool
+	HomeHref                                   string
 	SecurityPrompt                             bool // the dialog is shown
 	SecurityPasskeys                           bool // and offers a passkey
 	Celebration                                string
@@ -1006,6 +1014,8 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	}
 	// 1381: alerts, billing line, Havel, security prompt, celebration.
 	v.ReturnPath = r.URL.Path
+	v.Delegated = sh.Delegated
+	v.HomeHref = sh.HomeHref
 	if v.ShowNav && !(p.HideAlertStack || p.V2) {
 		v.Alerts = bodyAlertStack(r, env, sh, c, p)
 	}

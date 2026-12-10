@@ -180,6 +180,13 @@
             {{if .SameDayCheckinAfter}}<span class="inbox-pill inbox-pill--attention">{{t "inbox.rail.turnover_after"}}</span>{{end}}
           </div>
           {{end}}
+          {{if .CleanerIssueNote}}
+          <div class="stay-cleaner-issue" role="note" aria-label="{{t "inbox.cleaner.issue_label"}}">
+            <strong>{{t "inbox.cleaner.issue_heading"}}</strong>
+            <p>{{.CleanerIssueNote}}</p>
+            {{if .CleanerIssueReportedAt}}<small>{{t "inbox.cleaner.issue_reported_at"}}: {{.CleanerIssueReportedAt}}</small>{{end}}
+          </div>
+          {{end}}
           <div class="inbox-stay-actions">
             {{if .CheckInURL}}
             <input class="sr-only" type="text" id="inbox-guest-link-{{.ReservationID}}" readonly value="{{.CheckInURL}}" tabindex="-1" aria-hidden="true">

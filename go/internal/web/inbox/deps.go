@@ -92,7 +92,7 @@ func (d InboxDeps) loadStay(ctx context.Context, ownerID int64, t Thread, at tim
 	if d.StayLoader != nil {
 		return d.StayLoader(ctx, ownerID, t, at)
 	}
-	return LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, at)
+	return LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), d.getenv, ownerID, t, at)
 }
 
 func (d InboxDeps) loginHost(w http.ResponseWriter, r *http.Request, at time.Time) (*session.Host, error) {

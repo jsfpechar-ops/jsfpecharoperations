@@ -278,7 +278,7 @@ func TestStayContextIncludesCleanerTurnoverWithoutPIIPG(t *testing.T) {
 	}
 
 	thr := Thread{ID: 1, ApartmentID: &aptID, ReservationID: &resID, Channel: "Airbnb"}
-	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.example", ownerID, thr, now)
+	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.example", secretEnv, ownerID, thr, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,6 +287,9 @@ func TestStayContextIncludesCleanerTurnoverWithoutPIIPG(t *testing.T) {
 	}
 	blocks := ai.LeonInboxSystemBlocks(nil, nil, sd.ApartmentName, sd.PromptContext("Airbnb"), ai.WorkspaceLeonTone{})
 	stayBlock := blocks[2]
+	if sd.CleanerIssueNote != "Broken lamp by cleaner Jana 777123456" {
+		t.Fatalf("host stay context issue note = %q", sd.CleanerIssueNote)
+	}
 	if !strings.Contains(stayBlock, "cleaner_turnover: issue_reported") {
 		t.Fatalf("stay block missing cleaner_turnover: issue_reported:\n%s", stayBlock)
 	}
@@ -299,7 +302,7 @@ func TestStayContextIncludesCleanerTurnoverWithoutPIIPG(t *testing.T) {
 	if _, found, err := cleaning.SetTurnover(ctx, pool, secretEnv, []int64{aptID}, eventID, "ready", "", now.Add(time.Hour)); err != nil || !found {
 		t.Fatalf("SetTurnover ready: found=%v err=%v", found, err)
 	}
-	sd2, err := LoadStayDetails(ctx, pool, "https://ubyhost.example", ownerID, thr, now.Add(time.Hour))
+	sd2, err := LoadStayDetails(ctx, pool, "https://ubyhost.example", secretEnv, ownerID, thr, now.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

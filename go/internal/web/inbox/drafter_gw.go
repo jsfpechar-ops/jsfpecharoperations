@@ -69,7 +69,7 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 	stay := ai.InboxStayContext{Channel: t.Channel}
 	propName := t.Channel
 	if d.Pool != nil && hasEligibleBooking {
-		sd, serr := LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, d.now())
+		sd, serr := LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), d.getenv, ownerID, t, d.now())
 		if serr != nil {
 			return DraftMeta{}, fmt.Errorf("inbox: load stay context: %w", serr)
 		}

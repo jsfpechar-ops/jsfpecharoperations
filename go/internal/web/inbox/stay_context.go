@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/cleaning"
 )
@@ -19,34 +21,36 @@ import (
 // Postgres for one inbox thread. Raw PINs, passport numbers, guest names, and
 // birthdates are never queried or stored here.
 type StayDetails struct {
-	HasStay               bool
-	ReservationID         int64
-	ApartmentID           int64
-	ApartmentName         string
-	DateFrom              string
-	DateTo                string
-	DateRangeDisplay      string
-	Nights                int
-	ExpectedGuests        int
-	FilledGuests          int
-	VerifiedGuests        int
-	ReportableGuests      int
-	ReportedGuests        int
-	FailedGuests          int
-	RegistrationCompleted bool
-	FilesUbyPort          bool
-	StayFeeRequired       bool
-	StayFeeCollect        bool
-	StayFeeRecorded       bool
-	HasTTLock             bool
-	HasPermanentEntryCode bool
-	DoorCodeState         string
-	CleanerTurnoverState  string
-	PermanentCheckInURL   string
-	SameDayCheckoutBefore bool
-	SameDayCheckinAfter   bool
-	StayHref              string
-	IsCheckInDayOrPast    bool
+	HasStay                bool
+	ReservationID          int64
+	ApartmentID            int64
+	ApartmentName          string
+	DateFrom               string
+	DateTo                 string
+	DateRangeDisplay       string
+	Nights                 int
+	ExpectedGuests         int
+	FilledGuests           int
+	VerifiedGuests         int
+	ReportableGuests       int
+	ReportedGuests         int
+	FailedGuests           int
+	RegistrationCompleted  bool
+	FilesUbyPort           bool
+	StayFeeRequired        bool
+	StayFeeCollect         bool
+	StayFeeRecorded        bool
+	HasTTLock              bool
+	HasPermanentEntryCode  bool
+	DoorCodeState          string
+	CleanerTurnoverState   string
+	CleanerIssueNote       string
+	CleanerIssueReportedAt string
+	PermanentCheckInURL    string
+	SameDayCheckoutBefore  bool
+	SameDayCheckinAfter    bool
+	StayHref               string
+	IsCheckInDayOrPast     bool
 }
 
 // GuestProgress returns "X/Y" when expected guest count is known, or "X" otherwise.
@@ -96,9 +100,52 @@ func (s StayDetails) PromptContext(channel string) ai.InboxStayContext {
 	}
 }
 
+// loadCleanerIssueNote reads the note of the cleaning that TurnoverOnDate picks for
+// the stay's date, so the state and the note always come from the same event.
+func loadCleanerIssueNote(ctx context.Context, pool *pgxpool.Pool, getenv func(string) string, apartmentID int64, date string, now time.Time) (note, reportedAt string, err error) {
+	var enc, at *string
+	err = pool.QueryRow(ctx, `SELECT s.issue_note_enc, s.issue_reported_at
+		FROM cleaning_event e JOIN cleaner_turnover_state s ON s.cleaning_event_id = e.id
+		WHERE e.apartment_id = $1 AND e.scheduled_date = $2 AND e.state = 'scheduled'
+		ORDER BY e.id DESC LIMIT 1`, apartmentID, date).Scan(&enc, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if enc == nil {
+		return "", "", nil
+	}
+	if at != nil {
+		reportedAt = *at
+	}
+	return decryptCleanerIssueNote(getenv, *enc, now), reportedAt, nil
+}
+
+// decryptCleanerIssueNote opens the cleaner's note for the host. A missing key, an
+// empty or unreadable token gives "", so the stay panel loads without the callout.
+func decryptCleanerIssueNote(getenv func(string) string, enc string, now time.Time) string {
+	if enc == "" {
+		return ""
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	keys, err := secure.LoadDataKeys(getenv)
+	if err != nil {
+		return ""
+	}
+	plain, err := keys.DecryptField(enc, now)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(plain)
+}
+
 // LoadStayDetails loads live stay & compliance status for a thread from Postgres.
 // Cross-tenant safety: joins apartment and filters strictly on a.owner_user_id = ownerID.
-func LoadStayDetails(ctx context.Context, pool *pgxpool.Pool, publicBase string, ownerID int64, t Thread, now time.Time) (StayDetails, error) {
+func LoadStayDetails(ctx context.Context, pool *pgxpool.Pool, publicBase string, getenv func(string) string, ownerID int64, t Thread, now time.Time) (StayDetails, error) {
 	if pool == nil || t.ReservationID == nil || *t.ReservationID <= 0 {
 		return StayDetails{}, nil
 	}
@@ -211,6 +258,14 @@ func LoadStayDetails(ctx context.Context, pool *pgxpool.Pool, publicBase string,
 		sd.CleanerTurnoverState = turnoverState
 	} else {
 		sd.CleanerTurnoverState = "none"
+	}
+
+	if sd.CleanerTurnoverState == "issue_reported" {
+		note, reportedAt, nerr := loadCleanerIssueNote(ctx, pool, getenv, sd.ApartmentID, sd.DateFrom, now)
+		if nerr != nil {
+			return StayDetails{}, fmt.Errorf("inbox load cleaner issue note: %w", nerr)
+		}
+		sd.CleanerIssueNote, sd.CleanerIssueReportedAt = note, reportedAt
 	}
 
 	// Stay fee recorded status: exempt if rate == 0, else check sealed filing or paid request or recorded ledger guests.

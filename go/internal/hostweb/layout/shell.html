@@ -307,7 +307,7 @@
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
   {{if .SignedIn}}
-  {{with .Billing}}{{if .ShowTrialPill}}
+  {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
   <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
     <span class="trial-pill-dot" aria-hidden="true"></span>
     <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
@@ -377,7 +377,7 @@
       {{if .HavelOn}}<a class="host-help" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 20}}<span>{{t "nav.ask_havel"}}</span></a>{{end}}
       <a class="host-help host-help-guide" href="/guide" title="{{t "nav.guide"}}"{{if eq .Nav "guide"}} aria-current="page"{{end}}>{{icon "book-open" 20}}<span>{{t "nav.guide"}}</span></a>
     </nav>
-    {{with .Billing}}{{if .ShowTrialPill}}
+    {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
     <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
       <span class="trial-pill-dot" aria-hidden="true"></span>
       <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
@@ -425,7 +425,7 @@
 
 {{define "layout.shell_ultra"}}
 <aside class="side ultra-side" id="app-sidebar">
-  <div class="ui-brand"><a class="logo" href="/" aria-label="UbyHost Ultra"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span><span class="ultra-brand-tag">Ultra</span></a></div>
+  <div class="ui-brand"><a class="logo" href="{{if .Delegated}}{{.HomeHref}}{{else}}/{{end}}" aria-label="UbyHost Ultra"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span><span class="ultra-brand-tag">Ultra</span></a></div>
   {{if ne .UbyportEnv "prod"}}<span class="env-badge ui-env {{.UbyportEnv}}" title="{{t "env.where_reports_go"}}">{{t (printf "env.%s" .UbyportEnv)}}</span>{{end}}
   <button class="search" type="button" data-command-open style="width:auto;margin-bottom:10px;justify-content:space-between">
     <span style="display:flex;align-items:center;gap:8px">{{icon "search" 16}}{{t "host.search"}}</span>
@@ -448,7 +448,7 @@
   </nav>
   {{if not (index .NavHidden "/inbox/settings")}}<a class="ultra-autopilot{{if .LeonAutopilot}} is-on{{end}}" href="/inbox/settings" data-ultra-autopilot="{{if .LeonAutopilot}}on{{else}}suggest{{end}}">{{if .LeonAutopilot}}{{t "nav.ultra_autopilot_on"}}{{else}}{{t "nav.ultra_autopilot_suggest"}}{{end}}</a>{{end}}
   {{if .SignedIn}}
-  {{with .Billing}}{{if .ShowTrialPill}}
+  {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
   <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
     <span class="trial-pill-dot" aria-hidden="true"></span>
     <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
@@ -551,7 +551,7 @@
       {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
       {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
       {{- if .CanTeam}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
-      {{with .Billing}}{{if .ShowTrialPill}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
+      {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       {{if .HavelOn}}<a class="ui-menu-item" href="/havel" data-havel-more>{{icon "message-circle-question" 16}}{{t "nav.ask_havel"}}</a>{{end}}
       <a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>
