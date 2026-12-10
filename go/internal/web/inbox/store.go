@@ -272,6 +272,9 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('inbox_send'), $1::int4)`, int32(threadID)); err != nil {
 		return false, err
 	}
+	if _, err := tx.Exec(ctx, `SELECT id FROM user_account WHERE id = $1 FOR UPDATE`, ownerID); err != nil {
+		return false, err
+	}
 	var threadApartment *int64
 	if err := tx.QueryRow(ctx, `SELECT `+effectiveThreadApartmentExpr+` FROM inbox_thread t
 		LEFT JOIN public.reservation r ON r.id = t.reservation_id
