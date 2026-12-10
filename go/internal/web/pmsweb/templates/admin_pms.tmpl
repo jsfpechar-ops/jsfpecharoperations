@@ -15,7 +15,8 @@
         <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.leon_auto"}}</dt><dd>{{.LeonAutoSent7d}}</dd></dl>
         <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.leon_escalated"}}</dt><dd>{{.LeonEscalated7d}}</dd></dl>
         <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.leon_corrected"}}</dt><dd>{{.LeonCorrected7d}}</dd></dl>
-        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.ota_oauth"}}</dt><dd>{{.OTAOAuthErrors}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.reconnect_pending"}}</dt><dd>{{.OTAOAuthErrors}}</dd></dl>
+        <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.agent_exceptions"}}</dt><dd>{{.AgentExceptions7d}}</dd></dl>
         <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.oldest"}}</dt><dd>{{.OldestUnacked}}</dd></dl>
         <dl class="pms-admin-kv"><dt>{{t "admin.pms.col.status"}}</dt><dd>{{if .Healthy}}<span class="ui-badge">{{t "admin.pms.status.healthy"}}</span>{{else}}<span class="ui-badge">{{t "admin.pms.status.look"}}</span>{{end}}</dd></dl>
       </li>
@@ -31,7 +32,8 @@
           <th scope="col">{{t "admin.pms.col.leon_auto"}}</th>
           <th scope="col">{{t "admin.pms.col.leon_escalated"}}</th>
           <th scope="col">{{t "admin.pms.col.leon_corrected"}}</th>
-          <th scope="col">{{t "admin.pms.col.ota_oauth"}}</th>
+          <th scope="col">{{t "admin.pms.col.reconnect_pending"}}</th>
+          <th scope="col">{{t "admin.pms.col.agent_exceptions"}}</th>
           <th scope="col">{{t "admin.pms.col.oldest"}}</th>
           <th scope="col">{{t "admin.pms.col.status"}}</th>
         </tr>
@@ -47,6 +49,7 @@
           <td>{{.LeonEscalated7d}}</td>
           <td>{{.LeonCorrected7d}}</td>
           <td>{{.OTAOAuthErrors}}</td>
+          <td>{{.AgentExceptions7d}}</td>
           <td>{{.OldestUnacked}}</td>
           <td>{{if .Healthy}}<span class="ui-badge">{{t "admin.pms.status.healthy"}}</span>{{else}}<span class="ui-badge">{{t "admin.pms.status.look"}}</span>{{end}}</td>
         </tr>

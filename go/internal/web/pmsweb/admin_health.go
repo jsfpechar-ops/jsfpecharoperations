@@ -48,6 +48,7 @@ type AdminHealthRow struct {
 	LeonEscalated7d    int
 	LeonCorrected7d    int
 	OTAOAuthErrors     int
+	AgentExceptions7d  int
 	OldestUnacked      string
 	Healthy            bool
 }
@@ -194,9 +195,10 @@ const adminHealthSQL = `SELECT w.owner_user_id,
 	(SELECT count(*) FROM pms_ari_outbox o WHERE o.owner_user_id = w.owner_user_id AND o.state = 'failed'),
 	(SELECT min(r.received_at) FROM pms_revision_log r WHERE r.owner_user_id = w.owner_user_id AND r.acked_at IS NULL),
 	(SELECT count(*) FROM inbox_message im WHERE im.owner_user_id = w.owner_user_id AND im.sender = 'leon' AND im.state = 'sent' AND im.send_actor = 'leon_auto' AND im.sent_at::timestamptz >= $2::timestamptz),
-	(SELECT count(*) FROM public.agent_exception e WHERE e.owner_user_id = w.owner_user_id AND e.created_at::timestamptz >= $2::timestamptz),
+	(SELECT count(*) FROM inbox_message im WHERE im.owner_user_id = w.owner_user_id AND im.sender = 'leon' AND im.leon_kind IN ('ask_host', 'emergency', 'refuse', 'about_me', 'unclear') AND im.created_at::timestamptz >= $2::timestamptz),
 	(SELECT count(*) FROM public.leon_correction_log c WHERE c.owner_user_id = w.owner_user_id AND c.created_at::timestamptz >= $2::timestamptz),
-	(SELECT count(*) FROM pms_property_map m WHERE m.owner_user_id = w.owner_user_id AND m.status = 'error')
+	(SELECT count(*) FROM pms_property_map m WHERE m.owner_user_id = w.owner_user_id AND m.status = 'error'),
+	(SELECT count(*) FROM public.agent_exception e WHERE e.owner_user_id = w.owner_user_id AND e.created_at::timestamptz >= $2::timestamptz)
 	FROM pms_workspace w WHERE w.provider = $1 ORDER BY w.owner_user_id`
 
 func (p pgAdminHealthSource) Rows(ctx context.Context, at time.Time) ([]AdminHealthRow, error) {
@@ -209,9 +211,9 @@ func (p pgAdminHealthSource) Rows(ctx context.Context, at time.Time) ([]AdminHea
 	out := []AdminHealthRow{}
 	for rows.Next() {
 		var row AdminHealthRow
-		var apartments, mapped, pending, failed, autoSent, escalated, corrected, otaErrors int64
+		var apartments, mapped, pending, failed, autoSent, escalated, corrected, otaErrors, agentExc int64
 		var oldest *string
-		if err := rows.Scan(&row.OwnerUserID, &mapped, &apartments, &pending, &failed, &oldest, &autoSent, &escalated, &corrected, &otaErrors); err != nil {
+		if err := rows.Scan(&row.OwnerUserID, &mapped, &apartments, &pending, &failed, &oldest, &autoSent, &escalated, &corrected, &otaErrors, &agentExc); err != nil {
 			return nil, err
 		}
 		row.MappedProperties = int(mapped)
@@ -222,6 +224,7 @@ func (p pgAdminHealthSource) Rows(ctx context.Context, at time.Time) ([]AdminHea
 		row.LeonEscalated7d = int(escalated)
 		row.LeonCorrected7d = int(corrected)
 		row.OTAOAuthErrors = int(otaErrors)
+		row.AgentExceptions7d = int(agentExc)
 		row.OldestUnacked, row.Healthy = oldestRevisionAge(oldest, at, row.FailedOutbox)
 		out = append(out, row)
 	}

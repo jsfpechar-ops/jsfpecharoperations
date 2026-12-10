@@ -44,6 +44,7 @@ const (
 	channelsBookingsWindow = 24 * time.Hour
 	channelsPricesWindow   = 12 * time.Hour
 	channelsChatWindow     = 24 * time.Hour
+	channelsReviewsWindow  = 30 * 24 * time.Hour
 )
 
 const (
@@ -65,11 +66,12 @@ WHERE pm.owner_user_id = $1 AND pm.apartment_id = $2 AND pm.provider = $3`
 // channelsEvidence is the runtime evidence behind the Live Sync Health pills. A zero time
 // means no stamp was recorded for that feature.
 type channelsEvidence struct {
-	Status      string
-	ChatEnabled bool
-	LastBooking time.Time
-	LastARI     time.Time
-	LastSync    time.Time
+	Status          string
+	ChatEnabled     bool
+	LastBooking     time.Time
+	LastARI         time.Time
+	LastSync        time.Time
+	LastReviewReply time.Time
 }
 
 // channelsStateRank orders pill states so the worst one wins in the row aggregate.
@@ -160,8 +162,8 @@ func channelsPillBadge(stateKey string) string {
 }
 
 // channelsPills reports the four Live Sync Health pills for one apartment. Bookings,
-// prices and chat come from runtime evidence; reviews follow an enabled chat channel
-// while the connection is healthy.
+// prices and chat come from runtime evidence; reviews come from the newest replied
+// review and only count while the chat channel is enabled.
 func channelsPills(mapped bool, ev channelsEvidence, now time.Time) []channelsPill {
 	pill := func(labelKey, stateKey string) channelsPill {
 		return channelsPill{LabelKey: labelKey, StateKey: stateKey, BadgeClass: channelsPillBadge(stateKey)}
@@ -176,9 +178,20 @@ func channelsPills(mapped bool, ev channelsEvidence, now time.Time) []channelsPi
 	}
 	bookings, prices, chat := channelsPillStates(ev, now)
 	reviews := channelsStateWaiting
-	reconnecting := ev.Status == channex.ConnectionError || ev.Status == channex.ConnectionVerifying
-	if ev.ChatEnabled && !reconnecting {
-		reviews = channelsStateOK
+	switch ev.Status {
+	case channex.ConnectionError:
+		reviews = channelsStateReconnect
+	case channex.ConnectionVerifying:
+		reviews = channelsStateVerifying
+	case "paused":
+		reviews = channelsStatePaused
+	case "active":
+		if ev.ChatEnabled && !ev.LastReviewReply.IsZero() {
+			reviews = channelsStateStale
+			if now.Sub(ev.LastReviewReply) <= channelsReviewsWindow {
+				reviews = channelsStateOK
+			}
+		}
 	}
 	return []channelsPill{
 		pill("channels.pill.bookings", bookings),
@@ -213,6 +226,13 @@ func (d ChannelsDeps) fillChannelsStamps(ctx context.Context, ownerID, aptID int
 	ev.LastBooking = parseEvidenceStamp(booking)
 	ev.LastARI = parseEvidenceStamp(ari)
 	ev.LastSync = parseEvidenceStamp(sync)
+
+	var reviewReply string
+	if err := d.Pool.QueryRow(ctx, `SELECT COALESCE(MAX(r.replied_at), '') FROM pms_review r
+WHERE r.owner_user_id = $1 AND r.apartment_id = $2 AND r.reply_state = 'replied'`, ownerID, aptID).Scan(&reviewReply); err != nil {
+		return err
+	}
+	ev.LastReviewReply = parseEvidenceStamp(reviewReply)
 	return nil
 }
 

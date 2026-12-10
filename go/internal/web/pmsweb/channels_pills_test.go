@@ -62,7 +62,7 @@ func TestChannelsRowAggregateWorstPillWins(t *testing.T) {
 
 func TestChannelsPillsChatAndReviews(t *testing.T) {
 	fresh := channelsPillNow.Add(-time.Hour)
-	ev := channelsEvidence{Status: "active", ChatEnabled: true, LastBooking: fresh, LastARI: fresh, LastSync: fresh}
+	ev := channelsEvidence{Status: "active", ChatEnabled: true, LastBooking: fresh, LastARI: fresh, LastSync: fresh, LastReviewReply: fresh}
 	pills := channelsPills(true, ev, channelsPillNow)
 	if len(pills) != 4 {
 		t.Fatalf("pills = %d, want 4 (no review autopilot pill)", len(pills))
@@ -85,6 +85,31 @@ func TestChannelsPillsChatAndReviews(t *testing.T) {
 		if p.StateKey != channelsStateOff {
 			t.Fatalf("unmapped pill %s = %q, want off", p.LabelKey, p.StateKey)
 		}
+	}
+}
+
+func TestReviewsPillFollowsServiceEvidence(t *testing.T) {
+	fresh := channelsPillNow.Add(-time.Hour)
+	cases := []struct {
+		name string
+		ev   channelsEvidence
+		want string
+	}{
+		{"pending map never reads working", channelsEvidence{Status: "pending", ChatEnabled: true, LastReviewReply: fresh}, channelsStateWaiting},
+		{"paused map shows paused", channelsEvidence{Status: "paused", ChatEnabled: true, LastReviewReply: fresh}, channelsStatePaused},
+		{"verifying map shows verifying", channelsEvidence{Status: channex.ConnectionVerifying, ChatEnabled: true, LastReviewReply: fresh}, channelsStateVerifying},
+		{"error map needs reconnect", channelsEvidence{Status: channex.ConnectionError, ChatEnabled: true, LastReviewReply: fresh}, channelsStateReconnect},
+		{"active without review replies waits", channelsEvidence{Status: "active", ChatEnabled: true}, channelsStateWaiting},
+		{"recent review reply is working", channelsEvidence{Status: "active", ChatEnabled: true, LastReviewReply: channelsPillNow.Add(-7 * 24 * time.Hour)}, channelsStateOK},
+		{"old review reply is stale", channelsEvidence{Status: "active", ChatEnabled: true, LastReviewReply: channelsPillNow.Add(-60 * 24 * time.Hour)}, channelsStateStale},
+		{"chat disabled waits even with replies", channelsEvidence{Status: "active", ChatEnabled: false, LastReviewReply: fresh}, channelsStateWaiting},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := channelsPills(true, tc.ev, channelsPillNow)[3].StateKey; got != tc.want {
+				t.Fatalf("reviews = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

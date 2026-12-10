@@ -53,6 +53,13 @@ func TestPGAdminHealthSourceLoadsLeonAndOTACountersPG(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO inbox_message (thread_id, owner_user_id, external_message_id, sender, body, state, leon_kind, leon_sources_json, leon_upset, leon_host_summary, last_error, created_at, sent_at)
+		 VALUES ($1, $2, '', 'leon', '', 'draft', 'ask_host', '[]', false, 'Host summary', '', $3, NULL),
+		        ($1, $2, '', 'leon', 'Secret Body', 'draft', 'answer', '[]', false, '', '', $3, NULL)`, threadID, owner, recent); err != nil {
+		t.Fatal(err)
+	}
+
 	rows, err := (pgAdminHealthSource{Pool: pool}).Rows(ctx, now)
 	if err != nil {
 		t.Fatalf("pgAdminHealthSource.Rows: %v", err)
@@ -61,7 +68,7 @@ func TestPGAdminHealthSourceLoadsLeonAndOTACountersPG(t *testing.T) {
 		t.Fatalf("rows len = %d, want 1", len(rows))
 	}
 	r := rows[0]
-	if r.LeonAutoSent7d != 1 || r.LeonEscalated7d != 1 || r.LeonCorrected7d != 1 || r.OTAOAuthErrors != 1 {
-		t.Fatalf("counters = %+v, want all 1", r)
+	if r.LeonAutoSent7d != 1 || r.LeonEscalated7d != 1 || r.LeonCorrected7d != 1 || r.OTAOAuthErrors != 1 || r.AgentExceptions7d != 1 {
+		t.Fatalf("counters = %+v, want auto=1 escalated=1 corrected=1 reconnect=1 agent_exceptions=1", r)
 	}
 }
