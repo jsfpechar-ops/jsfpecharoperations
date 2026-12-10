@@ -28,15 +28,24 @@ type leonPolicyDB interface {
 // workspace row, else the legacy auto_reply_level. A flat row replaces the
 // workspace row as a whole.
 func loadEffectiveLeonPolicy(ctx context.Context, db leonPolicyDB, ownerID int64, apartmentID *int64) (ai.LeonAutonomyPolicy, error) {
-	if apartmentID != nil {
-		p, ok, err := readLeonPolicyRow(ctx, db, ownerID, apartmentID)
-		if err != nil {
-			return ai.LeonAutonomyPolicy{}, err
-		}
-		if ok {
-			return p, nil
-		}
+	workspace, err := loadWorkspaceLeonPolicy(ctx, db, ownerID)
+	if err != nil {
+		return ai.LeonAutonomyPolicy{}, err
 	}
+	if apartmentID == nil {
+		return workspace, nil
+	}
+	flat, ok, err := readLeonPolicyRow(ctx, db, ownerID, apartmentID)
+	if err != nil {
+		return ai.LeonAutonomyPolicy{}, err
+	}
+	if !ok {
+		return workspace, nil
+	}
+	return EffectiveLeonPolicy(workspace, flat, true), nil
+}
+
+func loadWorkspaceLeonPolicy(ctx context.Context, db leonPolicyDB, ownerID int64) (ai.LeonAutonomyPolicy, error) {
 	p, ok, err := readLeonPolicyRow(ctx, db, ownerID, nil)
 	if err != nil {
 		return ai.LeonAutonomyPolicy{}, err
@@ -186,8 +195,8 @@ func (s *PGStore) UpsertTopicOverride(ctx context.Context, ownerID int64, apartm
 }
 
 // upsertLeonTopicOverride seeds a missing flat row from the effective policy, then
-// updates only the one topic column. A seeded flat row copies the workspace values
-// at seed time; EffectiveLeonPolicy keeps a stopped workspace winning over it.
+// updates only the one topic column. A seeded flat row marks every topic 'inherit',
+// so only explicit corrections pin a topic on the flat.
 func upsertLeonTopicOverride(ctx context.Context, db leonPolicyDB, ownerID int64, apartmentID *int64, topic ai.LeonTopic, level ai.LeonTopicSetting, at string) error {
 	column, ok := leonTopicColumns[topic]
 	if !ok {
@@ -201,6 +210,9 @@ func upsertLeonTopicOverride(ctx context.Context, db leonPolicyDB, ownerID int64
 		seed, err := loadEffectiveLeonPolicy(ctx, db, ownerID, apartmentID)
 		if err != nil {
 			return err
+		}
+		if apartmentID != nil {
+			seed = inheritingFlatSeed(seed)
 		}
 		if err := saveLeonPolicyRow(ctx, db, ownerID, apartmentID, seed, at); err != nil {
 			return err
@@ -218,14 +230,48 @@ func upsertLeonTopicOverride(ctx context.Context, db leonPolicyDB, ownerID int64
 	return nil
 }
 
+// leonInherit is the PG-only storage value for a flat topic that follows the workspace.
+// It is never a user-selectable setting and never reaches ParseLeonTopicSetting.
+const leonInherit ai.LeonTopicSetting = "inherit"
+
 // EffectiveLeonPolicy applies workspace precedence. A workspace with autopilot off
-// stops every flat, whatever the flat row says. Without a flat row the workspace policy applies.
+// stops every flat, whatever the flat row says. A flat topic stored as 'inherit'
+// takes the workspace setting; an explicit flat topic keeps its own value.
 func EffectiveLeonPolicy(workspace, flat ai.LeonAutonomyPolicy, hasFlat bool) ai.LeonAutonomyPolicy {
 	if !hasFlat {
-		return workspace
+		return cloneLeonPolicy(workspace)
 	}
 	out := flat
 	out.Autopilot = flat.Autopilot && workspace.Autopilot
+	out.Topics = make(map[ai.LeonTopic]ai.LeonTopicSetting, len(workspace.Topics)+len(flat.Topics))
+	for topic, setting := range workspace.Topics {
+		out.Topics[topic] = setting
+	}
+	for topic, setting := range flat.Topics {
+		if setting == leonInherit || setting == "" {
+			continue
+		}
+		out.Topics[topic] = setting
+	}
+	return out
+}
+
+func cloneLeonPolicy(p ai.LeonAutonomyPolicy) ai.LeonAutonomyPolicy {
+	out := p
+	out.Topics = make(map[ai.LeonTopic]ai.LeonTopicSetting, len(p.Topics))
+	for topic, setting := range p.Topics {
+		out.Topics[topic] = setting
+	}
+	return out
+}
+
+// inheritingFlatSeed keeps the flat's mode, confidence and quiet hours but marks
+// every matrix topic 'inherit', so a later workspace topic change still reaches the flat.
+func inheritingFlatSeed(p ai.LeonAutonomyPolicy) ai.LeonAutonomyPolicy {
+	out := cloneLeonPolicy(p)
+	for topic := range leonTopicColumns {
+		out.Topics[topic] = leonInherit
+	}
 	return out
 }
 
