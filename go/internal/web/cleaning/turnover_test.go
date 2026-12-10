@@ -143,8 +143,8 @@ func TestCleanerCardAndTurnoverFlow(t *testing.T) {
 	if err != nil || !ok || len(ids) == 0 {
 		t.Fatalf("sharedLink ok=%v ids=%v err=%v", ok, ids, err)
 	}
-	var eventID int64
-	if err := pool.QueryRow(ctx, `SELECT id FROM cleaning_event WHERE apartment_id = ANY($1) AND state = 'scheduled' ORDER BY id LIMIT 1`, ids).Scan(&eventID); err != nil {
+	var eventID, eventRev int64
+	if err := pool.QueryRow(ctx, `SELECT id, revision FROM cleaning_event WHERE apartment_id = ANY($1) AND state = 'scheduled' ORDER BY id LIMIT 1`, ids).Scan(&eventID, &eventRev); err != nil {
 		t.Fatalf("no scheduled cleaning for share: %v", err)
 	}
 
@@ -157,7 +157,7 @@ func TestCleanerCardAndTurnoverFlow(t *testing.T) {
 	}
 
 	post := func(action, note string) *httptest.ResponseRecorder {
-		form := url.Values{"action": {action}, "note": {note}}
+		form := url.Values{"action": {action}, "note": {note}, "revision": {strconv.FormatInt(eventRev, 10)}}
 		req := httptest.NewRequest(http.MethodPost, "/cleaning/shared/"+token+"/events/x/turnover?lang=cs",
 			strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -204,7 +204,7 @@ func TestCleanerCardAndTurnoverFlow(t *testing.T) {
 	if rec := post("bogus", ""); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown action status %d", rec.Code)
 	}
-	foreign := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader("action=ready"))
+	foreign := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader("action=ready&revision=1"))
 	foreign.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	foreign.SetPathValue("token", token)
 	foreign.SetPathValue("id", "999999999")
