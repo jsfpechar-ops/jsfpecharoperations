@@ -105,11 +105,11 @@ func TestLeonPolicyUpsertInheritanceAndClaimAutoReplyPG(t *testing.T) {
 	}
 
 	thr1, g1, d1 := seedThread(apt1, "thr-apt1")
-	if won, err := store.ClaimAutoReplyForSend(ctx, ownerID, thr1, d1, g1, "2026-12-09T10:03:00Z"); err != nil || won {
+	if won, err := store.ClaimAutoReplyForSend(ctx, ownerID, thr1, d1, g1, AutoReplyGuard{ApartmentID: &apt1, Confidence: "strict"}, "2026-12-09T10:03:00Z"); err != nil || won {
 		t.Fatalf("ClaimAutoReplyForSend on Suggest flat apt1 = (%v, %v), want (false, nil)", won, err)
 	}
 	thr2, g2, d2 := seedThread(apt2, "thr-apt2")
-	if won, err := store.ClaimAutoReplyForSend(ctx, ownerID, thr2, d2, g2, "2026-12-09T10:03:00Z"); err != nil || !won {
+	if won, err := store.ClaimAutoReplyForSend(ctx, ownerID, thr2, d2, g2, AutoReplyGuard{ApartmentID: &apt2, Confidence: "balanced"}, "2026-12-09T10:03:00Z"); err != nil || !won {
 		t.Fatalf("ClaimAutoReplyForSend on Autopilot flat apt2 = (%v, %v), want (true, nil)", won, err)
 	}
 }

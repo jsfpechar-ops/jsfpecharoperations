@@ -98,8 +98,17 @@ type DraftEditClaimer interface {
 	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error)
 }
 
+// AutoReplyGuard is what the drafter saw. The claim re-checks it against current state.
+type AutoReplyGuard struct {
+	ApartmentID *int64
+	Confidence  string
+	Text        string
+	Cards       []ai.LeonCard
+	UsedCardIDs []int64
+}
+
 type AutoReplyClaimer interface {
-	ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error)
+	ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, guard AutoReplyGuard, at string) (bool, error)
 }
 
 type HostReplyCreator interface {
@@ -231,12 +240,13 @@ func (s *PGStore) HasUnresolvedSend(ctx context.Context, ownerID, threadID int64
 	return has, err
 }
 
-// ClaimAutoReplyForSend atomically verifies inside the per-thread inbox_send
-// advisory lock that (1) workspace_leon_settings.auto_reply_level is still 2,
-// (2) expectedGuestMsgID is still the latest guest message with no subsequent
-// sent host reply, and (3) no sending/unknown_outcome send exists, before
-// transitioning messageID from 'draft' to 'sending'.
-func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error) {
+// ClaimAutoReplyForSend re-checks inside the per-thread inbox_send advisory lock
+// that the effective Leon policy still permits this draft: workspace and flat
+// autopilot on, the confidence floor and apartment the drafter captured, and every
+// cited topic still auto_send. It also checks that expectedGuestMsgID is still the
+// latest guest message with no later sent host reply, and that no
+// sending/unknown_outcome send exists, before moving messageID from 'draft' to 'sending'.
+func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, guard AutoReplyGuard, at string) (bool, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -252,8 +262,22 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 		WHERE t.id = $1 AND t.owner_user_id = $2`, threadID, ownerID).Scan(&threadApartment); err != nil {
 		return false, nil
 	}
-	policy, err := loadEffectiveLeonPolicy(ctx, tx, ownerID, threadApartment)
-	if err != nil || !policy.Autopilot {
+	workspace, err := loadEffectiveLeonPolicy(ctx, tx, ownerID, nil)
+	if err != nil {
+		return false, err
+	}
+	var flat ai.LeonAutonomyPolicy
+	hasFlat := false
+	if threadApartment != nil {
+		flat, hasFlat, err = readLeonPolicyRow(ctx, tx, ownerID, threadApartment)
+		if err != nil {
+			return false, err
+		}
+	}
+	policy := EffectiveLeonPolicy(workspace, flat, hasFlat)
+	if !policy.Autopilot || policy.Confidence != guard.Confidence ||
+		!sameApartment(threadApartment, guard.ApartmentID) ||
+		policy.TopicReason(guard.Text, guard.Cards, guard.UsedCardIDs) != "" {
 		return false, nil
 	}
 	var latestGuestID int64

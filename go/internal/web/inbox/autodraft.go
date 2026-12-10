@@ -271,7 +271,14 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 			var won bool
 			var claimErr error
 			if claimer, ok := a.Store.(AutoReplyClaimer); ok {
-				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, atStr)
+				guard := AutoReplyGuard{
+					ApartmentID: t.ApartmentID,
+					Confidence:  policy.Confidence,
+					Text:        meta.Draft.Body,
+					Cards:       meta.MergedCards,
+					UsedCardIDs: meta.UsedCardIDs,
+				}
+				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, guard, atStr)
 			} else if a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
 				if claimer, ok := a.Store.(DraftEditClaimer); ok {
 					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", atStr)

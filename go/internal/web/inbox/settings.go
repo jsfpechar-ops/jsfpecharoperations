@@ -231,13 +231,26 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 			CzechAddressing: addr,
 			AutoReplyLevel:  level,
 		}
-		if err := ss.SaveLeonSettings(r.Context(), h.Workspace.ID, cfg, stamp(at)); err != nil {
-			serverError(w, "settings save leon", err)
-			return
-		}
-		if err := lps.SaveLeonPolicy(r.Context(), h.Workspace.ID, nil, policy, stamp(at)); err != nil {
-			serverError(w, "settings save leon policy", err)
-			return
+		if txStore, ok := deps.store().(LeonPolicyTxStore); ok {
+			err := txStore.WithLeonPolicyTx(r.Context(), h.Workspace.ID, func(db leonPolicyDB) error {
+				if err := saveLeonSettingsRow(r.Context(), db, h.Workspace.ID, cfg, stamp(at)); err != nil {
+					return err
+				}
+				return saveLeonPolicyRow(r.Context(), db, h.Workspace.ID, nil, policy, stamp(at))
+			})
+			if err != nil {
+				serverError(w, "settings save leon", err)
+				return
+			}
+		} else {
+			if err := ss.SaveLeonSettings(r.Context(), h.Workspace.ID, cfg, stamp(at)); err != nil {
+				serverError(w, "settings save leon", err)
+				return
+			}
+			if err := lps.SaveLeonPolicy(r.Context(), h.Workspace.ID, nil, policy, stamp(at)); err != nil {
+				serverError(w, "settings save leon policy", err)
+				return
+			}
 		}
 		redirectSettingsNotice(w, r, "settings_saved")
 	}

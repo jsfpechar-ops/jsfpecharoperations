@@ -28,7 +28,7 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		t, ok := deps.loadThread(w, r, owner, id)
+		t, ok := deps.loadThreadForHost(w, r, h, id)
 		if !ok {
 			return
 		}
@@ -45,8 +45,10 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 		if t.ApartmentID != nil {
 			aptID = t.ApartmentID
 			scope = "this_flat"
+		} else if !requireWorkspaceWideSettings(w, h) {
+			return
 		}
-		policies, ok := deps.store().(LeonPolicyStore)
+		txStore, ok := deps.store().(LeonPolicyTxStore)
 		if !ok {
 			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
 			return
@@ -68,16 +70,18 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 				redirectNotice(w, r, t.ID, "invalid")
 				return
 			}
-			if _, err := deps.store().SaveGuideCard(r.Context(), owner, aptID, card, stamp(at)); err != nil {
-				if errors.Is(err, ErrThreadNotFound) {
-					http.NotFound(w, r)
-					return
+			err = txStore.WithLeonPolicyTx(r.Context(), owner, func(db leonPolicyDB) error {
+				if _, err := saveGuideCardRow(r.Context(), db, owner, aptID, card, stamp(at)); err != nil {
+					return err
 				}
-				serverError(w, "correct save guide", err)
+				return logLeonCorrection(r.Context(), db, owner, aptID, topic, "guide_saved", stamp(at))
+			})
+			if errors.Is(err, ErrThreadNotFound) {
+				http.NotFound(w, r)
 				return
 			}
-			if err := policies.LogLeonCorrection(r.Context(), owner, aptID, topic, "guide_saved", stamp(at)); err != nil {
-				serverError(w, "correct log", err)
+			if err != nil {
+				serverError(w, "correct guide", err)
 				return
 			}
 		case "suggest":
@@ -85,17 +89,14 @@ func InboxCorrectHandler(deps InboxDeps) http.HandlerFunc {
 				http.Error(w, "Forbidden", http.StatusForbidden)
 				return
 			}
-			p, err := policies.GetLeonPolicy(r.Context(), owner, aptID)
+			err := txStore.WithLeonPolicyTx(r.Context(), owner, func(db leonPolicyDB) error {
+				if err := upsertLeonTopicOverride(r.Context(), db, owner, aptID, topic, ai.LeonSuggest, stamp(at)); err != nil {
+					return err
+				}
+				return logLeonCorrection(r.Context(), db, owner, aptID, topic, "topic_suggest", stamp(at))
+			})
 			if err != nil {
-				serverError(w, "correct load policy", err)
-				return
-			}
-			if err := policies.SaveLeonPolicy(r.Context(), owner, aptID, p.WithTopic(topic, ai.LeonSuggest), stamp(at)); err != nil {
-				serverError(w, "correct save policy", err)
-				return
-			}
-			if err := policies.LogLeonCorrection(r.Context(), owner, aptID, topic, "topic_suggest", stamp(at)); err != nil {
-				serverError(w, "correct log", err)
+				serverError(w, "correct suggest", err)
 				return
 			}
 		default:
