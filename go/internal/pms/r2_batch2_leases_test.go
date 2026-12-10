@@ -61,14 +61,14 @@ func TestStaleWorkerCannotOverwriteReclaimedARIOrWebhookLease(t *testing.T) {
 		t.Fatalf("worker B reclaim: %v %v", claimedB, err)
 	}
 	// Stale worker A MUST be rejected on MarkSynced and Retry!
-	if err := workerA.MarkSynced(ctx, []int64{outboxID}, now); !errors.Is(err, ErrNotFound) {
+	if err := workerA.MarkSynced(ctx, []int64{outboxID}, now, true); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("stale worker A MarkSynced succeeded: err=%v, want ErrNotFound", err)
 	}
 	if err := workerA.Retry(ctx, outboxID, 1, now, "stale"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("stale worker A Retry succeeded: err=%v, want ErrNotFound", err)
 	}
 	// Active owner worker B succeeds!
-	if err := workerB.MarkSynced(ctx, []int64{outboxID}, now); err != nil {
+	if err := workerB.MarkSynced(ctx, []int64{outboxID}, now, true); err != nil {
 		t.Fatalf("active worker B MarkSynced failed: %v", err)
 	}
 

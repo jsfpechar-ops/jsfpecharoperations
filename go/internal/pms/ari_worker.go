@@ -25,7 +25,7 @@ var ariBackoff = []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Mi
 type ARIQueue interface {
 	Pending(ctx context.Context, now time.Time, limit int) ([]ARIOutboxItem, error)
 	MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error)
-	MarkSynced(ctx context.Context, ids []int64, at time.Time) error
+	MarkSynced(ctx context.Context, ids []int64, at time.Time, verified bool) error
 	Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error
 	Fail(ctx context.Context, id int64, attempts int, lastError string) error
 }
@@ -34,6 +34,19 @@ type ARIQueue interface {
 // credentials (401/403) so retries pause and the reconnect banner surfaces.
 type PropertyErrorMarker interface {
 	MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error
+}
+
+// VerifyingMapStore lists property maps awaiting provider verification and
+// promotes one to active.
+type VerifyingMapStore interface {
+	VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecord, error)
+	MarkPropertyMapActive(ctx context.Context, ownerID, apartmentID int64, at time.Time) error
+}
+
+// ARIAvailabilityProbe is a real provider read. Only its success proves the
+// connection works, so it is the sole path that promotes a verifying map without ARI traffic.
+type ARIAvailabilityProbe interface {
+	GetAvailability(ctx context.Context, propertyID, dateFrom, dateTo string) ([]AvailabilityUpdate, error)
 }
 
 // ExceptionSink records an agent_exception for the owner.
@@ -58,6 +71,9 @@ type ARIWorker struct {
 // A property that hits a retryable error is skipped for the rest of the call, so
 // its later rows cannot overtake the row that is backing off.
 func (w *ARIWorker) Drain(ctx context.Context) error {
+	if err := w.verifyMaps(ctx); err != nil {
+		return err
+	}
 	blocked := map[int64]bool{}
 	for pass := 0; pass < ariMaxPasses; pass++ {
 		listedAt := w.Now()
@@ -104,6 +120,56 @@ func ariBatches(items []ARIOutboxItem) [][]ARIOutboxItem {
 	return out
 }
 
+// verifyMaps promotes each verifying map only after a successful provider read,
+// and marks it error on 401/403. Maps in other states are not touched.
+func (w *ARIWorker) verifyMaps(ctx context.Context) error {
+	store, okStore := w.Queue.(VerifyingMapStore)
+	probe, okProbe := w.Pusher.(ARIAvailabilityProbe)
+	if !okStore || !okProbe {
+		return nil
+	}
+	maps, err := store.VerifyingPropertyMaps(ctx)
+	if err != nil {
+		return err
+	}
+	now := w.Now().UTC()
+	from := now.Format(time.DateOnly)
+	to := now.AddDate(0, 0, 1).Format(time.DateOnly)
+	for _, pm := range maps {
+		if err := w.Limiter.Wait(ctx, strconv.FormatInt(pm.ApartmentID, 10)); err != nil {
+			return err
+		}
+		_, err := probe.GetAvailability(ctx, pm.ExternalPropertyID, from, to)
+		switch {
+		case err == nil:
+			if err := store.MarkPropertyMapActive(ctx, pm.OwnerUserID, pm.ApartmentID, now); err != nil {
+				return err
+			}
+		case errors.Is(err, ErrForbidden):
+			if err := w.markVerifyForbidden(ctx, pm, now); err != nil {
+				return err
+			}
+		default:
+			slog.Warn("pms verification probe failed; map stays verifying",
+				"apartment_id", pm.ApartmentID, "error_class", ariErrorClass(err))
+		}
+	}
+	return nil
+}
+
+func (w *ARIWorker) markVerifyForbidden(ctx context.Context, pm PropertyMapRecord, at time.Time) error {
+	if marker, ok := w.Queue.(PropertyErrorMarker); ok {
+		if err := marker.MarkPropertyMapError(ctx, pm.OwnerUserID, pm.ApartmentID, "provider refused credentials", at); err != nil {
+			return err
+		}
+	}
+	if w.Exceptions == nil {
+		return nil
+	}
+	return w.Exceptions.RaiseException(ctx, pm.OwnerUserID, "pms_channel_reconnect", "critical",
+		"provider refused credentials during verification; reconnect channel")
+}
+
 // pushBatch returns retry=true when the batch was requeued with backoff.
 // listedAt is when the batch was read; a map changed after that is not claimed.
 func (w *ARIWorker) pushBatch(ctx context.Context, batch []ARIOutboxItem, listedAt time.Time) (bool, error) {
@@ -120,15 +186,18 @@ func (w *ARIWorker) pushBatch(ctx context.Context, batch []ARIOutboxItem, listed
 		return true, nil
 	}
 	now := w.Now()
-	if err := w.send(ctx, mine); err != nil {
+	sent, err := w.send(ctx, mine)
+	if err != nil {
 		return w.requeue(ctx, mine, now, err)
 	}
-	return false, w.Queue.MarkSynced(ctx, idsOf(mine), now)
+	return false, w.Queue.MarkSynced(ctx, idsOf(mine), now, sent)
 }
 
-func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
+// send reports sent=true only when a non-empty update reached the provider. A
+// batch that compresses to nothing is a no-op and must not verify a map.
+func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) (bool, error) {
 	if err := w.Limiter.Wait(ctx, strconv.FormatInt(batch[0].ApartmentID, 10)); err != nil {
-		return err
+		return false, err
 	}
 	today := w.Now().UTC().Format(time.DateOnly)
 	switch batch[0].Kind {
@@ -137,7 +206,7 @@ func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
 		for _, it := range batch {
 			var part []AvailabilityUpdate
 			if err := json.Unmarshal([]byte(it.PayloadJSON), &part); err != nil {
-				return err
+				return false, err
 			}
 			in = append(in, part...)
 		}
@@ -147,24 +216,24 @@ func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
 			}
 		}
 		if out := CompressAvailability(in, today); len(out) > 0 {
-			return w.Pusher.PushAvailability(ctx, out)
+			return true, w.Pusher.PushAvailability(ctx, out)
 		}
-		return nil
+		return false, nil
 	case ariKindRestr:
 		var in []RestrictionUpdate
 		for _, it := range batch {
 			var part []RestrictionUpdate
 			if err := json.Unmarshal([]byte(it.PayloadJSON), &part); err != nil {
-				return err
+				return false, err
 			}
 			in = append(in, part...)
 		}
 		if out := CompressRestrictions(in, today); len(out) > 0 {
-			return w.Pusher.PushRestrictions(ctx, out)
+			return true, w.Pusher.PushRestrictions(ctx, out)
 		}
-		return nil
+		return false, nil
 	default:
-		return fmt.Errorf("pms: unknown ari kind %q", batch[0].Kind)
+		return false, fmt.Errorf("pms: unknown ari kind %q", batch[0].Kind)
 	}
 }
 

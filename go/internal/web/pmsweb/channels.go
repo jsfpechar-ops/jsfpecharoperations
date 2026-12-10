@@ -157,9 +157,20 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		pm, err := pms.ProvisionApartment(ctx, deps.store(), deps.Provider, ownerID, sc.aptID, channexProviderName, sc.name, channelsCurrency, channelsTimezone, channelsMaxAdults, at)
+		existing, getErr := deps.store().GetPropertyMap(ctx, ownerID, sc.aptID, channexProviderName)
+		if getErr != nil && !errors.Is(getErr, pms.ErrNotFound) {
+			log.Printf("channels load property map: %v", getErr)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		var pm pms.PropertyMapRecord
+		if getErr == nil && pms.ReconnectEligible(existing) {
+			pm, err = pms.ReconnectApartment(ctx, deps.store(), ownerID, sc.aptID, channexProviderName, at)
+		} else {
+			pm, err = pms.ProvisionApartment(ctx, deps.store(), deps.Provider, ownerID, sc.aptID, channexProviderName, sc.name, channelsCurrency, channelsTimezone, channelsMaxAdults, at)
+		}
 		if err != nil {
-			log.Printf("channels provision apartment: %v", err)
+			log.Printf("channels provision or reconnect apartment: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
@@ -202,14 +213,6 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			log.Printf("channels one-time token: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
-		}
-		if pm.Status == channex.ConnectionError {
-			pm.Status = channex.ConnectionVerifying
-			pm.LastError = ""
-			pm.UpdatedAt = at.UTC().Format(time.RFC3339)
-			if uerr := deps.store().UpsertPropertyMap(ctx, pm); uerr != nil {
-				log.Printf("channels clear error status on apt %d: %v", sc.aptID, uerr)
-			}
 		}
 		data, err := deps.baseData(ctx, sc)
 		if err != nil {

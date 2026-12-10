@@ -16,12 +16,13 @@ import (
 
 // Compile-time checks that PGStore satisfies the sync-side interfaces.
 var (
-	_ ARIQueue         = (*PGStore)(nil)
-	_ ExceptionSink    = (*PGStore)(nil)
-	_ PropertyResolver = (*PGStore)(nil)
-	_ BookingWriter    = (*PGStore)(nil)
-	_ UnmappedRecorder = (*PGStore)(nil)
-	_ UnmappedResolver = (*PGStore)(nil)
+	_ ARIQueue          = (*PGStore)(nil)
+	_ ExceptionSink     = (*PGStore)(nil)
+	_ VerifyingMapStore = (*PGStore)(nil)
+	_ PropertyResolver  = (*PGStore)(nil)
+	_ BookingWriter     = (*PGStore)(nil)
+	_ UnmappedRecorder  = (*PGStore)(nil)
+	_ UnmappedResolver  = (*PGStore)(nil)
 )
 
 const ariLeaseDuration = 2 * time.Minute
@@ -125,7 +126,9 @@ func (s *PGStore) MarkPushing(ctx context.Context, ids []int64, listedAt time.Ti
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) error {
+// MarkSynced persists the outcome of a claimed batch. The verifying->active
+// promotion runs only when verified is true, i.e. a non-empty update reached the provider.
+func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time, verified bool) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -139,6 +142,9 @@ func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) err
 	}
 	if tag.RowsAffected() == 0 && len(ids) > 0 {
 		return ErrNotFound
+	}
+	if !verified {
+		return tx.Commit(ctx)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
 		WHERE pm.status = 'verifying' AND EXISTS (
@@ -590,6 +596,36 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 
 // MarkPropertyMapError transitions an active/pending/paused property map to
 // status='error' when the provider refuses credentials (HTTP 401/403).
+// VerifyingPropertyMaps lists maps awaiting the ARI verification probe.
+func (s *PGStore) VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecord, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT `+propertyMapColumns+`
+		FROM pms_property_map WHERE status = 'verifying' AND external_property_id <> ''
+		ORDER BY apartment_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PropertyMapRecord
+	for rows.Next() {
+		rec, err := scanPropertyMap(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
+// MarkPropertyMapActive promotes a verifying map. It never touches a map that
+// moved to error or paused in the meantime.
+func (s *PGStore) MarkPropertyMapActive(ctx context.Context, ownerID, apartmentID int64, at time.Time) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'active', last_error = '', updated_at = $3
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND status = 'verifying'`,
+		ownerID, apartmentID, stamp(at))
+	return err
+}
+
 func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
 		SET status = 'error', last_error = $3, updated_at = $4

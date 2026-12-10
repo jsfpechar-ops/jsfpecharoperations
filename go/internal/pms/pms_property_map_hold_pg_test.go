@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestPendingSkipsHeldPropertyMapPG(t *testing.T) {
@@ -61,9 +63,8 @@ func TestPendingSkipsHeldPropertyMapPG(t *testing.T) {
 	}
 }
 
-func seedMarkPushingFixture(t *testing.T, ctx context.Context, username, status string, at time.Time) int64 {
+func seedMarkPushingFixture(t *testing.T, ctx context.Context, pool *pgxpool.Pool, username, status string, at time.Time) int64 {
 	t.Helper()
-	pool := pmsTestPool(t)
 	var ownerID, aptID, outboxID int64
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO user_account (username, password_hash, role, active, created_at)
@@ -94,7 +95,7 @@ func TestMarkPushingRefusesHeldMapPG(t *testing.T) {
 	pool := pmsTestPool(t)
 	store := &PGStore{Pool: pool, ClaimToken: "hold-claim"}
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
-	outboxID := seedMarkPushingFixture(t, ctx, "mp-held@example.com", "error", now)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "mp-held@example.com", "error", now)
 	claimed, err := store.MarkPushing(ctx, []int64{outboxID}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +117,7 @@ func TestMarkPushingRefusesStaleListPG(t *testing.T) {
 	pool := pmsTestPool(t)
 	store := &PGStore{Pool: pool, ClaimToken: "stale-claim"}
 	listedAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
-	outboxID := seedMarkPushingFixture(t, ctx, "mp-stale@example.com", "active", listedAt)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "mp-stale@example.com", "active", listedAt)
 	if _, err := pool.Exec(ctx, `UPDATE pms_property_map SET updated_at = $1
 		WHERE apartment_id = (SELECT apartment_id FROM pms_ari_outbox WHERE id = $2)`, stamp(listedAt.Add(time.Minute)), outboxID); err != nil {
 		t.Fatal(err)
@@ -127,5 +128,62 @@ func TestMarkPushingRefusesStaleListPG(t *testing.T) {
 	}
 	if len(claimed) != 0 {
 		t.Fatalf("MarkPushing claimed %v for a map changed after the list was read", claimed)
+	}
+}
+
+func TestMarkSyncedEmptyBatchKeepsVerifyingPG(t *testing.T) {
+	ctx := context.Background()
+	pool := pmsTestPool(t)
+	store := &PGStore{Pool: pool, ClaimToken: "noop-claim"}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "mp-noop@example.com", "verifying", now)
+	claimed, err := store.MarkPushing(ctx, []int64{outboxID}, now)
+	if err != nil || len(claimed) != 1 {
+		t.Fatalf("claim verifying row: %v %v", claimed, err)
+	}
+	if err := store.MarkSynced(ctx, []int64{outboxID}, now, false); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT pm.status FROM pms_property_map pm
+		JOIN pms_ari_outbox o ON o.apartment_id = pm.apartment_id AND o.owner_user_id = pm.owner_user_id
+		WHERE o.id = $1`, outboxID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "verifying" {
+		t.Fatalf("map status %q after no-op sync, want verifying", status)
+	}
+}
+
+func TestVerifyingMapPromotionPG(t *testing.T) {
+	ctx := context.Background()
+	pool := pmsTestPool(t)
+	store := &PGStore{Pool: pool, ClaimToken: "verify-claim"}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	outboxID := seedMarkPushingFixture(t, ctx, pool, "mp-verify@example.com", "verifying", now)
+	var ownerID, aptID int64
+	if err := pool.QueryRow(ctx, `SELECT owner_user_id, apartment_id FROM pms_ari_outbox WHERE id = $1`, outboxID).Scan(&ownerID, &aptID); err != nil {
+		t.Fatal(err)
+	}
+	maps, err := store.VerifyingPropertyMaps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := false
+	for _, m := range maps {
+		listed = listed || m.ApartmentID == aptID
+	}
+	if !listed {
+		t.Fatal("VerifyingPropertyMaps did not list the verifying map")
+	}
+	if err := store.MarkPropertyMapActive(ctx, ownerID, aptID, now); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT status FROM pms_property_map WHERE apartment_id = $1`, aptID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "active" {
+		t.Fatalf("map status %q after probe promotion, want active", status)
 	}
 }
