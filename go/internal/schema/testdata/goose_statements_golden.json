@@ -574,6 +574,12 @@
    "ok": [
     "1ec1c7134f00cf11cabff5830b12cd8678462591d1e4d3fa7d51f4b947826de1"
    ]
+  },
+  "00047_pms_property_map_verifying.sql": {
+   "ok": [
+    "b90a4d515477317fa0bacffa200c687b5f8629554e7421a71554618b4dfc6795",
+    "0a255555cdbceb82852ca121626375c28186f7beb1727f217bfa03d6792d9d6b"
+   ]
   }
  },
  "goose": [

@@ -171,13 +171,13 @@ func (w *ARIWorker) send(ctx context.Context, batch []ARIOutboxItem) error {
 func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.Time, cause error) (bool, error) {
 	class := ariErrorClass(cause)
 	if errors.Is(cause, ErrForbidden) {
-		for _, it := range rows {
-			if err := w.Queue.Fail(ctx, it.ID, it.Attempts+1, class); err != nil {
+		if marker, ok := w.Queue.(PropertyErrorMarker); ok {
+			if err := marker.MarkPropertyMapError(ctx, rows[0].OwnerUserID, rows[0].ApartmentID, "provider refused credentials", now); err != nil {
 				return false, err
 			}
 		}
-		if marker, ok := w.Queue.(PropertyErrorMarker); ok {
-			if err := marker.MarkPropertyMapError(ctx, rows[0].OwnerUserID, rows[0].ApartmentID, "provider refused credentials", now); err != nil {
+		for _, it := range rows {
+			if err := w.Queue.Retry(ctx, it.ID, it.Attempts, now, class); err != nil {
 				return false, err
 			}
 		}

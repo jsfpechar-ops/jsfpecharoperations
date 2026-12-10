@@ -1,54 +1,61 @@
 # PR #1463 Slice 4 (F05, F12, F13) report
 
-Status: blocked (executor checkpoint). Partial: F13 done. F05 and F12 not started. Continue in a fresh session.
+Status: Slice 4B (F05) complete and verified. F12 not started; next turn. Slice 4 stays open until F12 lands.
 
 ## Head
 
-- Head in: `32a157996` (the blocked-report commit on top of `97494c0b4`).
-- Head out: this commit on top of `32a157996`.
+- Head in: `1dc6360b0` (Slice 4 step 1, F13 update-path overlap probe).
+- Head out: this commit on top of `1dc6360b0`.
 
-## Done: steps 1 to 1 (F13 update-path overlap probe)
+## F13 (done in step 1)
 
-- `go/internal/pms/pg_adapters.go` `UpsertFromRevision` update branch (`case !filedConflict`): added a `dateMoved` check (`prevFrom`/`prevTo` vs `rev.ArrivalDate`/`rev.DepartureDate`). When the stay is not a cancel, the dates moved, and `nextAssignState == "assigned"`, it runs `findLegacyICalOverlapsTx` on `nextAptID` and appends the same `pms_ical_overlap` exception draft the insert path uses. The probe sits just before the `UPDATE reservation` statement, so the exception is written in the same transaction as the update.
-- `go/internal/pms/ical_update_overlap_pg_test.go` (new file, not in the brief's list): `TestUpsertDateMoveRaisesIcalOverlapPG`. It inserts a non-overlapping Channex booking, asserts zero `pms_ical_overlap` exceptions, moves the dates to overlap an active iCal stay, and asserts one exception. It needs PG and is skipped here.
-- Insert path is unchanged. Half-open edge tests and pool multi-unit tests are not added yet.
-- Residual: the update probe does not write a host-resolution hint (`needs_resolution`). The orchestrator did not request it and it would need a schema column.
+- `go/internal/pms/pg_adapters.go` `UpsertFromRevision` update branch: probe `findLegacyICalOverlapsTx` when the dates move and the stay stays assigned. Adds `pms_ical_overlap` in the same transaction.
+- `go/internal/pms/ical_update_overlap_pg_test.go` (new): `TestUpsertDateMoveRaisesIcalOverlapPG`. Needs PG, skipped here.
 
-## Commands (after the F13 edit)
+## F05 (this turn)
+
+- Migration `migrations_pg/00047_pms_property_map_verifying.sql` (new): replaces `pms_property_map_status_check` to allow `verifying`. Down path maps `verifying` back to `error`.
+- `go/internal/schema/testdata/goose_statements_golden.json`: regenerated with `go test ./internal/schema/... -update-golden`. This is the only golden that changed.
+- `go/internal/statemachine/tables.go` `pms_property_map.status`: `error` → `verifying`; `verifying` → `active`, `error`, `paused`. Reformatted with `gofmt -w`.
+- `go/internal/pms/channex/health.go`: `ConnectionVerifying = "verifying"`. `NeedsReconnect` is true for `error` and `verifying`.
+- `go/internal/pms/pg_adapters.go`:
+  - `Pending`: a `NOT EXISTS` clause skips outbox rows for a property map whose status is not in (`active`, `verifying`). Apartments with no map row keep today's behaviour.
+  - `MarkPropertyMapError`: source states include `verifying`, so a 401/403 during verification drops the map back to `error`.
+  - `MarkSynced`: after a successful push, promotes `verifying` maps to `active` when a synced outbox row belongs to them.
+- `go/internal/pms/ari_worker.go` `requeue` (ErrForbidden): marks the map `error` first, then `Retry`s each row with its attempt count and `available_at = now`, so payloads stay intact and nothing is failed. Then raises `pms_channel_reconnect`. Rows are no longer marked `failed`.
+- `go/internal/web/pmsweb/channels.go` reconnect: sets `verifying` instead of `active`. The notice is `channels.notice.verifying` while verifying. The `connected` notice still shows when chat is ready and the map is not verifying.
+- `go/internal/web/pmsweb/i18n.json`: `channels.notice.verifying` added (cs and en).
+- Tests:
+  - `go/internal/pms/ari_worker_test.go` `TestARIForbiddenRequeuesRowsWithoutFailing` (runs here): after a 403, the row is `pending` (not failed) and `pms_channel_reconnect` is raised.
+  - `go/internal/pms/pms_property_map_hold_pg_test.go` (new) `TestPendingSkipsHeldPropertyMapPG`: a held (`error`) map's row is not claimed; an active map's row is. Needs PG, skipped here.
+
+## Commands (after the F05 edits)
 
 - `gofmt -l .`: empty output.
-- `go vet ./internal/pms/...`: empty output.
-- `go test ./internal/pms/... -count=1`:
-  - `ok  github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms 0.026s`
-  - `ok  github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex 0.021s`
-  - PG tests skip without `UBYHOST_TEST_DATABASE_URL`, so the new PG test has not run.
+- `go vet ./internal/pms/... ./internal/web/pmsweb/...`: empty output.
+- `go test ./internal/pms/... ./internal/web/pmsweb/... ./internal/schema/... ./cmd/ubyhost-web/... -count=1`:
+  - `ok  internal/pms`
+  - `ok  internal/pms/channex`
+  - `ok  internal/web/pmsweb`
+  - `ok  internal/schema`
+  - `ok  cmd/ubyhost-web`
+  - PG-backed tests skip without `UBYHOST_TEST_DATABASE_URL`. The new PG tests (`TestUpsertDateMoveRaisesIcalOverlapPG`, `TestPendingSkipsHeldPropertyMapPG`) and the existing PG tests have NOT run here. Pass/skip counts are not captured because the output was tailed.
 - `python3 scripts/migration_guard.py origin/main`: `migration guard: OK`.
-- Not run this session: `go vet ./internal/web/pmsweb/...`, `go test ./internal/web/pmsweb/... ./internal/schema/... ./cmd/ubyhost-web/...`.
 
-## Left (from the orchestrator brief)
+## Residual risks
 
-1. F05 property-map hold:
-   - `pg_adapters.go` `Pending`: skip rows where the map is not in `active` or `verifying`. Use `NOT EXISTS (... status NOT IN ('active','verifying'))` so apartments without a map keep today's behaviour.
-   - `pg_adapters.go` `MarkPropertyMapError`: include `verifying` in its source states.
-   - `pg_adapters.go` `MarkSynced`: after a successful push, promote `verifying` maps to `active`.
-   - `ari_worker.go` `requeue` (ErrForbidden): mark the map first, then `Retry` the rows (keep payloads, `available_at = now`) instead of `Fail`, then raise the exception.
-   - New migration `migrations_pg/00047_pms_property_map_verifying.sql` to replace the CHECK constraint with `('pending','active','paused','error','verifying')`. The schema golden has no CHECK text, so no golden update is expected.
-   - `go/internal/statemachine/tables.go` `pms_property_map.status`: add `verifying`; `error` → `verifying`; `verifying` → `active`, `error`, `paused`. Run `gofmt -w` after editing the map literal.
-   - `go/internal/pms/channex/health.go`: add `ConnectionVerifying = "verifying"`; `NeedsReconnect` covers error and verifying.
-   - `go/internal/web/pmsweb/channels.go` reconnect (about line 209): set `verifying` instead of `active`; use a new notice key for the verifying state.
-   - Design deviation to confirm: the orchestrator said not to claim verifying rows. That would make verification impossible, so verifying rows must be claimed. The first successful push is the probe.
-   - Test: a 403 leaves rows pending and not failed; a second batch after the 403 does not claim them. Use PG where possible.
-2. F12 pills:
-   - `channels_hub.go`: replace `channelsPills` with an evidence-based version. Inputs are the property-map status plus `last_*` stamps. Bookings and chat use a 24 h window; prices use 12 h. Pending maps show waiting; paused shows paused; error or verifying shows reconnect; active with no evidence shows waiting; stale when older than the window.
-   - Evidence: bookings from `reservation.updated_at` where `source='channex'`; prices from `pms_ari_outbox.processed_at` where `state='synced'`; chat from `pms_property_map.last_sync_at`. The chat source is a limitation: there is no message timestamp to use.
-   - `channels.go` `baseData` (line 92 call site) needs the evidence query and a `now`.
-   - i18n keys (cs and en) for `channels.pill.stale`, `channels.pill.reconnect`, `channels.pill.paused`, and `channels.notice.verifying`.
-   - Tests: `channelsPillState` table test (paused, pending, active without evidence, fresh, stale, 12 h prices window, error, verifying).
-   - Reviews pill: keep existing behaviour. Review Autopilot is not used.
-3. Screenshots and browser test: not required, because the change only swaps pill label keys. Confirm with the orchestrator before skipping. AGENTS hard rule 7 may require the browser test.
+- `Drain` may loop after a 403 until `Pending` stops claiming. That relies on the PG gate; the unit test covers only `pushBatch` and `requeue`.
+- Hold is not one transaction: `MarkPropertyMapError` runs before the row `Retry` calls and the exception. A crash between them leaves the map at `error` with rows still `pushing` until the lease expires. Lease reclaim then returns them to `pending`, and the gate holds them.
+- A verifying map's first batch is the probe. If Channex still refuses the credentials, the batch goes back to `error`. That is the intended recovery.
+- Chat freshness (F12) will use `last_sync_at`, not message timestamps.
+
+## Remaining (F12, next turn)
+
+- `channels_hub.go` pill logic from `last_*` evidence, with 24 h bookings and chat windows and 12 h prices window. Pending shows waiting; paused shows paused; error or verifying shows reconnect.
+- i18n keys (cs and en): `channels.pill.stale`, `channels.pill.reconnect`, `channels.pill.paused`.
+- `channels.go` `baseData` evidence query and the `channelsPills` signature change.
+- Tests for the pill states.
 
 ## Questions for the orchestrator
 
-1. Confirm the verifying-claim deviation in F05 (verifying rows are claimed so the first push can verify the reconnect).
-2. Confirm that chat freshness may use `pms_property_map.last_sync_at` as the evidence.
-3. Confirm whether browser and screenshot evidence is needed for the pill-label-only change.
+1. Are PG-backed tests run in CI? Locally they skip, so the two new PG tests are unverified until a DB run.

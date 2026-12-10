@@ -12,6 +12,10 @@ import (
 // credentials were refused (401/403). The host must reconnect before sync resumes.
 const ConnectionError = "error"
 
+// ConnectionVerifying is the stored status after a reconnect until the first successful
+// ARI push proves the credentials work. Pushes are allowed so that push can happen.
+const ConnectionVerifying = "verifying"
+
 // ConnectionHealth is the channel connection state read from one stored property map.
 type ConnectionHealth struct {
 	Mapped         bool
@@ -25,7 +29,8 @@ func HealthFromPropertyMap(pm pms.PropertyMapRecord, mapped bool) ConnectionHeal
 	if !mapped {
 		return ConnectionHealth{}
 	}
-	return ConnectionHealth{Mapped: true, ChatEnabled: pm.ChatEnabled, NeedsReconnect: pm.Status == ConnectionError}
+	needs := pm.Status == ConnectionError || pm.Status == ConnectionVerifying
+	return ConnectionHealth{Mapped: true, ChatEnabled: pm.ChatEnabled, NeedsReconnect: needs}
 }
 
 // ApplyProviderError returns the property map moved to the error status when Channex

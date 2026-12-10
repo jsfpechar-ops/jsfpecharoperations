@@ -140,6 +140,24 @@ func newARIWorker(c *fakeClock, q *fakeARIQueue, p *fakePusher, e *fakeExc) *ARI
 	return &ARIWorker{Queue: q, Pusher: p, Exceptions: e, Limiter: lim, Now: c.Now}
 }
 
+func TestARIForbiddenRequeuesRowsWithoutFailing(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c, availRow(1, 3, "2026-12-20", "2026-12-21", 1))
+	p := &fakePusher{always: ErrForbidden}
+	e := &fakeExc{}
+	w := newARIWorker(c, q, p, e)
+	retry, err := w.pushBatch(context.Background(), []ARIOutboxItem{*q.find(1)})
+	if err != nil || !retry {
+		t.Fatalf("pushBatch retry=%v err=%v, want retry=true err=nil", retry, err)
+	}
+	if r := q.find(1); r.State != "pending" {
+		t.Fatalf("row state after 403 = %q, want pending (recoverable hold)", r.State)
+	}
+	if len(e.codes) != 1 || e.codes[0] != "pms_channel_reconnect" {
+		t.Fatalf("exception codes = %v, want [pms_channel_reconnect]", e.codes)
+	}
+}
+
 func TestDrainBatchesNeverMixesKindsAndCompresses(t *testing.T) {
 	c := &fakeClock{now: ariT0}
 	q := newFakeQueue(c,

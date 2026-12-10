@@ -128,11 +128,12 @@ var Tables = map[string]map[string][]string{
 		"unknown_outcome": {"failed", "sent"},
 	},
 	"pms_property_map.status": {
-		"<none>":  {"pending"},
-		"active":  {"error", "paused"},
-		"error":   {"active", "paused"},
-		"paused":  {"active", "error"},
-		"pending": {"active", "error"},
+		"<none>":    {"pending"},
+		"active":    {"error", "paused"},
+		"error":     {"active", "paused", "verifying"},
+		"paused":    {"active", "error"},
+		"pending":   {"active", "error"},
+		"verifying": {"active", "error", "paused"},
 	},
 	"pms_review.reply_state": {
 		"<none>":          {"pending", "replied"},

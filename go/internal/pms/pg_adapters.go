@@ -85,6 +85,11 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 		FROM pms_ari_outbox o
 		WHERE o.state = 'pending' AND o.available_at <= $1
 		  AND NOT EXISTS (
+		    SELECT 1 FROM pms_property_map pm
+		    WHERE pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
+		      AND pm.status NOT IN ('active', 'verifying')
+		  )
+		  AND NOT EXISTS (
 		    SELECT 1 FROM pms_ari_outbox older
 		    WHERE older.apartment_id = o.apartment_id
 		      AND older.id < o.id
@@ -122,7 +127,12 @@ func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) err
 	if tag.RowsAffected() == 0 && len(ids) > 0 {
 		return ErrNotFound
 	}
-	return nil
+	_, err = s.Pool.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
+		WHERE pm.status = 'verifying' AND EXISTS (
+		  SELECT 1 FROM pms_ari_outbox o
+		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id
+		)`, ids, stamp(at))
+	return err
 }
 
 func (s *PGStore) Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error {
@@ -560,7 +570,7 @@ func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID
 	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
 		SET status = 'error', last_error = $3, updated_at = $4
 		WHERE owner_user_id = $1 AND apartment_id = $2
-		  AND status IN ('pending', 'active', 'paused')`,
+		  AND status IN ('pending', 'active', 'paused', 'verifying')`,
 		ownerID, apartmentID, lastError, stamp(at))
 	return err
 }

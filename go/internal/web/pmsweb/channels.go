@@ -207,7 +207,7 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			return
 		}
 		if pm.Status == channex.ConnectionError {
-			pm.Status = "active"
+			pm.Status = channex.ConnectionVerifying
 			pm.LastError = ""
 			pm.UpdatedAt = at.UTC().Format(time.RFC3339)
 			if uerr := deps.store().UpsertPropertyMap(ctx, pm); uerr != nil {
@@ -220,9 +220,12 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		if chatReady {
+		switch {
+		case pm.Status == channex.ConnectionVerifying:
+			data.Notice = "channels.notice.verifying"
+		case chatReady:
 			data.Notice = "channels.notice.connected"
-		} else {
+		default:
 			data.Notice = "channels.notice.messages_pending"
 		}
 		data.FrameURL = channex.ChannelIFrameURL(deps.channexBase(), tok.Token, pm.ExternalPropertyID, ws.ExternalGroupID, channelsChannels)
