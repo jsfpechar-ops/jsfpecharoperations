@@ -69,3 +69,4 @@ Append-only.
 - 2026-12-05 [infra] Python & `App/` deleted (2119); `migrations_pg/`, `static/`, `tests/` top-level; CI Go+PG+layout-lint | owner | 2119
 - 2026-12-08 [workflow] Disabled hard `read_guard.py` block by default (`READ_GUARD_STRICT=1` to opt in) | owner | 2131
 - 2026-12-08 [pms/ai] Plan B `UbyHost Ultra` on Channex WhiteLabel API v1 (`$0` staging, EU DPA, Channel iFrame; Hostex rejected WL/DPA, NextPax 50-unit min) + Leon Inbox AI + native TTLock | owner | [plan](../plans/pms-whitelabel-channex-20261208.md)
+- 2026-12-10 [billing] Ultra order during a Standard/Max trial activates paid Ultra at once and forfeits the rest of the trial (no pro-ration); legacy `plan='ultra', status='trialing'` rows reconcile to their last paid plan (else `standard`) and keep the trial | owner | PR #1463 slice 2 (T02), [report](../tasks/pr1463-slice-2-ultra-trial-guard-report.md)

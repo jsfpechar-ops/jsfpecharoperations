@@ -44,6 +44,12 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 	if err := r.recoverStrandedUltraOrders(ctx, day); err != nil {
 		return c, err
 	}
+	if err := r.reconcileLegacyUltraTrials(ctx); err != nil {
+		return c, err
+	}
+	if err := r.recoverUnsentInvoices(ctx); err != nil {
+		return c, err
+	}
 	rows, err := r.Pool.Query(ctx,
 		`SELECT owner_user_id, COALESCE(trial_ends_at, ''), COALESCE(plan, '') FROM billing_account
 		 WHERE status = 'trialing' ORDER BY owner_user_id`)
@@ -214,6 +220,80 @@ func (r *Runner) recoverStrandedUltraOrders(ctx context.Context, day time.Time) 
 		}
 		if err := r.invoicer().Send(ctx, id); err != nil {
 			slog.Error("stranded ultra invoice send", "owner_user_id", owner, "invoice_id", id, "err", err)
+		}
+	}
+	return nil
+}
+
+// reconcileLegacyUltraTrials takes rows written as plan='ultra' while still
+// trialing off the Ultra trial: it restores the last plan on a paid order
+// (standard or max), else standard, and keeps the trial. Rows that no longer
+// match are skipped, so repeated passes are harmless.
+func (r *Runner) reconcileLegacyUltraTrials(ctx context.Context) error {
+	owners, err := r.ownerIDs(ctx, `SELECT owner_user_id FROM billing_account
+		WHERE plan = 'ultra' AND status = 'trialing' ORDER BY owner_user_id`)
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		plan := "standard"
+		var last string
+		err := r.Pool.QueryRow(ctx, `SELECT split_part(detail, ' ', 1) FROM audit
+			WHERE owner_user_id = $1 AND action = 'billing_order' AND split_part(detail, ' ', 1) IN ('standard', 'max')
+			ORDER BY id DESC LIMIT 1`, owner).Scan(&last)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if last != "" {
+			plan = last
+		}
+		tag, err := r.Pool.Exec(ctx, `UPDATE billing_account SET plan = $1, updated_at = $2
+			WHERE owner_user_id = $3 AND plan = 'ultra' AND status = 'trialing'`, plan, ubyport.UTCNow(), owner)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			continue
+		}
+		if err := audit(ctx, r.Pool, "system", "billing_plan", "ultra->"+plan, &owner); err != nil {
+			slog.Error("legacy ultra trial audit", "owner_user_id", owner, "err", err)
+		}
+	}
+	return nil
+}
+
+// recoverUnsentInvoices queues the invoice mail again for invoices issued in the
+// last seven days that have no outbox row, for example when Send failed after
+// the invoice was committed. The window keeps historical invoices from being
+// mailed again.
+func (r *Runner) recoverUnsentInvoices(ctx context.Context) error {
+	if !MailEnabled() {
+		return nil
+	}
+	cutoff := time.Now().UTC().AddDate(0, 0, -7).Format("2006-01-02T15:04:05") + "+00:00"
+	rows, err := r.Pool.Query(ctx, `SELECT pi.id FROM platform_invoice pi
+		WHERE pi.kind = 'invoice' AND pi.voided = 0 AND pi.owner_user_id IS NOT NULL AND pi.created_at >= $1
+		  AND NOT EXISTS (SELECT 1 FROM email_outbox e WHERE e.idempotency_key = 'billing-invoice-' || pi.id::text)
+		ORDER BY pi.id`, cutoff)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := r.invoicer().Send(ctx, id); err != nil {
+			slog.Error("unsent invoice recovery", "invoice_id", id, "err", err)
 		}
 	}
 	return nil

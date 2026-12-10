@@ -203,8 +203,9 @@ func nullable(s string) any {
 }
 
 // Place is billing_order.place: save the order. In a trial it starts when the
-// trial ends; when paused it starts today and the first invoice is issued and
-// mailed at once. actor is written on the order and status audit rows (Python
+// trial ends; when paused, or when an Ultra order arrives during a trial, it
+// starts today (the rest of a Standard/Max trial is forfeit) and the first
+// invoice is issued and mailed at once. actor is written on the order and status audit rows (Python
 // writes "host"; pass HostActor or the signed-in username).
 func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v OrderValues,
 	today time.Time, actor string) (PlaceResult, error) {
@@ -246,7 +247,7 @@ func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v
 	if err := audit(ctx, tx, actor, "billing_order", v.Plan+" "+v.BillingInterval, owner); err != nil {
 		return PlaceResult{}, err
 	}
-	immediatePaid := acc.Status == "paused" || (v.Plan == "ultra" && acc.Status == "trial_pending")
+	immediatePaid := acc.Status == "paused" || (v.Plan == "ultra" && (acc.Status == "trial_pending" || acc.Status == "trialing"))
 	if !immediatePaid {
 		if err := tx.Commit(ctx); err != nil {
 			return PlaceResult{}, err
@@ -254,6 +255,12 @@ func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v
 		return PlaceResult{Starts: "trial_end", Date: first10(acc.TrialEndsAt)}, nil
 	}
 	end := PeriodEnd(day, v.BillingInterval)
+	if acc.Status == "trialing" {
+		if _, err := tx.Exec(ctx, `UPDATE billing_account SET trial_started_at = NULL, trial_ends_at = NULL
+			WHERE owner_user_id = $1`, owner); err != nil {
+			return PlaceResult{}, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE billing_account SET period_start = $1, period_end = $2, status = 'active', updated_at = $3
 		WHERE owner_user_id = $4`, isoDay(day), isoDay(end), ubyport.UTCNow(), owner); err != nil {
 		return PlaceResult{}, err
