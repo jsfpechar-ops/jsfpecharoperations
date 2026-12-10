@@ -693,6 +693,28 @@ func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID
 	return err
 }
 
+// MarkPropertyMapErrorForOutbox moves the property map behind an outbox row to
+// error only when that row's claimed_reconnect_gen still matches the map's
+// current reconnect_gen. This closes the millisecond window between
+// ReleaseStale and MarkPropertyMapError in the ARI push path: if a fresh
+// reconnect has bumped reconnect_gen since the forbidden push was claimed, the
+// demotion is a no-op. Reports whether the map was demoted.
+func (s *PGStore) MarkPropertyMapErrorForOutbox(ctx context.Context, outboxID int64, lastError string, at time.Time) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_property_map pm
+		SET status = 'error', last_error = $2, updated_at = $3
+		FROM pms_ari_outbox o
+		WHERE o.id = $1
+		  AND pm.owner_user_id = o.owner_user_id
+		  AND pm.apartment_id = o.apartment_id
+		  AND pm.reconnect_gen = o.claimed_reconnect_gen
+		  AND pm.status IN ('pending', 'active', 'paused', 'verifying')`,
+		outboxID, lastError, stamp(at))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func lockStayGuestsTx(ctx context.Context, tx pgx.Tx, reservationID int64) error {
 	rows, err := tx.Query(ctx, `SELECT id FROM guest WHERE reservation_id = $1 ORDER BY id`, reservationID)
 	if err != nil {

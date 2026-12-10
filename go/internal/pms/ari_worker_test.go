@@ -23,11 +23,12 @@ func (c *fakeClock) Sleep(_ context.Context, d time.Duration) error {
 }
 
 type fakeARIQueue struct {
-	clock   *fakeClock
-	rows    []*ARIOutboxItem
-	avail   map[int64]time.Time
-	retries []time.Duration
-	maps    map[int64]*PropertyMapRecord
+	clock      *fakeClock
+	rows       []*ARIOutboxItem
+	avail      map[int64]time.Time
+	retries    []time.Duration
+	maps       map[int64]*PropertyMapRecord
+	claimedGen map[int64]int64
 }
 
 func (q *fakeARIQueue) VerifyingPropertyMaps(_ context.Context) ([]PropertyMapRecord, error) {
@@ -66,6 +67,26 @@ func (q *fakeARIQueue) MarkPropertyMapError(_ context.Context, _, apt int64, msg
 	return nil
 }
 
+// MarkPropertyMapErrorForOutbox fences the demotion on the outbox row's
+// claimed_reconnect_gen so a reconnect that landed between ReleaseStale and
+// this call does not demote the fresh generation.
+func (q *fakeARIQueue) MarkPropertyMapErrorForOutbox(_ context.Context, outboxID int64, msg string, _ time.Time) (bool, error) {
+	r := q.find(outboxID)
+	if r == nil {
+		return false, nil
+	}
+	m := q.maps[r.ApartmentID]
+	if m == nil {
+		return false, nil
+	}
+	claimed, ok := q.claimedGen[outboxID]
+	if !ok || m.ReconnectGen != claimed {
+		return false, nil
+	}
+	m.Status, m.LastError = "error", msg
+	return true, nil
+}
+
 func newFakeQueue(c *fakeClock, rows ...ARIOutboxItem) *fakeARIQueue {
 	q := &fakeARIQueue{clock: c, avail: map[int64]time.Time{}}
 	for i := range rows {
@@ -100,6 +121,12 @@ func (q *fakeARIQueue) MarkPushing(_ context.Context, ids []int64, _ time.Time) 
 	for _, id := range ids {
 		if r := q.find(id); r != nil && r.State == "pending" {
 			r.State = "pushing"
+			if q.claimedGen == nil {
+				q.claimedGen = map[int64]int64{}
+			}
+			if m := q.maps[r.ApartmentID]; m != nil {
+				q.claimedGen[id] = m.ReconnectGen
+			}
 			claimed = append(claimed, id)
 		}
 	}
@@ -191,6 +218,8 @@ func newARIWorker(c *fakeClock, q *fakeARIQueue, p *fakePusher, e *fakeExc) *ARI
 func TestARIForbiddenRequeuesRowsWithoutFailing(t *testing.T) {
 	c := &fakeClock{now: ariT0}
 	q := newFakeQueue(c, availRow(1, 3, "2026-12-20", "2026-12-21", 1))
+	q.maps = map[int64]*PropertyMapRecord{3: {ApartmentID: 3, OwnerUserID: 7, Provider: "channex",
+		ExternalPropertyID: "p3", Status: "active", ReconnectGen: 1}}
 	p := &fakePusher{always: ErrForbidden}
 	e := &fakeExc{}
 	w := newARIWorker(c, q, p, e)
@@ -201,9 +230,61 @@ func TestARIForbiddenRequeuesRowsWithoutFailing(t *testing.T) {
 	if r := q.find(1); r.State != "pending" {
 		t.Fatalf("row state after 403 = %q, want pending (recoverable hold)", r.State)
 	}
+	if got := q.maps[3].Status; got != "error" {
+		t.Fatalf("map status %q after 403 push with current gen, want error", got)
+	}
 	if len(e.codes) != 1 || e.codes[0] != "pms_channel_reconnect" {
 		t.Fatalf("exception codes = %v, want [pms_channel_reconnect]", e.codes)
 	}
+}
+
+// TestARIForbiddenFromOlderGenerationSkipsDemotion covers the millisecond
+// window between ReleaseStale and MarkPropertyMapError: if a fresh reconnect
+// bumps reconnect_gen after the outbox row was claimed, a stale 403 push must
+// not demote the fresh generation and must not raise pms_channel_reconnect.
+// Driven by fencedARIQueue, which bumps reconnect_gen between ReleaseStale and
+// MarkPropertyMapErrorForOutbox.
+func TestARIForbiddenFromOlderGenerationSkipsDemotion(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	inner := newFakeQueue(c, availRow(1, 3, "2026-12-20", "2026-12-21", 1))
+	inner.maps = map[int64]*PropertyMapRecord{3: {ApartmentID: 3, OwnerUserID: 7, Provider: "channex",
+		ExternalPropertyID: "p3", Status: "active", ReconnectGen: 1}}
+	q := &fencedARIQueue{fakeARIQueue: inner, bumpTo: 2}
+	p := &fakePusher{always: ErrForbidden}
+	e := &fakeExc{}
+	w := newARIWorker(c, inner, p, e)
+	w.Queue = q
+	retry, err := w.pushBatch(context.Background(), []ARIOutboxItem{*inner.find(1)}, time.Now())
+	if err != nil || !retry {
+		t.Fatalf("pushBatch retry=%v err=%v, want retry=true err=nil", retry, err)
+	}
+	if got := inner.maps[3].Status; got != "active" {
+		t.Fatalf("map status %q after stale 403, want active (fence held, fresh gen not demoted)", got)
+	}
+	if len(e.codes) != 0 {
+		t.Fatalf("exception codes = %v after stale 403, want none (only current gen raises)", e.codes)
+	}
+	if r := inner.find(1); r.State != "pending" {
+		t.Fatalf("row state after stale 403 = %q, want pending (recoverable hold)", r.State)
+	}
+}
+
+// fencedARIQueue wraps fakeARIQueue to simulate a reconnect that bumps
+// reconnect_gen between ReleaseStale and MarkPropertyMapErrorForOutbox.
+type fencedARIQueue struct {
+	*fakeARIQueue
+	bumpTo int64
+}
+
+func (q *fencedARIQueue) ReleaseStale(ctx context.Context, ids []int64) ([]int64, error) {
+	released, err := q.fakeARIQueue.ReleaseStale(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range q.fakeARIQueue.maps {
+		m.ReconnectGen = q.bumpTo
+	}
+	return released, nil
 }
 
 func TestDrainBatchesNeverMixesKindsAndCompresses(t *testing.T) {

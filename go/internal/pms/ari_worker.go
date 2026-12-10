@@ -33,8 +33,12 @@ type ARIQueue interface {
 
 // PropertyErrorMarker marks a property map as errored when the provider refuses
 // credentials (401/403) so retries pause and the reconnect banner surfaces.
+// MarkPropertyMapErrorForOutbox fences the demotion on the outbox row's own
+// claimed_reconnect_gen, so a reconnect that landed between ReleaseStale and
+// this call does not demote the fresh generation. Returns true when the map
+// was demoted; false when a newer reconnect kept it in its current status.
 type PropertyErrorMarker interface {
-	MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error
+	MarkPropertyMapErrorForOutbox(ctx context.Context, outboxID int64, lastError string, at time.Time) (bool, error)
 }
 
 // VerifyingMapStore lists property maps awaiting provider verification and
@@ -256,23 +260,30 @@ func (w *ARIWorker) requeue(ctx context.Context, rows []ARIOutboxItem, now time.
 		}
 	}
 	if errors.Is(cause, ErrForbidden) {
+		demoted := true
 		if marker, ok := w.Queue.(PropertyErrorMarker); ok {
-			if err := marker.MarkPropertyMapError(ctx, rows[0].OwnerUserID, rows[0].ApartmentID, "provider refused credentials", now); err != nil {
+			applied, err := marker.MarkPropertyMapErrorForOutbox(ctx, rows[0].ID, "provider refused credentials", now)
+			if err != nil {
 				return false, err
 			}
+			demoted = applied
 		}
 		for _, it := range rows {
 			if err := w.Queue.Retry(ctx, it.ID, it.Attempts, now, class); err != nil {
 				return false, err
 			}
 		}
-		if w.Exceptions != nil {
+		if demoted && w.Exceptions != nil {
 			if err := w.Exceptions.RaiseException(ctx, rows[0].OwnerUserID, "pms_channel_reconnect", "critical",
 				"provider refused credentials during ARI sync; reconnect channel"); err != nil {
 				return false, err
 			}
 		}
-		slog.Warn("ari push forbidden; marked property for reconnect", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind)
+		if demoted {
+			slog.Warn("ari push forbidden; marked property for reconnect", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind)
+		} else {
+			slog.Info("ari push forbidden from an older reconnect generation; demotion skipped", "apartment_id", rows[0].ApartmentID, "kind", rows[0].Kind)
+		}
 		return true, nil
 	}
 	retry := false

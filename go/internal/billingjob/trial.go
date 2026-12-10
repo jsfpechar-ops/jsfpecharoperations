@@ -47,7 +47,7 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 	if err := r.reconcileLegacyUltraTrials(ctx); err != nil {
 		return c, err
 	}
-	if err := r.recoverUnsentInvoices(ctx); err != nil {
+	if err := r.recoverUnsentInvoices(ctx, day); err != nil {
 		return c, err
 	}
 	rows, err := r.Pool.Query(ctx,
@@ -263,14 +263,14 @@ func (r *Runner) reconcileLegacyUltraTrials(ctx context.Context) error {
 }
 
 // recoverUnsentInvoices queues the invoice mail again for invoices issued in the
-// last seven days that have no outbox row, for example when Send failed after
-// the invoice was committed. The window keeps historical invoices from being
-// mailed again.
-func (r *Runner) recoverUnsentInvoices(ctx context.Context) error {
+// seven days up to the runner's day that have no outbox row, for example when
+// Send failed after the invoice was committed. The window keeps historical
+// invoices from being mailed again and lets golden replays stay deterministic.
+func (r *Runner) recoverUnsentInvoices(ctx context.Context, day time.Time) error {
 	if !MailEnabled() {
 		return nil
 	}
-	cutoff := time.Now().UTC().AddDate(0, 0, -7).Format("2006-01-02T15:04:05") + "+00:00"
+	cutoff := day.UTC().AddDate(0, 0, -7).Format("2006-01-02T15:04:05") + "+00:00"
 	rows, err := r.Pool.Query(ctx, `SELECT pi.id FROM platform_invoice pi
 		WHERE pi.kind = 'invoice' AND pi.voided = 0 AND pi.owner_user_id IS NOT NULL AND pi.created_at >= $1
 		  AND NOT EXISTS (SELECT 1 FROM email_outbox e WHERE e.idempotency_key = 'billing-invoice-' || pi.id::text)

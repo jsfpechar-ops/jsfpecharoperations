@@ -210,8 +210,8 @@ func reconcile(ctx context.Context, pool *pgxpool.Pool, owner *int64, at time.Ti
 		          FROM cleaning_event ce
 		          JOIN active_stays s ON s.id = ce.source_reservation_id
 		         WHERE t.cleaning_event_id = ce.id
-		           AND ce.overridden = 0
-		           AND (ce.scheduled_date <> s.date_to OR ce.apartment_id <> s.apartment_id)
+		           AND (ce.apartment_id <> s.apartment_id
+		                OR (ce.overridden = 0 AND ce.scheduled_date <> s.date_to))
 		           AND (ce.apartment_id <> s.apartment_id OR ce.source_date <> s.date_to OR ce.state = 'source_cancelled')
 		 )
 		 UPDATE cleaning_event ce

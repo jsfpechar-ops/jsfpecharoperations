@@ -81,29 +81,29 @@ func TestRecoverUnsentInvoicesPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := func(at time.Time) string { return at.UTC().Format("2006-01-02T15:04:05") + "+00:00" }
-	insert := func(seq int, at time.Time) int64 {
+	insert := func(seq int, at time.Time, periodFrom, periodTo string) int64 {
 		t.Helper()
 		var id int64
 		if err := pool.QueryRow(ctx,
 			`INSERT INTO platform_invoice (owner_user_id, kind, seq_year, seq_no, number, vs, issue_date, due_date,
 			   period_from, period_to, total_haler, voided, snapshot_json, created_at)
-			 VALUES ($1, 'invoice', 2026, $2, $3, $4, '2026-12-01', '2026-12-15', '2026-12-01', '2026-12-31', 29900, 0, '{}', $5)
+			 VALUES ($1, 'invoice', 2026, $2, $3, $4, $5, '2026-12-15', $5, $6, 29900, 0, '{}', $7)
 			 RETURNING id`,
-			owner, seq, fmt.Sprintf("UH-2026-%04d", seq), fmt.Sprintf("2026%04d", seq), stamp(at),
+			owner, seq, fmt.Sprintf("UH-2026-%04d", seq), fmt.Sprintf("2026%04d", seq), periodFrom, periodTo, stamp(at),
 		).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
 
-	fresh := insert(1, time.Now())
-	old := insert(2, time.Now().AddDate(0, 0, -30))
-	mailed := insert(3, time.Now())
+	fresh := insert(1, time.Now(), "2026-12-01", "2026-12-31")
+	old := insert(2, time.Now().AddDate(0, 0, -30), "2026-11-01", "2026-11-30")
+	mailed := insert(3, time.Now(), "2026-10-01", "2026-10-31")
 	if err := (&Invoicer{Pool: pool}).Send(ctx, mailed); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := r.recoverUnsentInvoices(ctx); err != nil {
+	if err := r.recoverUnsentInvoices(ctx, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	count := func(key string) int {
