@@ -39,7 +39,44 @@ func parseEdit(r *http.Request, aptID int64) (ARIEdit, string) {
 	e.CTA = parseTriBool(r.PostForm.Get("cta"))
 	e.CTD = parseTriBool(r.PostForm.Get("ctd"))
 	e.StopSell = parseTriBool(r.PostForm.Get("stop_sell"))
+	days, key := parseWeekdays(r.PostForm.Get("days"))
+	if key != "" {
+		return e, key
+	}
+	e.Weekdays = days
 	return e, ""
+}
+
+// weekdayPresets are the drawer's day filters as masks indexed by time.Weekday (0 = Sunday).
+// Both presets together cover the whole week.
+var weekdayPresets = map[string][7]bool{
+	"weekdays": {false, true, true, true, true, false, false},
+	"weekend":  {true, false, false, false, false, true, true},
+}
+
+// parseWeekdays maps the drawer's day filter to a weekday mask. A nil mask means every night.
+func parseWeekdays(raw string) (*[7]bool, string) {
+	name := strings.TrimSpace(raw)
+	if name == "" || name == "all" {
+		return nil, ""
+	}
+	mask, ok := weekdayPresets[name]
+	if !ok {
+		return nil, "pmscal.error.days"
+	}
+	return &mask, ""
+}
+
+// weekdayPresetName is the inverse of parseWeekdays, used to re-render the drawer.
+func weekdayPresetName(mask *[7]bool) string {
+	if mask != nil {
+		for name, preset := range weekdayPresets {
+			if preset == *mask {
+				return name
+			}
+		}
+	}
+	return "all"
 }
 
 func parseTriBool(raw string) *bool {

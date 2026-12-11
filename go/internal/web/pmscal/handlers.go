@@ -5,17 +5,23 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
-const calendarWindowDays = 31
+const (
+	calAptCookie  = "ubyhost_cal_apt"
+	calViewCookie = "ubyhost_cal_view"
+	calPrefMaxAge = 365 * 24 * 60 * 60
+)
 
 type calScope struct {
 	host *session.Host
@@ -64,7 +70,9 @@ func (d CalendarDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 	return calScope{host: h, apts: apts}, true
 }
 
-// CalendarPageHandler handles GET /calendar.
+// CalendarPageHandler handles GET /calendar. The month grid is the default view; the
+// multi-property Gantt is opened with view=gantt. The chosen apartment and view are
+// remembered in preference cookies so returning to /calendar reopens them.
 func CalendarPageHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
@@ -72,37 +80,80 @@ func CalendarPageHandler(deps CalendarDeps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		var sel Apartment
-		if raw := strings.TrimSpace(r.URL.Query().Get("apartment_id")); raw != "" {
-			id, err := strconv.ParseInt(raw, 10, 64)
-			if err != nil {
-				http.NotFound(w, r)
-				return
-			}
-			found := false
-			if sel, found = ownedApartment(sc.apts, id); !found {
-				http.NotFound(w, r)
-				return
-			}
-		} else if len(sc.apts) > 0 {
-			sel = sc.apts[0]
+		q := r.URL.Query()
+		sel, ok := deps.selectApartment(w, r, sc)
+		if !ok {
+			return
 		}
-		data, err := deps.page(r.Context(), sc, sel, windowStart(r.URL.Query().Get("from"), at), nil)
+		view := calendarView(q.Get("view"), hostweb.Cookie(r, calViewCookie))
+		if q.Get("apartment_id") != "" && sel.ID != 0 {
+			deps.rememberPref(w, r, calAptCookie, strconv.FormatInt(sel.ID, 10))
+		}
+		if q.Get("view") != "" {
+			deps.rememberPref(w, r, calViewCookie, view)
+		}
+		data, err := deps.loadPage(r.Context(), sc, sel, calendarState(q, view, at), nil, at)
 		if err != nil {
-			log.Printf("calendar window: %v", err)
+			log.Printf("calendar page: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		if err := deps.loadTimeline(r.Context(), sc, windowStart(r.URL.Query().Get("start"), at), &data); err != nil {
-			log.Printf("calendar timeline: %v", err)
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
-		if r.URL.Query().Get("saved") == "1" {
+		if q.Get("saved") == "1" {
 			data.Notice = "pmscal.notice.saved"
 		}
 		deps.respond(w, r, sc.host, data, http.StatusOK, at)
 	}
+}
+
+// selectApartment returns the apartment named in the query, else the remembered one, else
+// the first owned apartment. An unknown id in the query is a 404; an unknown remembered id
+// falls back silently.
+func (d CalendarDeps) selectApartment(w http.ResponseWriter, r *http.Request, sc calScope) (Apartment, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("apartment_id"))
+	fromQuery := raw != ""
+	if !fromQuery {
+		raw = hostweb.Cookie(r, calAptCookie)
+	}
+	if raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			if apt, found := ownedApartment(sc.apts, id); found {
+				return apt, true
+			}
+		}
+		if fromQuery {
+			http.NotFound(w, r)
+			return Apartment{}, false
+		}
+	}
+	if len(sc.apts) > 0 {
+		return sc.apts[0], true
+	}
+	return Apartment{}, true
+}
+
+// calendarView resolves the view from the query, then the remembered preference. Month is
+// the default.
+func calendarView(queryView, cookieView string) string {
+	for _, v := range []string{queryView, cookieView} {
+		if v == viewGantt || v == viewMonth {
+			return v
+		}
+	}
+	return viewMonth
+}
+
+func (d CalendarDeps) rememberPref(w http.ResponseWriter, r *http.Request, name, value string) {
+	if hostweb.Cookie(r, name) == value {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/calendar",
+		MaxAge:   calPrefMaxAge,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   hostweb.SecureCookies(d.getenv),
+	})
 }
 
 // ARISaveHandler handles POST /calendar/ari.
@@ -225,8 +276,15 @@ func (d CalendarDeps) renderError(w http.ResponseWriter, r *http.Request, sc cal
 		CTA:         tri(edit.CTA),
 		CTD:         tri(edit.CTD),
 		StopSell:    tri(edit.StopSell),
+		Days:        weekdayPresetName(edit.Weekdays),
 	}
-	data, err := d.page(r.Context(), sc, apt, windowStart(edit.From, at), &form)
+	q := url.Values{}
+	if day, ok := parseDay(edit.From); ok {
+		q.Set("from", day.Format(time.DateOnly))
+		q.Set("start", day.Format(time.DateOnly))
+		q.Set("month", day.Format("2006-01"))
+	}
+	data, err := d.loadPage(r.Context(), sc, apt, calendarState(q, calendarView("", hostweb.Cookie(r, calViewCookie)), at), &form, at)
 	if err != nil {
 		log.Printf("calendar error page: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

@@ -71,6 +71,7 @@ type ariForm struct {
 	CTA         string // "unchanged" | "1" | "0"
 	CTD         string
 	StopSell    string
+	Days        string // "all" | "weekdays" | "weekend"
 }
 
 // calendarPageData matches the fields read by templates/calendar.tmpl.
@@ -83,6 +84,17 @@ type calendarPageData struct {
 	NotConnected bool
 	Notice       string
 	ErrorKey     string
+
+	View             string
+	GanttDays        int
+	MonthParam       string
+	MonthPrev        string
+	MonthNext        string
+	MonthToday       string
+	MonthTitleKey    string
+	MonthYear        int
+	MonthCells       []monthCell
+	MonthWeekdayKeys []string
 
 	SelectedName       string
 	Timeline           []TimelineRow

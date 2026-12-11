@@ -12,6 +12,57 @@
 
 .pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
 
+.pmscal-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+
+.pmscal-viewswitch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+
+.pmscal-viewswitch > .pmscal-pills { display: none; }
+
+.pmscal-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.pmscal-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--input-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.pmscal-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.pmscal-pill.is-active { border-color: var(--brand); font-weight: 600; }
+
+.pmscal-phone-note { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+
+.pmscal-chip {
+  min-height: var(--input-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pmscal-chip:hover { background: var(--surface-hover); }
+
+.pmscal-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.pmscal-advanced { margin-bottom: var(--space-4); }
+
+.pmscal-advanced > summary { cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+
+.pmscal-advanced[open] > summary { margin-bottom: var(--space-3); }
+
 .pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 
 .pmscal .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
@@ -48,7 +99,11 @@
 .pmscal-main h2, .pmscal-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-md); color: var(--ink); }
 
 /* Desktop timeline: 1024px and up. clip keeps the sticky date header working on page scroll. */
-.pmscal-desktop { display: none; overflow: clip; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.pmscal-desktop { display: none; overflow: clip; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+
+.pmscal-desktop[data-days="30"] { --pmscal-days: 30; --pmscal-min: 2.25rem; }
+
+.pmscal-scroll { overflow-x: auto; }
 
 .pmscal-desktop .pmscal-row-name { padding-inline: var(--space-3); }
 
@@ -57,6 +112,8 @@
 .pmscal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 
 .pmscal-toolbar-start, .pmscal-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+.pmscal-toolbar-end { justify-content: flex-end; }
 
 .pmscal-toolbar .pmscal-field { margin-bottom: 0; min-width: 10rem; }
 
@@ -104,34 +161,101 @@
 
 .pmscal-dot.is-coral { background: var(--st-action-dot); }
 
-/* Phone: vertical month list, one row per night. Never a horizontal Gantt. */
-.pmscal-phone { display: grid; gap: var(--space-2); }
+/* Month grid: Monday-first weeks, one cell per night. A stay is a coloured bar; its guest label shows on the first cell only. */
+.pmscal-month-view { display: grid; gap: var(--space-3); min-width: 0; }
 
-.pmscal-month {
+.pmscal-month-view .pmscal-toolbar { margin-bottom: 0; }
+
+.pmscal-month-title { margin: 0; font-size: var(--text-md); color: var(--ink); }
+
+.pmscal-mgrid-head, .pmscal-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+
+.pmscal-mgrid-head { font-size: var(--text-xs); color: var(--muted); text-align: center; }
+
+.pmscal-mgrid { gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--line); }
+
+.pmscal-mcell {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 5.5rem;
+  padding: var(--space-1);
   background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  user-select: none;
 }
 
-.pmscal-month li + li { border-top: 1px solid var(--line); }
+.pmscal-mcell.is-other { background: var(--surface-2); color: var(--muted); }
 
-.pmscal-day {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: var(--control-h-phone);
-  padding: var(--space-2) var(--space-3);
-  color: var(--ink);
+.pmscal-mcell.is-weekend { background: var(--canvas-subtle); }
+
+.pmscal-mcell.is-blocked { background: var(--surface-2); }
+
+.pmscal-mcell.is-selected { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
+
+.pmscal-mcell-num {
+  justify-self: start;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  color: inherit;
+  font-weight: 700;
   text-decoration: none;
 }
 
-.pmscal-day.is-blocked { color: var(--muted); background: var(--surface-2); }
+.pmscal-mcell-num:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.pmscal-day:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.pmscal-mcell.is-today .pmscal-mcell-num { background: var(--brand); color: var(--on-brand); }
+
+.pmscal-mcell-price { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
+
+.pmscal-mcell-min, .pmscal-mcell-state { color: var(--muted); }
+
+.pmscal-mcell-stays { display: grid; gap: 2px; min-width: 0; }
+
+.pmscal-mstay {
+  display: block;
+  min-height: 1rem;
+  padding: 0 var(--space-1);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pmscal-mstay:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.pmscal-mstay.is-airbnb { background: var(--pink-bg); border-left-color: var(--pink); }
+
+.pmscal-mstay.is-booking { background: var(--blue-bg); border-left-color: var(--blue); }
+
+.pmscal-mstay.is-expedia { background: var(--indigo-bg); border-left-color: var(--indigo); }
+
+.pmscal-mstay.is-direct { background: var(--green-bg); border-left-color: var(--green); }
+
+.pmscal-mstay.is-other { background: var(--gray-bg); border-left-color: var(--gray); }
+
+.pmscal-mmore { color: var(--muted); font-size: var(--text-xs); }
+
+/* Phone: the month grid is the only view; the Gantt and its window toggle are desktop only. */
+@media (max-width: 767px) {
+  .pmscal-mcell { min-height: 4.25rem; padding: 2px; }
+  .pmscal-mcell-price { font-size: var(--text-xs); }
+  .pmscal-mstay { font-size: 0; min-height: 0.5rem; }
+  .pmscal-mcell-stays { gap: 1px; }
+}
 
 /* Unified timeline: sticky date header, category groups, one row per apartment, bars overlay nightly prices. */
 .pmscal-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -158,7 +282,7 @@
 
 .pmscal-row-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 
-.pmscal-cells, .pmscal-bars { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(14, minmax(2.5rem, 1fr)); }
+.pmscal-cells, .pmscal-bars { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(var(--pmscal-days, 14), minmax(var(--pmscal-min, 2.5rem), 1fr)); }
 
 .pmscal-cells { gap: var(--space-1); }
 
@@ -178,9 +302,6 @@
 
 .pmscal-cell-date.is-today .pmscal-cell-num { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); }
 
-.pmscal-group-chevron { width: 0.5rem; height: 0.5rem; margin: 0 var(--space-1) 0 auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
-
-.pmscal-group[open] > .pmscal-group-head .pmscal-group-chevron { transform: rotate(-135deg); }
 
 .pmscal-cell-wd { font-size: var(--text-xs); }
 
@@ -218,6 +339,12 @@
 .pmscal-span-7 { grid-column-end: span 7; } .pmscal-span-8 { grid-column-end: span 8; } .pmscal-span-9 { grid-column-end: span 9; }
 .pmscal-span-10 { grid-column-end: span 10; } .pmscal-span-11 { grid-column-end: span 11; } .pmscal-span-12 { grid-column-end: span 12; }
 .pmscal-span-13 { grid-column-end: span 13; } .pmscal-span-14 { grid-column-end: span 14; }
+.pmscal-at-14 { grid-column-start: 15; } .pmscal-at-15 { grid-column-start: 16; } .pmscal-at-16 { grid-column-start: 17; } .pmscal-at-17 { grid-column-start: 18; } .pmscal-at-18 { grid-column-start: 19; } .pmscal-at-19 { grid-column-start: 20; }
+.pmscal-at-20 { grid-column-start: 21; } .pmscal-at-21 { grid-column-start: 22; } .pmscal-at-22 { grid-column-start: 23; } .pmscal-at-23 { grid-column-start: 24; } .pmscal-at-24 { grid-column-start: 25; } .pmscal-at-25 { grid-column-start: 26; }
+.pmscal-at-26 { grid-column-start: 27; } .pmscal-at-27 { grid-column-start: 28; } .pmscal-at-28 { grid-column-start: 29; } .pmscal-at-29 { grid-column-start: 30; }
+.pmscal-span-15 { grid-column-end: span 15; } .pmscal-span-16 { grid-column-end: span 16; } .pmscal-span-17 { grid-column-end: span 17; } .pmscal-span-18 { grid-column-end: span 18; } .pmscal-span-19 { grid-column-end: span 19; } .pmscal-span-20 { grid-column-end: span 20; }
+.pmscal-span-21 { grid-column-end: span 21; } .pmscal-span-22 { grid-column-end: span 22; } .pmscal-span-23 { grid-column-end: span 23; } .pmscal-span-24 { grid-column-end: span 24; } .pmscal-span-25 { grid-column-end: span 25; } .pmscal-span-26 { grid-column-end: span 26; }
+.pmscal-span-27 { grid-column-end: span 27; } .pmscal-span-28 { grid-column-end: span 28; } .pmscal-span-29 { grid-column-end: span 29; } .pmscal-span-30 { grid-column-end: span 30; }
 
 .pmscal-bar-detail { position: relative; min-width: 0; }
 
@@ -334,6 +461,6 @@
 
 @media (min-width: 1024px) {
   .pmscal-desktop { display: block; }
-  .pmscal-phone { display: none; }
-  .pmscal-switch { display: none; }
+  .pmscal-phone-note { display: none; }
+  .pmscal-viewswitch > .pmscal-pills { display: flex; }
 }

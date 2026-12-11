@@ -14,12 +14,12 @@ import (
 
 func TestCalendarGetRendersWindowForOwnedApartment(t *testing.T) {
 	deps, spy := newTestDeps("ultra", connectedStore(), true)
-	rec := getCalendar(deps, "apartment_id=1&from=2026-12-10")
+	rec := getCalendar(deps, "apartment_id=1&month=2026-12")
 	if rec.Code != http.StatusOK || spy.status != http.StatusOK {
 		t.Fatalf("status = %d / %d, want 200", rec.Code, spy.status)
 	}
-	if len(spy.data.Days) != calendarWindowDays || spy.data.Days[0].Date != "2026-12-10" {
-		t.Fatalf("days = %d starting %q", len(spy.data.Days), spy.data.Days[0].Date)
+	if len(spy.data.Days) != 35 || spy.data.Days[0].Date != "2026-11-30" {
+		t.Fatalf("days = %d starting %q, want the 35-day Mon-Sun grid from 2026-11-30", len(spy.data.Days), spy.data.Days[0].Date)
 	}
 	if spy.data.Days[0].PriceMajor != 2400 {
 		t.Fatalf("price major = %d, want 2400", spy.data.Days[0].PriceMajor)
