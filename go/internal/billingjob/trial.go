@@ -81,13 +81,17 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 		left := int(ends.Sub(day).Hours() / 24)
 		switch {
 		case left < 0:
-			state, err := r.finishTrial(ctx, t.owner)
+			if r.afterExpiryListRead != nil {
+				r.afterExpiryListRead(t.owner)
+			}
+			state, err := r.finishTrial(ctx, t.owner, day)
 			if err != nil {
 				return c, err
 			}
-			if state == "active" {
+			switch state {
+			case "active":
 				c.active++
-			} else {
+			case "paused":
 				c.paused++
 			}
 		case (left == 7 || left == 3 || left == 0) && t.plan == "":
@@ -358,30 +362,60 @@ func (r *Runner) activateStrandedUltra(ctx context.Context, owner int64, day tim
 }
 
 // finishTrial is billing_trial.finish: active on the ordered plan, else paused.
-func (r *Runner) finishTrial(ctx context.Context, owner int64) (string, error) {
-	acc, err := loadAccount(ctx, r.Pool, owner)
+// It runs under the billing account lock that billing.Place also takes, and it
+// rechecks the status, the plan and the trial end there. A paid activation that
+// committed after the expiry list was read is left alone. The returned state is
+// "" when the account no longer needs the expiry.
+func (r *Runner) finishTrial(ctx context.Context, owner int64, day time.Time) (string, error) {
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
+		return "", err
+	}
+	acc, err := loadAccount(ctx, tx, owner)
 	if err != nil {
 		return "", err
 	}
 	if acc == nil {
 		return "", errors.New("billing account vanished")
 	}
+	if acc.Status != "trialing" || acc.TrialEndsAt == "" {
+		return "", nil
+	}
 	ends, err := parseDate(acc.TrialEndsAt)
 	if err != nil {
 		return "", err
 	}
+	if int(ends.Sub(day).Hours()/24) >= 0 {
+		return "", nil
+	}
+	state := "paused"
 	if acc.Plan != nil && *acc.Plan != "" && acc.Interval != nil && *acc.Interval != "" {
+		state = "active"
 		start := ends.AddDate(0, 0, 1)
-		if _, err := r.Pool.Exec(ctx,
+		if _, err := tx.Exec(ctx,
 			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
 			start.Format(isoDate), periodEnd(start, *acc.Interval).Format(isoDate), ubyport.UTCNow(), owner); err != nil {
 			return "", err
 		}
-		_, err := setStatus(ctx, r.Pool, owner, "active", "system")
-		return "active", err
 	}
-	_, err = setStatus(ctx, r.Pool, owner, "paused", "system")
-	return "paused", err
+	old, moved, err := setStatusTx(ctx, tx, owner, state)
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return "", nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	if err := audit(ctx, r.Pool, "system", "billing_status", old+"->"+state, &owner); err != nil {
+		return state, err
+	}
+	return state, nil
 }
 
 // billingTrialMail is mail_notify.billing_trial: one reminder per stage, key
