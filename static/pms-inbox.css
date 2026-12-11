@@ -250,8 +250,10 @@
   .inbox-chip { min-height: var(--control-h-compact); padding: 0 var(--space-2); font-size: var(--size-13); }
   .inbox-matrix { display: grid; gap: var(--space-3); }
   .inbox-matrix thead { display: none; }
-  .inbox-matrix tr { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
-  .inbox-matrix th, .inbox-matrix td { padding: 0; border: 0; }
+  .inbox-matrix tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
+  .inbox-matrix th, .inbox-matrix td { padding: 0; border: 0; min-width: 0; }
+  .inbox-matrix th { text-align: left; overflow-wrap: anywhere; }
+  .inbox-matrix select { width: 100%; min-height: var(--control-h-phone); box-sizing: border-box; }
   .inbox-journey-row { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); margin-bottom: var(--space-3); }
 }
 
