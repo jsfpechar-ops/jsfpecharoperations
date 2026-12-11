@@ -148,6 +148,63 @@ func TestFormSaveAccess(t *testing.T) {
 	}
 }
 
+// TestFormSaveRejectsUnassignedStay: pooled overflow may park on a permalink
+// apartment_id while unit_assignment_state=unassigned; guest save must fail
+// closed like the picker (#1470).
+func TestFormSaveRejectsUnassignedStay(t *testing.T) {
+	pool := testPoolOptional(t)
+	if pool == nil {
+		return
+	}
+	getenv := guestTestGetenv(t, strings.Repeat("q", 32))
+	now := func() time.Time { return time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC) }
+	ctx := context.Background()
+	stamp := "2026-01-01T00:00:00Z"
+	aptID := time.Now().UnixNano()%8000000000 + 7200000
+	userID := aptID
+	assignedID, unassignedID := aptID+1, aptID+2
+	tok := fmt.Sprintf("saveunassigned%d", aptID)
+	mustExecGuest(t, ctx, pool, `INSERT INTO user_account (id, username, password_hash, role, active, created_at)
+		VALUES ($1, $2, 'x', 'host', 1, $3)`, userID, fmt.Sprintf("sau%d@example.test", aptID), stamp)
+	mustExecGuest(t, ctx, pool, `INSERT INTO apartment (id, owner_user_id, internal_name, city_en, active, permalink_token, created_at)
+		VALUES ($1, $2, 'Flat', 'Prague', 1, $3, $4)`, aptID, userID, tok, stamp)
+	mustExecGuest(t, ctx, pool, `INSERT INTO reservation (id, apartment_id, uid, status, source, date_from, date_to, unit_assignment_state, created_at, updated_at)
+		VALUES ($1, $2, $3, 'active', 'channex', $4, $5, 'assigned', $6, $6)`,
+		assignedID, aptID, fmt.Sprintf("stay-%d", assignedID), "2026-06-16", "2026-06-18", stamp)
+	mustExecGuest(t, ctx, pool, `INSERT INTO reservation (id, apartment_id, uid, status, source, date_from, date_to, unit_assignment_state, created_at, updated_at)
+		VALUES ($1, $2, $3, 'active', 'channex', $4, $5, 'unassigned', $6, $6)`,
+		unassignedID, aptID, fmt.Sprintf("stay-%d", unassignedID), "2026-06-16", "2026-06-19", stamp)
+
+	d := saveDeps{pool: pool, getenv: getenv, now: now}
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/l/%s/%d/save?lang=en", tok, unassignedID), strings.NewReader("surname=Test&first_name=Guest"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetPathValue("token", tok)
+	req.SetPathValue("reservation_id", fmt.Sprint(unassignedID))
+
+	_, _, _, ok, err := guestSaveReservation(ctx, d, req, &Apartment{ID: aptID, PermalinkToken: tok}, unassignedID, tok)
+	if err != nil {
+		t.Fatalf("guestSaveReservation: %v", err)
+	}
+	if ok {
+		t.Fatal("unassigned overflow stay must not be eligible for guest save")
+	}
+
+	rec := httptest.NewRecorder()
+	if err := handleGuestFormSave(ctx, d, rec, req); err != nil {
+		t.Fatalf("handleGuestFormSave: %v", err)
+	}
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status=%d, want 404 for unassigned save attempt", rec.Code)
+	}
+	var guestRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM guest WHERE reservation_id = $1`, unassignedID).Scan(&guestRows); err != nil {
+		t.Fatal(err)
+	}
+	if guestRows != 0 {
+		t.Fatalf("unassigned save wrote %d guest rows", guestRows)
+	}
+}
+
 func TestGuestWriteEncryption(t *testing.T) {
 	pool := testPoolOptional(t)
 	if pool == nil {
