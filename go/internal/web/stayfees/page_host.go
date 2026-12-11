@@ -163,34 +163,31 @@ func pgPyQuotePlus(s string) string {
 	return strings.ReplaceAll(pgPyQuote(s), "%20", "+")
 }
 
-// pageTabs is page_tabs() for the invoices section: the tabs that are not
-// the current one (Invoices and Invoice settings), as (href, label key).
-type pageTab struct{ Href, Key string }
-
-// invoiceTabs is _template_section_tabs(request, "invoices", "stay_fees").
-func (c *call) pgInvoiceTabs() ([]pageTab, error) {
+// pgFinanceSettingsHref is the Nastavení faktur tab of the Poplatky z pobytu hub:
+// the invoice settings of the owner's only legal entity, else the entity list.
+func (c *call) pgFinanceSettingsHref() (string, error) {
 	href := "/entities"
 	rows, err := c.pool.Query(c.r.Context(),
 		`SELECT id FROM legal_entity WHERE owner_user_id = $1 AND archived_at IS NULL ORDER BY name`, c.owner)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer rows.Close()
 	var ids []int64
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
-			return nil, err
+			return "", err
 		}
 		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return "", err
 	}
 	if len(ids) == 1 {
 		href = "/entities?edit=" + strconv.FormatInt(ids[0], 10) + "&next=/invoices#entity-invoice"
 	}
-	return []pageTab{{"/invoices", "nav.invoices"}, {href, "host.invoice_settings"}}, nil
+	return href, nil
 }
 
 // periodLabel is _ui_period_label: the period name in the host's language.

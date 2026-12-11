@@ -70,6 +70,7 @@ help.tip.more
 host.delete
 host.filter.all_properties
 host.filter.filters
+host.invoice_settings
 host.search
 host.section_navigation
 housebook.apartment
@@ -145,9 +146,8 @@ nav.stay_fees
 nav.stays
 nav.support
 nav.today
-nav.ultra_autopilot_on
-nav.ultra_autopilot_suggest
-nav.ultra_compliance
+nav.ultra_authorities
+nav.ultra_guests
 nav.ultra_messages
 payments.fix.bank
 payments.fix.stripe

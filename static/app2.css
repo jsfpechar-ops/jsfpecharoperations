@@ -1908,6 +1908,11 @@ body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-back{margin-rig
 body.v2 .airbnb-header:has(>.page-help,>.page-help-wrap)>.airbnb-title{width:auto;flex:1 1 0;min-width:0}
 /* B14: host_page ui-ph — page "?" sits beside the H1 (not inside it); meta stays on the next row. */
 body.v2 .ui-ph{display:block;width:100%;min-width:0}
+@media (min-width:768px){
+  body.v2 .ui-ph{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px}
+  body.v2 .ui-ph>.ui-ph-main{flex:1 1 auto;width:auto}
+  body.v2 .ui-ph>.ui-ph-acts{flex:0 0 auto;margin-left:auto;align-self:flex-start;justify-content:flex-end}
+}
 body.v2 .ui-page:has(> .ui-ph) > .ui-ph{margin:0 0 16px}
 /* Stack back above the title row so H1 left matches the content lane (wide geometry pageHeader.titleLeft). */
 body.v2 .ui-ph-main{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;min-width:0}

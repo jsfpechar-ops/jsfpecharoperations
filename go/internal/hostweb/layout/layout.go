@@ -90,15 +90,21 @@ type Env struct {
 // Page is the page's part of the Jinja context: the values a page template
 // sets at the top (nav, body_kind, v2, show_nav, how_key) and its title.
 type Page struct {
-	Title      string // the <title> text; also the h1 unless "<name>.title" is defined
-	Nav        string
-	BodyKind   string // list | detail | form | settings; "" is list
-	V2         bool
-	HideNav    bool // show_nav = false
-	HowKey     string
-	BackURL    string
-	BackIconPx int // 0 = 16; admin_customer passes 20 like Python's ph_back override
-	Status     int // 0 is 200
+	Title string // the <title> text; also the h1 unless "<name>.title" is defined
+	Nav   string
+	// Section is the in-page tab this page sits under: stay_fees, invoices,
+	// statements (the Poplatky z pobytu hub) or inbox, reviews (the Zprávy hub).
+	// Empty shows no tab bar.
+	Section string
+	// FinanceSettingsHref is the Nastavení faktur tab; empty means /entities.
+	FinanceSettingsHref string
+	BodyKind            string // list | detail | form | settings; "" is list
+	V2                  bool
+	HideNav             bool // show_nav = false
+	HowKey              string
+	BackURL             string
+	BackIconPx          int // 0 = 16; admin_customer passes 20 like Python's ph_back override
+	Status              int // 0 is 200
 
 	// Added in 1380 beyond the promised API.
 	AdminWorkspace  bool   // render() sets admin_workspace for admin_* templates
@@ -921,8 +927,9 @@ type view struct {
 	UndoStay, UndoReturn                       string
 	MinutesText                                string
 	MinutesLeft                                *int
-	StaysNav, PropertiesNav                    bool
+	StaysNav, PropertiesNav, StayFeesNav       bool
 	MoreNav, MenuNav                           bool
+	Section, FinanceSettingsHref               string
 	PaymentsHidden                             bool
 	HasPMS, CanReviews, CanStatements, CanTeam bool
 	LeonAutopilot                              bool
@@ -1070,6 +1077,15 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 		v.PropertiesNav = true
 	}
 	switch p.Nav {
+	case "stay_fees", "invoices", "statements":
+		v.StayFeesNav = true
+	}
+	v.Section = p.Section
+	v.FinanceSettingsHref = p.FinanceSettingsHref
+	if v.FinanceSettingsHref == "" {
+		v.FinanceSettingsHref = "/entities"
+	}
+	switch p.Nav {
 	case "invoices", "stay_fees", "settings", "admin", "guide":
 		v.MoreNav = true
 	}
@@ -1103,9 +1119,8 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			{"/calendar", "calendar-days", "nav.calendar", p.Nav == "calendar"},
 			{"/reservations", "users", "nav.stays", v.StaysNav},
 			{"/apartments", "house", "nav.properties", v.PropertiesNav},
-			{"/channels", "external-link", "nav.channels", p.Nav == "channels"},
 			{"/cleaning", "sparkles", "nav.cleaning", p.Nav == "cleaning"},
-			{"/stay-fees", "receipt-text", "nav.stay_fees", p.Nav == "stay_fees"},
+			{"/stay-fees", "receipt-text", "nav.stay_fees", v.StayFeesNav},
 		}
 	}
 	for _, l := range navDefs {

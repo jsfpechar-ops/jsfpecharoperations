@@ -181,6 +181,7 @@ func (d StatementsDeps) respond(w http.ResponseWriter, r *http.Request, h *sessi
 		page := layout.Page{
 			Title:    statementsCatalog.T(hostweb.Lang(r), "statements.title", nil),
 			Nav:      "stay_fees",
+			Section:  "statements",
 			BodyKind: "list",
 			V2:       true,
 		}

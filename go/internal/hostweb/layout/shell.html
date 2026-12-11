@@ -22,8 +22,8 @@
   <link rel="preload" href="/static/fonts/Manrope-latin.woff2?v=20261101-0495" as="font" type="font/woff2" crossorigin>
   {{if .V2}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
-  <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261205-menu-sweep1">
-  {{if and .ShowNav .HasPMS}}<link rel="stylesheet" data-turbo-track="reload" href="/static/ultra-shell.css?v=20261209-ultra2">{{end}}
+  <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261211-ultra-ia1">
+  {{if and .ShowNav .HasPMS}}<link rel="stylesheet" data-turbo-track="reload" href="/static/ultra-shell.css?v=20261211-ultra-ia2">{{end}}
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
   {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261205-2119">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261207-stayfee-v2">
@@ -278,10 +278,27 @@
     {{end}}
   </header>
   {{end}}
+  {{if .Section}}{{template "layout.section_tabs" .}}{{end}}
   {{.Tabs}}
   {{.Toolbar}}
   <div class="ui-body ui-body-{{.BodyKind}}">{{.Body}}</div>
 </div>
+{{end}}
+
+{{define "layout.section_tabs"}}
+{{- if or (eq .Section "stay_fees") (eq .Section "invoices") (eq .Section "statements")}}
+<nav class="ui-tabs" data-sub-tabs aria-label="{{t "nav.ultra_authorities"}}">
+  {{- if not (index .NavHidden "/stay-fees")}}<a class="ui-tab" href="/stay-fees"{{if eq .Section "stay_fees"}} aria-current="page"{{end}}>{{t "nav.stay_fees"}}</a>{{end}}
+  {{- if not (index .NavHidden "/invoices")}}<a class="ui-tab" href="/invoices"{{if eq .Section "invoices"}} aria-current="page"{{end}}>{{t "nav.invoices"}}</a>{{end}}
+  {{- if and .CanStatements (not (index .NavHidden "/statements"))}}<a class="ui-tab" href="/statements"{{if eq .Section "statements"}} aria-current="page"{{end}}>{{t "nav.statements"}}</a>{{end}}
+  {{- if not (index .NavHidden "/entities")}}<a class="ui-tab" href="{{.FinanceSettingsHref}}">{{t "host.invoice_settings"}}</a>{{end}}
+</nav>
+{{- else if or (eq .Section "inbox") (eq .Section "reviews")}}
+<nav class="ui-tabs" data-sub-tabs aria-label="{{t "nav.ultra_messages"}}">
+  <a class="ui-tab" href="/inbox"{{if eq .Section "inbox"}} aria-current="page"{{end}}>{{t "nav.ultra_messages"}}</a>
+  {{- if and .CanReviews (not (index .NavHidden "/reviews"))}}<a class="ui-tab" href="/reviews"{{if eq .Section "reviews"}} aria-current="page"{{end}}>{{t "nav.reviews"}}</a>{{end}}
+</nav>
+{{- end}}
 {{end}}
 
 {{define "layout.shell_v2"}}
@@ -433,20 +450,18 @@
   </button>
   <nav class="side-nav" aria-label="{{t "a11y.main_navigation"}}">
     {{if not (index .NavHidden "/")}}<a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{t "nav.today"}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>{{end}}
-    {{if not (index .NavHidden "/inbox")}}<a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 18}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="badge" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>{{end}}
-    {{if not (index .NavHidden "/calendar")}}<a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>{{end}}
-    {{if not (index .NavHidden "/channels")}}<a class="nav{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>{{end}}
     {{if not (index .NavHidden "/apartments")}}<a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>{{end}}
   </nav>
-  <nav class="side-nav ultra-footer" aria-label="{{t "nav.ultra_compliance"}}">
-    <span class="ultra-group">{{t "nav.ultra_compliance"}}</span>
-    {{if not (index .NavHidden "/stay-fees")}}<a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>{{end}}
-    {{if not (index .NavHidden "/invoices")}}<a class="nav{{if eq .Nav "invoices"}} on{{end}}" href="/invoices" {{if eq .Nav "invoices"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.invoices"}}</a>{{end}}
-    {{- if .CanStatements}}
-    <a class="nav{{if eq .Nav "statements"}} on{{end}}" href="/statements" {{if eq .Nav "statements"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.statements"}}</a>
-    {{- end}}
+  <nav class="side-nav ultra-section" aria-labelledby="ultra-nav-guests">
+    <span class="ultra-group" id="ultra-nav-guests">{{t "nav.ultra_guests"}}</span>
+    {{if not (index .NavHidden "/inbox")}}<a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 18}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="badge" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>{{end}}
+    {{if not (index .NavHidden "/calendar")}}<a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>{{end}}
   </nav>
-  {{if not (index .NavHidden "/inbox/settings")}}<a class="ultra-autopilot{{if .LeonAutopilot}} is-on{{end}}" href="/inbox/settings" data-ultra-autopilot="{{if .LeonAutopilot}}on{{else}}suggest{{end}}">{{if .LeonAutopilot}}{{t "nav.ultra_autopilot_on"}}{{else}}{{t "nav.ultra_autopilot_suggest"}}{{end}}</a>{{end}}
+  <nav class="side-nav ultra-section" aria-labelledby="ultra-nav-authorities">
+    <span class="ultra-group" id="ultra-nav-authorities">{{t "nav.ultra_authorities"}}</span>
+    {{if not (index .NavHidden "/reservations")}}<a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>{{end}}
+    {{if not (index .NavHidden "/stay-fees")}}<a class="nav{{if .StayFeesNav}} on{{end}}" href="/stay-fees" {{if .StayFeesNav}}aria-current="page"{{end}}>{{icon "coins" 18}}{{t "nav.stay_fees"}}</a>{{end}}
+  </nav>
   {{if .SignedIn}}
   {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
   <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
@@ -466,11 +481,9 @@
       <div>{{.WorkspaceName}}<small>{{tp "nav.property_count" .PropertyCount}}</small></div>
     </summary>
     <div class="me-menu-list" role="menu">
-      {{if not (index .NavHidden "/reservations")}}<a role="menuitem" class="{{if .StaysNav}}on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>{{end}}
       {{if not (index .NavHidden "/cleaning")}}<a role="menuitem" class="{{if eq .Nav "cleaning"}}on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>{{end}}
-      {{- if .CanReviews}}<a role="menuitem" href="/reviews" data-ultra-nav-reviews>{{icon "sparkles" 18}}{{t "nav.reviews"}}</a>{{- end}}
-      {{- if .CanStatements}}<a role="menuitem" href="/statements" data-ultra-nav-statements>{{icon "receipt-text" 18}}{{t "nav.statements"}}</a>{{- end}}
       {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a role="menuitem" href="/team" data-ultra-nav-team>{{icon "users" 18}}{{t "nav.team"}}</a>{{- end}}
+      {{if not (index .NavHidden "/channels")}}<a role="menuitem" class="{{if eq .Nav "channels"}}on{{end}}" href="/channels" data-ultra-nav-channels {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>{{end}}
       {{if not (index .NavHidden "/settings")}}<a role="menuitem" class="{{if eq .Nav "settings"}}on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>{{end}}
       {{if .IsAdmin}}
       <a role="menuitem" href="/admin/fakturace#funnel">{{icon "coins" 18}}{{t "billing.admin.funnel.title"}}</a>
@@ -489,7 +502,7 @@
   <a class="tab{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 22}}{{t "nav.today"}}{{if .NavBadge}}<span class="n">{{.NavBadge}}</span>{{end}}</a>
   <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 22}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="n" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
   <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
-  <a class="tab{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 22}}{{t "nav.channels"}}</a>
+  <a class="tab{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 22}}{{t "nav.properties"}}</a>
   <a class="tab{{if .MenuNav}} on{{end}}" href="/menu" {{if .MenuNav}}aria-current="page"{{end}}>{{icon "menu" 22}}{{t "nav.more"}}</a>
 </nav>
 {{end}}
@@ -500,7 +513,7 @@
   {{if not (index .NavHidden "/")}}<a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "layout-dashboard" 24}}</span><span>{{t "nav.today"}}</span>{{if .NavBadge}}<span class="ui-nav-count">{{.NavBadge}}</span>{{end}}</a>{{end}}
   {{if not (index .NavHidden "/inbox")}}<a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav><span class="ui-tabbar-ic">{{icon "mail" 24}}</span><span>{{t "nav.ultra_messages"}}</span>{{if .InboxBadge}}<span class="ui-nav-count" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>{{end}}
   {{if not (index .NavHidden "/calendar")}}<a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "calendar-days" 24}}</span><span>{{t "nav.calendar"}}</span></a>{{end}}
-  {{if not (index .NavHidden "/channels")}}<a href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "external-link" 24}}</span><span>{{t "nav.channels"}}</span></a>{{end}}
+  {{if not (index .NavHidden "/apartments")}}<a href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "house" 24}}</span><span>{{t "nav.properties"}}</span></a>{{end}}
   <a href="/settings" data-sheet-open="more-sheet" data-no-skeleton aria-label="{{t "nav.more_menu"}}" {{if .MoreNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "ellipsis" 24}}</span><span>{{t "nav.more"}}</span></a>
 </nav>
 <dialog id="more-sheet" class="ui-dialog" aria-label="{{t "nav.more"}}">
@@ -508,13 +521,10 @@
     <span class="ui-sheet-handle" aria-hidden="true"></span>
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
-      {{if not (index .NavHidden "/apartments")}}<a class="ui-menu-item" href="/apartments">{{icon "house" 16}}{{t "nav.properties"}}</a>{{end}}
       {{if not (index .NavHidden "/reservations")}}<a class="ui-menu-item" href="/reservations">{{icon "users" 16}}{{t "nav.stays"}}</a>{{end}}
+      {{if not (index .NavHidden "/stay-fees")}}<a class="ui-menu-item" href="/stay-fees">{{icon "coins" 16}}{{t "nav.stay_fees"}}</a>{{end}}
       {{if not (index .NavHidden "/cleaning")}}<a class="ui-menu-item" href="/cleaning">{{icon "sparkles" 16}}{{t "nav.cleaning"}}</a>{{end}}
-      {{if not (index .NavHidden "/stay-fees")}}<a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>{{end}}
-      {{if not (index .NavHidden "/invoices")}}<a class="ui-menu-item" href="/invoices">{{icon "receipt-text" 16}}{{t "nav.invoices"}}</a>{{end}}
-      {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
-      {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
+      {{if not (index .NavHidden "/channels")}}<a class="ui-menu-item" href="/channels" data-ultra-more-channels>{{icon "external-link" 16}}{{t "nav.channels"}}</a>{{end}}
       {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
       {{if not (index .NavHidden "/settings")}}<a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>{{end}}
       {{if not (index .NavHidden "/guide")}}<a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>{{end}}

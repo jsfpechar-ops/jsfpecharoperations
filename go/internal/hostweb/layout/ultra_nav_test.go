@@ -39,32 +39,32 @@ func TestUltraNavHiddenWithoutPMS(t *testing.T) {
 
 func TestUltraSideNavOrderAndBadge(t *testing.T) {
 	got := UltraSideNav(true, 4)
-	want := []string{"Today", "Messages", "Calendar", "Channels", "Properties"}
+	want := []string{"Today", "Properties", "Messages", "Calendar", "Stays", "Stay fees"}
 	if !reflect.DeepEqual(labels(got), want) {
 		t.Fatalf("labels = %v, want %v", labels(got), want)
 	}
-	if got[1].Count != "4" {
-		t.Fatalf("inbox count = %q, want 4", got[1].Count)
+	if got[2].Count != "4" {
+		t.Fatalf("inbox count = %q, want 4", got[2].Count)
 	}
-	if got[1].Href != "/inbox" {
-		t.Fatalf("inbox href = %q, want /inbox", got[1].Href)
+	if got[2].Href != "/inbox" {
+		t.Fatalf("inbox href = %q, want /inbox", got[2].Href)
 	}
 	for i, l := range got {
-		if i != 1 && l.Count != "" {
+		if i != 2 && l.Count != "" {
 			t.Fatalf("link %q has count %q, want none", l.Label, l.Count)
 		}
 	}
 }
 
 func TestUltraSideNavNoBadgeWhenZero(t *testing.T) {
-	if got := UltraSideNav(true, 0); got[1].Count != "" {
-		t.Fatalf("inbox count with zero badge = %q, want empty", got[1].Count)
+	if got := UltraSideNav(true, 0); got[2].Count != "" {
+		t.Fatalf("inbox count with zero badge = %q, want empty", got[2].Count)
 	}
 }
 
 func TestUltraPhoneTabsFiveSlots(t *testing.T) {
 	got := UltraPhoneTabs(true)
-	want := []string{"Today", "Messages", "Calendar", "Channels", "More"}
+	want := []string{"Today", "Messages", "Calendar", "Properties", "More"}
 	if !reflect.DeepEqual(labels(got), want) {
 		t.Fatalf("phone labels = %v, want %v", labels(got), want)
 	}
@@ -74,11 +74,11 @@ func TestUltraNavUsesTranslatorWithFallback(t *testing.T) {
 	cs := map[string]string{"nav.today": "Dnes", "nav.ultra_messages": "Zprávy"}
 	tr := func(k string) string { return cs[k] }
 	got := UltraSideNavWith(true, 0, tr)
-	if got[0].Label != "Dnes" || got[1].Label != "Zprávy" {
-		t.Fatalf("translated labels = %q, %q", got[0].Label, got[1].Label)
+	if got[0].Label != "Dnes" || got[2].Label != "Zprávy" {
+		t.Fatalf("translated labels = %q, %q", got[0].Label, got[2].Label)
 	}
-	if got[2].Label != "Calendar" {
-		t.Fatalf("untranslated key fell back to %q, want Calendar", got[2].Label)
+	if got[3].Label != "Calendar" {
+		t.Fatalf("untranslated key fell back to %q, want Calendar", got[3].Label)
 	}
 	phone := UltraPhoneTabsWith(true, tr)
 	if phone[0].Label != "Dnes" {
@@ -106,11 +106,11 @@ func TestDelegatedNavHiddenByRole(t *testing.T) {
 
 func TestUltraNavOwnerSeesFullNav(t *testing.T) {
 	side := labels(UltraSideNavFor(true, 0, nil, nil))
-	if want := []string{"Today", "Messages", "Calendar", "Channels", "Properties"}; !reflect.DeepEqual(side, want) {
+	if want := []string{"Today", "Properties", "Messages", "Calendar", "Stays", "Stay fees"}; !reflect.DeepEqual(side, want) {
 		t.Fatalf("owner side nav = %v, want %v", side, want)
 	}
 	phone := labels(UltraPhoneTabsFor(true, nil, nil))
-	if want := []string{"Today", "Messages", "Calendar", "Channels", "More"}; !reflect.DeepEqual(phone, want) {
+	if want := []string{"Today", "Messages", "Calendar", "Properties", "More"}; !reflect.DeepEqual(phone, want) {
 		t.Fatalf("owner phone tabs = %v, want %v", phone, want)
 	}
 }

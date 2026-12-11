@@ -360,7 +360,7 @@ def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
 
 
 def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
-    """Click through /reviews, /statements, /team from desktop account menu and mobile menu, and verify BDC/ABB/Direct timeline badges."""
+    """Click through the Zprávy/Poplatky tabs to /reviews and /statements and the account menu or More sheet to /team, and verify BDC/ABB/Direct timeline badges."""
     base = go_web["base_url"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
@@ -380,16 +380,23 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
         badges = [el.inner_text().strip() for el in page.locator(".pmscal-badge").all()]
         assert "ABB" in badges and "BDC" in badges and "Direct" in badges, f"expected ABB, BDC, Direct badges, got {badges}"
 
-        for attr, expected_path in (
-            ("[data-ultra-nav-reviews]", "/reviews"),
-            ("[data-ultra-nav-statements]", "/statements"),
-            ("[data-ultra-nav-team]", "/team"),
-        ):
-            page.locator("details[data-host-account] > summary").click()
-            page.locator(attr).wait_for(state="visible")
-            with page.expect_navigation(url=f"**{expected_path}*"):
-                page.locator(attr).click()
-            assert expected_path in page.url, f"desktop nav {attr} landed on {page.url}, want {expected_path}"
+        with page.expect_navigation(url="**/inbox*"):
+            page.locator('.ultra-side a.nav[href="/inbox"]').click()
+        with page.expect_navigation(url="**/reviews*"):
+            page.locator('[data-sub-tabs] a.ui-tab[href="/reviews"]').click()
+        active = page.locator('.ultra-side a.nav[aria-current="page"]').get_attribute("href")
+        assert active == "/inbox", f"reviews must highlight Zprávy, got {active}"
+        with page.expect_navigation(url="**/stay-fees*"):
+            page.locator('.ultra-side a.nav[href="/stay-fees"]').click()
+        with page.expect_navigation(url="**/statements*"):
+            page.locator('[data-sub-tabs] a.ui-tab[href="/statements"]').click()
+        active = page.locator('.ultra-side a.nav[aria-current="page"]').get_attribute("href")
+        assert active == "/stay-fees", f"statements must highlight Poplatky z pobytu, got {active}"
+        page.locator("details[data-host-account] > summary").click()
+        page.locator("[data-ultra-nav-team]").wait_for(state="visible")
+        with page.expect_navigation(url="**/team*"):
+            page.locator("[data-ultra-nav-team]").click()
+        assert "/team" in page.url, f"desktop account menu landed on {page.url}, want /team"
         ctx_desk.close()
 
         # 2. Mobile (390px): start on /calendar, tap bottom tabbar Menu -> click through to /reviews, /statements, /team.
@@ -402,17 +409,20 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
         )
         register_static_routes(ctx_mob)
         mpage = ctx_mob.new_page()
-        for attr, expected_path in (
-            ("[data-ultra-menu-reviews]", "/reviews"),
-            ("[data-ultra-menu-statements]", "/statements"),
-            ("[data-ultra-menu-team]", "/team"),
-        ):
-            mpage.goto(f"{base}/calendar?start=2026-12-09")
-            mpage.wait_for_load_state("networkidle")
-            with mpage.expect_navigation(url="**/menu*"):
-                mpage.locator('nav.tabs a[href="/menu"]').click()
-            with mpage.expect_navigation(url=f"**{expected_path}*"):
-                mpage.locator(attr).click()
-            assert expected_path in mpage.url, f"mobile menu {attr} landed on {mpage.url}, want {expected_path}"
+        mpage.goto(f"{base}/inbox")
+        mpage.wait_for_load_state("networkidle")
+        with mpage.expect_navigation(url="**/reviews*"):
+            mpage.locator('[data-sub-tabs] a.ui-tab[href="/reviews"]').click()
+        mpage.goto(f"{base}/stay-fees")
+        mpage.wait_for_load_state("networkidle")
+        with mpage.expect_navigation(url="**/statements*"):
+            mpage.locator('[data-sub-tabs] a.ui-tab[href="/statements"]').click()
+        mpage.goto(f"{base}/calendar?start=2026-12-09")
+        mpage.wait_for_load_state("networkidle")
+        mpage.locator('nav.ultra-tabbar a[data-sheet-open="more-sheet"]').click()
+        mpage.locator("[data-ultra-more-team]").wait_for(state="visible")
+        with mpage.expect_navigation(url="**/team*"):
+            mpage.locator("[data-ultra-more-team]").click()
+        assert "/team" in mpage.url, f"mobile more sheet landed on {mpage.url}, want /team"
         ctx_mob.close()
         browser.close()

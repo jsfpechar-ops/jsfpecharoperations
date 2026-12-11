@@ -118,7 +118,8 @@ func (d Deps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, d
 	} else {
 		page := layout.Page{
 			Title:    catalog.T(hostweb.Lang(r), "reviews.title", nil),
-			Nav:      "apartments",
+			Nav:      "inbox",
+			Section:  "reviews",
 			BodyKind: "detail",
 			V2:       true,
 		}

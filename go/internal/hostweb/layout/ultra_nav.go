@@ -14,19 +14,23 @@ type ultraItem struct {
 	Href, Key, English string
 }
 
+// ultraSideItems is the desktop sidebar in order: Dnes and Ubytování, then
+// Hosté a ceny (Zprávy, Kalendář), then Úřady a finance (Pobyty, Poplatky z pobytu).
 var ultraSideItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
+	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
 	{Href: "/inbox", Key: "nav.ultra_messages", English: "Messages"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/channels", Key: "nav.channels", English: "Channels"},
-	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
+	{Href: "/reservations", Key: "nav.stays", English: "Stays"},
+	{Href: "/stay-fees", Key: "nav.stay_fees", English: "Stay fees"},
 }
 
+// ultraPhoneItems is the phone bottom bar: Dnes, Zprávy, Kalendář, Ubytování, Více.
 var ultraPhoneItems = []ultraItem{
 	{Href: "/", Key: "nav.today", English: "Today"},
 	{Href: "/inbox", Key: "nav.ultra_messages", English: "Messages"},
 	{Href: "/calendar", Key: "nav.calendar", English: "Calendar"},
-	{Href: "/channels", Key: "nav.channels", English: "Channels"},
+	{Href: "/apartments", Key: "nav.properties", English: "Properties"},
 	{Href: "/settings", Key: "nav.more", English: "More"},
 }
 

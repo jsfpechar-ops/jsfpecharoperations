@@ -216,6 +216,9 @@ func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Ho
 			BodyKind: "list",
 			V2:       true,
 		}
+		if data.Active == nil {
+			page.Section = "inbox"
+		}
 		err = layout.Render(w, r, layout.Env{Pool: d.Pool, Getenv: d.getenv, Now: at}, h, page, inboxTemplates, "inbox", data)
 	}
 	if err != nil {
