@@ -512,7 +512,7 @@ def test_ultra_calendar_day_opens_ari_panel(go_web, go_cookie):
             page = ctx.new_page()
             page.goto(f"{base}/calendar?view=month&start=2026-12-09")
             page.wait_for_load_state("networkidle")
-            day = page.locator("a.pmscal-mcell-num").first
+            day = page.locator("a.cal-day-number").first
             day.click()
             page.wait_for_load_state("networkidle")
             panel = page.locator("#pmscal-ari")
@@ -601,6 +601,50 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
         browser.close()
 
 
+def test_ultra_calendar_views_segments_and_year_scale(go_web, go_cookie, ultra_world):
+    base = go_web["base_url"]
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**chromium_launch_kwargs())
+        for width in (390, 1280):
+            ctx = browser.new_context(viewport={"width": width, "height": 1000})
+            ctx.add_cookies(
+                [
+                    {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                    {"name": "ubyhost_lang", "value": "cs", "url": base + "/"},
+                ]
+            )
+            register_static_routes(ctx)
+            page = ctx.new_page()
+            page.goto(f"{base}/calendar?view=month&month=2026-12")
+            page.wait_for_load_state("networkidle")
+            assert page.locator(".cal-segment").count() >= 2, "Kalendář and Měsíc/Týden/Rok segmented controls must render"
+            assert page.locator(".pmscal-pill").count() == 0, "retired pill switcher still rendered"
+            page.locator('.cal-scale-segment button[value="year"]').click()
+            page.wait_for_load_state("networkidle")
+            assert page.locator(".cal-year-grid .cal-mini").count() == 12, "year view must show twelve mini months"
+            overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            assert overflow <= 0, f"horizontal overflow {overflow}px on the year view at {width}px"
+            page.locator('.cal-scale-segment button[value="week"]').click()
+            page.wait_for_load_state("networkidle")
+            assert page.locator(".cal-week").count() == 1, "week view must show one row of seven days"
+            ctx.close()
+        ctx = browser.new_context(viewport={"width": 1280, "height": 1000})
+        ctx.add_cookies(
+            [
+                {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                {"name": "ubyhost_lang", "value": "cs", "url": base + "/"},
+            ]
+        )
+        register_static_routes(ctx)
+        page = ctx.new_page()
+        page.goto(f"{base}/calendar?view=gantt&days=365&start=2026-01-01")
+        page.wait_for_load_state("networkidle")
+        assert page.locator('.cal-window-segment button[value="365"]').get_attribute("aria-pressed") == "true"
+        assert page.locator(".pmscal-desktop .pmscal-row-head .pmscal-cell-date").count() == 365
+        ctx.close()
+        browser.close()
+
+
 def test_ultra_sidebar_option_b_and_calendar_month_default(go_web, go_cookie):
     base = go_web["base_url"]
     with sync_api.sync_playwright() as playwright:
@@ -624,8 +668,8 @@ def test_ultra_sidebar_option_b_and_calendar_month_default(go_web, go_cookie):
             assert retired not in sidebar_text, f"{retired!r} must not sit in the top-level sidebar"
         assert page.locator("aside.ultra-side nav.side-nav").count() == 3
 
-        assert page.locator(".pmscal-month-view").first.is_visible(), "/calendar must default to the Month view"
-        assert page.locator(".pmscal-month-view").count() == 1
+        assert page.locator("[data-pmscal-grid]").first.is_visible(), "/calendar must default to the Month view"
+        assert page.locator("[data-pmscal-grid]").count() == 1
 
         page.goto(f"{base}/calendar?view=gantt&start=2026-12-09")
         page.wait_for_load_state("networkidle")

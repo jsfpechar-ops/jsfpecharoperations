@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,14 +14,17 @@ import (
 const (
 	ganttWindowShort = 14
 	ganttWindowLong  = 30
+	ganttWindowYear  = 365
 )
 
-// ganttDays returns the Gantt window length: 30 days when asked for, otherwise 14.
+// ganttDays returns the Gantt window length. Any whole number of days from 1 to 365 is
+// accepted; a missing or non-numeric value falls back to 14.
 func ganttDays(raw string) int {
-	if strings.TrimSpace(raw) == "30" {
-		return ganttWindowLong
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return ganttWindowShort
 	}
-	return ganttWindowShort
+	return min(max(n, 1), ganttWindowYear)
 }
 
 type timelineDay struct {
@@ -139,30 +143,40 @@ func (d CalendarDeps) page(ctx context.Context, sc calScope, sel Apartment, from
 	return data, nil
 }
 
-// calState is the view a calendar request renders: the month grid or the multi-property Gantt.
+// calState is the view a calendar request renders: the month, week or year calendar, or
+// the multi-property Gantt.
 type calState struct {
 	view  string
 	first time.Time
 	start time.Time
+	year  int
 	days  int
 	focus time.Time
 }
 
 // calendarState reads the view parameters. The focus day is the drawer's default range.
+// The day parameter carries the focus across view switches without opening the drawer.
 func calendarState(q url.Values, view string, at time.Time) calState {
 	focus, hasFocus := parseDay(q.Get("from"))
+	if !hasFocus {
+		focus, hasFocus = parseDay(q.Get("day"))
+	}
 	st := calState{view: view}
-	if view == viewGantt {
+	switch view {
+	case viewGantt:
 		st.days = ganttDays(q.Get("days"))
 		st.start = windowStart(q.Get("start"), at)
 		st.focus = st.start
-		if hasFocus {
-			st.focus = focus
-		}
-		return st
+	case viewWeek:
+		st.start = weekStart(q.Get("start"), focus, hasFocus, at)
+		st.focus = defaultWeekFocus(st.start, at)
+	case viewYear:
+		st.year = yearOf(q.Get("year"), focus, hasFocus, at)
+		st.focus = defaultYearFocus(st.year, at)
+	default:
+		st.first = monthStart(q.Get("month"), focus, hasFocus, at)
+		st.focus = defaultMonthFocus(st.first, at)
 	}
-	st.first = monthStart(q.Get("month"), focus, hasFocus, at)
-	st.focus = defaultMonthFocus(st.first, at)
 	if hasFocus {
 		st.focus = focus
 	}
@@ -173,12 +187,24 @@ func calendarState(q url.Values, view string, at time.Time) calState {
 func (d CalendarDeps) loadPage(ctx context.Context, sc calScope, sel Apartment, st calState, form *ariForm, at time.Time) (calendarPageData, error) {
 	var data calendarPageData
 	var err error
-	if st.view == viewGantt {
+	switch st.view {
+	case viewGantt:
 		data, err = d.page(ctx, sc, sel, st.start, st.days, form)
 		if err == nil {
 			err = d.loadTimeline(ctx, sc, st.start, st.days, &data)
 		}
-	} else {
+	case viewWeek:
+		data, err = d.page(ctx, sc, sel, st.start, 7, form)
+		if err == nil {
+			err = d.loadWeek(ctx, sc, sel, st.start, at, &data)
+		}
+	case viewYear:
+		jan := time.Date(st.year, time.January, 1, 0, 0, 0, 0, time.UTC)
+		data, err = d.page(ctx, sc, sel, jan, daysInYear(st.year), form)
+		if err == nil {
+			err = d.loadYear(ctx, sc, sel, st.year, at, &data)
+		}
+	default:
 		gridStart, gridEnd := monthBounds(st.first)
 		days := int(gridEnd.Sub(gridStart)/(24*time.Hour)) + 1
 		data, err = d.page(ctx, sc, sel, gridStart, days, form)

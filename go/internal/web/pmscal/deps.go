@@ -95,6 +95,16 @@ type calendarPageData struct {
 	MonthYear        int
 	MonthCells       []monthCell
 	MonthWeekdayKeys []string
+	CalWeeks         [][]monthCell
+	WeekStart        string
+	WeekPrev         string
+	WeekNext         string
+	WeekToday        string
+	Year             int
+	YearPrev         int
+	YearNext         int
+	YearToday        int
+	YearMonths       []yearMonth
 
 	SelectedName       string
 	Timeline           []TimelineRow

@@ -70,9 +70,10 @@ func (d CalendarDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time
 	return calScope{host: h, apts: apts}, true
 }
 
-// CalendarPageHandler handles GET /calendar. The month grid is the default view; the
-// multi-property Gantt is opened with view=gantt. The chosen apartment and view are
-// remembered in preference cookies so returning to /calendar reopens them.
+// CalendarPageHandler handles GET /calendar. The month grid is the default view; week, year
+// and the multi-property Gantt are opened with view=week, view=year and view=gantt. The
+// chosen apartment and view are remembered in preference cookies so returning to /calendar
+// reopens them.
 func CalendarPageHandler(deps CalendarDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		at := deps.now()
@@ -135,7 +136,8 @@ func (d CalendarDeps) selectApartment(w http.ResponseWriter, r *http.Request, sc
 // the default.
 func calendarView(queryView, cookieView string) string {
 	for _, v := range []string{queryView, cookieView} {
-		if v == viewGantt || v == viewMonth {
+		switch v {
+		case viewMonth, viewWeek, viewYear, viewGantt:
 			return v
 		}
 	}

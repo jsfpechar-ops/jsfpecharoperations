@@ -9,19 +9,25 @@ import (
 
 const (
 	viewMonth = "month"
+	viewWeek  = "week"
+	viewYear  = "year"
 	viewGantt = "gantt"
 
 	monthMaxStays = 3
 )
 
-// monthStay is one stay drawn as a coloured bar on a month cell. Only the first cell of a
-// stay, and the first cell of each week row, shows the guest label; the rest show the bar.
+// monthStay is one stay drawn as a pill on a calendar cell. Only the first cell of a stay,
+// and the first cell of each week row, shows the guest label; the rest show the bar. The
+// continue flags square off the pill edges so consecutive nights read as one bar.
 type monthStay struct {
-	ReservationID int64
-	Channel       string
-	ChannelClass  string
-	Label         string
-	ShowLabel     bool
+	ReservationID  int64
+	Channel        string
+	ChannelClass   string
+	ColorKey       string
+	Label          string
+	ShowLabel      bool
+	ContinuesStart bool
+	ContinuesEnd   bool
 }
 
 type monthCell struct {
@@ -78,7 +84,8 @@ func monthWeekdayKeys() []string {
 }
 
 // buildMonthCells places the nightly rows and the stays that cover each night on the grid.
-// bars must already be limited to the apartment shown.
+// bars must already be limited to the apartment shown. A zero month disables the
+// outside-month shading, which the single-week view needs.
 func buildMonthCells(days []dayCell, bars []TimelineBar, month time.Month, today string) []monthCell {
 	cells := make([]monthCell, 0, len(days))
 	for _, d := range days {
@@ -86,12 +93,13 @@ func buildMonthCells(days []dayCell, bars []TimelineBar, month time.Month, today
 		if err != nil {
 			continue
 		}
+		next := day.AddDate(0, 0, 1).Format(time.DateOnly)
 		c := monthCell{
 			Date:       d.Date,
 			DayNum:     d.Label,
 			IsWeekend:  day.Weekday() == time.Saturday || day.Weekday() == time.Sunday,
 			IsToday:    d.Date == today,
-			IsOther:    day.Month() != month,
+			IsOther:    month != 0 && day.Month() != month,
 			Blocked:    d.Blocked,
 			PriceMajor: d.PriceMajor,
 			MinStay:    d.MinStay,
@@ -109,16 +117,65 @@ func buildMonthCells(days []dayCell, bars []TimelineBar, month time.Month, today
 				label = b.Channel
 			}
 			c.Stays = append(c.Stays, monthStay{
-				ReservationID: b.ReservationID,
-				Channel:       b.Channel,
-				ChannelClass:  channelClass(b.Channel),
-				Label:         label,
-				ShowLabel:     b.DateFrom == d.Date || day.Weekday() == time.Monday,
+				ReservationID:  b.ReservationID,
+				Channel:        b.Channel,
+				ChannelClass:   channelClass(b.Channel),
+				ColorKey:       channelColorKey(b.Channel),
+				Label:          label,
+				ShowLabel:      b.DateFrom == d.Date || day.Weekday() == time.Monday,
+				ContinuesStart: b.DateFrom != d.Date,
+				ContinuesEnd:   next < b.DateTo,
 			})
 		}
 		cells = append(cells, c)
 	}
 	return cells
+}
+
+// channelColorKey maps a stay's channel to a data-cal-color token from the production
+// calendar palette, so the pills read the same as the rest of the host calendar.
+func channelColorKey(channel string) string {
+	switch channelClass(channel) {
+	case "is-airbnb":
+		return "pink"
+	case "is-booking":
+		return "blue"
+	case "is-expedia":
+		return "indigo"
+	case "is-direct":
+		return "green"
+	default:
+		return "ink"
+	}
+}
+
+// chunkWeeks splits a run of days into Monday-first weeks of seven.
+func chunkWeeks[T any](items []T) [][]T {
+	weeks := make([][]T, 0, len(items)/7+1)
+	for i := 0; i < len(items); i += 7 {
+		weeks = append(weeks, items[i:min(i+7, len(items))])
+	}
+	return weeks
+}
+
+// aptBars returns the stays of one apartment that overlap the inclusive day range. The
+// owner-wide timeline query is filtered here; without a timeline store there are no stays.
+func (d CalendarDeps) aptBars(ctx context.Context, sc calScope, sel Apartment, from, to time.Time) ([]TimelineBar, error) {
+	ts, ok := d.store().(TimelineStore)
+	if !ok {
+		return nil, nil
+	}
+	all, err := ts.LoadTimelineBars(ctx, sc.host.Workspace.ID, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	var bars []TimelineBar
+	for _, b := range all {
+		if b.ApartmentID == sel.ID {
+			bars = append(bars, b)
+		}
+	}
+	return bars, nil
 }
 
 // loadMonth fills the month grid for the apartment. Stays come from the owner-wide timeline
@@ -133,18 +190,11 @@ func (d CalendarDeps) loadMonth(ctx context.Context, sc calScope, sel Apartment,
 	data.MonthYear = first.Year()
 	data.MonthWeekdayKeys = monthWeekdayKeys()
 
-	var bars []TimelineBar
-	if ts, ok := d.store().(TimelineStore); ok {
-		all, err := ts.LoadTimelineBars(ctx, sc.host.Workspace.ID, gridStart.Format(time.DateOnly), gridEnd.Format(time.DateOnly))
-		if err != nil {
-			return err
-		}
-		for _, b := range all {
-			if b.ApartmentID == sel.ID {
-				bars = append(bars, b)
-			}
-		}
+	bars, err := d.aptBars(ctx, sc, sel, gridStart, gridEnd)
+	if err != nil {
+		return err
 	}
 	data.MonthCells = buildMonthCells(data.Days, bars, first.Month(), today.Format(time.DateOnly))
+	data.CalWeeks = chunkWeeks(data.MonthCells)
 	return nil
 }

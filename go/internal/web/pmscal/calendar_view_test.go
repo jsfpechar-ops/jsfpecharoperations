@@ -216,3 +216,78 @@ func TestARIAccepts30DayWeekendRange(t *testing.T) {
 		t.Fatalf("weekend nights written = %d, want 12 for 2026-12-08..2027-01-07", len(st.saved[0].Dates))
 	}
 }
+
+func TestGanttDaysClamp_1_to_365(t *testing.T) {
+	cases := map[string]int{
+		"":     ganttWindowShort,
+		"abc":  ganttWindowShort,
+		"0":    1,
+		"1":    1,
+		"30":   30,
+		"90":   90,
+		"365":  365,
+		"9999": 365,
+		"-4":   1,
+	}
+	for raw, want := range cases {
+		if got := ganttDays(raw); got != want {
+			t.Errorf("ganttDays(%q) = %d, want %d", raw, got, want)
+		}
+	}
+}
+
+func TestCalendarGantt365WindowHasOneColumnPerDay(t *testing.T) {
+	deps, spy := newTestDeps("ultra", connectedStore(), true)
+	if rec := getCalendar(deps, "apartment_id=1&view=gantt&days=365&start=2026-01-01"); rec.Code != http.StatusOK {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	if spy.data.GanttDays != 365 || len(spy.data.TimelineDays) != 365 {
+		t.Fatalf("365 window: days=%d timeline=%d", spy.data.GanttDays, len(spy.data.TimelineDays))
+	}
+}
+
+func TestCalendarWeekViewRendersOneMondayFirstRow(t *testing.T) {
+	deps, spy := newTestDeps("ultra", connectedStore(), true)
+	if rec := getCalendar(deps, "apartment_id=1&view=week&start=2026-12-10"); rec.Code != http.StatusOK {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	if spy.data.View != viewWeek {
+		t.Fatalf("view = %q, want week", spy.data.View)
+	}
+	if len(spy.data.CalWeeks) != 1 || len(spy.data.CalWeeks[0]) != 7 {
+		t.Fatalf("week rows = %d, want one row of seven days", len(spy.data.CalWeeks))
+	}
+	if first := spy.data.CalWeeks[0][0]; first.Date != "2026-12-07" || first.IsOther {
+		t.Fatalf("week starts %q (other=%v), want Monday 2026-12-07 in the week", first.Date, first.IsOther)
+	}
+	if spy.data.WeekPrev != "2026-11-30" || spy.data.WeekNext != "2026-12-14" {
+		t.Fatalf("week nav prev=%q next=%q, want 2026-11-30 and 2026-12-14", spy.data.WeekPrev, spy.data.WeekNext)
+	}
+}
+
+func TestCalendarYearViewRendersTwelveMiniMonths(t *testing.T) {
+	deps, spy := newTestDeps("ultra", connectedStore(), true)
+	if rec := getCalendar(deps, "apartment_id=1&view=year&year=2026"); rec.Code != http.StatusOK {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	if spy.data.View != viewYear || spy.data.Year != 2026 || spy.data.YearPrev != 2025 || spy.data.YearNext != 2027 {
+		t.Fatalf("year nav: view=%q year=%d prev=%d next=%d", spy.data.View, spy.data.Year, spy.data.YearPrev, spy.data.YearNext)
+	}
+	if len(spy.data.YearMonths) != 12 {
+		t.Fatalf("mini months = %d, want 12", len(spy.data.YearMonths))
+	}
+	jan := spy.data.YearMonths[0]
+	if jan.TitleKey != "pmscal.month.name.1" || jan.Month != "2026-01" {
+		t.Fatalf("january = %q / %q", jan.TitleKey, jan.Month)
+	}
+	if first := jan.Weeks[0][0]; first.Date != "2025-12-29" || !first.IsOther {
+		t.Fatalf("january grid starts %q (other=%v), want Monday 2025-12-29 shaded", first.Date, first.IsOther)
+	}
+	for _, m := range spy.data.YearMonths {
+		for _, w := range m.Weeks {
+			if len(w) != 7 {
+				t.Fatalf("%s has a week of %d days", m.Month, len(w))
+			}
+		}
+	}
+}

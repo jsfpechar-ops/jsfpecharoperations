@@ -1,4 +1,11 @@
 (function () {
+  var aptSelect = document.querySelector('[data-pmscal-apt]');
+  if (aptSelect && aptSelect.form) {
+    aptSelect.addEventListener('change', function () { aptSelect.form.submit(); });
+  }
+})();
+
+(function () {
   var panel = document.getElementById('pmscal-ari');
   if (!panel) return;
   var form = panel.querySelector('form');
@@ -106,17 +113,19 @@
     if (nightsEl) nightsEl.textContent = matchingNights(fromInput.value, toInput.value);
   }
 
-  function select(apt, a, b) {
+  function select(apt, a, b, paint) {
     if (a > b) {
       var swap = a;
       a = b;
       b = swap;
     }
-    Array.prototype.forEach.call(dayCells, function (cell) {
-      var day = cell.getAttribute('data-day');
-      var on = cell.getAttribute('data-apt-id') === apt && day >= a && day <= b;
-      cell.classList.toggle('is-selected', on);
-    });
+    if (paint !== false) {
+      Array.prototype.forEach.call(dayCells, function (cell) {
+        var day = cell.getAttribute('data-day');
+        var on = cell.getAttribute('data-apt-id') === apt && day >= a && day <= b;
+        cell.classList.toggle('is-selected', on);
+      });
+    }
     aptInput.value = apt;
     fromInput.value = a;
     toInput.value = b;
@@ -171,7 +180,7 @@
     grid.addEventListener('pointerdown', function (event) {
       lastMouseDown = event.button === 0 && event.pointerType === 'mouse';
       if (!lastMouseDown || !event.target.closest) return;
-      if (event.target.closest('.pmscal-mstay')) return;
+      if (event.target.closest('.cal-event')) return;
       var cell = event.target.closest('[data-pmscal-day]');
       if (!cell) return;
       event.preventDefault();
@@ -188,7 +197,7 @@
     });
 
     grid.addEventListener('click', function (event) {
-      if (event.target.closest('.pmscal-mstay')) return;
+      if (event.target.closest('.cal-event')) return;
       var cell = event.target.closest('[data-pmscal-day]');
       if (!cell) return;
       event.preventDefault();
@@ -290,7 +299,7 @@
   if (searchInput) searchInput.addEventListener('input', applyFilter);
   if (catFilter) catFilter.addEventListener('change', applyFilter);
 
-  if (fromInput.value && toInput.value) select(aptInput.value, fromInput.value, toInput.value);
+  if (fromInput.value && toInput.value) select(aptInput.value, fromInput.value, toInput.value, window.location.search.indexOf('from=') !== -1);
   refreshSummary();
   if (window.location.search.indexOf('from=') !== -1) open();
 })();

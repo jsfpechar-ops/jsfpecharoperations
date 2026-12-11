@@ -1,4 +1,4 @@
-/* Ultra calendar and ARI editor (brief 2138, Mews-grade timeline 2158). Tokens only, light mode, no raw colours. */
+/* Ultra calendar: the production dashboard-calendar look (dashboard-calendar.css) plus the ARI drawer, the Gantt day tracks and the channel pill palette. Tokens only, light mode, no raw colours. */
 
 .pmscal { display: grid; gap: var(--space-4); width: 100%; max-width: 1440px; margin-inline: auto; }
 
@@ -10,34 +10,51 @@
 
 .pmscal [hidden] { display: none !important; }
 
+.pmscal-cal { margin-bottom: 0; }
+
 .pmscal-switch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
 
-.pmscal-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+.cal-heading .pmscal-switch { align-items: center; gap: 6px; }
 
-.pmscal-viewswitch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.cal-heading .pmscal-switch .pmscal-field { display: flex; align-items: center; gap: 6px; margin: 0; }
 
-.pmscal-viewswitch > .pmscal-pills { display: none; }
+.cal-heading .pmscal-label { font-size: 12px; color: var(--ink-muted); }
 
-.pmscal-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cal-heading .pmscal-input { width: auto; min-width: 11rem; max-width: 100%; height: 36px; min-height: 36px; padding: 0 8px; border-color: var(--cal-line); border-radius: 8px; font-size: 12px; }
 
-.pmscal-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--input-h);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--text-sm);
-  text-decoration: none;
+.cal-heading-actions .cal-segment, .cal-toolbar-options .cal-segment { margin: 0; }
+
+.pmscal-head-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+
+.pmscal .cal-navigation .ui-btn, .pmscal .cal-heading-actions > .ui-btn, .pmscal .cal-toolbar-options > .ui-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.pmscal-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pmscal .cal-nav-btn { width: 32px; padding: 0; }
 
-.pmscal-pill.is-active { border-color: var(--brand); font-weight: 600; }
+.pmscal .cal-day-number { text-decoration: none; }
 
-.pmscal-phone-note { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; font-size: var(--text-sm); color: var(--muted); }
+.pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+
+.pmscal-label { font-size: var(--text-sm); color: var(--muted); }
+
+.pmscal-input {
+  width: 100%;
+  min-height: var(--input-h);
+  padding: 0 var(--input-px);
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pmscal-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .pmscal-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 
@@ -63,47 +80,56 @@
 
 .pmscal-advanced[open] > summary { margin-bottom: var(--space-3); }
 
-.pmscal-field { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
-
 .pmscal .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
 
 .pmscal .ui-section-card form + form { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
-
-.pmscal-label { font-size: var(--text-sm); color: var(--muted); }
-
-.pmscal-input {
-  width: 100%;
-  min-height: var(--input-h);
-  padding: 0 var(--input-px);
-  border: 1px solid var(--input-border);
-  border-radius: var(--input-radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-.pmscal-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
-.pmscal-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  color: var(--ink);
-}
-
-.pmscal-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 .pmscal-layout, .pmscal-main { display: grid; gap: var(--space-4); min-width: 0; }
 
 .pmscal-main h2, .pmscal-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-md); color: var(--ink); }
 
+@media (max-width: 1023px) {
+  .pmscal .cal-segment .pmscal-desktop-only { display: none; }
+}
+
+/* Calendar grid: the production month, week and year chrome. Only the cell contents are Ultra. */
+.pmscal .cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 100px;
+  padding-bottom: 4px;
+}
+
+.pmscal .cal-day.is-blocked { background: var(--surface-2); }
+
+.pmscal .cal-day .cal-event { flex: none; box-sizing: border-box; height: var(--event-height, 22px); min-height: var(--event-height, 22px); }
+
+.pmscal .cal-day .cal-more { padding: 0 6px; }
+
+.pmscal-mcell-price { display: block; padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ink-secondary); overflow-wrap: anywhere; }
+
+.pmscal-mcell-min, .pmscal-mcell-state { display: block; padding: 0 6px; font-size: 10px; line-height: 14px; color: var(--ink-muted); }
+
+.pmscal-mcell-state { color: var(--ink-secondary); }
+
+[data-cal-color="pink"] { --cal-ink: var(--pink); --cal-fill: var(--pink-bg); }
+
+[data-cal-color="green"] { --cal-ink: var(--green); --cal-fill: var(--green-bg); }
+
+.cal-year-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-3); }
+
+.pmscal .cal-mini-title { text-decoration: none; }
+
+.pmscal a.cal-mini-day { display: block; text-align: center; line-height: 24px; text-decoration: none; color: var(--ink-secondary); }
+
+.pmscal a.cal-mini-day.is-outside { color: var(--ink-muted); opacity: 0.6; }
+
+.pmscal a.cal-mini-day:hover { background: var(--cal-muted); }
+
 /* Desktop timeline: 1024px and up. clip keeps the sticky date header working on page scroll. */
-.pmscal-desktop { display: none; overflow: clip; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-
-.pmscal-desktop[data-days="30"] { --pmscal-days: 30; --pmscal-min: 2.25rem; }
-
-.pmscal-scroll { overflow-x: auto; }
+.pmscal-desktop { display: none; overflow: clip; min-width: 0; }
 
 .pmscal-desktop .pmscal-row-name { padding-inline: var(--space-3); }
 
@@ -111,199 +137,73 @@
 
 .pmscal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 
-.pmscal-toolbar-start, .pmscal-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-
-.pmscal-toolbar-end { justify-content: flex-end; }
+.pmscal-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
 
 .pmscal-toolbar .pmscal-field { margin-bottom: 0; min-width: 10rem; }
 
 .pmscal-toolbar-search { flex: 0 1 14rem; max-width: 14rem; }
 
-.pmscal-range { margin: 0; font-size: var(--text-sm); color: var(--ink); }
+.pmscal-phone-note { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; font-size: var(--text-sm); color: var(--muted); }
 
-.pmscal-range span + span { margin: 0 var(--space-1); }
+.pmscal .pmscal-desktop { padding: 0; border: 0; background: transparent; }
 
-.pmscal-cell {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  text-align: center;
-  font-size: var(--text-xs);
-  color: var(--ink);
-}
+.pmscal-row { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr); align-items: stretch; padding: 0; border-bottom: 1px solid var(--cal-line); }
 
-.pmscal-cell.is-blocked { background: var(--surface-2); color: var(--muted); }
+.pmscal-row-head { position: sticky; top: 0; z-index: var(--z-sticky); margin: 0; background: var(--cal-muted); border-bottom: 1px solid var(--cal-line); font-size: var(--text-xs); color: var(--muted); }
 
-.pmscal-cell.is-weekend { background: var(--canvas-subtle); }
+.pmscal-row-head .cal-gantt-name { z-index: 11; background: var(--cal-muted); }
 
-.pmscal-cell.is-today { background: var(--brand-soft); }
-
-.pmscal-cell:hover { background: var(--surface-hover); }
-
-.pmscal-cell.is-selected { background: var(--brand-soft); border-color: var(--brand); }
-
-/* Booking compliance dots: green verified, amber check, coral action needed. */
-.pmscal-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--st-neutral-dot);
-}
-
-.pmscal-dot.is-green { background: var(--st-done-dot); }
-
-.pmscal-dot.is-amber { background: var(--st-attention-dot); }
-
-.pmscal-dot.is-coral { background: var(--st-action-dot); }
-
-/* Month grid: Monday-first weeks, one cell per night. A stay is a coloured bar; its guest label shows on the first cell only. */
-.pmscal-month-view { display: grid; gap: var(--space-3); min-width: 0; }
-
-.pmscal-month-view .pmscal-toolbar { margin-bottom: 0; }
-
-.pmscal-month-title { margin: 0; font-size: var(--text-md); color: var(--ink); }
-
-.pmscal-mgrid-head, .pmscal-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-
-.pmscal-mgrid-head { font-size: var(--text-xs); color: var(--muted); text-align: center; }
-
-.pmscal-mgrid { gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--line); }
-
-.pmscal-mcell {
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
-  min-width: 0;
-  min-height: 5.5rem;
-  padding: var(--space-1);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  user-select: none;
-}
-
-.pmscal-mcell.is-other { background: var(--surface-2); color: var(--muted); }
-
-.pmscal-mcell.is-weekend { background: var(--canvas-subtle); }
-
-.pmscal-mcell.is-blocked { background: var(--surface-2); }
-
-.pmscal-mcell.is-selected { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
-
-.pmscal-mcell-num {
-  justify-self: start;
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.pmscal-mcell-num:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
-.pmscal-mcell.is-today .pmscal-mcell-num { background: var(--brand); color: var(--on-brand); }
-
-.pmscal-mcell-price { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
-
-.pmscal-mcell-min, .pmscal-mcell-state { color: var(--muted); }
-
-.pmscal-mcell-stays { display: grid; gap: 2px; min-width: 0; }
-
-.pmscal-mstay {
-  display: block;
-  min-height: 1rem;
-  padding: 0 var(--space-1);
-  border-left: 3px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pmscal-mstay:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-
-.pmscal-mstay.is-airbnb { background: var(--pink-bg); border-left-color: var(--pink); }
-
-.pmscal-mstay.is-booking { background: var(--blue-bg); border-left-color: var(--blue); }
-
-.pmscal-mstay.is-expedia { background: var(--indigo-bg); border-left-color: var(--indigo); }
-
-.pmscal-mstay.is-direct { background: var(--green-bg); border-left-color: var(--green); }
-
-.pmscal-mstay.is-other { background: var(--gray-bg); border-left-color: var(--gray); }
-
-.pmscal-mmore { color: var(--muted); font-size: var(--text-xs); }
-
-/* Phone: the month grid is the only view; the Gantt and its window toggle are desktop only. */
-@media (max-width: 767px) {
-  .pmscal-mcell { min-height: 4.25rem; padding: 2px; }
-  .pmscal-mcell-price { font-size: var(--text-xs); }
-  .pmscal-mstay { font-size: 0; min-height: 0.5rem; }
-  .pmscal-mcell-stays { gap: 1px; }
-}
-
-/* Unified timeline: sticky date header, category groups, one row per apartment, bars overlay nightly prices. */
-.pmscal-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-
-.pmscal-row { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr); gap: var(--space-2); align-items: stretch; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
-
-.pmscal-row-head {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  margin: 0;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--canvas);
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
-.pmscal-row-name { align-self: center; min-width: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
+.pmscal-row-name { align-self: stretch; min-width: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
 
 .pmscal-row-name a { color: var(--ink); text-decoration: none; }
 
 .pmscal-row-name a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.pmscal-row-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+/* One track per row: the price cells sit on row 2 and the stay bars on row 1 of the same grid, so every row shares the column widths. The day count sets the number of auto columns. */
+.pmscal-row-grid {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--pmscal-min, 2.25rem), 1fr);
+  grid-template-rows: auto auto;
+  min-width: 0;
+}
 
-.pmscal-cells, .pmscal-bars { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(var(--pmscal-days, 14), minmax(var(--pmscal-min, 2.5rem), 1fr)); }
+.pmscal-row-grid > .pmscal-cell, .pmscal-row-grid > .pmscal-cell-date { grid-row: 2; }
 
-.pmscal-cells { gap: var(--space-1); }
+.pmscal-bars { display: contents; }
 
-.pmscal-bars { pointer-events: none; align-content: start; }
+.pmscal-cell {
+  display: grid;
+  align-content: end;
+  gap: var(--space-1);
+  min-height: 3.5rem;
+  padding: var(--space-2) 2px;
+  border-right: 1px solid var(--cal-line);
+  background: var(--surface);
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--ink);
+  text-decoration: none;
+}
 
-.pmscal-cell { align-content: end; min-height: 3.5rem; text-decoration: none; }
+.pmscal-cell.is-today { background: var(--teal-bg); }
+
+.pmscal-cell:hover { background: var(--cal-muted); }
+
+.pmscal-cell.is-selected { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
 
 .pmscal-cell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-.pmscal-cell-date { display: grid; justify-items: center; gap: 0; padding: var(--space-1) 0; border-radius: var(--control-radius); }
+.pmscal-cell-date { display: grid; justify-items: center; gap: 0; padding: var(--space-1) 0; border-right: 1px solid var(--cal-line); }
 
-.pmscal-cell-date.is-weekend { background: var(--canvas-subtle); }
+.pmscal-cell-date.is-today { color: var(--teal); background: var(--teal-bg); }
 
-.pmscal-cell-date.is-today { color: var(--ink); }
+.pmscal-cell-wd { font-size: var(--text-xs); }
 
 .pmscal-cell-num { font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
 
-.pmscal-cell-date.is-today .pmscal-cell-num { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); }
-
-
-.pmscal-cell-wd { font-size: var(--text-xs); }
+.pmscal-cell-date.is-today .pmscal-cell-num { color: var(--teal); }
 
 .pmscal-group + .pmscal-group { margin-top: var(--space-2); }
 
@@ -326,25 +226,193 @@
 
 .pmscal-group-count { padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-secondary); font-size: var(--text-xs); font-weight: 400; }
 
-.pmscal-bar { grid-row: 1; pointer-events: auto; align-self: start; position: relative; min-width: 0; margin-top: var(--space-1); font-size: var(--text-xs); }
+.pmscal-bar { grid-row: 1; position: relative; align-self: start; pointer-events: auto; min-width: 0; margin: 2px 2px 0; font-size: var(--text-xs); }
 
-.pmscal-at-0 { grid-column-start: 1; } .pmscal-at-1 { grid-column-start: 2; } .pmscal-at-2 { grid-column-start: 3; }
-.pmscal-at-3 { grid-column-start: 4; } .pmscal-at-4 { grid-column-start: 5; } .pmscal-at-5 { grid-column-start: 6; }
-.pmscal-at-6 { grid-column-start: 7; } .pmscal-at-7 { grid-column-start: 8; } .pmscal-at-8 { grid-column-start: 9; }
-.pmscal-at-9 { grid-column-start: 10; } .pmscal-at-10 { grid-column-start: 11; } .pmscal-at-11 { grid-column-start: 12; }
-.pmscal-at-12 { grid-column-start: 13; } .pmscal-at-13 { grid-column-start: 14; }
-
-.pmscal-span-1 { grid-column-end: span 1; } .pmscal-span-2 { grid-column-end: span 2; } .pmscal-span-3 { grid-column-end: span 3; }
-.pmscal-span-4 { grid-column-end: span 4; } .pmscal-span-5 { grid-column-end: span 5; } .pmscal-span-6 { grid-column-end: span 6; }
-.pmscal-span-7 { grid-column-end: span 7; } .pmscal-span-8 { grid-column-end: span 8; } .pmscal-span-9 { grid-column-end: span 9; }
-.pmscal-span-10 { grid-column-end: span 10; } .pmscal-span-11 { grid-column-end: span 11; } .pmscal-span-12 { grid-column-end: span 12; }
-.pmscal-span-13 { grid-column-end: span 13; } .pmscal-span-14 { grid-column-end: span 14; }
-.pmscal-at-14 { grid-column-start: 15; } .pmscal-at-15 { grid-column-start: 16; } .pmscal-at-16 { grid-column-start: 17; } .pmscal-at-17 { grid-column-start: 18; } .pmscal-at-18 { grid-column-start: 19; } .pmscal-at-19 { grid-column-start: 20; }
-.pmscal-at-20 { grid-column-start: 21; } .pmscal-at-21 { grid-column-start: 22; } .pmscal-at-22 { grid-column-start: 23; } .pmscal-at-23 { grid-column-start: 24; } .pmscal-at-24 { grid-column-start: 25; } .pmscal-at-25 { grid-column-start: 26; }
-.pmscal-at-26 { grid-column-start: 27; } .pmscal-at-27 { grid-column-start: 28; } .pmscal-at-28 { grid-column-start: 29; } .pmscal-at-29 { grid-column-start: 30; }
-.pmscal-span-15 { grid-column-end: span 15; } .pmscal-span-16 { grid-column-end: span 16; } .pmscal-span-17 { grid-column-end: span 17; } .pmscal-span-18 { grid-column-end: span 18; } .pmscal-span-19 { grid-column-end: span 19; } .pmscal-span-20 { grid-column-end: span 20; }
-.pmscal-span-21 { grid-column-end: span 21; } .pmscal-span-22 { grid-column-end: span 22; } .pmscal-span-23 { grid-column-end: span 23; } .pmscal-span-24 { grid-column-end: span 24; } .pmscal-span-25 { grid-column-end: span 25; } .pmscal-span-26 { grid-column-end: span 26; }
-.pmscal-span-27 { grid-column-end: span 27; } .pmscal-span-28 { grid-column-end: span 28; } .pmscal-span-29 { grid-column-end: span 29; } .pmscal-span-30 { grid-column-end: span 30; }
+/* Gantt bar placement: one class per start column (0 to 364) and per span (1 to 365). */
+.pmscal-at-0 { grid-column-start: 1; } .pmscal-at-1 { grid-column-start: 2; } .pmscal-at-2 { grid-column-start: 3; } .pmscal-at-3 { grid-column-start: 4; }
+.pmscal-at-4 { grid-column-start: 5; } .pmscal-at-5 { grid-column-start: 6; } .pmscal-at-6 { grid-column-start: 7; } .pmscal-at-7 { grid-column-start: 8; }
+.pmscal-at-8 { grid-column-start: 9; } .pmscal-at-9 { grid-column-start: 10; } .pmscal-at-10 { grid-column-start: 11; } .pmscal-at-11 { grid-column-start: 12; }
+.pmscal-at-12 { grid-column-start: 13; } .pmscal-at-13 { grid-column-start: 14; } .pmscal-at-14 { grid-column-start: 15; } .pmscal-at-15 { grid-column-start: 16; }
+.pmscal-at-16 { grid-column-start: 17; } .pmscal-at-17 { grid-column-start: 18; } .pmscal-at-18 { grid-column-start: 19; } .pmscal-at-19 { grid-column-start: 20; }
+.pmscal-at-20 { grid-column-start: 21; } .pmscal-at-21 { grid-column-start: 22; } .pmscal-at-22 { grid-column-start: 23; } .pmscal-at-23 { grid-column-start: 24; }
+.pmscal-at-24 { grid-column-start: 25; } .pmscal-at-25 { grid-column-start: 26; } .pmscal-at-26 { grid-column-start: 27; } .pmscal-at-27 { grid-column-start: 28; }
+.pmscal-at-28 { grid-column-start: 29; } .pmscal-at-29 { grid-column-start: 30; } .pmscal-at-30 { grid-column-start: 31; } .pmscal-at-31 { grid-column-start: 32; }
+.pmscal-at-32 { grid-column-start: 33; } .pmscal-at-33 { grid-column-start: 34; } .pmscal-at-34 { grid-column-start: 35; } .pmscal-at-35 { grid-column-start: 36; }
+.pmscal-at-36 { grid-column-start: 37; } .pmscal-at-37 { grid-column-start: 38; } .pmscal-at-38 { grid-column-start: 39; } .pmscal-at-39 { grid-column-start: 40; }
+.pmscal-at-40 { grid-column-start: 41; } .pmscal-at-41 { grid-column-start: 42; } .pmscal-at-42 { grid-column-start: 43; } .pmscal-at-43 { grid-column-start: 44; }
+.pmscal-at-44 { grid-column-start: 45; } .pmscal-at-45 { grid-column-start: 46; } .pmscal-at-46 { grid-column-start: 47; } .pmscal-at-47 { grid-column-start: 48; }
+.pmscal-at-48 { grid-column-start: 49; } .pmscal-at-49 { grid-column-start: 50; } .pmscal-at-50 { grid-column-start: 51; } .pmscal-at-51 { grid-column-start: 52; }
+.pmscal-at-52 { grid-column-start: 53; } .pmscal-at-53 { grid-column-start: 54; } .pmscal-at-54 { grid-column-start: 55; } .pmscal-at-55 { grid-column-start: 56; }
+.pmscal-at-56 { grid-column-start: 57; } .pmscal-at-57 { grid-column-start: 58; } .pmscal-at-58 { grid-column-start: 59; } .pmscal-at-59 { grid-column-start: 60; }
+.pmscal-at-60 { grid-column-start: 61; } .pmscal-at-61 { grid-column-start: 62; } .pmscal-at-62 { grid-column-start: 63; } .pmscal-at-63 { grid-column-start: 64; }
+.pmscal-at-64 { grid-column-start: 65; } .pmscal-at-65 { grid-column-start: 66; } .pmscal-at-66 { grid-column-start: 67; } .pmscal-at-67 { grid-column-start: 68; }
+.pmscal-at-68 { grid-column-start: 69; } .pmscal-at-69 { grid-column-start: 70; } .pmscal-at-70 { grid-column-start: 71; } .pmscal-at-71 { grid-column-start: 72; }
+.pmscal-at-72 { grid-column-start: 73; } .pmscal-at-73 { grid-column-start: 74; } .pmscal-at-74 { grid-column-start: 75; } .pmscal-at-75 { grid-column-start: 76; }
+.pmscal-at-76 { grid-column-start: 77; } .pmscal-at-77 { grid-column-start: 78; } .pmscal-at-78 { grid-column-start: 79; } .pmscal-at-79 { grid-column-start: 80; }
+.pmscal-at-80 { grid-column-start: 81; } .pmscal-at-81 { grid-column-start: 82; } .pmscal-at-82 { grid-column-start: 83; } .pmscal-at-83 { grid-column-start: 84; }
+.pmscal-at-84 { grid-column-start: 85; } .pmscal-at-85 { grid-column-start: 86; } .pmscal-at-86 { grid-column-start: 87; } .pmscal-at-87 { grid-column-start: 88; }
+.pmscal-at-88 { grid-column-start: 89; } .pmscal-at-89 { grid-column-start: 90; } .pmscal-at-90 { grid-column-start: 91; } .pmscal-at-91 { grid-column-start: 92; }
+.pmscal-at-92 { grid-column-start: 93; } .pmscal-at-93 { grid-column-start: 94; } .pmscal-at-94 { grid-column-start: 95; } .pmscal-at-95 { grid-column-start: 96; }
+.pmscal-at-96 { grid-column-start: 97; } .pmscal-at-97 { grid-column-start: 98; } .pmscal-at-98 { grid-column-start: 99; } .pmscal-at-99 { grid-column-start: 100; }
+.pmscal-at-100 { grid-column-start: 101; } .pmscal-at-101 { grid-column-start: 102; } .pmscal-at-102 { grid-column-start: 103; } .pmscal-at-103 { grid-column-start: 104; }
+.pmscal-at-104 { grid-column-start: 105; } .pmscal-at-105 { grid-column-start: 106; } .pmscal-at-106 { grid-column-start: 107; } .pmscal-at-107 { grid-column-start: 108; }
+.pmscal-at-108 { grid-column-start: 109; } .pmscal-at-109 { grid-column-start: 110; } .pmscal-at-110 { grid-column-start: 111; } .pmscal-at-111 { grid-column-start: 112; }
+.pmscal-at-112 { grid-column-start: 113; } .pmscal-at-113 { grid-column-start: 114; } .pmscal-at-114 { grid-column-start: 115; } .pmscal-at-115 { grid-column-start: 116; }
+.pmscal-at-116 { grid-column-start: 117; } .pmscal-at-117 { grid-column-start: 118; } .pmscal-at-118 { grid-column-start: 119; } .pmscal-at-119 { grid-column-start: 120; }
+.pmscal-at-120 { grid-column-start: 121; } .pmscal-at-121 { grid-column-start: 122; } .pmscal-at-122 { grid-column-start: 123; } .pmscal-at-123 { grid-column-start: 124; }
+.pmscal-at-124 { grid-column-start: 125; } .pmscal-at-125 { grid-column-start: 126; } .pmscal-at-126 { grid-column-start: 127; } .pmscal-at-127 { grid-column-start: 128; }
+.pmscal-at-128 { grid-column-start: 129; } .pmscal-at-129 { grid-column-start: 130; } .pmscal-at-130 { grid-column-start: 131; } .pmscal-at-131 { grid-column-start: 132; }
+.pmscal-at-132 { grid-column-start: 133; } .pmscal-at-133 { grid-column-start: 134; } .pmscal-at-134 { grid-column-start: 135; } .pmscal-at-135 { grid-column-start: 136; }
+.pmscal-at-136 { grid-column-start: 137; } .pmscal-at-137 { grid-column-start: 138; } .pmscal-at-138 { grid-column-start: 139; } .pmscal-at-139 { grid-column-start: 140; }
+.pmscal-at-140 { grid-column-start: 141; } .pmscal-at-141 { grid-column-start: 142; } .pmscal-at-142 { grid-column-start: 143; } .pmscal-at-143 { grid-column-start: 144; }
+.pmscal-at-144 { grid-column-start: 145; } .pmscal-at-145 { grid-column-start: 146; } .pmscal-at-146 { grid-column-start: 147; } .pmscal-at-147 { grid-column-start: 148; }
+.pmscal-at-148 { grid-column-start: 149; } .pmscal-at-149 { grid-column-start: 150; } .pmscal-at-150 { grid-column-start: 151; } .pmscal-at-151 { grid-column-start: 152; }
+.pmscal-at-152 { grid-column-start: 153; } .pmscal-at-153 { grid-column-start: 154; } .pmscal-at-154 { grid-column-start: 155; } .pmscal-at-155 { grid-column-start: 156; }
+.pmscal-at-156 { grid-column-start: 157; } .pmscal-at-157 { grid-column-start: 158; } .pmscal-at-158 { grid-column-start: 159; } .pmscal-at-159 { grid-column-start: 160; }
+.pmscal-at-160 { grid-column-start: 161; } .pmscal-at-161 { grid-column-start: 162; } .pmscal-at-162 { grid-column-start: 163; } .pmscal-at-163 { grid-column-start: 164; }
+.pmscal-at-164 { grid-column-start: 165; } .pmscal-at-165 { grid-column-start: 166; } .pmscal-at-166 { grid-column-start: 167; } .pmscal-at-167 { grid-column-start: 168; }
+.pmscal-at-168 { grid-column-start: 169; } .pmscal-at-169 { grid-column-start: 170; } .pmscal-at-170 { grid-column-start: 171; } .pmscal-at-171 { grid-column-start: 172; }
+.pmscal-at-172 { grid-column-start: 173; } .pmscal-at-173 { grid-column-start: 174; } .pmscal-at-174 { grid-column-start: 175; } .pmscal-at-175 { grid-column-start: 176; }
+.pmscal-at-176 { grid-column-start: 177; } .pmscal-at-177 { grid-column-start: 178; } .pmscal-at-178 { grid-column-start: 179; } .pmscal-at-179 { grid-column-start: 180; }
+.pmscal-at-180 { grid-column-start: 181; } .pmscal-at-181 { grid-column-start: 182; } .pmscal-at-182 { grid-column-start: 183; } .pmscal-at-183 { grid-column-start: 184; }
+.pmscal-at-184 { grid-column-start: 185; } .pmscal-at-185 { grid-column-start: 186; } .pmscal-at-186 { grid-column-start: 187; } .pmscal-at-187 { grid-column-start: 188; }
+.pmscal-at-188 { grid-column-start: 189; } .pmscal-at-189 { grid-column-start: 190; } .pmscal-at-190 { grid-column-start: 191; } .pmscal-at-191 { grid-column-start: 192; }
+.pmscal-at-192 { grid-column-start: 193; } .pmscal-at-193 { grid-column-start: 194; } .pmscal-at-194 { grid-column-start: 195; } .pmscal-at-195 { grid-column-start: 196; }
+.pmscal-at-196 { grid-column-start: 197; } .pmscal-at-197 { grid-column-start: 198; } .pmscal-at-198 { grid-column-start: 199; } .pmscal-at-199 { grid-column-start: 200; }
+.pmscal-at-200 { grid-column-start: 201; } .pmscal-at-201 { grid-column-start: 202; } .pmscal-at-202 { grid-column-start: 203; } .pmscal-at-203 { grid-column-start: 204; }
+.pmscal-at-204 { grid-column-start: 205; } .pmscal-at-205 { grid-column-start: 206; } .pmscal-at-206 { grid-column-start: 207; } .pmscal-at-207 { grid-column-start: 208; }
+.pmscal-at-208 { grid-column-start: 209; } .pmscal-at-209 { grid-column-start: 210; } .pmscal-at-210 { grid-column-start: 211; } .pmscal-at-211 { grid-column-start: 212; }
+.pmscal-at-212 { grid-column-start: 213; } .pmscal-at-213 { grid-column-start: 214; } .pmscal-at-214 { grid-column-start: 215; } .pmscal-at-215 { grid-column-start: 216; }
+.pmscal-at-216 { grid-column-start: 217; } .pmscal-at-217 { grid-column-start: 218; } .pmscal-at-218 { grid-column-start: 219; } .pmscal-at-219 { grid-column-start: 220; }
+.pmscal-at-220 { grid-column-start: 221; } .pmscal-at-221 { grid-column-start: 222; } .pmscal-at-222 { grid-column-start: 223; } .pmscal-at-223 { grid-column-start: 224; }
+.pmscal-at-224 { grid-column-start: 225; } .pmscal-at-225 { grid-column-start: 226; } .pmscal-at-226 { grid-column-start: 227; } .pmscal-at-227 { grid-column-start: 228; }
+.pmscal-at-228 { grid-column-start: 229; } .pmscal-at-229 { grid-column-start: 230; } .pmscal-at-230 { grid-column-start: 231; } .pmscal-at-231 { grid-column-start: 232; }
+.pmscal-at-232 { grid-column-start: 233; } .pmscal-at-233 { grid-column-start: 234; } .pmscal-at-234 { grid-column-start: 235; } .pmscal-at-235 { grid-column-start: 236; }
+.pmscal-at-236 { grid-column-start: 237; } .pmscal-at-237 { grid-column-start: 238; } .pmscal-at-238 { grid-column-start: 239; } .pmscal-at-239 { grid-column-start: 240; }
+.pmscal-at-240 { grid-column-start: 241; } .pmscal-at-241 { grid-column-start: 242; } .pmscal-at-242 { grid-column-start: 243; } .pmscal-at-243 { grid-column-start: 244; }
+.pmscal-at-244 { grid-column-start: 245; } .pmscal-at-245 { grid-column-start: 246; } .pmscal-at-246 { grid-column-start: 247; } .pmscal-at-247 { grid-column-start: 248; }
+.pmscal-at-248 { grid-column-start: 249; } .pmscal-at-249 { grid-column-start: 250; } .pmscal-at-250 { grid-column-start: 251; } .pmscal-at-251 { grid-column-start: 252; }
+.pmscal-at-252 { grid-column-start: 253; } .pmscal-at-253 { grid-column-start: 254; } .pmscal-at-254 { grid-column-start: 255; } .pmscal-at-255 { grid-column-start: 256; }
+.pmscal-at-256 { grid-column-start: 257; } .pmscal-at-257 { grid-column-start: 258; } .pmscal-at-258 { grid-column-start: 259; } .pmscal-at-259 { grid-column-start: 260; }
+.pmscal-at-260 { grid-column-start: 261; } .pmscal-at-261 { grid-column-start: 262; } .pmscal-at-262 { grid-column-start: 263; } .pmscal-at-263 { grid-column-start: 264; }
+.pmscal-at-264 { grid-column-start: 265; } .pmscal-at-265 { grid-column-start: 266; } .pmscal-at-266 { grid-column-start: 267; } .pmscal-at-267 { grid-column-start: 268; }
+.pmscal-at-268 { grid-column-start: 269; } .pmscal-at-269 { grid-column-start: 270; } .pmscal-at-270 { grid-column-start: 271; } .pmscal-at-271 { grid-column-start: 272; }
+.pmscal-at-272 { grid-column-start: 273; } .pmscal-at-273 { grid-column-start: 274; } .pmscal-at-274 { grid-column-start: 275; } .pmscal-at-275 { grid-column-start: 276; }
+.pmscal-at-276 { grid-column-start: 277; } .pmscal-at-277 { grid-column-start: 278; } .pmscal-at-278 { grid-column-start: 279; } .pmscal-at-279 { grid-column-start: 280; }
+.pmscal-at-280 { grid-column-start: 281; } .pmscal-at-281 { grid-column-start: 282; } .pmscal-at-282 { grid-column-start: 283; } .pmscal-at-283 { grid-column-start: 284; }
+.pmscal-at-284 { grid-column-start: 285; } .pmscal-at-285 { grid-column-start: 286; } .pmscal-at-286 { grid-column-start: 287; } .pmscal-at-287 { grid-column-start: 288; }
+.pmscal-at-288 { grid-column-start: 289; } .pmscal-at-289 { grid-column-start: 290; } .pmscal-at-290 { grid-column-start: 291; } .pmscal-at-291 { grid-column-start: 292; }
+.pmscal-at-292 { grid-column-start: 293; } .pmscal-at-293 { grid-column-start: 294; } .pmscal-at-294 { grid-column-start: 295; } .pmscal-at-295 { grid-column-start: 296; }
+.pmscal-at-296 { grid-column-start: 297; } .pmscal-at-297 { grid-column-start: 298; } .pmscal-at-298 { grid-column-start: 299; } .pmscal-at-299 { grid-column-start: 300; }
+.pmscal-at-300 { grid-column-start: 301; } .pmscal-at-301 { grid-column-start: 302; } .pmscal-at-302 { grid-column-start: 303; } .pmscal-at-303 { grid-column-start: 304; }
+.pmscal-at-304 { grid-column-start: 305; } .pmscal-at-305 { grid-column-start: 306; } .pmscal-at-306 { grid-column-start: 307; } .pmscal-at-307 { grid-column-start: 308; }
+.pmscal-at-308 { grid-column-start: 309; } .pmscal-at-309 { grid-column-start: 310; } .pmscal-at-310 { grid-column-start: 311; } .pmscal-at-311 { grid-column-start: 312; }
+.pmscal-at-312 { grid-column-start: 313; } .pmscal-at-313 { grid-column-start: 314; } .pmscal-at-314 { grid-column-start: 315; } .pmscal-at-315 { grid-column-start: 316; }
+.pmscal-at-316 { grid-column-start: 317; } .pmscal-at-317 { grid-column-start: 318; } .pmscal-at-318 { grid-column-start: 319; } .pmscal-at-319 { grid-column-start: 320; }
+.pmscal-at-320 { grid-column-start: 321; } .pmscal-at-321 { grid-column-start: 322; } .pmscal-at-322 { grid-column-start: 323; } .pmscal-at-323 { grid-column-start: 324; }
+.pmscal-at-324 { grid-column-start: 325; } .pmscal-at-325 { grid-column-start: 326; } .pmscal-at-326 { grid-column-start: 327; } .pmscal-at-327 { grid-column-start: 328; }
+.pmscal-at-328 { grid-column-start: 329; } .pmscal-at-329 { grid-column-start: 330; } .pmscal-at-330 { grid-column-start: 331; } .pmscal-at-331 { grid-column-start: 332; }
+.pmscal-at-332 { grid-column-start: 333; } .pmscal-at-333 { grid-column-start: 334; } .pmscal-at-334 { grid-column-start: 335; } .pmscal-at-335 { grid-column-start: 336; }
+.pmscal-at-336 { grid-column-start: 337; } .pmscal-at-337 { grid-column-start: 338; } .pmscal-at-338 { grid-column-start: 339; } .pmscal-at-339 { grid-column-start: 340; }
+.pmscal-at-340 { grid-column-start: 341; } .pmscal-at-341 { grid-column-start: 342; } .pmscal-at-342 { grid-column-start: 343; } .pmscal-at-343 { grid-column-start: 344; }
+.pmscal-at-344 { grid-column-start: 345; } .pmscal-at-345 { grid-column-start: 346; } .pmscal-at-346 { grid-column-start: 347; } .pmscal-at-347 { grid-column-start: 348; }
+.pmscal-at-348 { grid-column-start: 349; } .pmscal-at-349 { grid-column-start: 350; } .pmscal-at-350 { grid-column-start: 351; } .pmscal-at-351 { grid-column-start: 352; }
+.pmscal-at-352 { grid-column-start: 353; } .pmscal-at-353 { grid-column-start: 354; } .pmscal-at-354 { grid-column-start: 355; } .pmscal-at-355 { grid-column-start: 356; }
+.pmscal-at-356 { grid-column-start: 357; } .pmscal-at-357 { grid-column-start: 358; } .pmscal-at-358 { grid-column-start: 359; } .pmscal-at-359 { grid-column-start: 360; }
+.pmscal-at-360 { grid-column-start: 361; } .pmscal-at-361 { grid-column-start: 362; } .pmscal-at-362 { grid-column-start: 363; } .pmscal-at-363 { grid-column-start: 364; }
+.pmscal-at-364 { grid-column-start: 365; }
+.pmscal-span-1 { grid-column-end: span 1; } .pmscal-span-2 { grid-column-end: span 2; } .pmscal-span-3 { grid-column-end: span 3; } .pmscal-span-4 { grid-column-end: span 4; }
+.pmscal-span-5 { grid-column-end: span 5; } .pmscal-span-6 { grid-column-end: span 6; } .pmscal-span-7 { grid-column-end: span 7; } .pmscal-span-8 { grid-column-end: span 8; }
+.pmscal-span-9 { grid-column-end: span 9; } .pmscal-span-10 { grid-column-end: span 10; } .pmscal-span-11 { grid-column-end: span 11; } .pmscal-span-12 { grid-column-end: span 12; }
+.pmscal-span-13 { grid-column-end: span 13; } .pmscal-span-14 { grid-column-end: span 14; } .pmscal-span-15 { grid-column-end: span 15; } .pmscal-span-16 { grid-column-end: span 16; }
+.pmscal-span-17 { grid-column-end: span 17; } .pmscal-span-18 { grid-column-end: span 18; } .pmscal-span-19 { grid-column-end: span 19; } .pmscal-span-20 { grid-column-end: span 20; }
+.pmscal-span-21 { grid-column-end: span 21; } .pmscal-span-22 { grid-column-end: span 22; } .pmscal-span-23 { grid-column-end: span 23; } .pmscal-span-24 { grid-column-end: span 24; }
+.pmscal-span-25 { grid-column-end: span 25; } .pmscal-span-26 { grid-column-end: span 26; } .pmscal-span-27 { grid-column-end: span 27; } .pmscal-span-28 { grid-column-end: span 28; }
+.pmscal-span-29 { grid-column-end: span 29; } .pmscal-span-30 { grid-column-end: span 30; } .pmscal-span-31 { grid-column-end: span 31; } .pmscal-span-32 { grid-column-end: span 32; }
+.pmscal-span-33 { grid-column-end: span 33; } .pmscal-span-34 { grid-column-end: span 34; } .pmscal-span-35 { grid-column-end: span 35; } .pmscal-span-36 { grid-column-end: span 36; }
+.pmscal-span-37 { grid-column-end: span 37; } .pmscal-span-38 { grid-column-end: span 38; } .pmscal-span-39 { grid-column-end: span 39; } .pmscal-span-40 { grid-column-end: span 40; }
+.pmscal-span-41 { grid-column-end: span 41; } .pmscal-span-42 { grid-column-end: span 42; } .pmscal-span-43 { grid-column-end: span 43; } .pmscal-span-44 { grid-column-end: span 44; }
+.pmscal-span-45 { grid-column-end: span 45; } .pmscal-span-46 { grid-column-end: span 46; } .pmscal-span-47 { grid-column-end: span 47; } .pmscal-span-48 { grid-column-end: span 48; }
+.pmscal-span-49 { grid-column-end: span 49; } .pmscal-span-50 { grid-column-end: span 50; } .pmscal-span-51 { grid-column-end: span 51; } .pmscal-span-52 { grid-column-end: span 52; }
+.pmscal-span-53 { grid-column-end: span 53; } .pmscal-span-54 { grid-column-end: span 54; } .pmscal-span-55 { grid-column-end: span 55; } .pmscal-span-56 { grid-column-end: span 56; }
+.pmscal-span-57 { grid-column-end: span 57; } .pmscal-span-58 { grid-column-end: span 58; } .pmscal-span-59 { grid-column-end: span 59; } .pmscal-span-60 { grid-column-end: span 60; }
+.pmscal-span-61 { grid-column-end: span 61; } .pmscal-span-62 { grid-column-end: span 62; } .pmscal-span-63 { grid-column-end: span 63; } .pmscal-span-64 { grid-column-end: span 64; }
+.pmscal-span-65 { grid-column-end: span 65; } .pmscal-span-66 { grid-column-end: span 66; } .pmscal-span-67 { grid-column-end: span 67; } .pmscal-span-68 { grid-column-end: span 68; }
+.pmscal-span-69 { grid-column-end: span 69; } .pmscal-span-70 { grid-column-end: span 70; } .pmscal-span-71 { grid-column-end: span 71; } .pmscal-span-72 { grid-column-end: span 72; }
+.pmscal-span-73 { grid-column-end: span 73; } .pmscal-span-74 { grid-column-end: span 74; } .pmscal-span-75 { grid-column-end: span 75; } .pmscal-span-76 { grid-column-end: span 76; }
+.pmscal-span-77 { grid-column-end: span 77; } .pmscal-span-78 { grid-column-end: span 78; } .pmscal-span-79 { grid-column-end: span 79; } .pmscal-span-80 { grid-column-end: span 80; }
+.pmscal-span-81 { grid-column-end: span 81; } .pmscal-span-82 { grid-column-end: span 82; } .pmscal-span-83 { grid-column-end: span 83; } .pmscal-span-84 { grid-column-end: span 84; }
+.pmscal-span-85 { grid-column-end: span 85; } .pmscal-span-86 { grid-column-end: span 86; } .pmscal-span-87 { grid-column-end: span 87; } .pmscal-span-88 { grid-column-end: span 88; }
+.pmscal-span-89 { grid-column-end: span 89; } .pmscal-span-90 { grid-column-end: span 90; } .pmscal-span-91 { grid-column-end: span 91; } .pmscal-span-92 { grid-column-end: span 92; }
+.pmscal-span-93 { grid-column-end: span 93; } .pmscal-span-94 { grid-column-end: span 94; } .pmscal-span-95 { grid-column-end: span 95; } .pmscal-span-96 { grid-column-end: span 96; }
+.pmscal-span-97 { grid-column-end: span 97; } .pmscal-span-98 { grid-column-end: span 98; } .pmscal-span-99 { grid-column-end: span 99; } .pmscal-span-100 { grid-column-end: span 100; }
+.pmscal-span-101 { grid-column-end: span 101; } .pmscal-span-102 { grid-column-end: span 102; } .pmscal-span-103 { grid-column-end: span 103; } .pmscal-span-104 { grid-column-end: span 104; }
+.pmscal-span-105 { grid-column-end: span 105; } .pmscal-span-106 { grid-column-end: span 106; } .pmscal-span-107 { grid-column-end: span 107; } .pmscal-span-108 { grid-column-end: span 108; }
+.pmscal-span-109 { grid-column-end: span 109; } .pmscal-span-110 { grid-column-end: span 110; } .pmscal-span-111 { grid-column-end: span 111; } .pmscal-span-112 { grid-column-end: span 112; }
+.pmscal-span-113 { grid-column-end: span 113; } .pmscal-span-114 { grid-column-end: span 114; } .pmscal-span-115 { grid-column-end: span 115; } .pmscal-span-116 { grid-column-end: span 116; }
+.pmscal-span-117 { grid-column-end: span 117; } .pmscal-span-118 { grid-column-end: span 118; } .pmscal-span-119 { grid-column-end: span 119; } .pmscal-span-120 { grid-column-end: span 120; }
+.pmscal-span-121 { grid-column-end: span 121; } .pmscal-span-122 { grid-column-end: span 122; } .pmscal-span-123 { grid-column-end: span 123; } .pmscal-span-124 { grid-column-end: span 124; }
+.pmscal-span-125 { grid-column-end: span 125; } .pmscal-span-126 { grid-column-end: span 126; } .pmscal-span-127 { grid-column-end: span 127; } .pmscal-span-128 { grid-column-end: span 128; }
+.pmscal-span-129 { grid-column-end: span 129; } .pmscal-span-130 { grid-column-end: span 130; } .pmscal-span-131 { grid-column-end: span 131; } .pmscal-span-132 { grid-column-end: span 132; }
+.pmscal-span-133 { grid-column-end: span 133; } .pmscal-span-134 { grid-column-end: span 134; } .pmscal-span-135 { grid-column-end: span 135; } .pmscal-span-136 { grid-column-end: span 136; }
+.pmscal-span-137 { grid-column-end: span 137; } .pmscal-span-138 { grid-column-end: span 138; } .pmscal-span-139 { grid-column-end: span 139; } .pmscal-span-140 { grid-column-end: span 140; }
+.pmscal-span-141 { grid-column-end: span 141; } .pmscal-span-142 { grid-column-end: span 142; } .pmscal-span-143 { grid-column-end: span 143; } .pmscal-span-144 { grid-column-end: span 144; }
+.pmscal-span-145 { grid-column-end: span 145; } .pmscal-span-146 { grid-column-end: span 146; } .pmscal-span-147 { grid-column-end: span 147; } .pmscal-span-148 { grid-column-end: span 148; }
+.pmscal-span-149 { grid-column-end: span 149; } .pmscal-span-150 { grid-column-end: span 150; } .pmscal-span-151 { grid-column-end: span 151; } .pmscal-span-152 { grid-column-end: span 152; }
+.pmscal-span-153 { grid-column-end: span 153; } .pmscal-span-154 { grid-column-end: span 154; } .pmscal-span-155 { grid-column-end: span 155; } .pmscal-span-156 { grid-column-end: span 156; }
+.pmscal-span-157 { grid-column-end: span 157; } .pmscal-span-158 { grid-column-end: span 158; } .pmscal-span-159 { grid-column-end: span 159; } .pmscal-span-160 { grid-column-end: span 160; }
+.pmscal-span-161 { grid-column-end: span 161; } .pmscal-span-162 { grid-column-end: span 162; } .pmscal-span-163 { grid-column-end: span 163; } .pmscal-span-164 { grid-column-end: span 164; }
+.pmscal-span-165 { grid-column-end: span 165; } .pmscal-span-166 { grid-column-end: span 166; } .pmscal-span-167 { grid-column-end: span 167; } .pmscal-span-168 { grid-column-end: span 168; }
+.pmscal-span-169 { grid-column-end: span 169; } .pmscal-span-170 { grid-column-end: span 170; } .pmscal-span-171 { grid-column-end: span 171; } .pmscal-span-172 { grid-column-end: span 172; }
+.pmscal-span-173 { grid-column-end: span 173; } .pmscal-span-174 { grid-column-end: span 174; } .pmscal-span-175 { grid-column-end: span 175; } .pmscal-span-176 { grid-column-end: span 176; }
+.pmscal-span-177 { grid-column-end: span 177; } .pmscal-span-178 { grid-column-end: span 178; } .pmscal-span-179 { grid-column-end: span 179; } .pmscal-span-180 { grid-column-end: span 180; }
+.pmscal-span-181 { grid-column-end: span 181; } .pmscal-span-182 { grid-column-end: span 182; } .pmscal-span-183 { grid-column-end: span 183; } .pmscal-span-184 { grid-column-end: span 184; }
+.pmscal-span-185 { grid-column-end: span 185; } .pmscal-span-186 { grid-column-end: span 186; } .pmscal-span-187 { grid-column-end: span 187; } .pmscal-span-188 { grid-column-end: span 188; }
+.pmscal-span-189 { grid-column-end: span 189; } .pmscal-span-190 { grid-column-end: span 190; } .pmscal-span-191 { grid-column-end: span 191; } .pmscal-span-192 { grid-column-end: span 192; }
+.pmscal-span-193 { grid-column-end: span 193; } .pmscal-span-194 { grid-column-end: span 194; } .pmscal-span-195 { grid-column-end: span 195; } .pmscal-span-196 { grid-column-end: span 196; }
+.pmscal-span-197 { grid-column-end: span 197; } .pmscal-span-198 { grid-column-end: span 198; } .pmscal-span-199 { grid-column-end: span 199; } .pmscal-span-200 { grid-column-end: span 200; }
+.pmscal-span-201 { grid-column-end: span 201; } .pmscal-span-202 { grid-column-end: span 202; } .pmscal-span-203 { grid-column-end: span 203; } .pmscal-span-204 { grid-column-end: span 204; }
+.pmscal-span-205 { grid-column-end: span 205; } .pmscal-span-206 { grid-column-end: span 206; } .pmscal-span-207 { grid-column-end: span 207; } .pmscal-span-208 { grid-column-end: span 208; }
+.pmscal-span-209 { grid-column-end: span 209; } .pmscal-span-210 { grid-column-end: span 210; } .pmscal-span-211 { grid-column-end: span 211; } .pmscal-span-212 { grid-column-end: span 212; }
+.pmscal-span-213 { grid-column-end: span 213; } .pmscal-span-214 { grid-column-end: span 214; } .pmscal-span-215 { grid-column-end: span 215; } .pmscal-span-216 { grid-column-end: span 216; }
+.pmscal-span-217 { grid-column-end: span 217; } .pmscal-span-218 { grid-column-end: span 218; } .pmscal-span-219 { grid-column-end: span 219; } .pmscal-span-220 { grid-column-end: span 220; }
+.pmscal-span-221 { grid-column-end: span 221; } .pmscal-span-222 { grid-column-end: span 222; } .pmscal-span-223 { grid-column-end: span 223; } .pmscal-span-224 { grid-column-end: span 224; }
+.pmscal-span-225 { grid-column-end: span 225; } .pmscal-span-226 { grid-column-end: span 226; } .pmscal-span-227 { grid-column-end: span 227; } .pmscal-span-228 { grid-column-end: span 228; }
+.pmscal-span-229 { grid-column-end: span 229; } .pmscal-span-230 { grid-column-end: span 230; } .pmscal-span-231 { grid-column-end: span 231; } .pmscal-span-232 { grid-column-end: span 232; }
+.pmscal-span-233 { grid-column-end: span 233; } .pmscal-span-234 { grid-column-end: span 234; } .pmscal-span-235 { grid-column-end: span 235; } .pmscal-span-236 { grid-column-end: span 236; }
+.pmscal-span-237 { grid-column-end: span 237; } .pmscal-span-238 { grid-column-end: span 238; } .pmscal-span-239 { grid-column-end: span 239; } .pmscal-span-240 { grid-column-end: span 240; }
+.pmscal-span-241 { grid-column-end: span 241; } .pmscal-span-242 { grid-column-end: span 242; } .pmscal-span-243 { grid-column-end: span 243; } .pmscal-span-244 { grid-column-end: span 244; }
+.pmscal-span-245 { grid-column-end: span 245; } .pmscal-span-246 { grid-column-end: span 246; } .pmscal-span-247 { grid-column-end: span 247; } .pmscal-span-248 { grid-column-end: span 248; }
+.pmscal-span-249 { grid-column-end: span 249; } .pmscal-span-250 { grid-column-end: span 250; } .pmscal-span-251 { grid-column-end: span 251; } .pmscal-span-252 { grid-column-end: span 252; }
+.pmscal-span-253 { grid-column-end: span 253; } .pmscal-span-254 { grid-column-end: span 254; } .pmscal-span-255 { grid-column-end: span 255; } .pmscal-span-256 { grid-column-end: span 256; }
+.pmscal-span-257 { grid-column-end: span 257; } .pmscal-span-258 { grid-column-end: span 258; } .pmscal-span-259 { grid-column-end: span 259; } .pmscal-span-260 { grid-column-end: span 260; }
+.pmscal-span-261 { grid-column-end: span 261; } .pmscal-span-262 { grid-column-end: span 262; } .pmscal-span-263 { grid-column-end: span 263; } .pmscal-span-264 { grid-column-end: span 264; }
+.pmscal-span-265 { grid-column-end: span 265; } .pmscal-span-266 { grid-column-end: span 266; } .pmscal-span-267 { grid-column-end: span 267; } .pmscal-span-268 { grid-column-end: span 268; }
+.pmscal-span-269 { grid-column-end: span 269; } .pmscal-span-270 { grid-column-end: span 270; } .pmscal-span-271 { grid-column-end: span 271; } .pmscal-span-272 { grid-column-end: span 272; }
+.pmscal-span-273 { grid-column-end: span 273; } .pmscal-span-274 { grid-column-end: span 274; } .pmscal-span-275 { grid-column-end: span 275; } .pmscal-span-276 { grid-column-end: span 276; }
+.pmscal-span-277 { grid-column-end: span 277; } .pmscal-span-278 { grid-column-end: span 278; } .pmscal-span-279 { grid-column-end: span 279; } .pmscal-span-280 { grid-column-end: span 280; }
+.pmscal-span-281 { grid-column-end: span 281; } .pmscal-span-282 { grid-column-end: span 282; } .pmscal-span-283 { grid-column-end: span 283; } .pmscal-span-284 { grid-column-end: span 284; }
+.pmscal-span-285 { grid-column-end: span 285; } .pmscal-span-286 { grid-column-end: span 286; } .pmscal-span-287 { grid-column-end: span 287; } .pmscal-span-288 { grid-column-end: span 288; }
+.pmscal-span-289 { grid-column-end: span 289; } .pmscal-span-290 { grid-column-end: span 290; } .pmscal-span-291 { grid-column-end: span 291; } .pmscal-span-292 { grid-column-end: span 292; }
+.pmscal-span-293 { grid-column-end: span 293; } .pmscal-span-294 { grid-column-end: span 294; } .pmscal-span-295 { grid-column-end: span 295; } .pmscal-span-296 { grid-column-end: span 296; }
+.pmscal-span-297 { grid-column-end: span 297; } .pmscal-span-298 { grid-column-end: span 298; } .pmscal-span-299 { grid-column-end: span 299; } .pmscal-span-300 { grid-column-end: span 300; }
+.pmscal-span-301 { grid-column-end: span 301; } .pmscal-span-302 { grid-column-end: span 302; } .pmscal-span-303 { grid-column-end: span 303; } .pmscal-span-304 { grid-column-end: span 304; }
+.pmscal-span-305 { grid-column-end: span 305; } .pmscal-span-306 { grid-column-end: span 306; } .pmscal-span-307 { grid-column-end: span 307; } .pmscal-span-308 { grid-column-end: span 308; }
+.pmscal-span-309 { grid-column-end: span 309; } .pmscal-span-310 { grid-column-end: span 310; } .pmscal-span-311 { grid-column-end: span 311; } .pmscal-span-312 { grid-column-end: span 312; }
+.pmscal-span-313 { grid-column-end: span 313; } .pmscal-span-314 { grid-column-end: span 314; } .pmscal-span-315 { grid-column-end: span 315; } .pmscal-span-316 { grid-column-end: span 316; }
+.pmscal-span-317 { grid-column-end: span 317; } .pmscal-span-318 { grid-column-end: span 318; } .pmscal-span-319 { grid-column-end: span 319; } .pmscal-span-320 { grid-column-end: span 320; }
+.pmscal-span-321 { grid-column-end: span 321; } .pmscal-span-322 { grid-column-end: span 322; } .pmscal-span-323 { grid-column-end: span 323; } .pmscal-span-324 { grid-column-end: span 324; }
+.pmscal-span-325 { grid-column-end: span 325; } .pmscal-span-326 { grid-column-end: span 326; } .pmscal-span-327 { grid-column-end: span 327; } .pmscal-span-328 { grid-column-end: span 328; }
+.pmscal-span-329 { grid-column-end: span 329; } .pmscal-span-330 { grid-column-end: span 330; } .pmscal-span-331 { grid-column-end: span 331; } .pmscal-span-332 { grid-column-end: span 332; }
+.pmscal-span-333 { grid-column-end: span 333; } .pmscal-span-334 { grid-column-end: span 334; } .pmscal-span-335 { grid-column-end: span 335; } .pmscal-span-336 { grid-column-end: span 336; }
+.pmscal-span-337 { grid-column-end: span 337; } .pmscal-span-338 { grid-column-end: span 338; } .pmscal-span-339 { grid-column-end: span 339; } .pmscal-span-340 { grid-column-end: span 340; }
+.pmscal-span-341 { grid-column-end: span 341; } .pmscal-span-342 { grid-column-end: span 342; } .pmscal-span-343 { grid-column-end: span 343; } .pmscal-span-344 { grid-column-end: span 344; }
+.pmscal-span-345 { grid-column-end: span 345; } .pmscal-span-346 { grid-column-end: span 346; } .pmscal-span-347 { grid-column-end: span 347; } .pmscal-span-348 { grid-column-end: span 348; }
+.pmscal-span-349 { grid-column-end: span 349; } .pmscal-span-350 { grid-column-end: span 350; } .pmscal-span-351 { grid-column-end: span 351; } .pmscal-span-352 { grid-column-end: span 352; }
+.pmscal-span-353 { grid-column-end: span 353; } .pmscal-span-354 { grid-column-end: span 354; } .pmscal-span-355 { grid-column-end: span 355; } .pmscal-span-356 { grid-column-end: span 356; }
+.pmscal-span-357 { grid-column-end: span 357; } .pmscal-span-358 { grid-column-end: span 358; } .pmscal-span-359 { grid-column-end: span 359; } .pmscal-span-360 { grid-column-end: span 360; }
+.pmscal-span-361 { grid-column-end: span 361; } .pmscal-span-362 { grid-column-end: span 362; } .pmscal-span-363 { grid-column-end: span 363; } .pmscal-span-364 { grid-column-end: span 364; }
+.pmscal-span-365 { grid-column-end: span 365; }
 
 .pmscal-bar-detail { position: relative; min-width: 0; }
 
@@ -451,6 +519,15 @@
 .pmscal-selection dd { margin: 0; color: var(--ink); font-weight: 600; font-size: var(--text-sm); }
 
 @media (max-width: 767px) {
+  .pmscal .cal-day { min-height: 4.25rem; padding-bottom: 2px; }
+  .pmscal .cal-day-number { min-height: 28px; height: 28px; padding: 4px; }
+  .pmscal .cal-day .cal-event { height: 6px; min-height: 6px; margin: 0; padding: 0; border: 0; font-size: 0; }
+  .pmscal .cal-day .cal-event > span { display: none; }
+  .pmscal .cal-day .cal-more { display: none; }
+  .pmscal-mcell-price { font-size: 10px; }
+  .pmscal .cal-navigation .ui-btn, .pmscal .cal-heading-actions > .ui-btn, .pmscal .cal-toolbar-options > .ui-btn { min-height: 44px; height: 44px; }
+  .pmscal .cal-nav-btn { width: 44px; }
+  .pmscal .cal-heading .pmscal-input { height: 44px; min-height: 44px; }
   .pmscal-table thead { display: none; }
   .pmscal-table, .pmscal-table tbody, .pmscal-table tr, .pmscal-table th, .pmscal-table td { display: block; width: 100%; }
   .pmscal-table tr { margin-bottom: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--surface); }
@@ -462,5 +539,4 @@
 @media (min-width: 1024px) {
   .pmscal-desktop { display: block; }
   .pmscal-phone-note { display: none; }
-  .pmscal-viewswitch > .pmscal-pills { display: flex; }
 }

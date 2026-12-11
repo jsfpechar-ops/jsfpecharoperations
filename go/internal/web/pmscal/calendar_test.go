@@ -201,8 +201,11 @@ func TestCalendarI18nParityCopyAndTemplate(t *testing.T) {
 
 func TestCalendarDesignSystemInvariants(t *testing.T) {
 	src := readFile(t, "templates/calendar.tmpl")
-	if !strings.Contains(src, `{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css`) {
-		t.Error("calendar.head stylesheet slot missing")
+	if !strings.Contains(src, `{{define "calendar.head"}}<link rel="stylesheet" href="/static/dashboard-calendar.css`) || !strings.Contains(src, `<link rel="stylesheet" href="/static/pms-calendar.css`) {
+		t.Error("calendar.head must load the production dashboard-calendar.css and pms-calendar.css")
+	}
+	if strings.Contains(src, "pmscal-pill") || strings.Contains(src, "pmscal-mstay") || strings.Contains(src, "pmscal-mcell-num") {
+		t.Error("calendar still renders the retired Ultra pill and stay markup")
 	}
 	if n := strings.Count(src, "ui-btn-primary"); n > 1 {
 		t.Errorf("calendar has %d ui-btn-primary, want at most 1", n)
