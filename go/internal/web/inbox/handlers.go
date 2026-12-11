@@ -11,9 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 )
 
 const maxReplyRunes = 4000
@@ -51,16 +52,17 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		log.Printf("inbox stay details: %v", err)
 	}
 	data := pageData{
-		Notice:       noticeKey(notice),
-		Filter:       "all",
-		Filters:      filterLinks("all"),
-		Threads:      threadRows(threads, t.ID),
-		Active:       buildThreadView(t, msgs),
-		Topics:       ai.GuideTopics(),
-		Stay:         stayRailFromDetails(sd),
-		Rail:         railStepsForStay(sd),
-		SettingsHref: "/inbox/settings",
-		EventsURL:    "/inbox/events",
+		Notice:                 noticeKey(notice),
+		Filter:                 "all",
+		Filters:                filterLinks("all"),
+		Threads:                threadRows(threads, t.ID),
+		Active:                 withSuggestRights(buildThreadView(t, msgs), team.Can(h.RoleOrOwner(), team.PermPricingWrite)),
+		TopicOptions:           guideTopicOptions(hostweb.Lang(r)),
+		Stay:                   stayRailFromDetails(sd),
+		Rail:                   railStepsForStay(sd),
+		SettingsHref:           "/inbox/settings",
+		EventsURL:              "/inbox/events",
+		CanWriteWorkspaceGuide: canWriteWorkspaceGuide(h),
 	}
 	d.respond(w, r, h, data, at)
 }
@@ -261,7 +263,7 @@ func InboxSendHandler(deps InboxDeps) http.HandlerFunc {
 
 		var won bool
 		if claimer, ok := deps.store().(DraftEditClaimer); ok {
-			won, err = claimer.ClaimDraftForSend(r.Context(), owner, t.ID, m.ID, m.State, editedBody, stamp(at))
+			won, err = claimer.ClaimDraftForSend(r.Context(), owner, t.ID, m.ID, m.State, editedBody, HostSendActor(editedBody), stamp(at))
 		} else {
 			won, err = deps.store().TransitionMessageState(r.Context(), owner, m.ID, m.State, "sending", stamp(at))
 		}

@@ -24,12 +24,14 @@
     <label for="{{.Prefix}}name">{{t "entities.name"}}<span class="req-star" aria-hidden="true">*</span></label>
     <input type="text" id="{{.Prefix}}name" name="name" autocomplete="organization" autocapitalize="words" required value="{{.Name}}" placeholder="{{t "entities.name_placeholder"}}">
   </div>
-  <p class="property-section-title">{{t "entities.seat_title"}}</p>
-  <p class="section-note">{{t "entities.seat_line"}}</p>
-  <div class="field">
-    <label for="{{.Prefix}}seat">{{t "entities.seat"}}<span class="req-star" aria-hidden="true">*</span></label>
-    <input type="text" id="{{.Prefix}}seat" name="seat" autocomplete="street-address" autocapitalize="words" required value="{{.Seat}}" placeholder="{{t "entities.seat_placeholder"}}">
-  </div>
+  <details class="ui-details-box entity-seat-details"{{if or .AresError (not .Seat)}} open{{end}}>
+    <summary>{{t "entities.seat_title"}}</summary>
+    <p class="section-note">{{t "entities.seat_line"}}</p>
+    <div class="field">
+      <label for="{{.Prefix}}seat">{{t "entities.seat"}}<span class="req-star" aria-hidden="true">*</span></label>
+      <input type="text" id="{{.Prefix}}seat" name="seat" autocomplete="street-address" autocapitalize="words" required value="{{.Seat}}" placeholder="{{t "entities.seat_placeholder"}}">
+    </div>
+  </details>
   <div class="grid">
     <div class="field">
       <label for="{{.Prefix}}contact_email">{{t "entities.email"}}<span class="req-star" aria-hidden="true">*</span></label>

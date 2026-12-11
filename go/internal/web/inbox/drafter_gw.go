@@ -69,7 +69,7 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 	stay := ai.InboxStayContext{Channel: t.Channel}
 	propName := t.Channel
 	if d.Pool != nil && hasEligibleBooking {
-		sd, serr := LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, d.now())
+		sd, serr := LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), d.getenv, ownerID, t, d.now())
 		if serr != nil {
 			return DraftMeta{}, fmt.Errorf("inbox: load stay context: %w", serr)
 		}
@@ -78,6 +78,13 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 			if sd.ApartmentName != "" {
 				propName = sd.ApartmentName
 			}
+		}
+	}
+
+	policy := ai.LegacyAutonomyPolicy(tone.AutoReplyLevel)
+	if d.Pool != nil {
+		if policy, err = loadEffectiveLeonPolicy(ctx, d.Pool, ownerID, t.ApartmentID); err != nil {
+			return DraftMeta{}, err
 		}
 	}
 
@@ -125,6 +132,7 @@ func (d GatewayDrafter) DraftWithMeta(ctx context.Context, ownerID int64, t Thre
 		MergedCards: merged,
 		UsedCardIDs: v.Sources,
 		Tone:        tone,
+		Policy:      policy,
 	}, nil
 }
 

@@ -74,6 +74,63 @@ func layoutBadgePool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+func TestShellPillReflectsWorkspaceModePG(t *testing.T) {
+	pool := layoutBadgePool(t)
+	ctx := context.Background()
+	cases := []struct {
+		username string
+		wsMode   string
+		flatMode string
+		want     bool
+	}{
+		{"r15-stopped-ws@example.com", "suggest", "autopilot", false},
+		{"r15-ws-only@example.com", "autopilot", "", true},
+		{"r15-stopped-flat@example.com", "autopilot", "suggest", false},
+		{"r15-enabled-flat@example.com", "autopilot", "autopilot", true},
+	}
+	for _, tc := range cases {
+		var ownerID int64
+		if err := pool.QueryRow(ctx,
+			`INSERT INTO user_account (username, password_hash, role, active, created_at)
+			 VALUES ($1, 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+			tc.username,
+		).Scan(&ownerID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at)
+			 VALUES ($1, NULL, $2, '2026-12-09T10:00:00Z')`,
+			ownerID, tc.wsMode,
+		); err != nil {
+			t.Fatal(err)
+		}
+		if tc.flatMode != "" {
+			var aptID int64
+			if err := pool.QueryRow(ctx,
+				`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at)
+				 VALUES ($1, 'r15 flat', 1, $2, '123456', '2026-01-01T00:00:00Z') RETURNING id`,
+				ownerID, tc.username,
+			).Scan(&aptID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx,
+				`INSERT INTO leon_autonomy_policy (owner_user_id, apartment_id, mode, updated_at)
+				 VALUES ($1, $2, $3, '2026-12-09T10:00:00Z')`,
+				ownerID, aptID, tc.flatMode,
+			); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := loadLeonAutopilot(ctx, pool, ownerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Fatalf("%s: loadLeonAutopilot = %v, want %v", tc.username, got, tc.want)
+		}
+	}
+}
+
 func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	pool := layoutBadgePool(t)
 	ctx := context.Background()
@@ -137,7 +194,8 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 		t.Fatalf("InboxUnread = %d, want 2", sh.InboxUnread)
 	}
 
-	// Render V2 view and verify InboxBadge="2" appears in desktop sidebar and phone tabbar.
+	// Render V2 view and verify Ultra shell renders InboxBadge="2", accurate Suggest pill (never false Autopilot),
+	// ultra-shell.css, Stays & Cleaning links, and the 5-slot phone tabbar.
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/inbox", nil)
 	if err := Render(w, r, Env{Pool: pool, Getenv: pmsEnv, Now: now}, h, Page{Title: "Inbox", Nav: "inbox", V2: true}, goldenTemplates(t), "golden", map[string]any{"Value": "v", "M": map[string]any{}}); err != nil {
@@ -146,6 +204,20 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	body := w.Body.String()
 	if !strings.Contains(body, `<span class="badge" data-inbox-badge>2</span>`) || !strings.Contains(body, `<span class="n" data-inbox-badge>2</span>`) {
 		t.Fatalf("rendered V2 shell missing live InboxBadge=2")
+	}
+	for _, want := range []string{
+		"/static/ultra-shell.css",
+		`href="/reservations"`,
+		`href="/cleaning"`,
+		`data-ultra-nav-team`,
+		`class="tabs ultra-tabs"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rendered V2 Ultra shell missing %q", want)
+		}
+	}
+	if strings.Contains(body, `data-ultra-autopilot`) {
+		t.Fatalf("rendered V2 Ultra shell still shows the Leon autopilot pill")
 	}
 
 	// Render non-V2 view and verify InboxBadge="2" also appears in ui-sidebar & ui-tabbar.
@@ -157,10 +229,17 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	if !strings.Contains(body1, `<span class="ui-nav-count">2</span>`) || !strings.Contains(body1, `<span class="ui-nav-count" data-inbox-badge>2</span>`) {
 		t.Fatalf("rendered non-V2 shell missing live InboxBadge=2")
 	}
-	// Owner sees Reviews, Statements, and Team in both desktop account menu and mobile More sheet.
-	for _, want := range []string{"data-ultra-nav-reviews", "data-ultra-nav-statements", "data-ultra-nav-team", "data-ultra-more-reviews", "data-ultra-more-statements", "data-ultra-more-team"} {
+	// Option B 2+2+2 shell: Reviews moved under Zprávy, Statements folded into Poplatky z pobytu tabs.
+	// Owner sees Reviews, Statements in desktop account menu; mobile More sheet keeps only Team.
+	for _, want := range []string{"data-ultra-nav-reviews", "data-ultra-nav-statements", "data-ultra-nav-team", "data-ultra-more-team"} {
 		if !strings.Contains(body1, want) {
 			t.Fatalf("owner Ultra shell missing %q", want)
+		}
+	}
+	// Ultra tabbar More sheet must NOT surface Reviews/Statements as top-level items under Option B.
+	for _, unwanted := range []string{"data-ultra-more-reviews", "data-ultra-more-statements"} {
+		if strings.Contains(body1, unwanted) {
+			t.Fatalf("owner Ultra tabbar More sheet unexpectedly shows %q under Option B", unwanted)
 		}
 	}
 	// Reception member sees Reviews only (never Statements or Team).

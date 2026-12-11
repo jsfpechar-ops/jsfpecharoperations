@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	_ "time/tzdata" // Europe/Prague must load on a slim image
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,8 +18,27 @@ import (
 const (
 	JourneyKindWelcome     = "welcome"
 	JourneyKindReminder24h = "reminder_24h"
-	journeySweepLimit      = 50
+	JourneyKindAccessReady = "access_ready"
+
+	JourneyKindCheckoutMorning = "checkout_morning"
+	JourneyKindPostStayPulse   = "post_stay_pulse"
+	journeySweepLimit          = 50
+
+	journeyMorningOpenHour  = 7
+	journeyCheckoutHour     = 11
+	journeyAccessBlockedMsg = "pms_access_ready_blocked"
+	journeyWelcomeFailedMsg = "pms_welcome_failed_recovery"
 )
+
+var pragueLoc = mustLoadPrague()
+
+func mustLoadPrague() *time.Location {
+	loc, err := time.LoadLocation("Europe/Prague")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}
 
 // BookingMessageSender delivers one booking-scoped OTA message with zero retries
 // and returns the provider's message ID.
@@ -29,12 +50,17 @@ type BookingMessageSender interface {
 // messages containing the guest's permanent UbyHost check-in URL. Delivery is
 // gated per property (pms_property_map.auto_welcome_enabled / auto_reminder_enabled)
 // and enforces at-most-once sending via pms_journey_message UNIQUE(reservation_id, kind).
+//
+// ExpandedStages gates the access_ready, checkout_morning and post_stay_pulse
+// stages. It is off by default and no workspace consent column exists for it yet,
+// so those stages send nothing until the flag is turned on deliberately.
 type JourneyRunner struct {
-	Pool         *pgxpool.Pool
-	Sender       BookingMessageSender
-	ProviderName string
-	PublicBase   string
-	Now          func() time.Time
+	Pool           *pgxpool.Pool
+	Sender         BookingMessageSender
+	ProviderName   string
+	PublicBase     string
+	Now            func() time.Time
+	ExpandedStages bool
 }
 
 func (j *JourneyRunner) now() time.Time {
@@ -56,6 +82,7 @@ type journeyCandidate struct {
 
 // ProcessPendingJourneys sends due welcome and T-24h reminder messages across
 // all opted-in active properties. Each (reservation_id, kind) sends at most once.
+// Stay dates and send windows are evaluated on the Europe/Prague civil calendar.
 func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, failed int, err error) {
 	if j == nil || j.Pool == nil || j.Sender == nil {
 		return 0, 0, nil
@@ -64,9 +91,15 @@ func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, faile
 	if base == "" {
 		return 0, 0, nil
 	}
-	now := j.now().UTC()
-	today := now.Format(time.DateOnly)
-	tomorrow := now.AddDate(0, 0, 1).Format(time.DateOnly)
+	nowAt := j.now()
+	now := nowAt.UTC()
+	local := nowAt.In(pragueLoc)
+	today := local.Format(time.DateOnly)
+	tomorrow := local.AddDate(0, 0, 1).Format(time.DateOnly)
+
+	if err := j.recoverBlocked(ctx, now); err != nil {
+		slog.Warn("pms journey blocked sweep failed", "error", err)
+	}
 
 	welcomes, err := j.queryWelcomeCandidates(ctx, today, now)
 	if err != nil {
@@ -100,7 +133,72 @@ func (j *JourneyRunner) ProcessPendingJourneys(ctx context.Context) (sent, faile
 		}
 	}
 
+	if !j.ExpandedStages {
+		return sent, failed, nil
+	}
+
+	yesterday := local.AddDate(0, 0, -1).Format(time.DateOnly)
+	stageSweeps := []struct {
+		kind  string
+		query func() ([]journeyCandidate, error)
+	}{
+		{JourneyKindAccessReady, func() ([]journeyCandidate, error) {
+			return j.queryAccessReadyCandidates(ctx, today, tomorrow, journeyBeforeCheckout(local))
+		}},
+		{JourneyKindCheckoutMorning, func() ([]journeyCandidate, error) {
+			if !journeyMorningOpen(local) {
+				return nil, nil
+			}
+			return j.queryCheckoutCandidates(ctx, today)
+		}},
+		{JourneyKindPostStayPulse, func() ([]journeyCandidate, error) { return j.queryPostStayCandidates(ctx, yesterday) }},
+	}
+	for _, sweep := range stageSweeps {
+		cands, qerr := sweep.query()
+		if qerr != nil {
+			return sent, failed, fmt.Errorf("pms journey %s query: %w", sweep.kind, qerr)
+		}
+		for _, c := range cands {
+			ok, serr := j.sendOne(ctx, c, sweep.kind, base, now)
+			if serr != nil {
+				failed++
+				slog.Warn("pms journey send failed", "kind", sweep.kind, "reservation_id", c.ReservationID, "error", serr)
+				continue
+			}
+			if ok {
+				sent++
+			}
+		}
+	}
+
 	return sent, failed, nil
+}
+
+func journeyMorningOpen(local time.Time) bool {
+	return local.Hour() >= journeyMorningOpenHour && local.Hour() < journeyCheckoutHour
+}
+
+func journeyBeforeCheckout(local time.Time) bool {
+	return local.Hour() < journeyCheckoutHour
+}
+
+func isExpandedJourneyKind(kind string) bool {
+	switch kind {
+	case JourneyKindAccessReady, JourneyKindCheckoutMorning, JourneyKindPostStayPulse:
+		return true
+	}
+	return false
+}
+
+// isConfirmedDelivered reports that the OTA accepted the message.
+func isConfirmedDelivered(state string) bool {
+	return state == "sent"
+}
+
+// isConfirmedFailure reports a definitive provider refusal. Ambiguous states
+// (sending, unknown_outcome) are not failures and keep blocking duplicates.
+func isConfirmedFailure(state string) bool {
+	return state == "failed"
 }
 
 func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string, now time.Time) ([]journeyCandidate, error) {
@@ -140,6 +238,8 @@ func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
 }
 
+// queryReminderCandidates suppresses the same-day fallback only while the welcome
+// is not a definitive failure: a delivered or ambiguous welcome still blocks a duplicate.
 func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomorrow string) ([]journeyCandidate, error) {
 	rows, err := j.Pool.Query(ctx, `SELECT DISTINCT ON (r.id)
 		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
@@ -160,6 +260,10 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	  AND r.date_from >= $2
 	  AND r.date_from <= $3
 	  AND COALESCE(r.registration_completed_at, '') = ''
+	  AND NOT (r.date_from = $2 AND EXISTS (
+	      SELECT 1 FROM pms_journey_message wm
+	      WHERE wm.reservation_id = r.id AND wm.kind = $5 AND wm.state <> 'failed'
+	  ))
 	  AND (
 	      SELECT COUNT(*) FROM guest g
 	      WHERE g.reservation_id = r.id AND g.archived_at IS NULL
@@ -175,11 +279,136 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	      WHERE jm.reservation_id = r.id AND jm.kind = $4
 	  )
 	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
-	LIMIT $5`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, journeySweepLimit)
+	LIMIT $6`, j.ProviderName, today, tomorrow, JourneyKindReminder24h, JourneyKindWelcome, journeySweepLimit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
+}
+
+const journeyStayCandidatesSQL = `SELECT DISTINCT ON (r.id)
+		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
+		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
+		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
+	FROM reservation r
+	JOIN reservation_external_source src ON src.reservation_id = r.id
+	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
+	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
+	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
+	      SELECT sib.id FROM apartment sib
+	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
+	  )))
+	WHERE src.provider = $1
+	  AND r.status = 'active'
+	  AND r.unit_assignment_state = 'assigned'
+	  AND r.archived_at IS NULL
+	  AND pm.status = 'active'
+	  AND pm.chat_enabled = true
+	  AND pm.auto_welcome_enabled = true
+	  AND a.archived_at IS NULL
+	  AND COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) <> ''
+	  AND NOT EXISTS (
+	      SELECT 1 FROM pms_journey_message jm
+	      WHERE jm.reservation_id = r.id AND jm.kind = $2
+	  )
+	  %s
+	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
+	LIMIT $%d`
+
+func (j *JourneyRunner) queryStayCandidates(ctx context.Context, kind, extraWhere string, extraArgs ...any) ([]journeyCandidate, error) {
+	args := append([]any{j.ProviderName, kind}, extraArgs...)
+	args = append(args, journeySweepLimit)
+	rows, err := j.Pool.Query(ctx, fmt.Sprintf(journeyStayCandidatesSQL, extraWhere, len(args)), args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
+}
+
+// queryAccessReadyCandidates selects in-window stays whose registration is complete
+// and whose latest door code is issued. There is no default-to-issued fallback: a stay
+// without a code row is not sent. On checkout day the stay stays eligible only before checkout time.
+func (j *JourneyRunner) queryAccessReadyCandidates(ctx context.Context, today, tomorrow string, beforeCheckout bool) ([]journeyCandidate, error) {
+	dateToOp := ">"
+	if beforeCheckout {
+		dateToOp = ">="
+	}
+	return j.queryStayCandidates(ctx, JourneyKindAccessReady, fmt.Sprintf(`AND r.date_from <= $3
+	  AND r.date_to %s $4
+	  AND COALESCE(r.registration_completed_at, '') <> ''
+	  AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'
+	  AND a.ota_expanded_stages_enabled`, dateToOp), tomorrow, today)
+}
+
+// queryCheckoutCandidates does not require a door code: key-based homes can still be checked out.
+func (j *JourneyRunner) queryCheckoutCandidates(ctx context.Context, today string) ([]journeyCandidate, error) {
+	return j.queryStayCandidates(ctx, JourneyKindCheckoutMorning, `AND r.date_to = $3
+	  AND a.ota_expanded_stages_enabled`, today)
+}
+
+func (j *JourneyRunner) queryPostStayCandidates(ctx context.Context, yesterday string) ([]journeyCandidate, error) {
+	return j.queryStayCandidates(ctx, JourneyKindPostStayPulse, `AND r.date_to = $3
+	  AND a.ota_expanded_stages_enabled`, yesterday)
+}
+
+// revalidateReady re-reads the stay at send time: assignment, chat mapping, lock code
+// and the Prague-local window. It runs after the claim, so a failure leaves the claim for recovery.
+func (j *JourneyRunner) revalidateReady(ctx context.Context, c journeyCandidate, kind string, at time.Time) (bool, error) {
+	var dateFrom, dateTo, registeredAt string
+	doorCheck := ""
+	if kind == JourneyKindAccessReady {
+		doorCheck = ` AND (SELECT dc.state FROM door_code dc WHERE dc.reservation_id = r.id ORDER BY dc.id DESC LIMIT 1) = 'issued'`
+	}
+	err := j.Pool.QueryRow(ctx, `SELECT r.date_from::text, r.date_to::text, COALESCE(r.registration_completed_at, '')
+		FROM reservation r
+		JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = $2 AND a.archived_at IS NULL
+		WHERE r.id = $1 AND r.status = 'active' AND r.archived_at IS NULL AND r.unit_assignment_state = 'assigned'
+		  AND EXISTS (
+		      SELECT 1 FROM pms_property_map pm
+		      WHERE pm.owner_user_id = $2 AND pm.provider = $3 AND pm.status = 'active'
+		        AND pm.chat_enabled = true AND pm.auto_welcome_enabled = true
+		        AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
+		            SELECT sib.id FROM apartment sib
+		            WHERE sib.owner_user_id = $2 AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
+		        )))
+		  )
+		  AND a.ota_expanded_stages_enabled`+doorCheck,
+		c.ReservationID, c.OwnerUserID, j.ProviderName).Scan(&dateFrom, &dateTo, &registeredAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return journeyStayWindowOpen(kind, dateFrom, dateTo, registeredAt != "", at.In(pragueLoc)), nil
+}
+
+// journeyStayWindowOpen evaluates the send window on the Prague-local civil date.
+func journeyStayWindowOpen(kind, dateFrom, dateTo string, registered bool, local time.Time) bool {
+	today := local.Format(time.DateOnly)
+	tomorrow := local.AddDate(0, 0, 1).Format(time.DateOnly)
+	yesterday := local.AddDate(0, 0, -1).Format(time.DateOnly)
+	switch kind {
+	case JourneyKindAccessReady:
+		if !registered || dateFrom > tomorrow || dateTo < today {
+			return false
+		}
+		return dateTo > today || journeyBeforeCheckout(local)
+	case JourneyKindCheckoutMorning:
+		return dateTo == today && journeyMorningOpen(local)
+	case JourneyKindPostStayPulse:
+		return dateTo == yesterday
+	}
+	return false
+}
+
+// recoverBlocked deletes claim rows that send-time revalidation refused. A blocked row
+// never reached Channex, so deleting it after an hour keeps the at-most-once guarantee and
+// lets a later sweep select the stay again if its window, lock or consent has been restored.
+func (j *JourneyRunner) recoverBlocked(ctx context.Context, now time.Time) error {
+	_, err := j.Pool.Exec(ctx, `DELETE FROM pms_journey_message WHERE state = 'blocked' AND created_at < $1`,
+		stamp(now.Add(-time.Hour)))
+	return err
 }
 
 func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, base string, now time.Time) (bool, error) {
@@ -187,14 +416,15 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 	// and link key right before claiming/sending so a unit move after candidate
 	// selection never sends a stale or placeholder link.
 	var curAptID int64
-	var curAptName, curLinkKey string
+	var curAptName, curLinkKey, curOTA string
 	err := j.Pool.QueryRow(ctx, `SELECT r.apartment_id, COALESCE(a.internal_name, ''),
-		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, ''))
+		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')),
+		COALESCE((SELECT src.ota_name FROM reservation_external_source src WHERE src.reservation_id = r.id AND src.owner_user_id = $2 LIMIT 1), '')
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = $2
 		WHERE r.id = $1 AND r.status = 'active' AND r.archived_at IS NULL
 		  AND r.unit_assignment_state = 'assigned' AND a.archived_at IS NULL`,
-		c.ReservationID, c.OwnerUserID).Scan(&curAptID, &curAptName, &curLinkKey)
+		c.ReservationID, c.OwnerUserID).Scan(&curAptID, &curAptName, &curLinkKey, &curOTA)
 	if errors.Is(err, pgx.ErrNoRows) || curLinkKey == "" {
 		return false, nil
 	}
@@ -207,7 +437,7 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 
 	lang := JourneyLangForCountry(c.GuestCountryISO)
 	checkInURL := fmt.Sprintf("%s/l/%s/%d", base, c.LinkKey, c.ReservationID)
-	body := JourneyMessageBody(kind, lang, c.ApartmentName, checkInURL)
+	body := JourneyMessageBodyForOTA(kind, lang, c.ApartmentName, checkInURL, curOTA)
 	nowStr := stamp(now)
 
 	// Atomic at-most-once claim before contacting Channex.
@@ -228,6 +458,22 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 		return false, err
 	}
 
+	if isExpandedJourneyKind(kind) {
+		ok, rerr := j.revalidateReady(ctx, c, kind, now)
+		if rerr != nil || !ok {
+			detail := "stay no longer matches its window, lock or chat mapping at send time (" + kind + ")"
+			if rerr != nil {
+				detail = "send-time revalidation failed (" + kind + ")"
+			}
+			if _, uerr := j.Pool.Exec(ctx, `UPDATE pms_journey_message SET state = 'blocked', last_error = $2
+				WHERE id = $1 AND state = 'sending'`, rowID, detail); uerr != nil {
+				return false, uerr
+			}
+			_ = insertException(ctx, j.Pool, c.OwnerUserID, c.ApartmentID, c.ReservationID, journeyAccessBlockedMsg, "warning", detail)
+			return false, rerr
+		}
+	}
+
 	outcomeCtx, cancelOutcome := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancelOutcome()
 
@@ -241,6 +487,10 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 			SET state = $2, last_error = $3
 			WHERE id = $1 AND state = 'sending'`,
 			rowID, nextState, sendErr.Error())
+		if kind == JourneyKindWelcome && isConfirmedFailure(nextState) {
+			_ = insertException(outcomeCtx, j.Pool, c.OwnerUserID, c.ApartmentID, c.ReservationID, journeyWelcomeFailedMsg, "warning",
+				"OTA welcome was refused; the same-day reminder fallback stays eligible")
+		}
 		return false, sendErr
 	}
 
@@ -252,10 +502,7 @@ func (j *JourneyRunner) sendOne(ctx context.Context, c journeyCandidate, kind, b
 		return false, err
 	}
 
-	stage := "ota_welcome_sent"
-	if kind == JourneyKindReminder24h {
-		stage = "ota_reminder_sent"
-	}
+	stage := journeyStageFor(kind)
 	meta, _ := json.Marshal(map[string]any{"provider": j.ProviderName, "kind": kind, "lang": lang})
 	_, _ = j.Pool.Exec(outcomeCtx, `INSERT INTO stay_event (
 		owner_user_id, apartment_id, reservation_id, stage, actor_type, grant_id, meta_json, occurred_at
@@ -277,8 +524,63 @@ func JourneyLangForCountry(countryISO string) string {
 
 // JourneyMessageBody renders a concise, localized OTA message with the guest's
 // permanent UbyHost check-in link (zero em dashes).
+func journeyStageFor(kind string) string {
+	switch kind {
+	case JourneyKindReminder24h:
+		return "ota_reminder_sent"
+	case JourneyKindAccessReady:
+		return "ota_access_ready_sent"
+	case JourneyKindCheckoutMorning:
+		return "ota_checkout_morning_sent"
+	case JourneyKindPostStayPulse:
+		return "ota_post_stay_pulse_sent"
+	default:
+		return "ota_welcome_sent"
+	}
+}
+
+// JourneyMessageBodyForOTA appends a plain-text recovery sentence for Airbnb and
+// Booking.com threads, where the OTA may strip the check-in URL from the message.
+func JourneyMessageBodyForOTA(kind, lang, apartmentName, checkInURL, otaName string) string {
+	body := JourneyMessageBody(kind, lang, apartmentName, checkInURL)
+	if !journeyNeedsLinkFallback(kind, otaName) {
+		return body
+	}
+	if lang == "cs" {
+		return body + " Pokud odkaz nevidíte nebo se neotevře, odpovězte prosím na tuto zprávu a pošleme vám ho znovu."
+	}
+	return body + " If you cannot see or open the link, reply to this message and we will send it to you again."
+}
+
+func journeyNeedsLinkFallback(kind, otaName string) bool {
+	switch kind {
+	case JourneyKindWelcome, JourneyKindReminder24h, JourneyKindAccessReady:
+	default:
+		return false
+	}
+	ota := strings.ToLower(otaName)
+	return strings.Contains(ota, "airbnb") || strings.Contains(ota, "booking")
+}
+
 func JourneyMessageBody(kind, lang, apartmentName, checkInURL string) string {
 	prop := strings.TrimSpace(apartmentName)
+	switch kind {
+	case JourneyKindAccessReady:
+		if lang == "cs" {
+			return fmt.Sprintf("Dobrý den, váš přístup na ubytování je připraven. Podrobnosti k příjezdu najdete na tomto odkazu: %s", checkInURL)
+		}
+		return fmt.Sprintf("Hello, your arrival access is ready. You can find your arrival details on this link: %s", checkInURL)
+	case JourneyKindCheckoutMorning:
+		if lang == "cs" {
+			return "Dobrý den, dnes je den odjezdu. Děkujeme, že jste u nás byli. Pokud před odjezdem potřebujete pomoc, odpovězte prosím na tuto zprávu."
+		}
+		return "Hello, today is your check-out day. Thank you for staying with us. If you need anything before you leave, reply to this message."
+	case JourneyKindPostStayPulse:
+		if lang == "cs" {
+			return "Dobrý den, děkujeme, že jste u nás byli. Doufáme, že se vám pobyt líbil. Pokud by něco mohlo být lepší, odpovězte prosím na tuto zprávu a rádi pomůžeme."
+		}
+		return "Hello, thank you for staying with us. We hope you enjoyed your stay. If anything could have been better, reply to this message and we will help."
+	}
 	if lang == "cs" {
 		if kind == JourneyKindReminder24h {
 			if prop != "" {

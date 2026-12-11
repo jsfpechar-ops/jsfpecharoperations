@@ -125,10 +125,45 @@ func ProvisionApartment(ctx context.Context, store ProvisionStore, prov Provider
 	if rec.Status == "" {
 		rec.Status = "pending"
 	}
-	if rec.Status != "active" && statemachine.Allowed("pms_property_map.status", rec.Status, "active") {
+	switch {
+	case rec.Status == "error" || rec.Status == "verifying":
+		rec.Status = "verifying"
+		rec.LastError = ""
+	case rec.Status != "active" && statemachine.Allowed("pms_property_map.status", rec.Status, "active"):
 		rec.Status = "active"
 	}
 	rec.UpdatedAt = ts
+	if err := store.UpsertPropertyMap(ctx, rec); err != nil {
+		return PropertyMapRecord{}, err
+	}
+	return rec, nil
+}
+
+// ReconnectEligible reports whether a map must be resumed with ReconnectApartmentAfterToken:
+// a fully provisioned map already in error or verifying.
+func ReconnectEligible(rec PropertyMapRecord) bool {
+	return (rec.Status == "error" || rec.Status == "verifying") &&
+		rec.ExternalPropertyID != "" && rec.ExternalRoomTypeID != "" && rec.ExternalRatePlanID != ""
+}
+
+// ReconnectApartmentAfterToken moves an errored or verifying map to verifying and
+// bumps reconnect_gen so probe and push outcomes from an older generation are ignored.
+// Call it only after the provider issued a one-time token. It never promotes to active.
+func ReconnectApartmentAfterToken(ctx context.Context, store ProvisionStore, ownerID, apartmentID int64, providerName string, now time.Time) (PropertyMapRecord, error) {
+	unlock := lockProvision(fmt.Sprintf("%s:%d:%d", providerName, ownerID, apartmentID))
+	defer unlock()
+
+	rec, err := store.GetPropertyMap(ctx, ownerID, apartmentID, providerName)
+	if err != nil {
+		return PropertyMapRecord{}, err
+	}
+	if !ReconnectEligible(rec) {
+		return PropertyMapRecord{}, fmt.Errorf("pms: reconnect refused: status %q (owner %d apt %d)", rec.Status, ownerID, apartmentID)
+	}
+	rec.Status = "verifying"
+	rec.LastError = ""
+	rec.ReconnectGen++
+	rec.UpdatedAt = now.UTC().Format(time.RFC3339)
 	if err := store.UpsertPropertyMap(ctx, rec); err != nil {
 		return PropertyMapRecord{}, err
 	}

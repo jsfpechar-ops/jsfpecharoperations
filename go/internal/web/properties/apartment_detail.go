@@ -39,6 +39,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/exports"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/onboarding"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/pmsweb"
 )
 
 //go:embed apartmentdetail/apartment_detail.tmpl
@@ -83,6 +84,7 @@ type detailView struct {
 	A          *detailApt
 	Base       string
 	HasPMS     bool
+	Channels   *pmsweb.ChannelsSnapshot
 	Address    string // address_text
 	AddressSub bool   // prop_addr.strip()
 
@@ -262,7 +264,15 @@ func (s *Pages) apartmentDetail(w http.ResponseWriter, r *http.Request) {
 		hostweb.NotFoundPage(w, r)
 		return
 	}
-	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, s.getenv)}
+	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, now, s.getenv)}
+	if view.HasPMS {
+		snap, err := pmsweb.ChannelsPropertySnapshot(ctx, s.pool, owner, a.ID, hostweb.Lang(r), now)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		view.Channels = &snap
+	}
 	settings := onboarding.PoolSettings(s.pool)
 	// _property_copy_form_context: copying is a first-time step.
 	stored, err := onboarding.Load(ctx, settings, a.ID)

@@ -103,7 +103,7 @@
       <th><span class="sr-only">{{t "common.copy_link"}}</span></th><th><span class="sr-only">{{t "common.actions"}}</span></th></tr>
   </thead>
   <tbody>
-  {{range .Rows}}
+  {{range .Rows}}{{$row := .}}
     <tr class="clickable-row" data-href="{{.Base}}" tabindex="0" role="link" aria-label="{{.Apt.InternalName}}">
       <td data-label="{{t "apartments.table.property"}}">
         <a class="row-primary-link" href="{{.Base}}">{{property_identity .Apt.ID .Apt.InternalName}}</a>
@@ -115,6 +115,7 @@
         {{range .Chips}}
           <a class="st {{.Tone}}" data-setup-chip="{{.Key}}" data-state="{{.State}}" href="{{.Href}}">{{t (printf "apartments.chip.%s" .Key)}}<span class="sr-only">: {{t (printf "apartments.chip_state.%s" .State)}}</span></a>
         {{end}}
+        {{with $row.Channels}}<a class="{{.ChipClass}}" data-channels-chip data-state="{{.Tone}}" href="{{$row.Base}}/channels">{{t "channels.link"}}: {{.Status}}</a>{{end}}
         </div>
       </td>
       <td class="nowrap" data-label="{{t "common.copy_link"}}">{{if .LinkURL}}<input class="sr-only" type="text" id="guest-url-{{.Apt.ID}}" readonly value="{{.LinkURL}}" tabindex="-1" aria-hidden="true">{{copy_button (printf "guest-url-%d" .Apt.ID) (t "common.copy_link")}}{{end}}</td>
@@ -140,7 +141,7 @@
   <a class="card prop" href="{{.Base}}">
     <span class="cover {{.PhoneCoverClass}}"><span class="ini">{{.PhoneInitials}}</span></span>
     <span class="in"><b>{{.Apt.InternalName}}</b>{{if .Address}}<small>{{.Address}}</small>{{end}}
-      {{if .PhoneReady}}<span class="st g">{{t "apartments.phone.ready"}}</span>{{else}}<span class="st r">{{t "apartments.phone.missing" (kv "items" .PhoneMissing)}}</span>{{end}}</span>
+      {{if .PhoneReady}}<span class="st g">{{t "apartments.phone.ready"}}</span>{{else}}<span class="st r">{{t "apartments.phone.missing" (kv "items" .PhoneMissing)}}</span>{{end}}{{with .Channels}}<span class="{{.ChipClass}}">{{t "channels.link"}}: {{.Status}}</span>{{end}}</span>
     {{icon "chevron-right" 20 "chev"}}
   </a>
 {{end}}

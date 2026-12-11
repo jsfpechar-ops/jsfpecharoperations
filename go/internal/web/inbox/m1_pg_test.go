@@ -147,7 +147,7 @@ func TestLoadStayDetailsAndLiveComplianceRailPG(t *testing.T) {
 
 	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	thr := Thread{ID: 1, ApartmentID: &aptID, ReservationID: &resID, Channel: "ABB"}
-	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", ownerID, thr, now)
+	sd, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", nil, ownerID, thr, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestLoadStayDetailsAndLiveComplianceRailPG(t *testing.T) {
 	}
 
 	// Cross-tenant check: other owner gets zero stay data.
-	otherSD, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", otherID, thr, now)
+	otherSD, err := LoadStayDetails(ctx, pool, "https://ubyhost.com", nil, otherID, thr, now)
 	if err != nil || otherSD.HasStay {
 		t.Fatalf("cross-tenant LoadStayDetails leaked: %+v err=%v", otherSD, err)
 	}
@@ -452,8 +452,21 @@ func TestInboxSettingsAndWorkspaceGuideCardsPG(t *testing.T) {
 	mux.Handle("POST /inbox/settings/guide", InboxWorkspaceGuidePostHandler(d))
 	mux.Handle("POST /inbox/settings/guide/{id}/delete", InboxWorkspaceGuideDeleteHandler(d))
 
-	// 1. Save Leon settings.
-	fLeon := url.Values{"_csrf": {"ok"}, "tone": {"formal"}, "czech_addressing": {"tykani"}, "auto_reply_level": {"2"}}
+	// 1. Save Leon settings (Autonomy Matrix + tone + Czech addressing).
+	fLeon := url.Values{
+		"_csrf":                     {"ok"},
+		"tone":                      {"formal"},
+		"czech_addressing":          {"tykani"},
+		"mode":                      {"autopilot"},
+		"topic_wifi_checkin":        {"auto_send"},
+		"topic_house_rules":         {"auto_send"},
+		"topic_early_late":          {"suggest"},
+		"topic_extensions_pricing":  {"suggest"},
+		"topic_cleaner_maintenance": {"escalate"},
+		"confidence":                {"strict"},
+		"quiet_start":               {"22:00"},
+		"quiet_end":                 {"07:30"},
+	}
 	req := httptest.NewRequest(http.MethodPost, "/inbox/settings/leon", strings.NewReader(fLeon.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -465,6 +478,10 @@ func TestInboxSettingsAndWorkspaceGuideCardsPG(t *testing.T) {
 	gotTone, err := store.GetLeonSettings(ctx, ownerID)
 	if err != nil || gotTone.Tone != "formal" || gotTone.CzechAddressing != "tykani" || gotTone.AutoReplyLevel != 2 {
 		t.Fatalf("saved leon tone = %+v err=%v", gotTone, err)
+	}
+	gotPolicy, err := store.GetLeonPolicy(ctx, ownerID, nil)
+	if err != nil || !gotPolicy.Autopilot || gotPolicy.Setting(ai.LeonTopicCleaner) != ai.LeonEscalate || gotPolicy.Setting(ai.LeonTopicComplaints) != ai.LeonEscalate {
+		t.Fatalf("saved leon policy = %+v err=%v", gotPolicy, err)
 	}
 
 	// 2. Save Journey toggles (and confirm other owner's property is untouched).

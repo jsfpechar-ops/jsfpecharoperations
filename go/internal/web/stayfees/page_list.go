@@ -72,7 +72,6 @@ type pgListRow struct {
 }
 
 type pgListData struct {
-	Tabs          []pageTab
 	EmailsOn      bool
 	Filter        pgFilterView
 	Rows          []pgListRow
@@ -145,16 +144,16 @@ func (c *call) pgList() error {
 	dec := stayfee.FernetDecrypter(keys)
 
 	var (
-		apartments []apartment
-		sources    map[int64]*pgCopySource
-		errApts    error
-		periods    []*stayfee.Period
-		errPeriods error
-		emailsOn   bool
-		errEmails  error
-		tabs       []pageTab
-		errTabs    error
-		initWG     sync.WaitGroup
+		apartments   []apartment
+		sources      map[int64]*pgCopySource
+		errApts      error
+		periods      []*stayfee.Period
+		errPeriods   error
+		emailsOn     bool
+		errEmails    error
+		settingsHref string
+		errSettings  error
+		initWG       sync.WaitGroup
 	)
 	initWG.Add(4)
 	go func() {
@@ -171,10 +170,10 @@ func (c *call) pgList() error {
 	}()
 	go func() {
 		defer initWG.Done()
-		tabs, errTabs = c.pgInvoiceTabs()
+		settingsHref, errSettings = c.pgFinanceSettingsHref()
 	}()
 	initWG.Wait()
-	for _, e := range []error{errApts, errPeriods, errEmails, errTabs} {
+	for _, e := range []error{errApts, errPeriods, errEmails, errSettings} {
 		if e != nil {
 			return e
 		}
@@ -379,8 +378,8 @@ func (c *call) pgList() error {
 	}
 	data.Rows = rows
 	data.EmailsOn = emailsOn
-	data.Tabs = tabs
-	page := layout.Page{Title: pageT(c.lang, "stay_fees.title"), Nav: "stay_fees", BodyKind: "list", V2: true, HowKey: "stay_fees", TurboCache: "cache"}
+	page := layout.Page{Title: pageT(c.lang, "stay_fees.title"), Nav: "stay_fees", Section: "stay_fees",
+		FinanceSettingsHref: settingsHref, BodyKind: "list", V2: true, HowKey: "stay_fees", TurboCache: "cache"}
 	return c.pgRender(page, "stay_fees", data)
 }
 

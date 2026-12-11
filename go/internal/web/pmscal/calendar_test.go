@@ -14,12 +14,12 @@ import (
 
 func TestCalendarGetRendersWindowForOwnedApartment(t *testing.T) {
 	deps, spy := newTestDeps("ultra", connectedStore(), true)
-	rec := getCalendar(deps, "apartment_id=1&from=2026-12-10")
+	rec := getCalendar(deps, "apartment_id=1&month=2026-12")
 	if rec.Code != http.StatusOK || spy.status != http.StatusOK {
 		t.Fatalf("status = %d / %d, want 200", rec.Code, spy.status)
 	}
-	if len(spy.data.Days) != calendarWindowDays || spy.data.Days[0].Date != "2026-12-10" {
-		t.Fatalf("days = %d starting %q", len(spy.data.Days), spy.data.Days[0].Date)
+	if len(spy.data.Days) != 35 || spy.data.Days[0].Date != "2026-11-30" {
+		t.Fatalf("days = %d starting %q, want the 35-day Mon-Sun grid from 2026-11-30", len(spy.data.Days), spy.data.Days[0].Date)
 	}
 	if spy.data.Days[0].PriceMajor != 2400 {
 		t.Fatalf("price major = %d, want 2400", spy.data.Days[0].PriceMajor)
@@ -201,8 +201,11 @@ func TestCalendarI18nParityCopyAndTemplate(t *testing.T) {
 
 func TestCalendarDesignSystemInvariants(t *testing.T) {
 	src := readFile(t, "templates/calendar.tmpl")
-	if !strings.Contains(src, `{{define "calendar.head"}}<link rel="stylesheet" href="/static/pms-calendar.css`) {
-		t.Error("calendar.head stylesheet slot missing")
+	if !strings.Contains(src, `{{define "calendar.head"}}<link rel="stylesheet" href="/static/dashboard-calendar.css`) || !strings.Contains(src, `<link rel="stylesheet" href="/static/pms-calendar.css`) {
+		t.Error("calendar.head must load the production dashboard-calendar.css and pms-calendar.css")
+	}
+	if strings.Contains(src, "pmscal-pill") || strings.Contains(src, "pmscal-mstay") || strings.Contains(src, "pmscal-mcell-num") {
+		t.Error("calendar still renders the retired Ultra pill and stay markup")
 	}
 	if n := strings.Count(src, "ui-btn-primary"); n > 1 {
 		t.Errorf("calendar has %d ui-btn-primary, want at most 1", n)

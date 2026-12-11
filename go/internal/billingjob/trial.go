@@ -41,6 +41,15 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 			c.started++
 		}
 	}
+	if err := r.recoverStrandedUltraOrders(ctx, day); err != nil {
+		return c, err
+	}
+	if err := r.reconcileLegacyUltraTrials(ctx); err != nil {
+		return c, err
+	}
+	if err := r.recoverUnsentInvoices(ctx, day); err != nil {
+		return c, err
+	}
 	rows, err := r.Pool.Query(ctx,
 		`SELECT owner_user_id, COALESCE(trial_ends_at, ''), COALESCE(plan, '') FROM billing_account
 		 WHERE status = 'trialing' ORDER BY owner_user_id`)
@@ -72,13 +81,17 @@ func (r *Runner) runTrial(ctx context.Context, day time.Time) (trialCounts, erro
 		left := int(ends.Sub(day).Hours() / 24)
 		switch {
 		case left < 0:
-			state, err := r.finishTrial(ctx, t.owner)
+			if r.afterExpiryListRead != nil {
+				r.afterExpiryListRead(t.owner)
+			}
+			state, err := r.finishTrial(ctx, t.owner, day)
 			if err != nil {
 				return c, err
 			}
-			if state == "active" {
+			switch state {
+			case "active":
 				c.active++
-			} else {
+			case "paused":
 				c.paused++
 			}
 		case (left == 7 || left == 3 || left == 0) && t.plan == "":
@@ -112,7 +125,9 @@ func (r *Runner) ownerIDs(ctx context.Context, query string) ([]int64, error) {
 }
 
 // startTrial is billing_trial.start: recover a pending trial from its verified
-// date. One conditional write, so a competing job cannot reset a started trial.
+// date. Free trials are standard and Max only: a pending Ultra order is never
+// trialled and is activated as paid by billing.Place. The trial write and its audit row commit together,
+// so a competing job cannot reset a started trial.
 func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bool, error) {
 	var stamp *string
 	err := r.Pool.QueryRow(ctx,
@@ -133,9 +148,15 @@ func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bo
 	if first.After(day) {
 		return false, nil
 	}
-	tag, err := r.Pool.Exec(ctx,
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
 		`UPDATE billing_account SET status = 'trialing', trial_started_at = $1, trial_ends_at = $2, updated_at = $3
-		 WHERE owner_user_id = $4 AND status = 'trial_pending' AND trial_started_at IS NULL AND trial_ends_at IS NULL`,
+		 WHERE owner_user_id = $4 AND status = 'trial_pending' AND trial_started_at IS NULL AND trial_ends_at IS NULL
+		   AND COALESCE(plan, '') IN ('', 'standard', 'max')`,
 		first.Format(isoDate), last.Format(isoDate), ubyport.UTCNow(), owner)
 	if err != nil {
 		return false, err
@@ -143,8 +164,11 @@ func (r *Runner) startTrial(ctx context.Context, owner int64, day time.Time) (bo
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
-	if err := audit(ctx, r.Pool, "system", "billing_status", "trial_pending->trialing", &owner); err != nil {
-		return true, err
+	if err := audit(ctx, tx, "system", "billing_status", "trial_pending->trialing", &owner); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
 	}
 	return true, nil
 }
@@ -174,31 +198,224 @@ func parseStamp(stamp string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid isoformat string %q", stamp)
 }
 
+// recoverStrandedUltraOrders activates paid Ultra orders that were saved while
+// pending before billing.Place activated them at once. Ultra never trials, so
+// these rows have no trial dates. An order that already has a stored period
+// keeps it, so the invoice for that period is reused rather than issued again.
+func (r *Runner) recoverStrandedUltraOrders(ctx context.Context, day time.Time) error {
+	owners, err := r.ownerIDs(ctx, `SELECT owner_user_id FROM billing_account
+		WHERE status = 'trial_pending' AND plan = 'ultra' AND trial_started_at IS NULL
+		  AND trial_ends_at IS NULL ORDER BY owner_user_id`)
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		from, to, ok, err := r.activateStrandedUltra(ctx, owner, day)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		id, err := r.invoicer().IssueForPeriod(ctx, owner, from, to, day)
+		if err != nil {
+			slog.Error("stranded ultra invoice issue", "owner_user_id", owner, "err", err)
+			continue
+		}
+		if err := r.invoicer().Send(ctx, id); err != nil {
+			slog.Error("stranded ultra invoice send", "owner_user_id", owner, "invoice_id", id, "err", err)
+		}
+	}
+	return nil
+}
+
+// reconcileLegacyUltraTrials takes rows written as plan='ultra' while still
+// trialing off the Ultra trial: it restores the last plan on a paid order
+// (standard or max), else standard, and keeps the trial. Rows that no longer
+// match are skipped, so repeated passes are harmless.
+func (r *Runner) reconcileLegacyUltraTrials(ctx context.Context) error {
+	owners, err := r.ownerIDs(ctx, `SELECT owner_user_id FROM billing_account
+		WHERE plan = 'ultra' AND status = 'trialing' ORDER BY owner_user_id`)
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		plan := "standard"
+		var last string
+		err := r.Pool.QueryRow(ctx, `SELECT split_part(detail, ' ', 1) FROM audit
+			WHERE owner_user_id = $1 AND action = 'billing_order' AND split_part(detail, ' ', 1) IN ('standard', 'max')
+			ORDER BY id DESC LIMIT 1`, owner).Scan(&last)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if last != "" {
+			plan = last
+		}
+		tag, err := r.Pool.Exec(ctx, `UPDATE billing_account SET plan = $1, updated_at = $2
+			WHERE owner_user_id = $3 AND plan = 'ultra' AND status = 'trialing'`, plan, ubyport.UTCNow(), owner)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			continue
+		}
+		if err := audit(ctx, r.Pool, "system", "billing_plan", "ultra->"+plan, &owner); err != nil {
+			slog.Error("legacy ultra trial audit", "owner_user_id", owner, "err", err)
+		}
+	}
+	return nil
+}
+
+// recoverUnsentInvoices queues the invoice mail again for invoices issued in the
+// seven days up to the runner's day that have no outbox row, for example when
+// Send failed after the invoice was committed. The window keeps historical
+// invoices from being mailed again and lets golden replays stay deterministic.
+func (r *Runner) recoverUnsentInvoices(ctx context.Context, day time.Time) error {
+	if !MailEnabled() {
+		return nil
+	}
+	cutoff := day.UTC().AddDate(0, 0, -7).Format("2006-01-02T15:04:05") + "+00:00"
+	rows, err := r.Pool.Query(ctx, `SELECT pi.id FROM platform_invoice pi
+		WHERE pi.kind = 'invoice' AND pi.voided = 0 AND pi.owner_user_id IS NOT NULL AND pi.created_at >= $1
+		  AND NOT EXISTS (SELECT 1 FROM email_outbox e WHERE e.idempotency_key = 'billing-invoice-' || pi.id::text)
+		ORDER BY pi.id`, cutoff)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := r.invoicer().Send(ctx, id); err != nil {
+			slog.Error("unsent invoice recovery", "invoice_id", id, "err", err)
+		}
+	}
+	return nil
+}
+
+// activateStrandedUltra moves one stranded Ultra account to active and stores
+// its period in one transaction, so a refused transition never leaves a period
+// behind. ok is false when the account is not activated.
+func (r *Runner) activateStrandedUltra(ctx context.Context, owner int64, day time.Time) (from, to string, ok bool, err error) {
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return "", "", false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
+		return "", "", false, err
+	}
+	var interval, storedFrom, storedTo string
+	err = tx.QueryRow(ctx,
+		`SELECT COALESCE(billing_interval, ''), COALESCE(period_start, ''), COALESCE(period_end, '')
+		 FROM billing_account WHERE owner_user_id = $1 AND status = 'trial_pending' AND plan = 'ultra'`, owner,
+	).Scan(&interval, &storedFrom, &storedTo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	if interval == "" {
+		slog.Error("stranded ultra order not activated", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	if storedFrom != "" && storedTo == "" {
+		slog.Error("stranded ultra order has a period start but no period end", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	old, moved, err := setStatusTx(ctx, tx, owner, "active")
+	if err != nil {
+		return "", "", false, err
+	}
+	if !moved {
+		slog.Error("stranded ultra order: refused transition", "owner_user_id", owner)
+		return "", "", false, nil
+	}
+	if storedFrom == "" {
+		from, to = day.Format(isoDate), periodEnd(day, interval).Format(isoDate)
+		if _, err := tx.Exec(ctx,
+			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
+			from, to, ubyport.UTCNow(), owner); err != nil {
+			return "", "", false, err
+		}
+	} else {
+		from, to = day10(storedFrom), day10(storedTo)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", false, err
+	}
+	if err := audit(ctx, r.Pool, "system", "billing_status", old+"->active", &owner); err != nil {
+		slog.Error("stranded ultra audit", "owner_user_id", owner, "err", err)
+	}
+	return from, to, true, nil
+}
+
 // finishTrial is billing_trial.finish: active on the ordered plan, else paused.
-func (r *Runner) finishTrial(ctx context.Context, owner int64) (string, error) {
-	acc, err := loadAccount(ctx, r.Pool, owner)
+// It runs under the billing account lock that billing.Place also takes, and it
+// rechecks the status, the plan and the trial end there. A paid activation that
+// committed after the expiry list was read is left alone. The returned state is
+// "" when the account no longer needs the expiry.
+func (r *Runner) finishTrial(ctx context.Context, owner int64, day time.Time) (string, error) {
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1), $2)`, "billing_account", int32(owner)); err != nil {
+		return "", err
+	}
+	acc, err := loadAccount(ctx, tx, owner)
 	if err != nil {
 		return "", err
 	}
 	if acc == nil {
 		return "", errors.New("billing account vanished")
 	}
+	if acc.Status != "trialing" || acc.TrialEndsAt == "" {
+		return "", nil
+	}
 	ends, err := parseDate(acc.TrialEndsAt)
 	if err != nil {
 		return "", err
 	}
+	if int(ends.Sub(day).Hours()/24) >= 0 {
+		return "", nil
+	}
+	state := "paused"
 	if acc.Plan != nil && *acc.Plan != "" && acc.Interval != nil && *acc.Interval != "" {
+		state = "active"
 		start := ends.AddDate(0, 0, 1)
-		if _, err := r.Pool.Exec(ctx,
+		if _, err := tx.Exec(ctx,
 			`UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3 WHERE owner_user_id = $4`,
 			start.Format(isoDate), periodEnd(start, *acc.Interval).Format(isoDate), ubyport.UTCNow(), owner); err != nil {
 			return "", err
 		}
-		_, err := setStatus(ctx, r.Pool, owner, "active", "system")
-		return "active", err
 	}
-	_, err = setStatus(ctx, r.Pool, owner, "paused", "system")
-	return "paused", err
+	old, moved, err := setStatusTx(ctx, tx, owner, state)
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return "", nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	if err := audit(ctx, r.Pool, "system", "billing_status", old+"->"+state, &owner); err != nil {
+		return state, err
+	}
+	return state, nil
 }
 
 // billingTrialMail is mail_notify.billing_trial: one reminder per stage, key

@@ -23,6 +23,7 @@ type InboxStayContext struct {
 	CheckInFormStatus     string
 	PermanentCheckInURL   string
 	DoorCodeState         string
+	CleanerTurnoverState  string
 	SameDayCheckoutBefore bool
 	SameDayCheckinAfter   bool
 }
@@ -87,6 +88,7 @@ func inboxStayBlock(s InboxStayContext) string {
 		"check_in_form: " + inboxToken(s.CheckInFormStatus),
 		"permanent_check_in_link: " + checkInLink,
 		"door_code: " + inboxToken(s.DoorCodeState),
+		"cleaner_turnover: " + inboxToken(s.CleanerTurnoverState),
 		"same_day_checkout_before_checkin: " + strconv.FormatBool(s.SameDayCheckoutBefore),
 		"same_day_checkin_after_checkout: " + strconv.FormatBool(s.SameDayCheckinAfter),
 		"</stay_context>",
@@ -132,13 +134,6 @@ func inboxToneBlock(t WorkspaceLeonTone) string {
 		tone, czech, register, addressing)
 }
 
-// leonInboxSafeTopics is the Level 2 allowlist. Every other topic, including
-// custom cards with no built-in topic, stays Level 1 draft-only.
-var leonInboxSafeTopics = map[string]bool{
-	"wifi": true, "arrival": true, "kitchen": true, "heating": true,
-	"trash": true, "checkout": true, "area": true,
-}
-
 // inboxCodeRun matches a digit run long enough to be a PIN or door code.
 var inboxCodeRun = regexp.MustCompile(`\d{4,}`)
 
@@ -152,9 +147,9 @@ type Level2Decision struct {
 // EvaluateLevel2AutoReply decides whether a Leon answer may be sent without a
 // host. It fails closed: every check must pass, and the second model must
 // approve the reply text.
-func EvaluateLevel2AutoReply(ctx context.Context, verdict LeonVerdict, cards []LeonCard, usedCardIDs []int64, autoLevel int, secondVerifier func(context.Context, string) (bool, error)) Level2Decision {
+func EvaluateLevel2AutoReply(ctx context.Context, verdict LeonVerdict, cards []LeonCard, usedCardIDs []int64, policy LeonAutonomyPolicy, secondVerifier func(context.Context, string) (bool, error)) Level2Decision {
 	switch {
-	case autoLevel != 2:
+	case !policy.Autopilot:
 		return Level2Decision{Reason: "level_1"}
 	case verdict.Kind != "answer":
 		return Level2Decision{Reason: "not_answer"}
@@ -167,8 +162,11 @@ func EvaluateLevel2AutoReply(ctx context.Context, verdict LeonVerdict, cards []L
 	case len(usedCardIDs) == 0:
 		return Level2Decision{Reason: "no_source"}
 	}
-	if reason := inboxTopicReason(verdict.Text, cards, usedCardIDs); reason != "" {
+	if reason := policy.TopicReason(verdict.Text, cards, usedCardIDs); reason != "" {
 		return Level2Decision{Reason: reason}
+	}
+	if policy.Confidence != "balanced" && leonUncertainReply(verdict.Text) {
+		return Level2Decision{Reason: "low_confidence"}
 	}
 	if secondVerifier == nil {
 		return Level2Decision{Reason: "no_verifier"}
@@ -181,27 +179,6 @@ func EvaluateLevel2AutoReply(ctx context.Context, verdict LeonVerdict, cards []L
 		return Level2Decision{Reason: "verifier_veto"}
 	}
 	return Level2Decision{Allowed: true, Reason: "approved"}
-}
-
-func inboxTopicReason(text string, cards []LeonCard, usedCardIDs []int64) string {
-	byID := make(map[int64]LeonCard, len(cards))
-	for _, c := range cards {
-		byID[c.ID] = c
-	}
-	for _, id := range usedCardIDs {
-		c, ok := byID[id]
-		if !ok {
-			return "unknown_card"
-		}
-		topic, known := guideKindTopicOf(c.Kind)
-		if !known || !leonInboxSafeTopics[topic] {
-			return "topic_not_safe"
-		}
-		if topic == "arrival" && (inboxCodeRun.MatchString(inboxCardText(c)) || inboxCodeRun.MatchString(text)) {
-			return "arrival_code"
-		}
-	}
-	return ""
 }
 
 func inboxCardText(c LeonCard) string {

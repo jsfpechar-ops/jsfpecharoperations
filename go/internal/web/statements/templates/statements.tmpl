@@ -1,13 +1,9 @@
-{{define "statements.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261209-1">{{end}}
+{{define "statements.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261211-ultra-slice-d">{{end}}
 {{define "statements"}}
 <section class="ui-page-narrow agency-page agency-statements">
   <div class="ui-section-card">
     <div class="agency-section-head">
-      <h2>{{t "statements.filter.heading"}}</h2>
-      <details class="agency-help">
-        <summary aria-label="{{t "statements.help_label"}}">?</summary>
-        <p>{{t "statements.help"}}</p>
-      </details>
+      <h2>{{t "statements.filter.heading"}}{{help_tip "statements-help" (t "statements.help")}}</h2>
     </div>
     <form class="agency-form agency-filter" method="get" action="/statements">
       <label class="agency-field">
@@ -22,8 +18,8 @@
         </select>
       </label>
       <div class="agency-actions">
-        <button class="ui-btn ui-btn-secondary" type="submit">{{t "statements.filter.submit"}}</button>
-        <a class="ui-btn ui-btn-primary" href="{{.CSVPath}}">{{t "statements.csv.download"}}</a>
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "statements.filter.submit"}}</button>
+        <a class="ui-btn ui-btn-secondary" href="{{.CSVPath}}">{{t "statements.csv.download"}}</a>
       </div>
     </form>
   </div>
@@ -55,7 +51,7 @@
     <ul class="agency-rows">
       {{range .Stmt.Channels}}
       <li class="agency-row">
-        <strong>{{.Channel}}</strong>
+        <strong>{{if eq .Channel "channex"}}{{t "statements.channel.channex"}}{{else if eq .Channel "direct"}}{{t "statements.channel.direct"}}{{else if eq .Channel "ical"}}{{t "statements.channel.ical"}}{{else}}{{.Channel}}{{end}}</strong>
         <span>{{.Stays}} {{t "statements.channels.stays"}}</span>
         <span>{{.Nights}} {{t "statements.channels.nights"}}</span>
         <span>{{printf "%.1f" .SharePercent}}%</span>

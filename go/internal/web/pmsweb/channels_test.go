@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 )
 
 func TestChannelsCrossTenantIs404(t *testing.T) {
@@ -122,5 +124,120 @@ func TestChannelsSyncTriggersFeed(t *testing.T) {
 	chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7")
 	if n := fx.renders[len(fx.renders)-1].Notice; n != "channels.notice.failed" {
 		t.Fatalf("failed sync notice = %q", n)
+	}
+}
+
+func TestChannelsForbiddenSetsReconnectAndConnectClearsIt(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	// Initial connect establishes active property map.
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "active"
+	pm.ChatEnabled = true
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	// Sync returning 401/403 (pms.ErrForbidden) flips property map to error & NeedsReconnect=true.
+	fx.feed.err = pms.ErrForbidden
+	if rec := chDo(ChannelsSyncHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("forbidden sync: got %d", rec.Code)
+	}
+	last := fx.renders[len(fx.renders)-1]
+	if !last.NeedsReconnect || last.StatusKey != "channels.status.reconnect" {
+		t.Fatalf("after 403 sync: NeedsReconnect=%v StatusKey=%q", last.NeedsReconnect, last.StatusKey)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "error" {
+		t.Fatalf("stored status = %q, want error", fx.store.pmap[[2]int64{7, 7}].Status)
+	}
+
+	// Reconnecting moves error to verifying; only a provider probe promotes to active.
+	fx.feed.err = nil
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("reconnect: got %d", rec.Code)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "verifying" {
+		t.Fatalf("status after reconnect = %q, want verifying", fx.store.pmap[[2]int64{7, 7}].Status)
+	}
+	last = fx.renders[len(fx.renders)-1]
+	if !last.NeedsReconnect {
+		t.Fatalf("verifying map must keep the reconnect banner until a provider probe succeeds")
+	}
+
+	// CreateOneTimeToken returning 401/403 also flips to error without 500.
+	fx.prov.tokenErr = pms.ErrForbidden
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("connect with 403 token: got %d, want 200 with reconnect banner", rec.Code)
+	}
+	if fx.store.pmap[[2]int64{7, 7}].Status != "error" || !fx.renders[len(fx.renders)-1].NeedsReconnect {
+		t.Fatalf("connect 403 did not mark reconnect: status=%q data=%+v", fx.store.pmap[[2]int64{7, 7}].Status, fx.renders[len(fx.renders)-1])
+	}
+}
+
+func TestChannelsReconnectOfErroredMapStaysVerifying(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "error"
+	pm.LastError = "provider refused credentials"
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("reconnect: got %d", rec.Code)
+	}
+	got := fx.store.pmap[[2]int64{7, 7}]
+	if got.Status != "verifying" || got.LastError != "" {
+		t.Fatalf("after reconnect status=%q last_error=%q, want verifying and cleared", got.Status, got.LastError)
+	}
+	if got.ExternalPropertyID != pm.ExternalPropertyID || got.ExternalRatePlanID != pm.ExternalRatePlanID {
+		t.Fatalf("reconnect changed provider IDs: %+v", got)
+	}
+	if !fx.renders[len(fx.renders)-1].NeedsReconnect {
+		t.Fatal("verifying map must keep the reconnect banner until a provider probe succeeds")
+	}
+}
+
+func TestChannelsReconnectTokenFailureKeepsErrorAndGen(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "error"
+	pm.LastError = ""
+	pm.ReconnectGen = 2
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	fx.prov.tokenErr = pms.ErrForbidden
+	chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7")
+	if got := fx.store.pmap[[2]int64{7, 7}]; got.Status != "error" || got.ReconnectGen != 2 {
+		t.Fatalf("token failure moved map: status=%q gen=%d, want error and gen 2", got.Status, got.ReconnectGen)
+	}
+
+	fx.prov.tokenErr = nil
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("reconnect after token success: got %d", rec.Code)
+	}
+	if got := fx.store.pmap[[2]int64{7, 7}]; got.Status != "verifying" || got.ReconnectGen != 3 {
+		t.Fatalf("after token success status=%q gen=%d, want verifying and gen 3", got.Status, got.ReconnectGen)
+	}
+}
+
+func TestChannelsPendingWithRatePlanStillProvisions(t *testing.T) {
+	fx := newChFixture("ultra", "active")
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("initial connect: got %d", rec.Code)
+	}
+	pm := fx.store.pmap[[2]int64{7, 7}]
+	pm.Status = "pending"
+	fx.store.pmap[[2]int64{7, 7}] = pm
+
+	if rec := chDo(ChannelsConnectHandler(fx.deps), http.MethodPost, "7"); rec.Code != http.StatusOK {
+		t.Fatalf("connect pending: got %d", rec.Code)
+	}
+	if got := fx.store.pmap[[2]int64{7, 7}].Status; got != "active" {
+		t.Fatalf("pending provision status %q, want active (initial provisioning)", got)
 	}
 }

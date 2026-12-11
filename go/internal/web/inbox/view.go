@@ -3,20 +3,25 @@ package inbox
 import (
 	"strconv"
 	"strings"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 // pageData matches the fields read by templates/inbox.tmpl. Labels are i18n keys.
 type pageData struct {
-	Notice       string
-	Filter       string
-	Filters      []filterLink
-	Threads      []threadRow
-	Active       *threadView
-	Topics       []string
-	Stay         *stayRailView
-	Rail         []railStep
-	SettingsHref string
-	EventsURL    string
+	Notice        string
+	SimulateGuest bool
+	Filter        string
+	Filters       []filterLink
+	Threads       []threadRow
+	Active        *threadView
+	TopicOptions  []guideTopicOption
+	Stay          *stayRailView
+	Rail          []railStep
+	SettingsHref  string
+	EventsURL     string
+
+	CanWriteWorkspaceGuide bool
 }
 
 type filterLink struct {
@@ -62,6 +67,19 @@ type msgView struct {
 	State     string
 	Pills     []pillView
 	TimeLabel string
+	// CorrectPath and Topics are set only on Leon-sent messages that can be corrected.
+	CorrectPath string
+	Topics      []string
+	CanSuggest  bool
+}
+
+// withSuggestRights sets CanSuggest on every message. Callers pass the same
+// PermPricingWrite gate that InboxCorrectHandler enforces for action=suggest.
+func withSuggestRights(v *threadView, canSuggest bool) *threadView {
+	for i := range v.Messages {
+		v.Messages[i].CanSuggest = canSuggest
+	}
+	return v
 }
 
 type pillView struct {
@@ -82,15 +100,17 @@ type sourceChip struct {
 }
 
 type stayRailView struct {
-	ReservationID         int64
-	ApartmentName         string
-	DateRangeDisplay      string
-	Nights                int
-	GuestProgress         string
-	StayHref              string
-	CheckInURL            string
-	SameDayCheckoutBefore bool
-	SameDayCheckinAfter   bool
+	ReservationID          int64
+	ApartmentName          string
+	DateRangeDisplay       string
+	Nights                 int
+	GuestProgress          string
+	StayHref               string
+	CheckInURL             string
+	SameDayCheckoutBefore  bool
+	SameDayCheckinAfter    bool
+	CleanerIssueNote       string
+	CleanerIssueReportedAt string
 }
 
 type railStep struct {
@@ -103,6 +123,7 @@ type railStep struct {
 var noticeKeys = map[string]string{
 	"sent":           "inbox.notice.sent",
 	"saved":          "inbox.notice.saved",
+	"corrected":      "inbox.notice.corrected",
 	"drafted":        "inbox.notice.drafted",
 	"failed":         "inbox.notice.failed",
 	"unavailable":    "inbox.draft.unavailable",
@@ -114,6 +135,16 @@ var noticeKeys = map[string]string{
 	"card_saved":     "inbox.settings.notice.card_saved",
 	"card_deleted":   "inbox.settings.notice.card_deleted",
 	"journey_saved":  "inbox.settings.notice.journey_saved",
+
+	"guide_import_queued":  "inbox.settings.notice.guide_import_queued",
+	"guide_import_mock":    "inbox.settings.notice.guide_import_mock",
+	"guide_import_off":     "inbox.settings.notice.guide_import_off",
+	"guide_import_link":    "inbox.settings.notice.guide_import_link",
+	"guide_import_busy":    "inbox.settings.notice.guide_import_busy",
+	"guide_import_plan":    "inbox.settings.notice.guide_import_plan",
+	"guide_import_refused": "inbox.settings.notice.guide_import_refused",
+	"guide_promoted":       "inbox.settings.notice.guide_promoted",
+	"guide_promote_exists": "inbox.settings.notice.guide_promote_exists",
 }
 
 var filterKeys = []struct{ Name, Label string }{
@@ -211,7 +242,12 @@ func buildThreadView(t Thread, msgs []Message) *threadView {
 			}
 			continue
 		}
-		v.Messages = append(v.Messages, msgViewOf(m))
+		mv := msgViewOf(m)
+		if m.Sender == "leon" && m.State == "sent" {
+			mv.CorrectPath = base + "/correct"
+			mv.Topics = ai.LeonCorrectableGuideTopics()
+		}
+		v.Messages = append(v.Messages, mv)
 	}
 	return v
 }
@@ -276,15 +312,17 @@ func stayRailFromDetails(sd StayDetails) *stayRailView {
 		return nil
 	}
 	return &stayRailView{
-		ReservationID:         sd.ReservationID,
-		ApartmentName:         sd.ApartmentName,
-		DateRangeDisplay:      sd.DateRangeDisplay,
-		Nights:                sd.Nights,
-		GuestProgress:         sd.GuestProgress(),
-		StayHref:              sd.StayHref,
-		CheckInURL:            sd.PermanentCheckInURL,
-		SameDayCheckoutBefore: sd.SameDayCheckoutBefore,
-		SameDayCheckinAfter:   sd.SameDayCheckinAfter,
+		ReservationID:          sd.ReservationID,
+		ApartmentName:          sd.ApartmentName,
+		DateRangeDisplay:       sd.DateRangeDisplay,
+		Nights:                 sd.Nights,
+		GuestProgress:          sd.GuestProgress(),
+		StayHref:               sd.StayHref,
+		CheckInURL:             sd.PermanentCheckInURL,
+		SameDayCheckoutBefore:  sd.SameDayCheckoutBefore,
+		SameDayCheckinAfter:    sd.SameDayCheckinAfter,
+		CleanerIssueNote:       sd.CleanerIssueNote,
+		CleanerIssueReportedAt: sd.CleanerIssueReportedAt,
 	}
 }
 

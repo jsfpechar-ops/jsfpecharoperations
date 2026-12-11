@@ -11,20 +11,23 @@
 .inbox { display: grid; gap: var(--space-3); grid-template-columns: 1fr; color: var(--ink); background: var(--bg); }
 .inbox-list, .inbox-main, .inbox-rail { min-width: 0; border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
 .inbox-list ul, .inbox-msgs, .inbox-pills, .inbox-sources, .inbox-filters, .inbox-guide-list { margin: 0; padding: 0; list-style: none; }
-.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-1); }
+.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); border-bottom: 1px solid var(--line-1); }
 
 .inbox-chip, .inbox-source, .inbox-pill {
   display: inline-block; border: 1px solid var(--line-1); border-radius: var(--radius-pill); color: var(--ink); text-decoration: none;
 }
-.inbox-chip { min-height: var(--control-h-phone); padding: var(--space-3) var(--space-4); background: var(--surface); white-space: nowrap; }
-.inbox-chip[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+.inbox-chip {
+  min-height: var(--control-h-compact); min-width: max-content; padding: 0 var(--space-3);
+  display: inline-flex; align-items: center; background: var(--surface); white-space: nowrap;
+}
+.inbox-chip[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
 .inbox-thread {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: var(--control-h-phone);
   padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-1); color: var(--ink); text-decoration: none;
 }
 .inbox-thread[aria-current="true"] { background: var(--surface-active); font-weight: 600; box-shadow: inset 3px 0 0 var(--brand); }
-.inbox-search-wrap { padding: var(--space-3) var(--space-4) 0; }
+.inbox-search-wrap { padding: var(--space-3) var(--space-4) var(--space-4); }
 .inbox-search {
   width: 100%; box-sizing: border-box; min-height: var(--control-h-phone); padding: var(--space-2) var(--space-3);
   border: 1px solid var(--input-border); border-radius: var(--input-radius); background: var(--surface); color: var(--ink); font: inherit;
@@ -49,6 +52,8 @@
   flex: 0 0 auto; min-width: var(--space-6); height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--radius-pill);
   background: var(--accent); color: var(--on-accent); font-size: var(--text-xs); line-height: var(--space-6); text-align: center;
 }
+
+.inbox-badge { margin-right: 2px; }
 
 .inbox-main { padding: var(--space-4); }
 .inbox-thread-head {
@@ -137,6 +142,15 @@
 .inbox-stay-name { font-weight: 600; color: var(--ink); }
 .inbox-stay-meta { font-size: var(--text-sm); color: var(--muted); }
 .inbox-turnaround { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.stay-cleaner-issue {
+  margin-top: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-1); border-left: 3px solid var(--warn);
+  border-radius: var(--card-radius); background: var(--surface-2);
+  display: grid; gap: var(--space-1);
+}
+.stay-cleaner-issue strong { font-size: var(--text-sm); color: var(--ink); }
+.stay-cleaner-issue p { margin: 0; font-size: var(--text-sm); color: var(--ink); overflow-wrap: anywhere; }
+.stay-cleaner-issue small { font-size: var(--text-xs); color: var(--muted); }
 .inbox-stay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-3); }
 
 .inbox-rail-step {
@@ -166,20 +180,8 @@
 .inbox-settings { display: grid; gap: var(--space-4); margin-inline: 0; }
 .inbox-section-head { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
 .inbox-section-head h2 { margin: 0; }
-.inbox-help { display: inline-block; position: relative; }
-.inbox-help > summary {
-  list-style: none; display: inline-flex; align-items: center; justify-content: center;
-  width: var(--space-6); height: var(--space-6); min-width: var(--space-6); min-height: var(--space-6);
-  padding: 0; border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill); color: var(--ink-secondary); font-size: var(--text-xs); cursor: pointer;
-}
-.inbox-help > summary::-webkit-details-marker,
-.inbox-help > summary::after { display: none; content: none; }
-.inbox-help > p {
-  margin: var(--space-2) 0 0; padding: var(--space-3); max-width: 340px;
-  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface-2);
-  color: var(--ink-secondary); font-size: var(--text-sm);
-}
+.inbox-mode, .inbox-quiet { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.inbox-mode legend, .inbox-quiet legend { padding: 0; margin-bottom: var(--space-2); color: var(--ink-secondary); font-size: var(--text-sm); }
 .inbox-settings-form { display: grid; gap: var(--space-4); }
 .inbox-field { display: grid; gap: var(--space-2); color: var(--ink); }
 .inbox-field select, .inbox-field input, .inbox-field textarea {
@@ -189,6 +191,10 @@
 }
 .inbox-field textarea { min-height: calc(var(--control-h-phone) * 2.5); }
 .inbox-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.inbox-field-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (min-width: 768px) {
+  .inbox-field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .inbox-journey-row {
   display: grid; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line-1);
@@ -207,6 +213,27 @@
 .inbox-btn-danger { color: var(--danger); }
 .inbox-guide-form { padding-top: var(--space-3); border-top: 1px solid var(--line-1); }
 .inbox-guide-form h3 { margin: 0; }
+.inbox-guide-pick { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: var(--space-4); row-gap: var(--space-3); }
+.inbox-guide-pick .inbox-field { flex: 1 1 220px; }
+.inbox-guide-import {
+  display: grid; gap: var(--space-3); padding: var(--space-4); margin-bottom: var(--space-4);
+  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface);
+}
+.inbox-guide-import h3 { margin: 0; }
+.inbox-guide-import .inbox-pill { display: inline-flex; }
+.inbox-guide-must-have-h { margin-top: var(--space-4); }
+.inbox-guide-must-have { display: grid; gap: var(--space-2); margin: var(--space-3) 0 var(--space-4); padding: 0; list-style: none; }
+.inbox-guide-must-have li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: var(--control-h-phone); padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface);
+}
+.inbox-guide-must-have li[data-state="done"] { background: var(--st-done-bg); }
+.inbox-guide-more { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line-1); }
+.inbox-guide-more > summary {
+  display: flex; align-items: center; min-height: var(--control-h-phone);
+  cursor: pointer; color: var(--ink-secondary); font-size: var(--text-sm);
+}
 
 /* Mobile first: stacked cards, and a full-screen chat once a thread is open. */
 @media (max-width: 767px) {
@@ -216,6 +243,18 @@
   .inbox--detail .inbox-main { border: 0; border-radius: 0; padding: var(--space-3); }
   .inbox-msg { max-width: 100%; }
   .inbox-composer-actions .ui-btn-primary { width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .inbox-filters { gap: var(--space-2); }
+  .inbox-chip { min-height: var(--control-h-compact); padding: 0 var(--space-2); font-size: var(--size-13); }
+  .inbox-matrix { display: grid; gap: var(--space-3); }
+  .inbox-matrix thead { display: none; }
+  .inbox-matrix tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
+  .inbox-matrix th, .inbox-matrix td { padding: 0; border: 0; min-width: 0; }
+  .inbox-matrix th { text-align: left; overflow-wrap: anywhere; }
+  .inbox-matrix select { width: 100%; min-height: var(--control-h-phone); box-sizing: border-box; }
+  .inbox-journey-row { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); margin-bottom: var(--space-3); }
 }
 
 /* Tablet: two panes, with the compliance rail below as a drawer.
@@ -244,4 +283,65 @@
   .inbox-main > .inbox-thread-head, .inbox-main > .inbox-callout, .inbox-main > .inbox-empty { margin: var(--space-4) var(--space-4) 0; }
   .inbox-msgs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-4); }
   .inbox-main > .inbox-composer { margin: 0; border: 0; border-top: 1px solid var(--line-1); border-radius: 0; flex: 0 0 auto; }
+}
+
+/* Staging-only `Simulovat zprávu hosta` card. Render it as a calm v2 section so it
+   never competes with the real draft/composer; the trailing CHANNEX MOCK chip makes
+   it obvious why the form exists. Only rendered when UBYHOST_CHANNEX_MODE=mock. */
+.inbox-simulate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--canvas-subtle);
+  color: var(--ink);
+  font-size: 14px;
+}
+.inbox-simulate > label {
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 0;
+}
+.inbox-simulate > select {
+  flex: 1 1 200px;
+  min-width: 160px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.inbox-simulate > button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inbox-simulate > button:hover { background: var(--state-hover); }
+.inbox-simulate > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--line-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@media (min-width: 1024px) {
+  .inbox-main > .inbox-simulate { margin: var(--space-3) var(--space-4); }
 }

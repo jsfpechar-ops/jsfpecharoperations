@@ -43,6 +43,13 @@ var Tables = map[string]map[string][]string{
 		"trial_pending": {"trialing"},
 		"trialing":      {"active", "paused"},
 	},
+	"cleaner_turnover_state.state": {
+		"<none>":         {"in_progress", "issue_reported", "ready"},
+		"in_progress":    {"issue_reported", "ready"},
+		"issue_reported": {"issue_reported", "ready"},
+		"ready":          {"issue_reported"},
+		"scheduled":      {"in_progress", "issue_reported", "ready"},
+	},
 	"cleaning_code.state": {
 		"active":         {"active", "detached", "revoke_pending", "revoked"},
 		"detached":       {},
@@ -116,16 +123,18 @@ var Tables = map[string]map[string][]string{
 	"pms_journey_message.state": {
 		"<none>":          {"sending"},
 		"failed":          {},
-		"sending":         {"failed", "sent", "unknown_outcome"},
+		"sending":         {"blocked", "failed", "sent", "unknown_outcome"},
 		"sent":            {},
 		"unknown_outcome": {"failed", "sent"},
+		"blocked":         {},
 	},
 	"pms_property_map.status": {
-		"<none>":  {"pending"},
-		"active":  {"error", "paused"},
-		"error":   {"active", "paused"},
-		"paused":  {"active", "error"},
-		"pending": {"active", "error"},
+		"<none>":    {"pending"},
+		"active":    {"error", "paused"},
+		"error":     {"active", "paused", "verifying"},
+		"paused":    {"active", "error"},
+		"pending":   {"active", "error"},
+		"verifying": {"active", "error", "paused"},
 	},
 	"pms_review.reply_state": {
 		"<none>":          {"pending", "replied"},

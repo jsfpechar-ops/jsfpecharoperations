@@ -95,11 +95,36 @@ type UnresolvedSendChecker interface {
 }
 
 type DraftEditClaimer interface {
-	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error)
+	ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, actor, at string) (bool, error)
+}
+
+// Send actors written to inbox_message.send_actor when a Leon draft is claimed for send.
+const (
+	SendActorLeonAuto          = "leon_auto"
+	SendActorHostManualApprove = "host_manual_approve"
+	SendActorHostManualSend    = "host_manual_send"
+)
+
+// HostSendActor is the actor of a host-initiated send: an edited body is a manual
+// send, and a draft sent as written is an approval.
+func HostSendActor(editedBody string) string {
+	if editedBody != "" {
+		return SendActorHostManualSend
+	}
+	return SendActorHostManualApprove
+}
+
+// AutoReplyGuard is what the drafter saw. The claim re-checks it against current state.
+type AutoReplyGuard struct {
+	ApartmentID *int64
+	Confidence  string
+	Text        string
+	Cards       []ai.LeonCard
+	UsedCardIDs []int64
 }
 
 type AutoReplyClaimer interface {
-	ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error)
+	ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, guard AutoReplyGuard, at string) (bool, error)
 }
 
 type HostReplyCreator interface {
@@ -231,12 +256,13 @@ func (s *PGStore) HasUnresolvedSend(ctx context.Context, ownerID, threadID int64
 	return has, err
 }
 
-// ClaimAutoReplyForSend atomically verifies inside the per-thread inbox_send
-// advisory lock that (1) workspace_leon_settings.auto_reply_level is still 2,
-// (2) expectedGuestMsgID is still the latest guest message with no subsequent
-// sent host reply, and (3) no sending/unknown_outcome send exists, before
-// transitioning messageID from 'draft' to 'sending'.
-func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, at string) (bool, error) {
+// ClaimAutoReplyForSend re-checks inside the per-thread inbox_send advisory lock
+// that the effective Leon policy still permits this draft: workspace and flat
+// autopilot on, the confidence floor and apartment the drafter captured, and every
+// cited topic still auto_send. It also checks that expectedGuestMsgID is still the
+// latest guest message with no later sent host reply, and that no
+// sending/unknown_outcome send exists, before moving messageID from 'draft' to 'sending'.
+func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, messageID, expectedGuestMsgID int64, guard AutoReplyGuard, at string) (bool, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -246,9 +272,31 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('inbox_send'), $1::int4)`, int32(threadID)); err != nil {
 		return false, err
 	}
-	var level int
-	err = tx.QueryRow(ctx, `SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`, ownerID).Scan(&level)
-	if err != nil || level != 2 {
+	if _, err := tx.Exec(ctx, `SELECT id FROM user_account WHERE id = $1 FOR UPDATE`, ownerID); err != nil {
+		return false, err
+	}
+	var threadApartment *int64
+	if err := tx.QueryRow(ctx, `SELECT `+effectiveThreadApartmentExpr+` FROM inbox_thread t
+		LEFT JOIN public.reservation r ON r.id = t.reservation_id
+		WHERE t.id = $1 AND t.owner_user_id = $2`, threadID, ownerID).Scan(&threadApartment); err != nil {
+		return false, nil
+	}
+	workspace, err := loadEffectiveLeonPolicy(ctx, tx, ownerID, nil)
+	if err != nil {
+		return false, err
+	}
+	var flat ai.LeonAutonomyPolicy
+	hasFlat := false
+	if threadApartment != nil {
+		flat, hasFlat, err = readLeonPolicyRow(ctx, tx, ownerID, threadApartment)
+		if err != nil {
+			return false, err
+		}
+	}
+	policy := EffectiveLeonPolicy(workspace, flat, hasFlat)
+	if !policy.Autopilot || policy.Confidence != guard.Confidence ||
+		!sameApartment(threadApartment, guard.ApartmentID) ||
+		policy.TopicReason(guard.Text, guard.Cards, guard.UsedCardIDs) != "" {
 		return false, nil
 	}
 	var latestGuestID int64
@@ -274,7 +322,7 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 		return false, nil
 	}
 	tag, err := tx.Exec(ctx, `UPDATE inbox_message
-		SET state = 'sending', created_at = $4::text
+		SET state = 'sending', created_at = $4::text, send_actor = 'leon_auto'
 		WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3 AND state = 'draft'
 		  AND NOT EXISTS (
 		      SELECT 1 FROM inbox_message other
@@ -297,7 +345,7 @@ func (s *PGStore) ClaimAutoReplyForSend(ctx context.Context, ownerID, threadID, 
 // and transitions the draft from->sending ONLY when no other message in the
 // thread is currently in sending or unknown_outcome. Serializes per-thread
 // sends with the same advisory transaction lock as InsertHostReplySending.
-func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, at string) (bool, error) {
+func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, messageID int64, from, editedBody, actor, at string) (bool, error) {
 	if !statemachine.Allowed("inbox_message.state", from, "sending") {
 		return false, nil
 	}
@@ -313,14 +361,15 @@ func (s *PGStore) ClaimDraftForSend(ctx context.Context, ownerID, threadID, mess
 	tag, err := tx.Exec(ctx, `UPDATE inbox_message
 		SET state = 'sending',
 		    body = CASE WHEN $5::text <> '' THEN $5::text ELSE body END,
-		    created_at = $6::text
+		    created_at = $6::text,
+		    send_actor = $7::text
 		WHERE owner_user_id = $1 AND thread_id = $2 AND id = $3 AND state = $4
 		  AND NOT EXISTS (
 		      SELECT 1 FROM inbox_message other
 		      WHERE other.owner_user_id = $1 AND other.thread_id = $2
 		        AND other.state IN ('sending', 'unknown_outcome')
 		  )`,
-		ownerID, threadID, messageID, from, editedBody, at)
+		ownerID, threadID, messageID, from, editedBody, at, actor)
 	if err != nil {
 		return false, fmt.Errorf("inbox claim draft for send: %w", err)
 	}
@@ -616,6 +665,98 @@ func (s *PGStore) DeleteWorkspaceGuideCard(ctx context.Context, ownerID, cardID 
 		return false, err
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+// GuideApartmentOption is one apartment in the Guide tab's picker.
+type GuideApartmentOption struct {
+	ID   int64
+	Name string
+}
+
+// ApartmentGuideItem is one guide card of an apartment, as the Guide tab's
+// listing import panel reads it.
+type ApartmentGuideItem struct {
+	ID          int64
+	ApartmentID int64
+	Kind        string
+	Topic       string
+	Title       string
+	Location    string
+	Steps       string
+	WatchOut    string
+	State       string
+	Source      string
+}
+
+// GuideImportStore is the optional read and write surface of the listing
+// import panel on the Guide tab. PGStore implements it; stores without it
+// render the panel without drafts or the checklist.
+type GuideImportStore interface {
+	ListGuideApartments(ctx context.Context, ownerID int64) ([]GuideApartmentOption, error)
+	ListApartmentGuideItems(ctx context.Context, ownerID, apartmentID int64) ([]ApartmentGuideItem, error)
+	GetApartmentGuideItem(ctx context.Context, ownerID, itemID int64) (ApartmentGuideItem, bool, error)
+}
+
+// ListGuideApartments returns the owner's active apartments, by name.
+func (s *PGStore) ListGuideApartments(ctx context.Context, ownerID int64) ([]GuideApartmentOption, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id, COALESCE(internal_name, '')
+		FROM apartment
+		WHERE owner_user_id = $1 AND COALESCE(archived_at, '') = ''
+		ORDER BY internal_name ASC, id ASC`, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []GuideApartmentOption
+	for rows.Next() {
+		var a GuideApartmentOption
+		if err := rows.Scan(&a.ID, &a.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// ListApartmentGuideItems returns the guide cards of one apartment owned by ownerID.
+func (s *PGStore) ListApartmentGuideItems(ctx context.Context, ownerID, apartmentID int64) ([]ApartmentGuideItem, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT gi.id, gi.apartment_id, gi.kind, gi.topic, COALESCE(gi.title, ''),
+		COALESCE(gi.location, ''), COALESCE(gi.steps, ''), COALESCE(gi.watch_out, ''), gi.state, gi.source
+		FROM guide_item gi
+		JOIN apartment a ON a.id = gi.apartment_id
+		WHERE gi.apartment_id = $2 AND a.owner_user_id = $1
+		ORDER BY gi.sort_order ASC, gi.id ASC`, ownerID, apartmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ApartmentGuideItem
+	for rows.Next() {
+		var it ApartmentGuideItem
+		if err := rows.Scan(&it.ID, &it.ApartmentID, &it.Kind, &it.Topic, &it.Title, &it.Location, &it.Steps, &it.WatchOut, &it.State, &it.Source); err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+// GetApartmentGuideItem returns one guide card when it belongs to an apartment of ownerID.
+func (s *PGStore) GetApartmentGuideItem(ctx context.Context, ownerID, itemID int64) (ApartmentGuideItem, bool, error) {
+	var it ApartmentGuideItem
+	err := s.Pool.QueryRow(ctx, `SELECT gi.id, gi.apartment_id, gi.kind, gi.topic, COALESCE(gi.title, ''),
+		COALESCE(gi.location, ''), COALESCE(gi.steps, ''), COALESCE(gi.watch_out, ''), gi.state, gi.source
+		FROM guide_item gi
+		JOIN apartment a ON a.id = gi.apartment_id
+		WHERE gi.id = $1 AND a.owner_user_id = $2`, itemID, ownerID).Scan(
+		&it.ID, &it.ApartmentID, &it.Kind, &it.Topic, &it.Title, &it.Location, &it.Steps, &it.WatchOut, &it.State, &it.Source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ApartmentGuideItem{}, false, nil
+	}
+	if err != nil {
+		return ApartmentGuideItem{}, false, err
+	}
+	return it, true, nil
 }
 
 // ListPropertyJourneySettings returns per-property automated OTA check-in

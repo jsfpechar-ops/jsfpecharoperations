@@ -117,6 +117,7 @@
 </figure>
 {{end}}
 
+{{define "apartmentdetail.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261211-1">{{end}}
 {{define "apartmentdetail"}}
 {{$a := .A}}
 <div class="airbnb-header">
@@ -140,6 +141,7 @@
     </div>
   </div>
   <div class="prop-strip-list">
+    {{with .Channels}}<a class="sc" href="#sec-channels" data-prop-tier="core" data-strip="channels" data-state="{{.Tone}}"><i class="sd" aria-hidden="true"></i><b>{{t "channels.link"}}</b><small{{if or (eq .Tone "bad") (eq .Tone "warn")}} class="is-problem"{{end}}>{{.Status}}</small></a>{{end}}
     <a class="sc" href="#sec-calendars" data-prop-tier="core" data-strip="calendars" data-state="{{.Cal.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.calendars.title"}}</b><small{{if .Cal.Problem}} class="is-problem"{{end}}>{{if .Cal.Problem}}{{t .Cal.TextKey}}{{else if .CalendarErrors}}{{t "property_page.strip.calendar_error"}}{{else}}{{tp "apartment.form.calendars_count" .FeedsCount}}{{end}}</small></a>
     <a class="sc" href="#sec-police" data-prop-tier="core" data-strip="police" data-state="{{.Police.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "property_page.sec.police.title"}}</b><small{{if .Police.Problem}} class="is-problem"{{end}}>{{if .Police.Problem}}{{t .Police.TextKey}}{{else}}{{t "wizard.guest_link.ready"}}{{end}}</small></a>
     <a class="sc" href="#sec-basics" data-prop-tier="core" data-strip="business" data-state="{{.Biz.State}}"><i class="sd" aria-hidden="true"></i><b>{{t "health.business"}}</b><small{{if .Biz.Problem}} class="is-problem"{{end}}>{{if not $a.LegalEntityID}}{{t "property_page.strip.operator_missing"}}{{else if .Biz.Problem}}{{t .Biz.TextKey}}{{else if .Operator}}{{.Operator.Name}}{{else}}{{t "health.business.ok"}}{{end}}</small></a>
@@ -524,6 +526,19 @@
 {{template "apartmentdetail.calendars" .}}
   </div>
 </details>
+{{with .Channels}}
+<section class="ui-section-card ui-channels prop-channels" id="sec-channels" data-prop-channels>
+  <div class="ui-channels-head"><h2>{{.Text.Heading}}</h2><span class="{{.BadgeClass}}">{{.Status}}</span></div>
+  <h3 class="ui-channels-sub">{{.Text.Health}}</h3>
+  <ul class="ui-channels-health" data-channels-health>{{range .Pills}}<li class="ui-channels-pill"><span>{{.Label}}</span><span class="{{.BadgeClass}}">{{.State}}</span></li>{{end}}</ul>
+  <h3 class="ui-channels-sub">{{.Text.Progress}}</h3>
+  <ol class="ui-channels-steps" data-channels-progress>{{range .Steps}}<li class="ui-channels-step{{if .Done}} on{{end}}">{{.Label}}</li>{{end}}</ol>
+  <div class="ui-actions">
+    <a class="ui-btn ui-btn-primary" href="/apartments/{{$a.ID}}/channels">{{.Text.Connect}}</a>
+    <form method="post" action="/apartments/{{$a.ID}}/channels/sync"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="ui-btn ui-btn-secondary" type="submit">{{.Text.Sync}}</button></form>
+  </div>
+</section>
+{{end}}
 {{template "apartmentdetail.lock" .}}
 </div>
   {{if .SaveErrors}}<div class="banner err section-notice save-summary" role="alert" tabindex="-1" data-save-summary data-first-error="{{(index .SaveErrors 0).Target}}"><span class="grow">{{.SaveFailed}}</span> <a href="#{{(index .SaveErrors 0).Target}}">{{t "property_page.save_failed_go"}}</a></div>

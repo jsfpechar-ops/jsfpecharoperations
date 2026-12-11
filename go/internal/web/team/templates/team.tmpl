@@ -1,8 +1,8 @@
-{{define "team.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261209-1">{{end}}
+{{define "team.head"}}<link rel="stylesheet" href="/static/pms-agency.css?v=20261211-ultra-slice-d">{{end}}
 {{define "team"}}
 <section class="ui-page-narrow agency-page agency-team">
   {{if .Notice}}
-  <div class="ui-card agency-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card agency-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
 
   {{if .Accept}}
@@ -36,11 +36,7 @@
   {{if .IsOwner}}
   <div class="ui-section-card">
     <div class="agency-section-head">
-      <h2>{{t "team.invite.heading"}}</h2>
-      <details class="agency-help">
-        <summary aria-label="{{t "team.help_label"}}">?</summary>
-        <p>{{t "team.invite.help"}}</p>
-      </details>
+      <h2>{{t "team.invite.heading"}}{{help_tip "team-invite-help" (t "team.invite.help")}}</h2>
     </div>
     <form class="agency-form" method="post" action="/team/invite">
       <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -80,11 +76,7 @@
 
   <div class="ui-section-card">
     <div class="agency-section-head">
-      <h2>{{t "team.members.heading"}}</h2>
-      <details class="agency-help">
-        <summary aria-label="{{t "team.help_label"}}">?</summary>
-        <p>{{t "team.members.help"}}</p>
-      </details>
+      <h2>{{t "team.members.heading"}}{{help_tip "team-members-help" (t "team.members.help")}}</h2>
     </div>
     {{if .Members}}
     <ul class="agency-member-list">

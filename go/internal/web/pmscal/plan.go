@@ -28,6 +28,22 @@ type ARIEdit struct {
 	CTA          *bool
 	CTD          *bool
 	StopSell     *bool
+	// Weekdays limits the edit to the nights marked true, indexed by time.Weekday (0 = Sunday).
+	// Nil means every night, so zero-value edits keep their meaning.
+	Weekdays *[7]bool
+}
+
+func (e ARIEdit) includesDay(day time.Time) bool {
+	return e.Weekdays == nil || e.Weekdays[day.Weekday()]
+}
+
+func (e ARIEdit) hasMatchingDay(from, to time.Time) bool {
+	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		if e.includesDay(d) {
+			return true
+		}
+	}
+	return false
 }
 
 // validateEdit normalises the dates in e and returns the localized key of the
@@ -46,6 +62,8 @@ func validateEdit(e *ARIEdit, today time.Time) string {
 		return "pmscal.error.order"
 	case to.Sub(from) > maxRangeDays*24*time.Hour:
 		return "pmscal.error.range"
+	case !e.hasMatchingDay(from, to):
+		return "pmscal.error.no_days"
 	case e.PriceMajor != nil && (*e.PriceMajor < 0 || *e.PriceMajor > maxPriceMajor):
 		return "pmscal.error.price"
 	case e.MinStay != nil && (*e.MinStay < 1 || *e.MinStay > maxMinStayNights):
@@ -104,6 +122,8 @@ func applyEditToDay(old DayState, e ARIEdit) DayState {
 
 // planARI turns one validated edit into per-date merged DayRows and outbox rows.
 // Only explicitly modified fields are updated on each night and sent to Channex.
+// Nights skipped by the weekday filter are neither stored nor sent; each run of
+// consecutive selected nights becomes one Channex update.
 func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 	from, err := time.Parse(time.DateOnly, e.From)
 	if err != nil {
@@ -115,7 +135,11 @@ func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 	}
 	write := ARIWrite{ApartmentID: e.ApartmentID, RatePlanID: win.RatePlanID, UpdatedAt: stamp}
 	var chg changes
+	var runs [][2]string
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		if !e.includesDay(d) {
+			continue
+		}
 		key := d.Format(time.DateOnly)
 		old := win.stateOf(key)
 		next := applyEditToDay(old, e)
@@ -123,54 +147,71 @@ func planARI(win Window, e ARIEdit, stamp string) (ARIWrite, error) {
 		write.Rows = append(write.Rows, DayRow{Date: key, State: next})
 		write.Day = next
 		chg.note(old, next)
+		if n := len(runs); n > 0 && runs[n-1][1] == d.AddDate(0, 0, -1).Format(time.DateOnly) {
+			runs[n-1][1] = key
+		} else {
+			runs = append(runs, [2]string{key, key})
+		}
 	}
 	if chg.avail && e.Availability != nil {
-		row, err := outboxRow(ariKindAvail, []pms.AvailabilityUpdate{{
-			PropertyID:   win.Map.PropertyID,
-			RoomTypeID:   win.Map.RoomTypeID,
-			DateFrom:     e.From,
-			DateTo:       e.To,
-			Availability: *e.Availability,
-		}})
+		updates := make([]pms.AvailabilityUpdate, 0, len(runs))
+		for _, run := range runs {
+			updates = append(updates, pms.AvailabilityUpdate{
+				PropertyID:   win.Map.PropertyID,
+				RoomTypeID:   win.Map.RoomTypeID,
+				DateFrom:     run[0],
+				DateTo:       run[1],
+				Availability: *e.Availability,
+			})
+		}
+		row, err := outboxRow(ariKindAvail, updates)
 		if err != nil {
 			return ARIWrite{}, err
 		}
 		write.Outbox = append(write.Outbox, row)
 	}
 	if chg.restrictions() {
-		upd := pms.RestrictionUpdate{
-			PropertyID: win.Map.PropertyID,
-			RatePlanID: win.Map.RatePlanID,
-			DateFrom:   e.From,
-			DateTo:     e.To,
+		updates := make([]pms.RestrictionUpdate, 0, len(runs))
+		for _, run := range runs {
+			updates = append(updates, restrictionFor(win, e, chg, run))
 		}
-		if chg.price && e.PriceMajor != nil {
-			pm := *e.PriceMajor * 100
-			upd.Rate = &pm
-		}
-		if chg.minStay && e.MinStay != nil {
-			ms := *e.MinStay
-			upd.MinStayArrival = &ms
-		}
-		if chg.cta && e.CTA != nil {
-			v := *e.CTA
-			upd.ClosedToArrival = &v
-		}
-		if chg.ctd && e.CTD != nil {
-			v := *e.CTD
-			upd.ClosedToDeparture = &v
-		}
-		if chg.stop && e.StopSell != nil {
-			v := *e.StopSell
-			upd.StopSell = &v
-		}
-		row, err := outboxRow(ariKindRestr, []pms.RestrictionUpdate{upd})
+		row, err := outboxRow(ariKindRestr, updates)
 		if err != nil {
 			return ARIWrite{}, err
 		}
 		write.Outbox = append(write.Outbox, row)
 	}
 	return write, nil
+}
+
+func restrictionFor(win Window, e ARIEdit, chg changes, run [2]string) pms.RestrictionUpdate {
+	upd := pms.RestrictionUpdate{
+		PropertyID: win.Map.PropertyID,
+		RatePlanID: win.Map.RatePlanID,
+		DateFrom:   run[0],
+		DateTo:     run[1],
+	}
+	if chg.price && e.PriceMajor != nil {
+		pm := *e.PriceMajor * 100
+		upd.Rate = &pm
+	}
+	if chg.minStay && e.MinStay != nil {
+		ms := *e.MinStay
+		upd.MinStayArrival = &ms
+	}
+	if chg.cta && e.CTA != nil {
+		v := *e.CTA
+		upd.ClosedToArrival = &v
+	}
+	if chg.ctd && e.CTD != nil {
+		v := *e.CTD
+		upd.ClosedToDeparture = &v
+	}
+	if chg.stop && e.StopSell != nil {
+		v := *e.StopSell
+		upd.StopSell = &v
+	}
+	return upd
 }
 
 func outboxRow(kind string, payload any) (OutboxRow, error) {

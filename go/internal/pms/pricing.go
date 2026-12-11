@@ -262,7 +262,11 @@ func PropagateDerivedRatePlansTx(ctx context.Context, tx pgx.Tx, ownerID, apartm
 	if err != nil {
 		return err
 	}
-	return enqueueARIOutboxTx(ctx, tx, ownerID, apartmentID, ariKindRestr, payload, now)
+	canonicalAptID, err := resolveCanonicalMapApartmentTx(ctx, tx, ownerID, apartmentID, provider, extPropID)
+	if err != nil {
+		return err
+	}
+	return enqueueARIOutboxTx(ctx, tx, ownerID, canonicalAptID, ariKindRestr, payload, now)
 }
 
 const pricingRuleSelect = `SELECT id, owner_user_id, apartment_id, title, rule_kind, channel_code, date_from, date_to,

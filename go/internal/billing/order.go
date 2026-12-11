@@ -203,12 +203,26 @@ func nullable(s string) any {
 }
 
 // Place is billing_order.place: save the order. In a trial it starts when the
-// trial ends; when paused it starts today and the first invoice is issued and
-// mailed at once. actor is written on the order and status audit rows (Python
+// trial ends; when paused, or when an Ultra order arrives during a trial, it
+// starts today (the rest of a Standard/Max trial is forfeit) and the first
+// invoice is issued and mailed at once. actor is written on the order and status audit rows (Python
 // writes "host"; pass HostActor or the signed-in username).
 func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v OrderValues,
 	today time.Time, actor string) (PlaceResult, error) {
-	acc, err := Account(ctx, pool, owner)
+	day := dayOf(today)
+	apartments, err := Apartments(ctx, pool, owner)
+	if err != nil {
+		return PlaceResult{}, err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return PlaceResult{}, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+	if err := lockKey(ctx, tx, "billing_account", owner); err != nil {
+		return PlaceResult{}, err
+	}
+	acc, err := Account(ctx, tx, owner)
 	if err != nil {
 		return PlaceResult{}, err
 	}
@@ -221,12 +235,7 @@ func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v
 	if v.AddonWhitelabel && !acc.AddonWhitelabel {
 		return PlaceResult{}, ErrWhitelabelUnavailable
 	}
-	day := dayOf(today)
-	apartments, err := Apartments(ctx, pool, owner)
-	if err != nil {
-		return PlaceResult{}, err
-	}
-	if _, err := pool.Exec(ctx, `UPDATE billing_account SET plan = $1, billing_interval = $2, addon_ttlock = $3,
+	if _, err := tx.Exec(ctx, `UPDATE billing_account SET plan = $1, billing_interval = $2, addon_ttlock = $3,
 		addon_whitelabel = $4, apartments_billed = $5, pending_change_json = NULL,
 		buyer_name = $6, buyer_street = $7, buyer_city = $8, buyer_zip = $9, buyer_ico = $10,
 		buyer_dic = $11, buyer_email = $12, updated_at = $13 WHERE owner_user_id = $14`,
@@ -235,18 +244,31 @@ func Place(ctx context.Context, pool *pgxpool.Pool, inv Invoicer, owner int64, v
 		nullable(v.BuyerICO), nullable(v.BuyerDIC), nullable(v.BuyerEmail), ubyport.UTCNow(), owner); err != nil {
 		return PlaceResult{}, err
 	}
-	if err := audit(ctx, pool, actor, "billing_order", v.Plan+" "+v.BillingInterval, owner); err != nil {
+	if err := audit(ctx, tx, actor, "billing_order", v.Plan+" "+v.BillingInterval, owner); err != nil {
 		return PlaceResult{}, err
 	}
-	if acc.Status != "paused" {
+	immediatePaid := acc.Status == "paused" || (v.Plan == "ultra" && (acc.Status == "trial_pending" || acc.Status == "trialing"))
+	if !immediatePaid {
+		if err := tx.Commit(ctx); err != nil {
+			return PlaceResult{}, err
+		}
 		return PlaceResult{Starts: "trial_end", Date: first10(acc.TrialEndsAt)}, nil
 	}
 	end := PeriodEnd(day, v.BillingInterval)
-	if _, err := pool.Exec(ctx, `UPDATE billing_account SET period_start = $1, period_end = $2, updated_at = $3
+	if acc.Status == "trialing" {
+		if _, err := tx.Exec(ctx, `UPDATE billing_account SET trial_started_at = NULL, trial_ends_at = NULL
+			WHERE owner_user_id = $1`, owner); err != nil {
+			return PlaceResult{}, err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE billing_account SET period_start = $1, period_end = $2, status = 'active', updated_at = $3
 		WHERE owner_user_id = $4`, isoDay(day), isoDay(end), ubyport.UTCNow(), owner); err != nil {
 		return PlaceResult{}, err
 	}
-	if _, err := SetStatus(ctx, pool, owner, "active", actor); err != nil {
+	if err := audit(ctx, tx, actor, "billing_status", acc.Status+"->active", owner); err != nil {
+		return PlaceResult{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return PlaceResult{}, err
 	}
 	id, err := inv.IssueForPeriod(ctx, owner, isoDay(day), isoDay(end), day)
