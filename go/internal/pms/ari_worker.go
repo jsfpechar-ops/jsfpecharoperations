@@ -42,15 +42,14 @@ type PropertyErrorMarker interface {
 }
 
 // VerifyingMapStore lists property maps awaiting provider verification and
-// promotes one to active.
+// marks a failing one as error.
 type VerifyingMapStore interface {
 	VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecord, error)
-	MarkPropertyMapActiveGen(ctx context.Context, ownerID, apartmentID, gen int64, at time.Time) error
 	MarkPropertyMapErrorGen(ctx context.Context, ownerID, apartmentID, gen int64, lastError string, at time.Time) (bool, error)
 }
 
-// ARIAvailabilityProbe is a real provider read. Only its success proves the
-// connection works, so it is the sole path that promotes a verifying map without ARI traffic.
+// ARIAvailabilityProbe is a real provider read. Its success proves read access
+// only, so it never promotes a verifying map on its own.
 type ARIAvailabilityProbe interface {
 	GetAvailability(ctx context.Context, propertyID, dateFrom, dateTo string) ([]AvailabilityUpdate, error)
 }
@@ -126,8 +125,10 @@ func ariBatches(items []ARIOutboxItem) [][]ARIOutboxItem {
 	return out
 }
 
-// verifyMaps promotes each verifying map only after a successful provider read,
-// and marks it error on 401/403. Maps in other states are not touched.
+// verifyMaps checks read access for each verifying map and marks it error on
+// 401/403. A read never promotes a map: only a successful outbound push does
+// (MarkSynced), so a read-only credential cannot claim outbound recovery.
+// Maps in other states are not touched.
 func (w *ARIWorker) verifyMaps(ctx context.Context) error {
 	store, okStore := w.Queue.(VerifyingMapStore)
 	probe, okProbe := w.Pusher.(ARIAvailabilityProbe)
@@ -148,9 +149,7 @@ func (w *ARIWorker) verifyMaps(ctx context.Context) error {
 		_, err := probe.GetAvailability(ctx, pm.ExternalPropertyID, from, to)
 		switch {
 		case err == nil:
-			if err := store.MarkPropertyMapActiveGen(ctx, pm.OwnerUserID, pm.ApartmentID, pm.ReconnectGen, now); err != nil {
-				return err
-			}
+			// Read access only; the map stays verifying until a real push succeeds.
 		case errors.Is(err, ErrForbidden):
 			if err := w.markVerifyForbidden(ctx, pm, now); err != nil {
 				return err

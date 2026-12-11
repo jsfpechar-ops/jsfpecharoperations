@@ -435,7 +435,27 @@ func TestRealPushVerifiesMap(t *testing.T) {
 	}
 }
 
-func TestVerifyProbeSuccessPromotesWithEmptyOutbox(t *testing.T) {
+func TestReadSuccessWriteDeniedMarksMapError(t *testing.T) {
+	c := &fakeClock{now: ariT0}
+	q := newFakeQueue(c, availRow(1, 3, "2026-12-20", "2026-12-21", 1))
+	q.maps = map[int64]*PropertyMapRecord{3: verifyingMap(3, "p3")}
+	p := &fakePusher{always: ErrForbidden}
+	e := &fakeExc{}
+	if err := newARIWorker(c, q, p, e).Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.probes) != 1 {
+		t.Fatalf("probes %v, want one read", p.probes)
+	}
+	if got := q.maps[3].Status; got != "error" {
+		t.Fatalf("map status %q after read 200 and write 403, want error (never active)", got)
+	}
+	if len(e.codes) != 1 || e.codes[0] != "pms_channel_reconnect" {
+		t.Fatalf("exception codes = %v, want [pms_channel_reconnect]", e.codes)
+	}
+}
+
+func TestVerifyProbeSuccessKeepsMapVerifyingWithEmptyOutbox(t *testing.T) {
 	c := &fakeClock{now: ariT0}
 	q := newFakeQueue(c)
 	q.maps = map[int64]*PropertyMapRecord{3: verifyingMap(3, "p3")}
@@ -443,8 +463,8 @@ func TestVerifyProbeSuccessPromotesWithEmptyOutbox(t *testing.T) {
 	if err := newARIWorker(c, q, p, &fakeExc{}).Drain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := q.maps[3].Status; got != "active" {
-		t.Fatalf("map status %q after 200 probe, want active", got)
+	if got := q.maps[3].Status; got != "verifying" {
+		t.Fatalf("map status %q after read 200 with empty outbox, want verifying", got)
 	}
 	if len(p.probes) != 1 || p.probes[0] != "p3" {
 		t.Fatalf("probes %v, want [p3]", p.probes)
