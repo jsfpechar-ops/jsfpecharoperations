@@ -14,6 +14,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/validation"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/pmsweb"
 )
 
 // setupChip is one apartments_list setup chip (admin.py ~1402).
@@ -46,6 +47,7 @@ type apartmentListRow struct {
 	PhoneInitials string
 	PhoneMissing  string // joined chip labels for apartments.phone.missing
 	PhoneReady    bool
+	Channels      *pmsweb.ChannelsSnapshot
 }
 
 func (r apartmentListRow) Base() string { return "/apartments/" + strconv.FormatInt(r.Apt.ID, 10) }

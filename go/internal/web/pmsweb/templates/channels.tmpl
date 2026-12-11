@@ -1,13 +1,13 @@
-{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261209-2">{{end}}
+{{define "channels.head"}}<link rel="stylesheet" href="/static/pms-channels.css?v=20261211-1">{{end}}
 {{define "channels"}}
-<section class="ui-section">
+<section class="ui-section ui-channels">
   <p class="ui-sub"><a href="{{.HubPath}}">{{t "channels.nav.all"}}</a> / <a href="{{.BackPath}}">{{.ApartmentName}}</a></p>
   {{if .Notice}}
-  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <p class="ui-channels-notice" role="status"><strong>{{t .Notice}}</strong></p>
   {{end}}
   {{if .NeedsReconnect}}
   <div class="ui-section-card" data-channels-reconnect>
-    <p><strong>{{t "channels.reconnect.heading"}}</strong></p>
+    <h2>{{t "channels.reconnect.heading"}}</h2>
     <p class="ui-sub">{{t "channels.reconnect.body"}}</p>
     <form method="post" action="{{.ConnectPath}}">
       <input type="hidden" name="_csrf" value="{{csrf}}">
@@ -16,7 +16,10 @@
   </div>
   {{end}}
   <div class="ui-section-card" data-channels-status-card>
-    <h2>{{t "channels.status.heading"}}{{help_tip "channels-status-help" (printf "%s %s" (t "channels.connect.help") (t "channels.sync.help"))}}</h2>
+    <div class="ui-channels-head">
+      <h2>{{t "channels.status.heading"}}{{help_tip "channels-status-help" (printf "%s %s" (t "channels.connect.help") (t "channels.sync.help"))}}</h2>
+      <span class="{{.StatusBadge}}">{{t .StatusKey}}</span>
+    </div>
     <ul class="ui-channels-pills" aria-label="{{t "channels.kv.channels"}}">
       <li>Booking.com</li>
       <li>Airbnb</li>
@@ -28,12 +31,11 @@
       <div class="ui-kv-row"><dt>{{t "channels.kv.channels"}}</dt><dd>{{t "channels.kv.channels_value"}}</dd></div>
       <div class="ui-kv-row"><dt>{{t "channels.kv.last_sync"}}</dt><dd>{{if .LastSync}}{{.LastSync}}{{else}}{{t "channels.kv.never"}}{{end}}</dd></div>
     </dl>
-    <p><strong>{{t .StatusKey}}</strong></p>
-    <h3>{{t "channels.health.heading"}}</h3>
+    <h3 class="ui-channels-sub">{{t "channels.health.heading"}}</h3>
     <ul class="ui-channels-health" data-channels-health>
       {{range .Pills}}<li class="ui-channels-pill"><span>{{t .LabelKey}}</span><span class="{{.BadgeClass}}">{{t .StateKey}}</span></li>{{end}}
     </ul>
-    <h3>{{t "channels.progress.heading"}}</h3>
+    <h3 class="ui-channels-sub">{{t "channels.progress.heading"}}</h3>
     <ol class="ui-channels-steps" data-channels-progress>
       {{range .Steps}}<li class="ui-channels-step{{if .Done}} on{{end}}">{{t .LabelKey}}</li>{{end}}
     </ol>
@@ -52,10 +54,11 @@
   <div class="ui-section-card" data-channels-frame-card>
     <h2>{{t "channels.frame.heading"}}</h2>
     <iframe class="ui-channels-frame" src="{{.FrameURL}}" title="{{t "channels.frame.heading"}}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
-    </div>
-  {{else}}
-  <div class="ui-section-card">
-    <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
+  </div>
+  {{else if .ConnectFailed}}
+  <div class="ui-section-card" data-channels-unavailable>
+    <p><strong>{{t "channels.frame.unavailable"}}</strong></p>
+    <p class="ui-sub">{{t "channels.connect.help"}}</p>
   </div>
   {{end}}
   <div class="ui-section-card" data-channels-native-card>

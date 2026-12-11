@@ -85,6 +85,8 @@ type channelsPageData struct {
 	Steps          []channelsStep
 	Pills          []channelsPill
 	NeedsReconnect bool
+	StatusBadge    string
+	ConnectFailed  bool
 }
 
 // channelsPill is one Live Sync Health pill: a label plus its state badge.

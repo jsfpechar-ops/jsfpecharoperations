@@ -37,7 +37,7 @@ var ultraPhoneItems = []ultraItem{
 // ultraNavRoutes is every route the Ultra shell links to. A delegated session
 // hides the ones hostweb.DelegatedRouteAllowed denies, so no shell link leads to a 403.
 var ultraNavRoutes = []string{
-	"/", "/inbox", "/calendar", "/channels", "/apartments", "/stay-fees", "/invoices",
+	"/", "/inbox", "/calendar", "/apartments", "/stay-fees", "/invoices",
 	"/reviews", "/statements", "/team", "/settings", "/guide", "/reservations", "/cleaning",
 	"/inbox/settings",
 }

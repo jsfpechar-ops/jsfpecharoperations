@@ -317,9 +317,6 @@
     <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="{{if .HasPMS}}/calendar{{else}}/?cal_view=auto{{end}}" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
     <a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
     <a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>
-    {{- if .HasPMS}}
-    <a class="nav{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>
-    {{- end}}
     <a class="nav{{if eq .Nav "cleaning"}} on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
@@ -483,7 +480,6 @@
     <div class="me-menu-list" role="menu">
       {{if not (index .NavHidden "/cleaning")}}<a role="menuitem" class="{{if eq .Nav "cleaning"}}on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>{{end}}
       {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a role="menuitem" href="/team" data-ultra-nav-team>{{icon "users" 18}}{{t "nav.team"}}</a>{{- end}}
-      {{if not (index .NavHidden "/channels")}}<a role="menuitem" class="{{if eq .Nav "channels"}}on{{end}}" href="/channels" data-ultra-nav-channels {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>{{end}}
       {{if not (index .NavHidden "/settings")}}<a role="menuitem" class="{{if eq .Nav "settings"}}on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>{{end}}
       {{if .IsAdmin}}
       <a role="menuitem" href="/admin/fakturace#funnel">{{icon "coins" 18}}{{t "billing.admin.funnel.title"}}</a>
@@ -524,7 +520,6 @@
       {{if not (index .NavHidden "/reservations")}}<a class="ui-menu-item" href="/reservations">{{icon "users" 16}}{{t "nav.stays"}}</a>{{end}}
       {{if not (index .NavHidden "/stay-fees")}}<a class="ui-menu-item" href="/stay-fees">{{icon "coins" 16}}{{t "nav.stay_fees"}}</a>{{end}}
       {{if not (index .NavHidden "/cleaning")}}<a class="ui-menu-item" href="/cleaning">{{icon "sparkles" 16}}{{t "nav.cleaning"}}</a>{{end}}
-      {{if not (index .NavHidden "/channels")}}<a class="ui-menu-item" href="/channels" data-ultra-more-channels>{{icon "external-link" 16}}{{t "nav.channels"}}</a>{{end}}
       {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
       {{if not (index .NavHidden "/settings")}}<a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>{{end}}
       {{if not (index .NavHidden "/guide")}}<a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>{{end}}
@@ -556,7 +551,6 @@
     <span class="ui-sheet-handle" aria-hidden="true"></span>
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
-      {{- if .HasPMS}}<a class="ui-menu-item" href="/channels" data-ultra-more-channels>{{icon "external-link" 16}}{{t "nav.channels"}}</a>{{- end}}
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
       {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
       {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}

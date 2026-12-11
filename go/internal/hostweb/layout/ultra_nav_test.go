@@ -87,7 +87,7 @@ func TestUltraNavUsesTranslatorWithFallback(t *testing.T) {
 }
 
 func TestDelegatedNavHiddenByRole(t *testing.T) {
-	manager := []string{"/", "/apartments", "/channels", "/cleaning", "/guide", "/invoices", "/reservations", "/settings", "/stay-fees", "/team"}
+	manager := []string{"/", "/apartments", "/cleaning", "/guide", "/invoices", "/reservations", "/settings", "/stay-fees", "/team"}
 	reception := append([]string{"/inbox/settings", "/statements"}, manager...)
 	sort.Strings(reception)
 	cases := []struct {

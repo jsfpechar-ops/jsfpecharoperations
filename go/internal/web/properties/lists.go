@@ -19,6 +19,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/pmsweb"
 )
 
 // RegisterLists adds GET /entities and GET /apartments. It only builds
@@ -279,7 +280,20 @@ func (s *Pages) apartments(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	d := apartmentsData{Banner: banner, HasOperator: operators > 0, Rows: rows, HasPMS: hostHasPMS(host, now, s.getenv)}
+	hasPMS := hostHasPMS(host, now, s.getenv)
+	if hasPMS {
+		snaps, err := pmsweb.ChannelsListSnapshots(ctx, s.pool, ws, lang, now)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for i := range rows {
+			if snap, ok := snaps[rows[i].Apt.ID]; ok {
+				rows[i].Channels = &snap
+			}
+		}
+	}
+	d := apartmentsData{Banner: banner, HasOperator: operators > 0, Rows: rows, HasPMS: hasPMS}
 	page := layout.Page{Title: catalog.T(lang, "apartments.title", nil), Nav: "apartments", BodyKind: "list", V2: true, HowKey: "properties", TurboCache: "cache"}
 	if err := layout.Render(w, r, layout.Env{Pool: s.pool, Getenv: s.getenv, Now: now}, host, page, pages, "apartments", d); err != nil {
 		fail(w, err)

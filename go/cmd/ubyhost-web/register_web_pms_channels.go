@@ -43,7 +43,7 @@ func registerWebPMSChannelsRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.
 	}
 	const base = "/apartments/{id}/channels"
 	mux.Handle("GET "+base, m.wrap(base, pmsweb.ChannelsPageHandler(deps)))
-	mux.Handle("GET /channels", m.wrap("/channels", pmsweb.ChannelsHubHandler(deps)))
+	mux.Handle("GET /channels", m.wrap("/channels", pmsweb.ChannelsHubHandler()))
 	mux.Handle("POST "+base+"/connect", m.wrap(base+"/connect", pmsweb.ChannelsConnectHandler(deps)))
 	mux.Handle("POST "+base+"/sync", m.wrap(base+"/sync", pmsweb.ChannelsSyncHandler(deps)))
 }

@@ -63,17 +63,19 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 	mapped := err == nil
 	health := channex.HealthFromPropertyMap(pm, mapped)
 	status := "channels.status.not_connected"
+	badge := channelsBadgeOff
 	done := 0
 	ev := channelsEvidence{Status: pm.Status, ChatEnabled: pm.ChatEnabled}
 	switch {
 	case err == nil:
 		if d.Pool != nil {
-			if serr := d.fillChannelsStamps(ctx, sc.host.Workspace.ID, sc.aptID, &ev); serr != nil {
+			if serr := fillChannelsStamps(ctx, d.Pool, sc.host.Workspace.ID, sc.aptID, &ev); serr != nil {
 				return channelsPageData{}, serr
 			}
 		}
 		agg := channelsRowAggregate(ev, time.Now())
-		status, done = agg.StatusKey, agg.Done
+		status, _, _ = channelsDisplay(pm.Status, agg)
+		badge, done = agg.BadgeClass, agg.Done
 	case !errors.Is(err, pms.ErrNotFound):
 		return channelsPageData{}, err
 	}
@@ -84,7 +86,8 @@ func (d ChannelsDeps) baseData(ctx context.Context, sc channelsScope) (channelsP
 		ConnectPath:    base + "/channels/connect",
 		SyncPath:       base + "/channels/sync",
 		BackPath:       base,
-		HubPath:        "/channels",
+		HubPath:        "/apartments",
+		StatusBadge:    badge,
 		Steps:          channelsSteps(done),
 		Pills:          channelsPills(mapped, ev, time.Now()),
 		NeedsReconnect: health.NeedsReconnect,
@@ -110,7 +113,7 @@ func (d ChannelsDeps) respond(w http.ResponseWriter, r *http.Request, h *session
 	} else {
 		page := layout.Page{
 			Title:    channelsCatalog.T(hostweb.Lang(r), "channels.title", nil),
-			Nav:      "channels",
+			Nav:      "apartments",
 			BodyKind: "detail",
 			V2:       true,
 		}
@@ -207,6 +210,7 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 				data, berr := deps.baseData(ctx, sc)
 				if berr == nil {
 					data.Notice = "channels.notice.failed"
+					data.ConnectFailed = true
 					deps.respond(w, r, sc.host, data, at)
 					return
 				}
@@ -239,6 +243,14 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 		}
 		data.FrameURL = channex.ChannelIFrameURL(deps.channexBase(), tok.Token, pm.ExternalPropertyID, ws.ExternalGroupID, channelsChannels)
 		deps.respond(w, r, sc.host, data, at)
+	}
+}
+
+// ChannelsHubHandler keeps the old portfolio URL working. The property list shows every
+// apartment's Kanály status, so GET /channels sends visitors there.
+func ChannelsHubHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/apartments", http.StatusFound)
 	}
 }
 
