@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
 )
 
 const maxReplyRunes = 4000
@@ -57,7 +57,7 @@ func (d InboxDeps) renderThread(w http.ResponseWriter, r *http.Request, h *sessi
 		Filters:                filterLinks("all"),
 		Threads:                threadRows(threads, t.ID),
 		Active:                 withSuggestRights(buildThreadView(t, msgs), team.Can(h.RoleOrOwner(), team.PermPricingWrite)),
-		Topics:                 ai.GuideTopics(),
+		TopicOptions:           guideTopicOptions(hostweb.Lang(r)),
 		Stay:                   stayRailFromDetails(sd),
 		Rail:                   railStepsForStay(sd),
 		SettingsHref:           "/inbox/settings",

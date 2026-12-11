@@ -186,6 +186,10 @@
 }
 .inbox-field textarea { min-height: calc(var(--control-h-phone) * 2.5); }
 .inbox-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.inbox-field-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (min-width: 768px) {
+  .inbox-field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .inbox-journey-row {
   display: grid; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line-1);

@@ -158,7 +158,7 @@
       <li class="inbox-guide-row">
         <div class="inbox-guide-copy">
           <strong>{{.Title}}</strong>
-          <span class="inbox-thread-meta">{{.Topic}} · {{.Visibility}}</span>
+          <span class="inbox-thread-meta">{{.TopicLabel}} · {{.VisibilityLabel}}</span>
         </div>
         <div class="inbox-guide-actions">
           <a class="ui-btn ui-btn-quiet" href="/inbox/settings?tab=guide&amp;edit_card={{.ID}}">{{t "inbox.settings.guide.edit"}}</a>
@@ -178,29 +178,33 @@
       <input type="hidden" name="_csrf" value="{{csrf}}">
       {{with .EditCard}}<input type="hidden" name="card_id" value="{{.ID}}">{{end}}
       <h3>{{if .EditCard}}{{t "inbox.settings.guide.edit_heading"}}{{else}}{{t "inbox.settings.guide.add_heading"}}{{end}}</h3>
-      <label class="inbox-field">
-        <span>{{t "inbox.save.topic"}}</span>
-        <select name="topic">
-          {{$cur := ""}}{{with .EditCard}}{{$cur = .Topic}}{{end}}
-          {{range .Topics}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
-        </select>
-      </label>
-      <label class="inbox-field">
-        <span>{{t "inbox.settings.guide.visibility"}}</span>
-        <select name="visibility">
-          {{$vis := "booked"}}{{with .EditCard}}{{$vis = .Visibility}}{{end}}
-          <option value="booked"{{if eq $vis "booked"}} selected{{end}}>{{t "inbox.settings.guide.vis_booked"}}</option>
-          <option value="everyone"{{if eq $vis "everyone"}} selected{{end}}>{{t "inbox.settings.guide.vis_everyone"}}</option>
-        </select>
-      </label>
-      <label class="inbox-field">
-        <span>{{t "inbox.save.title"}}</span>
-        <input type="text" name="title" required maxlength="120" value="{{with .EditCard}}{{.Title}}{{end}}">
-      </label>
-      <label class="inbox-field">
-        <span>{{t "inbox.save.location"}}</span>
-        <input type="text" name="location" maxlength="500" value="{{with .EditCard}}{{.Location}}{{end}}">
-      </label>
+      <div class="inbox-field-pair">
+        <label class="inbox-field">
+          <span>{{t "inbox.save.topic"}}</span>
+          <select name="topic">
+            {{$cur := ""}}{{with .EditCard}}{{$cur = .Topic}}{{end}}
+            {{range .TopicOptions}}<option value="{{.Value}}"{{if eq .Value $cur}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+        </label>
+        <label class="inbox-field">
+          <span>{{t "inbox.settings.guide.visibility"}}</span>
+          <select name="visibility">
+            {{$vis := "booked"}}{{with .EditCard}}{{$vis = .Visibility}}{{end}}
+            <option value="booked"{{if eq $vis "booked"}} selected{{end}}>{{t "inbox.settings.guide.vis_booked"}}</option>
+            <option value="everyone"{{if eq $vis "everyone"}} selected{{end}}>{{t "inbox.settings.guide.vis_everyone"}}</option>
+          </select>
+        </label>
+      </div>
+      <div class="inbox-field-pair">
+        <label class="inbox-field">
+          <span>{{t "inbox.save.title"}}</span>
+          <input type="text" name="title" required maxlength="120" value="{{with .EditCard}}{{.Title}}{{end}}">
+        </label>
+        <label class="inbox-field">
+          <span>{{t "inbox.save.location"}}</span>
+          <input type="text" name="location" maxlength="500" value="{{with .EditCard}}{{.Location}}{{end}}">
+        </label>
+      </div>
       <label class="inbox-field">
         <span>{{t "inbox.save.steps"}}</span>
         <textarea name="steps" rows="4" required maxlength="4000">{{with .EditCard}}{{.Steps}}{{end}}</textarea>

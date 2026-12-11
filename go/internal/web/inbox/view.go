@@ -14,7 +14,7 @@ type pageData struct {
 	Filters      []filterLink
 	Threads      []threadRow
 	Active       *threadView
-	Topics       []string
+	TopicOptions []guideTopicOption
 	Stay         *stayRailView
 	Rail         []railStep
 	SettingsHref string

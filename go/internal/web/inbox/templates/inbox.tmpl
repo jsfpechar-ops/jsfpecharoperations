@@ -135,7 +135,7 @@
           <input type="hidden" name="_csrf" value="{{csrf}}">
           <h3>{{t "inbox.save.heading"}}</h3>
           <label>{{t "inbox.save.topic"}}
-            <select name="topic">{{range $.Topics}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+            <select name="topic">{{range $.TopicOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
           </label>
           <label>{{t "inbox.save.title"}}
             <input type="text" name="title" required maxlength="120">

@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
@@ -26,10 +27,57 @@ type settingsPageData struct {
 	Policy          leonPolicyForm
 	Graduation      shadowGraduationCard
 	Properties      []PropertyJourneySetting
-	GuideCards      []WorkspaceGuideCard
+	GuideCards      []guideCardView
 	EditCard        *WorkspaceGuideCard
-	Topics          []string
+	TopicOptions    []guideTopicOption
 	Tab             string
+}
+
+// guideTopicOption is one Guide topic: Value is the stored enum, Label the
+// page-language title.
+type guideTopicOption struct {
+	Value string
+	Label string
+}
+
+// guideCardView is a workspace Guide card with its topic and visibility shown
+// in the page language.
+type guideCardView struct {
+	WorkspaceGuideCard
+	TopicLabel      string
+	VisibilityLabel string
+}
+
+func guideTopicOptions(lang string) []guideTopicOption {
+	topics := ai.GuideTopics()
+	out := make([]guideTopicOption, 0, len(topics))
+	for _, topic := range topics {
+		out = append(out, guideTopicOption{Value: topic, Label: ai.GuideTopicTitle(topic, lang)})
+	}
+	return out
+}
+
+func guideVisibilityLabel(vis, lang string) string {
+	key := "inbox.settings.guide.vis_booked"
+	switch vis {
+	case "everyone":
+		key = "inbox.settings.guide.vis_everyone"
+	case "host":
+		key = "inbox.settings.guide.vis_host"
+	}
+	return inboxCatalog.T(lang, key, nil)
+}
+
+func guideCardViews(cards []WorkspaceGuideCard, lang string) []guideCardView {
+	out := make([]guideCardView, 0, len(cards))
+	for _, c := range cards {
+		out = append(out, guideCardView{
+			WorkspaceGuideCard: c,
+			TopicLabel:         ai.GuideTopicTitle(c.Topic, lang),
+			VisibilityLabel:    guideVisibilityLabel(c.Visibility, lang),
+		})
+	}
+	return out
 }
 
 var settingsNoticeTab = map[string]string{
@@ -178,6 +226,7 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 				graduation.Show = shadowGraduationEligible(policy.Autopilot, n)
 			}
 		}
+		lang := hostweb.Lang(r)
 		data := settingsPageData{
 			Notice:          noticeKey(r.URL.Query().Get("notice")),
 			BackHref:        "/inbox",
@@ -190,9 +239,9 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			Policy:          newLeonPolicyForm(policy),
 			Graduation:      graduation,
 			Properties:      props,
-			GuideCards:      cards,
+			GuideCards:      guideCardViews(cards, lang),
 			EditCard:        editCard,
-			Topics:          ai.GuideTopics(),
+			TopicOptions:    guideTopicOptions(lang),
 			Tab:             resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared),
 		}
 		deps.respondSettings(w, r, h, data, at)
