@@ -135,7 +135,22 @@ func (s mockChannexSeeder) seed(ctx context.Context, ownerID, apartmentID int64,
 	if err := syncPMSReviews(ctx, ev, s.store, s.mock, s.reviewSvc); err != nil {
 		return fmt.Errorf("seed reviews: %w", err)
 	}
-	return s.seedLeonDrafts(ctx, ownerID)
+	if err := s.seedLeonDrafts(ctx, ownerID); err != nil {
+		return err
+	}
+	// Mark the property map as freshly synced so the Live Sync Health pills
+	// (Rezervace, Ceny a data, Chat hostů, Recenze) read green on /apartments,
+	// /apartments/{id} and /apartments/{id}/channels right after the staging
+	// Connect finishes. The real worker writes last_sync_at on every push; the
+	// mock mirrors that behaviour in one deterministic stamp after each seed.
+	stamp := at.Format(time.RFC3339)
+	if _, err := s.pool.Exec(ctx, `UPDATE pms_property_map
+		SET last_sync_at = $4, updated_at = $4
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND provider = $3`,
+		ownerID, apartmentID, pmsProviderName, stamp); err != nil {
+		return fmt.Errorf("mark mock property map synced: %w", err)
+	}
+	return nil
 }
 
 // seedLeonDrafts stores one canned Leon answer per seeded guest question that has no draft yet.

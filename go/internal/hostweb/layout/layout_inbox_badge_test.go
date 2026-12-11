@@ -229,10 +229,17 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	if !strings.Contains(body1, `<span class="ui-nav-count">2</span>`) || !strings.Contains(body1, `<span class="ui-nav-count" data-inbox-badge>2</span>`) {
 		t.Fatalf("rendered non-V2 shell missing live InboxBadge=2")
 	}
-	// Owner sees Reviews, Statements, and Team in both desktop account menu and mobile More sheet.
-	for _, want := range []string{"data-ultra-nav-reviews", "data-ultra-nav-statements", "data-ultra-nav-team", "data-ultra-more-reviews", "data-ultra-more-statements", "data-ultra-more-team"} {
+	// Option B 2+2+2 shell: Reviews moved under Zprávy, Statements folded into Poplatky z pobytu tabs.
+	// Owner sees Reviews, Statements in desktop account menu; mobile More sheet keeps only Team.
+	for _, want := range []string{"data-ultra-nav-reviews", "data-ultra-nav-statements", "data-ultra-nav-team", "data-ultra-more-team"} {
 		if !strings.Contains(body1, want) {
 			t.Fatalf("owner Ultra shell missing %q", want)
+		}
+	}
+	// Ultra tabbar More sheet must NOT surface Reviews/Statements as top-level items under Option B.
+	for _, unwanted := range []string{"data-ultra-more-reviews", "data-ultra-more-statements"} {
+		if strings.Contains(body1, unwanted) {
+			t.Fatalf("owner Ultra tabbar More sheet unexpectedly shows %q under Option B", unwanted)
 		}
 	}
 	// Reception member sees Reviews only (never Statements or Team).
