@@ -709,7 +709,8 @@ func (s *lqServer) stayGate(ctx context.Context, token string, resID int64) (*le
 		return nil, "", false
 	}
 	var rid int64
-	err = s.pool.QueryRow(ctx, `SELECT id FROM reservation WHERE id = $1 AND apartment_id = $2 AND status = 'active'`, resID, a.ID).Scan(&rid)
+	err = s.pool.QueryRow(ctx, `SELECT id FROM reservation WHERE id = $1 AND apartment_id = $2 AND status = 'active'
+		AND COALESCE(unit_assignment_state, 'assigned') = 'assigned'`, resID, a.ID).Scan(&rid)
 	if err != nil {
 		return nil, "en", false
 	}

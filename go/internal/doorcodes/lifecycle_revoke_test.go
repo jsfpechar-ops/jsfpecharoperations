@@ -448,6 +448,54 @@ func TestLcLostRaceDuringDeleteReissues(t *testing.T) {
 	}
 }
 
+func TestLcRevokeDeletesIssuedCodeWhenStayUnassigned(t *testing.T) {
+	e := newLcEnv(t)
+	e.issued()
+	e.exec("UPDATE reservation SET unit_assignment_state = 'unassigned' WHERE id = $1", e.res)
+	e.cancelTick()
+	if got := strings.Join(e.lk.deletes, ","); got != "code-1" {
+		t.Fatalf("deletes=%q, want code-1", got)
+	}
+	if last := e.lk.priorities[len(e.lk.priorities)-1]; last != ttlock.PriorityCritical {
+		t.Fatalf("delete priority=%q, want critical", last)
+	}
+	// Stay is still active, so the revoked row is reset in the same tick.
+	if e.rowExists(e.dc) {
+		t.Fatal("unassigned issued row must be revoked then reset")
+	}
+	if !e.audited("door_code_revoked", fmt.Sprintf("door_code=%d", e.dc)) {
+		t.Fatal("door_code_revoked not audited")
+	}
+	if !e.audited("door_code_reset", fmt.Sprintf("door_code=%d", e.dc)) {
+		t.Fatal("door_code_reset not audited")
+	}
+	id, ok, err := e.svc.EnsureRow(e.ctx, e.res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
+		t.Fatalf("EnsureRow recreated door_code %d while still unassigned", id)
+	}
+	e.exec("UPDATE reservation SET unit_assignment_state = 'assigned' WHERE id = $1", e.res)
+	id, ok, err = e.svc.EnsureRow(e.ctx, e.res)
+	if err != nil || !ok || id == 0 {
+		t.Fatalf("EnsureRow after assign ok=%v id=%d err=%v", ok, id, err)
+	}
+}
+
+func TestLcUnassignedPendingBecomesRevokedThenReset(t *testing.T) {
+	e := newLcEnv(t)
+	e.exec("UPDATE door_code SET state = $1 WHERE id = $2", StatePending, e.dc)
+	e.exec("UPDATE reservation SET unit_assignment_state = 'unassigned' WHERE id = $1", e.res)
+	e.cancelTick()
+	if e.rowExists(e.dc) {
+		t.Fatal("unassigned pending row must be revoked then reset")
+	}
+	if len(e.lk.deletes) != 0 {
+		t.Fatal("a row that never had a code deletes nothing")
+	}
+}
+
 func TestLcCancelledPendingAndRetryingBecomeRevoked(t *testing.T) {
 	for _, state := range []string{StatePending, StateRetrying} {
 		t.Run(state, func(t *testing.T) {

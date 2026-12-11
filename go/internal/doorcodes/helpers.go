@@ -67,10 +67,19 @@ func stayCheckinLabel(dateValue string, hour int64) (string, error) {
 	return local.Format("02.01.2006 15:04"), nil
 }
 
+// sqlStayAssigned matches UbyPort: a pooled overflow stay is parked on a mapped
+// apartment_id but must not receive a door code until a unit is assigned.
+const sqlStayAssigned = "COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'"
+
+// sqlStayClosed is a cancelled, archived, or unassigned stay: any issued PIN
+// must come off that unit's lock.
+const sqlStayClosed = "(r.status != 'active' OR r.archived_at IS NOT NULL OR COALESCE(r.unit_assignment_state, 'assigned') <> 'assigned')"
+
 // eligibleSQL is _eligible_sql: the WHERE clause for a stay that may hold a code. dateArg is
 // the placeholder for today's Czech date (for example "$2").
 func eligibleSQL(live bool, dateArg string) string {
 	sql := "r.status = 'active' AND r.archived_at IS NULL " +
+		"AND " + sqlStayAssigned + " " +
 		"AND r.registration_completed_at IS NOT NULL AND r.date_to >= " + dateArg + " " +
 		"AND a.lock_provider = 'ttlock' AND a.lock_id IS NOT NULL " +
 		"AND a.checkin_hour IS NOT NULL AND a.checkout_hour IS NOT NULL " +

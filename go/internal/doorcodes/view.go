@@ -15,6 +15,7 @@ type Reservation struct {
 	DateTo                  string
 	RegistrationCompletedAt *string
 	ArchivedAt              *string
+	UnitAssignmentState     string
 }
 
 // Apartment is the apartment row fields the door-code flow reads.
@@ -84,9 +85,11 @@ func (s *Service) loadDoorCode(ctx context.Context, where string, args ...any) (
 func (s *Service) loadReservation(ctx context.Context, id int64) (*Reservation, error) {
 	var r Reservation
 	err := s.Pool.QueryRow(ctx,
-		"SELECT id, apartment_id, source, status, date_from, date_to, registration_completed_at, archived_at "+
+		"SELECT id, apartment_id, source, status, date_from, date_to, registration_completed_at, archived_at, "+
+			"COALESCE(unit_assignment_state, 'assigned') "+
 			"FROM reservation WHERE id = $1", id).Scan(
-		&r.ID, &r.ApartmentID, &r.Source, &r.Status, &r.DateFrom, &r.DateTo, &r.RegistrationCompletedAt, &r.ArchivedAt)
+		&r.ID, &r.ApartmentID, &r.Source, &r.Status, &r.DateFrom, &r.DateTo, &r.RegistrationCompletedAt, &r.ArchivedAt,
+		&r.UnitAssignmentState)
 	if isNoRows(err) {
 		return nil, nil
 	}
