@@ -82,6 +82,7 @@ func visibleReservations(ctx context.Context, pool *pgxpool.Pool, apt pickApartm
 		FROM reservation r
 		LEFT JOIN reservation_claim c ON c.reservation_id = r.id
 		WHERE r.apartment_id = $1 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'
 		  AND COALESCE(r.source,'') != 'demo'
 		  AND r.date_from >= $2 AND r.date_from <= $3
 		  AND c.guest_access_locked_at IS NULL
@@ -117,6 +118,7 @@ func reservationForGuestExtra(ctx context.Context, pool *pgxpool.Pool, getenv fu
 		FROM reservation r
 		LEFT JOIN reservation_claim c ON c.reservation_id = r.id
 		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'
 		  AND COALESCE(r.source,'') != 'demo'`, resID, apt.ID).
 		Scan(&r.ID, &r.DateFrom, &r.DateTo, &locked)
 	if err == pgx.ErrNoRows {

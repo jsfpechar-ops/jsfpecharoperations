@@ -63,7 +63,7 @@ func (l *Lifecycle) idRows(ctx context.Context, sql string, args ...any) ([]int6
 func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) error {
 	rows, err := l.doorCodeRows(ctx,
 		"SELECT "+lcDCCols+" FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
-			"WHERE (r.status != 'active' OR r.archived_at IS NOT NULL)")
+			"WHERE "+sqlStayClosed)
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 	revived, err := l.doorCodeRows(ctx,
 		"SELECT "+lcDCCols+" FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
 			"WHERE dc.state IN ($1, $2) AND r.status = 'active' AND r.archived_at IS NULL "+
-			"AND dc.pin_enc IS NOT NULL",
+			"AND "+sqlStayAssigned+" AND dc.pin_enc IS NOT NULL",
 		StateRevokePending, StateRevokeFailed)
 	if err != nil {
 		return err
@@ -117,7 +117,7 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 
 	due, err := l.idRows(ctx,
 		"SELECT dc.id FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
-			"WHERE dc.state = $1 AND (r.status != 'active' OR r.archived_at IS NOT NULL) "+
+			"WHERE dc.state = $1 AND "+sqlStayClosed+" "+
 			"AND (dc.next_attempt_at IS NULL OR dc.next_attempt_at <= $2) "+
 			"ORDER BY (dc.next_attempt_at IS NOT NULL), dc.next_attempt_at LIMIT $3",
 		StateRevokePending, nowISO, Batch)

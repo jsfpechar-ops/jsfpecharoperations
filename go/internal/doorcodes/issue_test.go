@@ -646,3 +646,16 @@ func TestIssueStaleLeaseDoesNotClobberOrAlert(t *testing.T) {
 		t.Fatalf("alerts=%d notices=%d, want 0", len(f2.alerts.raised), len(f2.mail.notices))
 	}
 }
+
+func TestEnsureRowSkipsUnassignedStay(t *testing.T) {
+	f := newFixture(t)
+	resID := f.insertReservation("2026-11-16", "2026-11-19")
+	f.exec("UPDATE reservation SET unit_assignment_state = 'unassigned' WHERE id = $1", resID)
+	id, ok, err := f.svc.EnsureRow(f.ctx, resID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
+		t.Fatalf("EnsureRow created door_code %d for an unassigned stay", id)
+	}
+}
