@@ -11,20 +11,23 @@
 .inbox { display: grid; gap: var(--space-3); grid-template-columns: 1fr; color: var(--ink); background: var(--bg); }
 .inbox-list, .inbox-main, .inbox-rail { min-width: 0; border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
 .inbox-list ul, .inbox-msgs, .inbox-pills, .inbox-sources, .inbox-filters, .inbox-guide-list { margin: 0; padding: 0; list-style: none; }
-.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-1); }
+.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); border-bottom: 1px solid var(--line-1); }
 
 .inbox-chip, .inbox-source, .inbox-pill {
   display: inline-block; border: 1px solid var(--line-1); border-radius: var(--radius-pill); color: var(--ink); text-decoration: none;
 }
-.inbox-chip { min-height: var(--control-h-phone); padding: var(--space-3) var(--space-4); background: var(--surface); white-space: nowrap; }
-.inbox-chip[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+.inbox-chip {
+  min-height: var(--control-h-compact); min-width: max-content; padding: 0 var(--space-3);
+  display: inline-flex; align-items: center; background: var(--surface); white-space: nowrap;
+}
+.inbox-chip[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
 .inbox-thread {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: var(--control-h-phone);
   padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-1); color: var(--ink); text-decoration: none;
 }
 .inbox-thread[aria-current="true"] { background: var(--surface-active); font-weight: 600; box-shadow: inset 3px 0 0 var(--brand); }
-.inbox-search-wrap { padding: var(--space-3) var(--space-4) 0; }
+.inbox-search-wrap { padding: var(--space-3) var(--space-4) var(--space-4); }
 .inbox-search {
   width: 100%; box-sizing: border-box; min-height: var(--control-h-phone); padding: var(--space-2) var(--space-3);
   border: 1px solid var(--input-border); border-radius: var(--input-radius); background: var(--surface); color: var(--ink); font: inherit;
@@ -49,6 +52,8 @@
   flex: 0 0 auto; min-width: var(--space-6); height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--radius-pill);
   background: var(--accent); color: var(--on-accent); font-size: var(--text-xs); line-height: var(--space-6); text-align: center;
 }
+
+.inbox-badge { margin-right: 2px; }
 
 .inbox-main { padding: var(--space-4); }
 .inbox-thread-head {
@@ -217,6 +222,16 @@
   .inbox--detail .inbox-main { border: 0; border-radius: 0; padding: var(--space-3); }
   .inbox-msg { max-width: 100%; }
   .inbox-composer-actions .ui-btn-primary { width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .inbox-filters { gap: var(--space-2); }
+  .inbox-chip { min-height: var(--control-h-compact); padding: 0 var(--space-2); font-size: var(--size-13); }
+  .inbox-matrix { display: grid; gap: var(--space-3); }
+  .inbox-matrix thead { display: none; }
+  .inbox-matrix tr { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
+  .inbox-matrix th, .inbox-matrix td { padding: 0; border: 0; }
+  .inbox-journey-row { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); margin-bottom: var(--space-3); }
 }
 
 /* Tablet: two panes, with the compliance rail below as a drawer.
