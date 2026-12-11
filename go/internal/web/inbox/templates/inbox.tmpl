@@ -98,6 +98,20 @@
       </div>
       {{end}}
 
+      {{if $.SimulateGuest}}{{with $.Active}}
+      <form class="inbox-simulate" method="post" action="/inbox/_staging/simulate-guest-message" data-staging-simulate>
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="thread_id" value="{{.ID}}">
+        <label for="inbox-simulate-sample">{{t "inbox.simulate.label"}}</label>
+        <select id="inbox-simulate-sample" name="sample">
+          <option value="wifi">{{t "inbox.simulate.wifi"}}</option>
+          <option value="checkin">{{t "inbox.simulate.checkin"}}</option>
+          <option value="heating">{{t "inbox.simulate.heating"}}</option>
+        </select>
+        <button type="submit">{{t "inbox.simulate.button"}}</button>
+        <span>CHANNEX MOCK</span>
+      </form>
+      {{end}}{{end}}
       <div class="inbox-composer{{if .Draft}} inbox-draft{{end}}"{{if .Draft}} data-leon-draft{{end}}>
         {{with .Draft}}
         <div class="inbox-draft-head">

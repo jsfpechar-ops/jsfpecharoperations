@@ -62,6 +62,7 @@ type InboxDeps struct {
 	Sender         ThreadSender
 	Drafter        Drafter
 	Broker         *Broker
+	Simulator      GuestSimulator
 	StayLoader     StayLoaderFunc
 	Render         RenderFunc
 	RenderSettings SettingsRenderFunc
@@ -206,6 +207,7 @@ func (d InboxDeps) publish(ctx context.Context, ownerID, tid, aptID int64, kind 
 }
 
 func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data pageData, at time.Time) {
+	data.SimulateGuest = d.simulateGuestEnabled()
 	var err error
 	if d.Render != nil {
 		err = d.Render(w, r, h, data)

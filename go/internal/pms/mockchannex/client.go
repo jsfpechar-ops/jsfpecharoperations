@@ -388,21 +388,14 @@ func (c *Client) seedRates(propertyID, roomTypeID, ratePlanID string, now time.T
 	if c.avail == nil {
 		c.avail = map[string]pms.AvailabilityUpdate{}
 	}
-	start := now.Truncate(24 * time.Hour)
-	for i := 0; i < 60; i++ {
-		day := start.AddDate(0, 0, i)
-		d := day.Format(dateLayout)
-		key := rateKey(propertyID, ratePlanID, d)
+	for _, n := range NightRates(now, seedNights) {
+		key := rateKey(propertyID, ratePlanID, n.Date)
 		if _, ok := c.rates[key]; ok {
 			continue
 		}
-		price := nightlyMinor(day)
-		minStay := 1
-		if isWeekend(day) {
-			minStay = 2
-		}
-		c.rates[key] = pms.RestrictionUpdate{PropertyID: propertyID, RatePlanID: ratePlanID, DateFrom: d, DateTo: d, Rate: &price, MinStayArrival: &minStay}
-		c.avail[availKey(propertyID, roomTypeID, d)] = pms.AvailabilityUpdate{PropertyID: propertyID, RoomTypeID: roomTypeID, DateFrom: d, DateTo: d, Availability: 1}
+		price, minStay := n.PriceMinor, n.MinStay
+		c.rates[key] = pms.RestrictionUpdate{PropertyID: propertyID, RatePlanID: ratePlanID, DateFrom: n.Date, DateTo: n.Date, Rate: &price, MinStayArrival: &minStay}
+		c.avail[availKey(propertyID, roomTypeID, n.Date)] = pms.AvailabilityUpdate{PropertyID: propertyID, RoomTypeID: roomTypeID, DateFrom: n.Date, DateTo: n.Date, Availability: 1}
 	}
 }
 

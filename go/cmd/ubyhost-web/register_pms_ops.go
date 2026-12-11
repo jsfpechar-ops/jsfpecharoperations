@@ -36,12 +36,8 @@ func registerPMSAdminRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) 
 	const path = "/admin/pms"
 	mux.Handle("GET "+path, m.wrap(path, pmsweb.AdminHealthHandler(deps)))
 
-	baseURL := os.Getenv("CHANNEX_BASE_URL")
-	if baseURL == "" {
-		baseURL = pmsDefaultBaseURL
-	}
 	store := &pms.PGStore{Pool: pool}
-	client := &channex.Client{BaseURL: baseURL, APIKey: os.Getenv("CHANNEX_API_KEY")}
+	client := newPMSProvider(os.Getenv)
 	ing := &pms.BookingIngestor{
 		Provider: client, Resolver: store, Writer: store, Exceptions: store,
 		Unmapped: store, ProviderName: pmsProviderName, Now: time.Now,

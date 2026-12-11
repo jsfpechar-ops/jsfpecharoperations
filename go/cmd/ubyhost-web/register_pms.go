@@ -16,9 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/billing"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/envguard"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/inbox"
@@ -77,26 +76,14 @@ func registerPMSRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
 }
 
 func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
-	apiKey := os.Getenv("CHANNEX_API_KEY")
-	if !billing.PMSEnabled(os.Getenv) || pool == nil || apiKey == "" {
+	mock := envguard.ChannexMockActive(os.Getenv)
+	if !billing.PMSEnabled(os.Getenv) || pool == nil || (os.Getenv("CHANNEX_API_KEY") == "" && !mock) {
 		return nil, nil
 	}
-	baseURL := os.Getenv("CHANNEX_BASE_URL")
-	if baseURL == "" {
-		baseURL = pmsDefaultBaseURL
-	}
 	store := &pms.PGStore{Pool: pool}
-	client := &channex.Client{BaseURL: baseURL, APIKey: apiKey}
+	client := newPMSProvider(os.Getenv)
 	inboxStore := inbox.PGStore{Pool: pool}
-	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
-	autoDraft := &inbox.AutoDrafter{
-		Store:          &inboxStore,
-		Drafter:        inbox.GatewayDrafter{GW: gw, Pool: pool, Getenv: os.Getenv, Now: time.Now},
-		Sender:         client,
-		SecondVerifier: inbox.SecondModelVerifier(gw),
-		Broker:         sharedInboxBroker,
-		Now:            time.Now,
-	}
+	autoDraft := newPMSAutoDrafter(pool, inboxStore, client)
 	journey := &pms.JourneyRunner{
 		Pool:           pool,
 		Sender:         client,
@@ -105,12 +92,7 @@ func pmsWorkerTask(pool *pgxpool.Pool) (func(context.Context), error) {
 		Now:            time.Now,
 		ExpandedStages: false, // R12 release gate: enable only with per-property consent and stage-specific tests.
 	}
-	reviewSvc := reviews.Service{
-		Store: reviews.PGStore{Pool: pool},
-		Raise: func(ctx context.Context, in exceptions.RaiseInput, at time.Time) (int64, error) {
-			return exceptions.Raise(ctx, pool, in, at)
-		},
-	}
+	reviewSvc := newPMSReviewService(pool)
 	ari := &pms.ARIWorker{
 		Queue:      store,
 		Pusher:     client,
@@ -215,7 +197,7 @@ func runPMSJourneys(ctx context.Context, journey *pms.JourneyRunner) {
 func drainPMSWebhooks(
 	ctx context.Context,
 	store *pms.PGStore,
-	client *channex.Client,
+	client pmsClient,
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
 	autoDraft *inbox.AutoDrafter,
@@ -245,7 +227,7 @@ func handlePMSWebhookEvent(
 	ctx context.Context,
 	ev pms.WebhookEvent,
 	store *pms.PGStore,
-	client *channex.Client,
+	client pmsClient,
 	ingest *pms.BookingIngestor,
 	inboxStore inbox.PGStore,
 	autoDraft *inbox.AutoDrafter,
@@ -283,7 +265,7 @@ func handlePMSWebhookEvent(
 	}
 }
 
-func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter, reviewSvc reviews.Service) {
+func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, client pmsClient, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter, reviewSvc reviews.Service) {
 	rows, err := store.Pool.Query(ctx, `SELECT external_property_id FROM pms_property_map WHERE provider = $1 AND status = 'active' AND chat_enabled = true`, pmsProviderName)
 	if err != nil {
 		return
@@ -298,7 +280,7 @@ func reconcilePMSMessagesAndReviews(ctx context.Context, store *pms.PGStore, cli
 	}
 }
 
-func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter) error {
+func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client pmsClient, inboxStore inbox.PGStore, autoDraft *inbox.AutoDrafter) error {
 	if ev.PropertyID == "" {
 		return nil
 	}
@@ -347,7 +329,7 @@ func syncPMSMessages(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStor
 	return nil
 }
 
-func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client *channex.Client, reviewSvc reviews.Service) error {
+func syncPMSReviews(ctx context.Context, ev pms.WebhookEvent, store *pms.PGStore, client pmsClient, reviewSvc reviews.Service) error {
 	if ev.PropertyID == "" {
 		return nil
 	}

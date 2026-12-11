@@ -9,16 +9,17 @@ import (
 
 // pageData matches the fields read by templates/inbox.tmpl. Labels are i18n keys.
 type pageData struct {
-	Notice       string
-	Filter       string
-	Filters      []filterLink
-	Threads      []threadRow
-	Active       *threadView
-	TopicOptions []guideTopicOption
-	Stay         *stayRailView
-	Rail         []railStep
-	SettingsHref string
-	EventsURL    string
+	Notice        string
+	SimulateGuest bool
+	Filter        string
+	Filters       []filterLink
+	Threads       []threadRow
+	Active        *threadView
+	TopicOptions  []guideTopicOption
+	Stay          *stayRailView
+	Rail          []railStep
+	SettingsHref  string
+	EventsURL     string
 
 	CanWriteWorkspaceGuide bool
 }

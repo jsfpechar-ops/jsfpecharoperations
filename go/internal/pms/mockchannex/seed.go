@@ -2,6 +2,7 @@ package mockchannex
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms"
@@ -11,11 +12,50 @@ import (
 // real Channex origin is never contacted in mock mode.
 const FrameBase = "/_staging/mock-channex"
 
+// ThreadIDPrefix marks every seeded guest thread ID.
+const ThreadIDPrefix = "mock-th-"
+
+const seedNights = 60
+
 // Minor units are halere (CZK x 100). Weekend nights (Fri and Sat) cost more.
 const (
 	weekdayMinor int64 = 250000
 	weekendMinor int64 = 280000
 )
+
+// Night is one seeded calendar night. Dates are YYYY-MM-DD in UTC.
+type Night struct {
+	Date       string
+	PriceMinor int64
+	MinStay    int
+}
+
+// NightRates lists the seeded nights from the day of now, the same values the mock
+// serves through GetRestrictions and the staging calendar stores in the database.
+func NightRates(now time.Time, nights int) []Night {
+	start := now.UTC().Truncate(24 * time.Hour)
+	out := make([]Night, 0, nights)
+	for i := 0; i < nights; i++ {
+		day := start.AddDate(0, 0, i)
+		minStay := 1
+		if isWeekend(day) {
+			minStay = 2
+		}
+		out = append(out, Night{Date: day.Format(dateLayout), PriceMinor: nightlyMinor(day), MinStay: minStay})
+	}
+	return out
+}
+
+// LeonDraftFor returns the canned staging answer Leon shows for a seeded guest question.
+func LeonDraftFor(externalThreadID string) (string, bool) {
+	switch {
+	case strings.HasSuffix(externalThreadID, "-1"):
+		return "Dobrý den, heslo k Wi-Fi najdete na kartičce v kuchyni. Check-in je od 15:00. Pokud přijedete dříve, napište nám a zkusíme vám vyjít vstříc.", true
+	case strings.HasSuffix(externalThreadID, "-2"):
+		return "Dobrý den, parkování je zdarma na ulici před domem a nejbližší placené parkoviště je asi 150 metrů. Check-out můžete mít až v 11:00, potvrzuji.", true
+	}
+	return "", false
+}
 
 func nightlyMinor(day time.Time) int64 {
 	if isWeekend(day) {

@@ -106,7 +106,7 @@ type AppInstaller interface {
 func (d ChannelsDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data channelsPageData, at time.Time) {
 	// Preserve the full application CSP while extending only frame-src for the
 	// configured Channex origin.
-	w.Header().Set("Content-Security-Policy", defaultChannelsCSPPrefix+channexOrigin(d.channexBase())+defaultChannelsCSPSuffix)
+	w.Header().Set("Content-Security-Policy", defaultChannelsCSPPrefix+d.frameSrc()+defaultChannelsCSPSuffix)
 	var err error
 	if d.Render != nil {
 		err = d.Render(w, r, h, data)
@@ -227,6 +227,9 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 				return
 			}
 		}
+		if deps.OnConnected != nil {
+			deps.OnConnected(ctx, ownerID, sc.aptID, pm)
+		}
 		data, err := deps.baseData(ctx, sc)
 		if err != nil {
 			log.Printf("channels status: %v", err)
@@ -241,7 +244,7 @@ func ChannelsConnectHandler(deps ChannelsDeps) http.HandlerFunc {
 		default:
 			data.Notice = "channels.notice.messages_pending"
 		}
-		data.FrameURL = channex.ChannelIFrameURL(deps.channexBase(), tok.Token, pm.ExternalPropertyID, ws.ExternalGroupID, channelsChannels)
+		data.FrameURL = channex.ChannelIFrameURL(deps.frameBase(), tok.Token, pm.ExternalPropertyID, ws.ExternalGroupID, channelsChannels)
 		deps.respond(w, r, sc.host, data, at)
 	}
 }

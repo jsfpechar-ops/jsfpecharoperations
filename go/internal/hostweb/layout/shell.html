@@ -259,6 +259,12 @@
     <details class="env-more"><summary>{{t "how.toggle"}}</summary><span>{{if .MockProduction}}{{t "env.mock_production_body"}}{{else}}{{t "env.mock_body"}}{{end}}</span></details>
   </aside>
 {{end}}
+{{if .ChannexMock}}
+  <aside class="env-banner mock" role="status">
+    <strong>CHANNEX MOCK</strong>
+    <span class="env-body">Kanály jsou simulované. Nic se neodesílá na Airbnb, Booking.com ani Vrbo.</span>
+  </aside>
+{{end}}
 {{end}}
 
 {{define "layout.host_page"}}

@@ -69,6 +69,26 @@ type ChannelsDeps struct {
 	Provider pms.Provider
 	Feed     FeedSync
 	Render   RenderFunc
+	// FrameBase, when set, serves the Channel iFrame from this same-origin path
+	// instead of Channex. Only the staging mock sets it.
+	FrameBase string
+	// OnConnected runs after a connect mints its token. The staging mock seeds demo data here.
+	OnConnected func(ctx context.Context, ownerID, apartmentID int64, pm pms.PropertyMapRecord)
+}
+
+func (d ChannelsDeps) frameBase() string {
+	if d.FrameBase != "" {
+		return d.FrameBase
+	}
+	return d.channexBase()
+}
+
+// frameSrc is the CSP frame-src value for the iFrame origin.
+func (d ChannelsDeps) frameSrc() string {
+	if d.FrameBase != "" {
+		return "'self'"
+	}
+	return channexOrigin(d.channexBase())
 }
 
 // channelsPageData matches the fields read by templates/channels.tmpl.

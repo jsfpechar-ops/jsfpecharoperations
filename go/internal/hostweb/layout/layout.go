@@ -36,6 +36,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/envguard"
 	stdhtml "html"
 	"html/template"
 	"io/fs"
@@ -903,6 +904,7 @@ type view struct {
 	DeletionDue                                string
 	UbyportEnv                                 string
 	MockProduction                             bool
+	ChannexMock                                bool
 	OperatorEmail                              string
 	Passkeys                                   bool
 	HavelOn                                    bool // havel_on (launcher links)
@@ -978,6 +980,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	}
 	v.UbyportEnv = strings.ToLower(getenvOr(getenv, "UBYHOST_UBYPORT_ENV", "mock"))
 	v.MockProduction = strings.ToLower(getenvOr(getenv, "UBYHOST_DEPLOYMENT", "local")) == "production"
+	v.ChannexMock = envguard.ChannexMockActive(getenv)
 	v.OperatorEmail = strings.TrimSpace(getenv("UBYHOST_OPERATOR_EMAIL"))
 	if v.OperatorEmail == "" {
 		v.OperatorEmail = "support@ubyhost.com"

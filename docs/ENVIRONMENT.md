@@ -384,6 +384,7 @@ All variables are forwarded as bare keys to `ubyhost-go` and `ubyhost-go-b` in
 | `UBYHOST_PMS_ENABLED` | `0` | Master switch (`1` enables Channex webhook intake, background ARI/feed/messaging worker, and Ultra host routes for eligible workspaces; `0` keeps everything dormant and returns `404`). |
 | `UBYHOST_PMS_EMAILS` | unset | Comma-separated pilot host email allowlist granted Ultra capabilities when `UBYHOST_PMS_ENABLED=1` (in addition to active/trialing `ultra` workspaces). |
 | `UBYHOST_ULTRA_PUBLIC` | `0` | `1` serves the public `GET /ultra` marketing page; `0` returns `404`. |
+| `UBYHOST_CHANNEX_MODE` | unset | Set to `mock` on staging only. Replaces Channex with an in-memory stand-in (seeded OTA bookings, guest chats, reviews, 60 nights of rates; no outbound calls) and enables the `Simulovat zprávu hosta` button on `/inbox`. Startup refuses it unless `UBYHOST_DEPLOYMENT` is `staging` or `local` and `UBYHOST_UBYPORT_ENV` is not `prod`. |
 | `CHANNEX_BASE_URL` | `https://staging.channex.io` | Channex API base URL (`https://staging.channex.io` on staging, `https://app.channex.io` in production). Also sets the `frame-src` origin for the embedded headless Channel iFrame. |
 | `CHANNEX_API_KEY` | unset | Channex master account API key (`user-api-key` header). Required for the background PMS worker, ARI outbox, channel provisioning, inbox sending, and `ubyhost-web pms doctor`. |
 | `CHANNEX_WEBHOOK_SECRET` | unset | Shared HMAC-SHA256 secret used to verify `x-hmac-signature-256` / `x-hmac-timestamp` on `POST /webhooks/channex`. |
