@@ -35,9 +35,9 @@ type channelsStep struct {
 var channelsStepKeys = []string{"channels.step.connect", "channels.step.import", "channels.step.confirm", "channels.step.live"}
 
 const (
-	channelsBadgeOff     = "ui-badge ui-badge-neutral"
-	channelsBadgeOK      = "ui-badge ui-badge-done"
-	channelsBadgeWaiting = "ui-badge ui-badge-attention"
+	channelsBadgeOff     = "pill p-n"
+	channelsBadgeOK      = "pill p-ok"
+	channelsBadgeWaiting = "pill p-warn"
 )
 
 const (
@@ -350,7 +350,7 @@ func (d ChannelsDeps) hubRows(ctx context.Context, ownerID int64) ([]channelsHub
 			CalendarPath: fmt.Sprintf("/calendar?apartment_id=%d", id),
 		}
 		if !mapped {
-			row.StatusKey, row.BadgeClass, row.SyncKey = "channels.status.not_connected", "ui-badge ui-badge-neutral", "channels.hub.sync_off"
+			row.StatusKey, row.BadgeClass, row.SyncKey = "channels.status.not_connected", channelsBadgeOff, "channels.hub.sync_off"
 			row.NeedsSetup = true
 		} else {
 			agg := channelsRowAggregate(ev, time.Now())

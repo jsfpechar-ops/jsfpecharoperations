@@ -175,20 +175,8 @@
 .inbox-settings { display: grid; gap: var(--space-4); margin-inline: 0; }
 .inbox-section-head { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
 .inbox-section-head h2 { margin: 0; }
-.inbox-help { display: inline-block; position: relative; }
-.inbox-help > summary {
-  list-style: none; display: inline-flex; align-items: center; justify-content: center;
-  width: var(--space-6); height: var(--space-6); min-width: var(--space-6); min-height: var(--space-6);
-  padding: 0; border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill); color: var(--ink-secondary); font-size: var(--text-xs); cursor: pointer;
-}
-.inbox-help > summary::-webkit-details-marker,
-.inbox-help > summary::after { display: none; content: none; }
-.inbox-help > p {
-  margin: var(--space-2) 0 0; padding: var(--space-3); max-width: 340px;
-  border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface-2);
-  color: var(--ink-secondary); font-size: var(--text-sm);
-}
+.inbox-mode, .inbox-quiet { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.inbox-mode legend, .inbox-quiet legend { padding: 0; margin-bottom: var(--space-2); color: var(--ink-secondary); font-size: var(--text-sm); }
 .inbox-settings-form { display: grid; gap: var(--space-4); }
 .inbox-field { display: grid; gap: var(--space-2); color: var(--ink); }
 .inbox-field select, .inbox-field input, .inbox-field textarea {

@@ -6,13 +6,13 @@
     <a class="rv-tab{{if eq .Tab "published"}} is-active{{end}}" href="{{.PublishedPath}}"{{if eq .Tab "published"}} aria-current="page"{{end}}>{{t "reviews.tab.published"}}</a>
   </nav>
   {{if .Notice}}
-  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if not .Items}}
-  <div class="ui-card"><p>{{t "reviews.empty"}}</p></div>
+  <div class="ui-section-card"><p>{{t "reviews.empty"}}</p></div>
   {{end}}
   {{range .Items}}
-  <article class="ui-card rv-card" data-review-id="{{.ID}}">
+  <article class="ui-section-card rv-card" data-review-id="{{.ID}}">
     <header class="rv-head">
       <span class="rv-channel">{{.Channel}}</span>
       <span class="rv-score">{{.Score}}</span>

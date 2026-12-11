@@ -2,7 +2,7 @@
 {{define "admin_pms"}}
 <section class="ui-section pms-admin">
   {{if .Notice}}<p class="ui-badge" role="status" data-admin-pms-notice>{{.Notice}}</p>{{end}}
-  <div class="ui-card" data-admin-pms-card>
+  <div class="ui-section-card" data-admin-pms-card>
     <h2>{{t "admin.pms.heading"}}</h2>
     {{if .Rows}}
     <ul class="pms-admin-cards">
@@ -60,7 +60,7 @@
     <p>{{t "admin.pms.empty"}}</p>
     {{end}}
   </div>
-  <div class="ui-card" data-admin-pms-unmapped>
+  <div class="ui-section-card" data-admin-pms-unmapped>
     <h2>{{t "admin.pms.unmapped.heading"}}</h2>
     {{if .UnmappedGroups}}
     <ul class="pms-admin-cards">
@@ -107,7 +107,7 @@
     <p>{{t "admin.pms.unmapped.empty"}}</p>
     {{end}}
   </div>
-  <div class="ui-card" data-admin-pms-sends>
+  <div class="ui-section-card" data-admin-pms-sends>
     <h2>{{t "admin.pms.sends.heading"}}</h2>
     {{if .UnknownSends}}
     <ul class="pms-admin-cards">

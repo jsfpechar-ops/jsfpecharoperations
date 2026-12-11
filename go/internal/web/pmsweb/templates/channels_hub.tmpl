@@ -2,18 +2,20 @@
 {{define "channels_hub"}}
 <section class="ui-section ui-channels-hub">
   <p class="ui-sub">{{t "channels.hub.lead"}}</p>
-  <div class="ui-stats" data-channels-hub-kpis>
-    <div class="ui-stat"><span class="ui-sub">{{t "channels.hub.kpi.total"}}</span><strong>{{.Total}}</strong></div>
-    <div class="ui-stat"><span class="ui-sub">{{t "channels.hub.kpi.connected"}}</span><strong>{{.Connected}}</strong></div>
-    <div class="ui-stat"><span class="ui-sub">{{t "channels.hub.kpi.needs_setup"}}</span><strong>{{.NeedsSetup}}</strong></div>
+  <div class="ui-section-card">
+    <dl class="ui-kv" data-channels-hub-kpis>
+      <div class="ui-kv-row"><dt>{{t "channels.hub.kpi.total"}}</dt><dd>{{.Total}}</dd></div>
+      <div class="ui-kv-row"><dt>{{t "channels.hub.kpi.connected"}}</dt><dd>{{.Connected}}</dd></div>
+      <div class="ui-kv-row"><dt>{{t "channels.hub.kpi.needs_setup"}}</dt><dd>{{.NeedsSetup}}</dd></div>
+    </dl>
   </div>
-  <div class="ui-card" data-channels-hub-steps>
+  <div class="ui-section-card" data-channels-hub-steps>
     <h2>{{t "channels.hub.steps.heading"}}</h2>
     <ol class="ui-channels-steps">
       {{range .Steps}}<li class="ui-channels-step{{if .Done}} on{{end}}">{{t .LabelKey}}</li>{{end}}
     </ol>
   </div>
-  <div class="ui-card" data-channels-hub-table>
+  <div class="ui-section-card" data-channels-hub-table>
     {{if .Rows}}
     <div class="ui-table-wrap">
       <table class="ui-table ui-channels-table">

@@ -3,10 +3,10 @@
 <section class="ui-section">
   <p class="ui-sub"><a href="{{.HubPath}}">{{t "channels.nav.all"}}</a> / <a href="{{.BackPath}}">{{.ApartmentName}}</a></p>
   {{if .Notice}}
-  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if .NeedsReconnect}}
-  <div class="ui-card" data-channels-reconnect>
+  <div class="ui-section-card" data-channels-reconnect>
     <p><strong>{{t "channels.reconnect.heading"}}</strong></p>
     <p class="ui-sub">{{t "channels.reconnect.body"}}</p>
     <form method="post" action="{{.ConnectPath}}">
@@ -15,18 +15,18 @@
     </form>
   </div>
   {{end}}
-  <div class="ui-card" data-channels-status-card>
-    <h2>{{t "channels.status.heading"}}</h2>
+  <div class="ui-section-card" data-channels-status-card>
+    <h2>{{t "channels.status.heading"}}{{help_tip "channels-status-help" (printf "%s %s" (t "channels.connect.help") (t "channels.sync.help"))}}</h2>
     <ul class="ui-channels-pills" aria-label="{{t "channels.kv.channels"}}">
       <li>Booking.com</li>
       <li>Airbnb</li>
-      <li>Vrbo <span class="ui-badge ui-badge-neutral">{{t "channels.vrbo.badge"}}</span></li>
+      <li>Vrbo <span class="pill p-n">{{t "channels.vrbo.badge"}}</span></li>
     </ul>
     <p class="ui-sub" data-channels-vrbo-notice>{{t "channels.vrbo.notice"}}</p>
-    <dl class="ui-dl">
-      <div><dt>{{t "channels.kv.apartment"}}</dt><dd>{{.ApartmentName}}</dd></div>
-      <div><dt>{{t "channels.kv.channels"}}</dt><dd>{{t "channels.kv.channels_value"}}</dd></div>
-      <div><dt>{{t "channels.kv.last_sync"}}</dt><dd>{{if .LastSync}}{{.LastSync}}{{else}}{{t "channels.kv.never"}}{{end}}</dd></div>
+    <dl class="ui-kv">
+      <div class="ui-kv-row"><dt>{{t "channels.kv.apartment"}}</dt><dd>{{.ApartmentName}}</dd></div>
+      <div class="ui-kv-row"><dt>{{t "channels.kv.channels"}}</dt><dd>{{t "channels.kv.channels_value"}}</dd></div>
+      <div class="ui-kv-row"><dt>{{t "channels.kv.last_sync"}}</dt><dd>{{if .LastSync}}{{.LastSync}}{{else}}{{t "channels.kv.never"}}{{end}}</dd></div>
     </dl>
     <p><strong>{{t .StatusKey}}</strong></p>
     <h3>{{t "channels.health.heading"}}</h3>
@@ -47,21 +47,18 @@
         <button class="ui-btn ui-btn-secondary" type="submit">{{t "channels.sync.submit"}}</button>
       </form>
     </div>
-    <details>
-      <summary>?</summary>
-      <p class="ui-sub">{{t "channels.connect.help"}}</p>
-      <p class="ui-sub">{{t "channels.sync.help"}}</p>
-    </details>
   </div>
   {{if .FrameURL}}
-  <div class="ui-card" data-channels-frame-card>
+  <div class="ui-section-card" data-channels-frame-card>
     <h2>{{t "channels.frame.heading"}}</h2>
     <iframe class="ui-channels-frame" src="{{.FrameURL}}" title="{{t "channels.frame.heading"}}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
-  </div>
+    </div>
   {{else}}
-  <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
+  <div class="ui-section-card">
+    <p class="ui-sub">{{t "channels.frame.unavailable"}}</p>
+  </div>
   {{end}}
-  <div class="ui-card" data-channels-native-card>
+  <div class="ui-section-card" data-channels-native-card>
     <h2>{{t "channels.native.heading"}}</h2>
     <p class="ui-sub">{{t "channels.native.body"}}</p>
   </div>

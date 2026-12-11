@@ -3,11 +3,7 @@
 <section class="ui-page-narrow agency-page agency-statements">
   <div class="ui-section-card">
     <div class="agency-section-head">
-      <h2>{{t "statements.filter.heading"}}</h2>
-      <details class="agency-help">
-        <summary aria-label="{{t "statements.help_label"}}">?</summary>
-        <p>{{t "statements.help"}}</p>
-      </details>
+      <h2>{{t "statements.filter.heading"}}{{help_tip "statements-help" (t "statements.help")}}</h2>
     </div>
     <form class="agency-form agency-filter" method="get" action="/statements">
       <label class="agency-field">
@@ -55,7 +51,7 @@
     <ul class="agency-rows">
       {{range .Stmt.Channels}}
       <li class="agency-row">
-        <strong>{{.Channel}}</strong>
+        <strong>{{if eq .Channel "channex"}}{{t "statements.channel.channex"}}{{else if eq .Channel "direct"}}{{t "statements.channel.direct"}}{{else if eq .Channel "ical"}}{{t "statements.channel.ical"}}{{else}}{{.Channel}}{{end}}</strong>
         <span>{{.Stays}} {{t "statements.channels.stays"}}</span>
         <span>{{.Nights}} {{t "statements.channels.nights"}}</span>
         <span>{{printf "%.1f" .SharePercent}}%</span>

@@ -3,7 +3,7 @@
 {{define "inbox"}}
 <section class="ui-section" data-inbox-root data-events-url="{{.EventsURL}}"{{with .Active}} data-thread-id="{{.ID}}"{{end}}>
   {{if .Notice}}
-  <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if or .Threads .Active}}
   <div class="inbox{{if .Active}} inbox--detail{{else}} inbox--idle{{end}}">

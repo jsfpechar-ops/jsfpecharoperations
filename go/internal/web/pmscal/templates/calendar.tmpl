@@ -3,13 +3,13 @@
 {{define "calendar"}}
 <section class="ui-section pmscal">
   {{if .Notice}}
-  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if .ErrorKey}}
-  <div class="ui-card" role="alert"><p><strong>{{t .ErrorKey}}</strong></p></div>
+  <div class="ui-section-card" role="alert"><p><strong>{{t .ErrorKey}}</strong></p></div>
   {{end}}
   {{if not .Apartments}}
-  <div class="ui-card">
+  <div class="ui-section-card">
     <h2>{{t "pmscal.empty.heading"}}</h2>
     <p class="ui-sub">{{t "pmscal.empty.body"}}</p>
   </div>

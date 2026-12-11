@@ -3,7 +3,7 @@
 {{define "inbox_settings"}}
 <section class="ui-page-narrow inbox-settings">
   {{if .Notice}}
-  <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
 
   <nav class="inbox-tabs" aria-label="{{t "inbox.settings.tabs.label"}}">
@@ -19,11 +19,7 @@
   {{if and .CanManageShared (eq .Tab "leon")}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
-      <h2>{{t "inbox.settings.leon.heading"}}</h2>
-      <details class="inbox-help">
-        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
-        <p>{{t "inbox.settings.leon.help"}}</p>
-      </details>
+      <h2>{{t "inbox.settings.leon.heading"}}{{help_tip "inbox-leon-help" (t "inbox.settings.leon.help")}}</h2>
     </div>
     {{with .Graduation}}{{if .Show}}
     <form class="inbox-graduation" method="post" action="/inbox/settings/leon" data-shadow-graduation>
@@ -119,11 +115,7 @@
   {{if eq .Tab "journey"}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
-      <h2>{{t "inbox.settings.journey.heading"}}</h2>
-      <details class="inbox-help">
-        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
-        <p>{{t "inbox.settings.journey.help"}}</p>
-      </details>
+      <h2>{{t "inbox.settings.journey.heading"}}{{help_tip "inbox-journey-help" (t "inbox.settings.journey.help")}}</h2>
     </div>
     {{if .Properties}}
     <form class="inbox-settings-form" method="post" action="{{.JourneySavePath}}">
@@ -157,11 +149,7 @@
   {{if and .CanManageShared (eq .Tab "guide")}}
   <div class="ui-section-card">
     <div class="inbox-section-head">
-      <h2>{{t "inbox.settings.guide.heading"}}</h2>
-      <details class="inbox-help">
-        <summary aria-label="{{t "inbox.settings.help_label"}}">?</summary>
-        <p>{{t "inbox.settings.guide.help"}}</p>
-      </details>
+      <h2>{{t "inbox.settings.guide.heading"}}{{help_tip "inbox-guide-help" (t "inbox.settings.guide.help")}}</h2>
     </div>
 
     {{if .GuideCards}}

@@ -3,10 +3,10 @@
 {{define "pricing"}}
 <section class="ui-section ui-page-narrow pmscal">
   {{if .Notice}}
-  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if not .Apartments}}
-  <div class="ui-card">
+  <div class="ui-section-card">
     <h2>{{t "pmscal.empty.heading"}}</h2>
     <p class="ui-sub">{{t "pmscal.empty.body"}}</p>
   </div>
@@ -20,11 +20,7 @@
   {{if eq .Tab "categories"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
-      <h2>{{t "pmscal.pricing.categories.heading"}}</h2>
-      <details class="pmscal-help">
-        <summary>?</summary>
-        <p>{{t "pmscal.pricing.categories.help"}}</p>
-      </details>
+      <h2>{{t "pmscal.pricing.categories.heading"}}{{help_tip "pmscal-categories-help" (t "pmscal.pricing.categories.help")}}</h2>
     </div>
     {{if .Categories}}
     <ul class="pmscal-list">
@@ -64,7 +60,7 @@
         <tr>
           <th scope="row">{{$apt.Name}}</th>
           <td>
-            <label class="pmscal-label" for="pmscal-assign-{{$apt.ID}}-select">{{$apt.Name}}</label>
+            <label class="pmscal-label sr-only" for="pmscal-assign-{{$apt.ID}}-select">{{$apt.Name}}</label>
             <select id="pmscal-assign-{{$apt.ID}}-select" class="pmscal-input" name="category_id" form="pmscal-assign-{{$apt.ID}}">
               <option value=""{{if eq $apt.CategoryID 0}} selected{{end}}>{{t "pmscal.pricing.assign.none"}}</option>
               {{range $.Categories}}<option value="{{.ID}}"{{if eq .ID $apt.CategoryID}} selected{{end}}>{{.Title}}</option>{{end}}
@@ -83,11 +79,7 @@
   {{if eq .Tab "plans"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
-      <h2>{{t "pmscal.pricing.plans.heading"}}</h2>
-      <details class="pmscal-help">
-        <summary>?</summary>
-        <p>{{t "pmscal.pricing.plans.help"}}</p>
-      </details>
+      <h2>{{t "pmscal.pricing.plans.heading"}}{{help_tip "pmscal-plans-help" (t "pmscal.pricing.plans.help")}}</h2>
     </div>
     {{if .Plans}}
     <ul class="pmscal-list">
@@ -114,10 +106,10 @@
       <div class="pmscal-field">
         <label class="pmscal-label" for="pmscal-plan-channel">{{t "pmscal.pricing.rule.channel"}}</label>
         <select id="pmscal-plan-channel" class="pmscal-input" name="channel_code">
-          <option value="ALL">ALL</option>
-          <option value="BDC">BDC</option>
-          <option value="ABB">ABB</option>
-          <option value="VRB">VRB</option>
+          <option value="ALL">{{t "pmscal.pricing.channel.all"}}</option>
+          <option value="BDC">{{t "pmscal.pricing.channel.bdc"}}</option>
+          <option value="ABB">{{t "pmscal.pricing.channel.abb"}}</option>
+          <option value="VRB">{{t "pmscal.pricing.channel.vrb"}}</option>
         </select>
       </div>
       <div class="pmscal-field">
@@ -138,11 +130,7 @@
   {{if eq .Tab "rules"}}
   <div class="ui-section-card">
     <div class="pmscal-section-head">
-      <h2>{{t "pmscal.pricing.rules.heading"}}</h2>
-      <details class="pmscal-help">
-        <summary>?</summary>
-        <p>{{t "pmscal.pricing.rules.help"}}</p>
-      </details>
+      <h2>{{t "pmscal.pricing.rules.heading"}}{{help_tip "pmscal-rules-help" (t "pmscal.pricing.rules.help")}}</h2>
     </div>
     {{if .Rules}}
     <ul class="pmscal-list">
@@ -184,11 +172,11 @@
       <div class="pmscal-field">
         <label class="pmscal-label" for="pmscal-rule-channel">{{t "pmscal.pricing.rule.channel"}}</label>
         <select id="pmscal-rule-channel" class="pmscal-input" name="channel_code">
-          <option value="ALL">ALL</option>
-          <option value="BDC">BDC</option>
-          <option value="ABB">ABB</option>
-          <option value="VRB">VRB</option>
-          <option value="DIRECT">DIRECT</option>
+          <option value="ALL">{{t "pmscal.pricing.channel.all"}}</option>
+          <option value="BDC">{{t "pmscal.pricing.channel.bdc"}}</option>
+          <option value="ABB">{{t "pmscal.pricing.channel.abb"}}</option>
+          <option value="VRB">{{t "pmscal.pricing.channel.vrb"}}</option>
+          <option value="DIRECT">{{t "pmscal.pricing.channel.direct"}}</option>
         </select>
       </div>
       <div class="pmscal-field">
