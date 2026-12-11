@@ -137,7 +137,8 @@ body.v2 a.btn.ghost{color:var(--ink)}
 body.v2 .skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
 body.v2 .skip-link:focus{left:8px;top:8px;width:auto;height:auto;overflow:visible;background:#fff;color:var(--ink);padding:8px 12px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.08);z-index:100}
 body.v2 .env-banner{background:var(--warns);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
-body.v2 .ui-tabbar,body.v2 .havel-fab{display:none}
+body.v2 .ui-tabbar:not(.ultra-tabbar),body.v2 .havel-fab{display:none}
+body.v2 .ultra-shell .tabs{display:none}
 body.v2 form[action="/demo/reset"] button{background:none;border:0;padding:0;box-shadow:none;font:inherit;font-size:13px;color:var(--ink3);text-decoration:none;cursor:pointer}
 body.v2 form[action="/demo/reset"] button:hover{text-decoration:underline}
 body.v2 .row-menu{position:relative;display:inline-flex;align-items:center}
@@ -1135,6 +1136,7 @@ body.v2 .stay-fees-page .fee-figures dt{color:var(--ink3);font-size:13px}
 body.v2 .stay-fees-page .fee-figures dd{margin:0;font-size:18px;font-weight:700}
 body.v2 .stay-fees-page .fee-figures-total dd{font-size:22px}
 body.v2 .stay-fees-page .fee-step-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 0}
+body.v2 .stay-fees-page .fee-step-title{margin:0 0 8px;font-size:var(--size-16);font-weight:600;color:var(--ink)}
 body.v2 .stay-fees-page .fee-step-issues{margin:0 0 12px;padding-left:20px}
 body.v2 .stay-fees-page .card.fee-pay{padding:16px}
 body.v2 .stay-fees-page .fee-send-pay{max-width:720px;display:grid;gap:16px}body.v2 .stay-fees-page .fee-qr-body{display:grid;grid-template-columns:176px minmax(0,1fr);gap:24px;align-items:center;justify-self:stretch}body.v2 .stay-fees-page .fee-qr-side{display:grid;gap:12px;min-width:0}body.v2 .stay-fees-page .fee-paid-form .btn{background:var(--ink);border-color:var(--ink);color:#fff}body.v2 .stay-fees-page .fee-paid-form .btn{min-height:44px;padding:0 18px;border-radius:12px;font-weight:600}

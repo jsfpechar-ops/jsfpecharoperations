@@ -106,7 +106,7 @@
                     <details class="pmscal-bar-detail">
                       <summary>
                         <span class="pmscal-badge">{{.Channel}}</span>
-                        <span class="pmscal-bar-text">{{.Summary}}</span>
+                        <span class="pmscal-bar-text" title="{{.Summary}}">{{.Summary}}</span>
                         <span class="pmscal-dot {{if eq .Compliance "done"}}is-green{{else if eq .Compliance "action"}}is-coral{{else}}is-amber{{end}}" aria-hidden="true"></span>
                       </summary>
                       <div class="pmscal-bar-drawer">

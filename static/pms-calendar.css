@@ -372,7 +372,7 @@
 
 .pmscal-bar.is-other .pmscal-bar-detail > summary { background: var(--gray-bg); border-left-color: var(--gray); }
 
-.pmscal-bar-text { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+.pmscal-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }
 
 .pmscal-bar .pmscal-dot { margin-right: 0; flex: 0 0 auto; }
 

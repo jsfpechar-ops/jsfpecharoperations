@@ -444,5 +444,41 @@
     }
   }
 
+  // 12. Slice 7 permanent rules.
+  // 12a. Heading or label text that runs to within 2 px of, or past, an overflow:clip|hidden ancestor's edge.
+  const hasClip = (cs) => /clip|hidden/.test(cs.overflowX + ' ' + cs.overflowY);
+  for (const el of all.filter((e) => e.matches('h1,h2,h3,h4,label,.field-label-row') && vis(e) && !skipZone(e) && (e.innerText || '').trim())) {
+    const lr = rectOf(el);
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (!hasClip(getComputedStyle(a))) continue;
+      const ar = rectOf(a);
+      if (lr.left < ar.left + 2 || lr.right > ar.right - 2 || lr.top < ar.top + 2 || lr.bottom > ar.bottom - 2) add('ancestor-clipped-text', el, 'text reaches the edge of a clipped container');
+      break;
+    }
+  }
+  // 12b. A summary with its own chevron icon and also a non-empty ::after marker (two chevrons).
+  for (const sm of document.querySelectorAll('summary')) {
+    if (!vis(sm) || skipZone(sm)) continue;
+    const chev = [...sm.querySelectorAll('[class*=chevron],svg')].find((c) => vis(c));
+    const after = getComputedStyle(sm, '::after').content;
+    if (chev && after && !['none', 'normal', '""', "''"].includes(after)) add('double-chevron', sm, 'chevron icon plus a ::after marker');
+  }
+  // 12c. A bare details/summary used as a "?" help control; use the shared help tip instead.
+  for (const sm of document.querySelectorAll('details > summary')) {
+    if (vis(sm) && !skipZone(sm) && (sm.textContent || '').trim() === '?') add('raw-help-details', sm, 'use the shared help tip, not a details "?"');
+  }
+  // 12d. v1 card/stat/dl classes on a v2 page must still carry their own border, background or padding.
+  if (document.body.classList.contains('v2')) {
+    for (const el of document.querySelectorAll('.ui-dl,.ui-card,.ui-stats')) {
+      if (!vis(el) || skipZone(el)) continue;
+      if (el.matches('.ui-dl')) { add('unstyled-legacy-class', el, 'class .ui-dl does not exist in v2'); continue; }
+      const s = getComputedStyle(el);
+      const border = [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+      const pad = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+      const bg = s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent';
+      if (border === 0 && pad === 0 && bg) add('unstyled-legacy-class', el, 'legacy class with no border, background or padding');
+    }
+  }
+
   return out;
 })()

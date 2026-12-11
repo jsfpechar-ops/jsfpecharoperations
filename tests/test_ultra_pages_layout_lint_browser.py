@@ -17,7 +17,7 @@ import pytest
 
 pytest_plugins = ("tests.go_web_harness",)
 
-from tests.browser_support import chromium_launch_kwargs
+from tests.browser_support import chromium_launch_kwargs, settle_motion
 from tests.go_web_harness import (
     assert_no_layout_findings,
     lint_go_paths,
@@ -336,14 +336,116 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
     return thread_id, apt_id, clean_token
 
 
-def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
-    thread_id, apt_id, clean_token = _seed_ultra_world(go_web)
+CZECH_ENUM_LITERALS = ["arrival", "booked", "everyone", "channex", "direct", "ALL", "BDC"]
+# OTA channel badges (ABB, BDC, Direct) on the gantt are deliberate brand codes, so the scan skips .pmscal-badge.
+LEGACY_V1_SELECTOR = ".ui-card,.ui-stats,.ui-dl,.ui-badge-ok,.ui-badge-warn,.ui-badge-err"
+SIDEBAR_OPTION_B = ["Dnes", "Ubytování", "Zprávy", "Kalendář", "Pobyty", "Poplatky z pobytu"]
+SIDEBAR_RETIRED = ["Kanály", "Recenze", "Faktury", "Výkazy", "Leon"]
+
+SIDEBAR_LABELS_JS = """() => [...document.querySelectorAll('aside.ultra-side a.nav')].map(a =>
+  [...a.childNodes].filter(n => !(n.nodeType === 1 && n.matches('.badge'))).map(n => n.textContent).join('').trim())"""
+
+ACTIVE_NAV_JS = """() => [...document.querySelectorAll('aside.ultra-side a.nav[aria-current="page"]')].map(a => a.getAttribute('href'))"""
+
+CZECH_ENUM_JS = """(literals) => {
+  const hits = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n.textContent.trim();
+    if (!literals.includes(t)) continue;
+    const el = n.parentElement;
+    if (!el || el.closest('script,style,[hidden],.pmscal-badge') || getComputedStyle(el).display === 'none') continue;
+    hits.push('text "' + t + '" in ' + el.tagName.toLowerCase());
+  }
+  for (const o of document.querySelectorAll('option')) {
+    const t = o.textContent.trim();
+    if (literals.includes(t)) hits.push('option "' + t + '"');
+  }
+  return hits;
+}"""
+
+HELP_TIPS_JS = """(vw) => {
+  const out = [];
+  for (const btn of document.querySelectorAll('[data-help-tip] > .help-tip-btn')) {
+    if (btn.offsetParent === null) continue;
+    const label = (btn.getAttribute('aria-label') || '').slice(0, 20);
+    btn.click();
+    const body = document.getElementById(btn.getAttribute('aria-controls') || '');
+    const opened = btn.getAttribute('aria-expanded') === 'true';
+    let problem = '';
+    if (!opened) problem = 'did not expand';
+    else if (body) {
+      const r = body.getBoundingClientRect();
+      if (r.left < -1 || r.right > vw + 1) problem = 'popover outside viewport (' + Math.round(r.left) + '..' + Math.round(r.right) + ')';
+    }
+    if (document.documentElement.scrollWidth > vw + 1) problem = problem || 'horizontal overflow while open';
+    if (problem) out.push(label + ': ' + problem);
+    btn.click();
+  }
+  return out;
+}"""
+
+
+def _nav_expectations(apt_id: int) -> dict[str, str | None]:
+    return {
+        "ultra-apartments": "/apartments",
+        "ultra-apartment-detail": "/apartments",
+        "ultra-channels": "/apartments",
+        "ultra-inbox": "/inbox",
+        "ultra-inbox-thread": "/inbox",
+        "ultra-inbox-settings-leon": "/inbox",
+        "ultra-inbox-settings-journey": "/inbox",
+        "ultra-inbox-settings-guide": "/inbox",
+        "ultra-reviews": "/inbox",
+        "ultra-calendar": "/calendar",
+        "ultra-calendar-gantt": "/calendar",
+        "ultra-calendar-pricing-categories": "/calendar",
+        "ultra-calendar-pricing-plans": "/calendar",
+        "ultra-calendar-pricing-rules": "/calendar",
+        "ultra-stay-fees": "/stay-fees",
+        "ultra-statements": "/stay-fees",
+        "ultra-invoices": "/stay-fees",
+        "ultra-team": None,
+    }
+
+
+def _cs_paths(apt_id: int, thread_id: str) -> dict[str, str]:
+    return {
+        "ultra-apartments": "/apartments",
+        "ultra-apartment-detail": f"/apartments/{apt_id}",
+        "ultra-channels": f"/apartments/{apt_id}/channels",
+        "ultra-inbox": "/inbox",
+        "ultra-inbox-thread": f"/inbox/{thread_id}",
+        "ultra-inbox-settings-leon": "/inbox/settings?tab=leon",
+        "ultra-inbox-settings-journey": "/inbox/settings?tab=journey",
+        "ultra-inbox-settings-guide": "/inbox/settings?tab=guide",
+        "ultra-reviews": "/reviews",
+        "ultra-calendar": "/calendar",
+        "ultra-calendar-gantt": "/calendar?view=gantt",
+        "ultra-calendar-pricing-categories": "/calendar/pricing?tab=categories",
+        "ultra-calendar-pricing-plans": "/calendar/pricing?tab=plans",
+        "ultra-calendar-pricing-rules": "/calendar/pricing?tab=rules",
+        "ultra-stay-fees": "/stay-fees",
+        "ultra-statements": "/statements?month=2026-12",
+        "ultra-invoices": "/invoices",
+        "ultra-team": "/team",
+    }
+
+
+@pytest.fixture(scope="module")
+def ultra_world(go_web):
+    return _seed_ultra_world(go_web)
+
+
+def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie, ultra_world):
+    thread_id, apt_id, clean_token = ultra_world
     paths = {
         "ultra-today": "/",
         "ultra-inbox": "/inbox",
         "ultra-inbox-thread": f"/inbox/{thread_id}",
         "ultra-inbox-settings": "/inbox/settings",
         "ultra-calendar": "/calendar?start=2026-12-09",
+        "ultra-calendar-gantt": "/calendar?view=gantt&start=2026-12-09",
         "ultra-calendar-pricing": "/calendar/pricing",
         "ultra-channels-hub": "/channels",
         "ultra-channels": f"/apartments/{apt_id}/channels",
@@ -359,13 +461,84 @@ def test_all_ultra_pages_pass_layout_lint(go_web, go_cookie):
     assert_no_layout_findings(findings)
 
 
+def test_ultra_czech_pages_pass_layout_lint_and_interactions(go_web, go_cookie, ultra_world):
+    thread_id, apt_id, _ = ultra_world
+    paths = _cs_paths(apt_id, thread_id)
+    nav_expect = _nav_expectations(apt_id)
+    problems: list[str] = []
+
+    def check(name: str):
+        def run(page):
+            width = page.viewport_size["width"]
+            where = f"{name}@{width}"
+            got_nav = page.evaluate(ACTIVE_NAV_JS)
+            want = nav_expect.get(name)
+            if want is None and name in nav_expect:
+                if got_nav:
+                    problems.append(f"{where}: sidebar highlights {got_nav}, want none")
+            elif want is not None and got_nav != [want]:
+                problems.append(f"{where}: sidebar aria-current {got_nav}, want [{want}]")
+            legacy = page.evaluate(
+                "(sel) => document.body.classList.contains('v2') ? document.querySelectorAll(sel).length : 0",
+                LEGACY_V1_SELECTOR,
+            )
+            if legacy:
+                problems.append(f"{where}: {legacy} legacy v1 class element(s) on a v2 page")
+            for hit in page.evaluate(CZECH_ENUM_JS, CZECH_ENUM_LITERALS):
+                problems.append(f"{where}: raw English enum {hit}")
+            for hit in page.evaluate(HELP_TIPS_JS, width):
+                problems.append(f"{where}: help tip {hit}")
+        return run
+
+    after = {name: check(name) for name in paths}
+    findings = lint_go_paths(go_web, paths, go_cookie, after=after, lang="cs")
+    assert_no_layout_findings(findings)
+    assert not problems, f"{len(problems)} Czech/interaction problems:\n" + "\n".join(problems[:60])
+
+
+def test_ultra_calendar_day_opens_ari_panel(go_web, go_cookie):
+    base = go_web["base_url"]
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**chromium_launch_kwargs())
+        for width in (390, 1280):
+            ctx = browser.new_context(viewport={"width": width, "height": 1000})
+            ctx.add_cookies(
+                [
+                    {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                    {"name": "ubyhost_lang", "value": "cs", "url": base + "/"},
+                ]
+            )
+            register_static_routes(ctx)
+            page = ctx.new_page()
+            page.goto(f"{base}/calendar?view=month&start=2026-12-09")
+            page.wait_for_load_state("networkidle")
+            day = page.locator("a.pmscal-mcell-num").first
+            day.click()
+            page.wait_for_load_state("networkidle")
+            panel = page.locator("#pmscal-ari")
+            panel.wait_for(state="visible")
+            settle_motion(page)
+            box = panel.bounding_box()
+            assert box is not None and box["x"] >= -1 and box["x"] + box["width"] <= width + 1, (
+                f"ARI panel outside {width}px viewport: {box}"
+            )
+            overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            assert overflow <= 0, f"horizontal overflow {overflow}px at {width}px with ARI open"
+            preset = page.locator('#pmscal-ari [data-pmscal-preset="30"]')
+            assert preset.count() == 1, "30-day preset missing from the ARI panel"
+            preset.click()
+            assert page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 0
+            ctx.close()
+        browser.close()
+
+
 def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
-    """Click through the Zprávy/Poplatky tabs to /reviews and /statements and the account menu or More sheet to /team, and verify BDC/ABB/Direct timeline badges."""
+    """Click through the Zprávy/Poplatky tabs to /reviews and /statements and the account menu or More sheet to /team, and verify BDC/ABB/Direct gantt badges."""
     base = go_web["base_url"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(**chromium_launch_kwargs())
 
-        # 1. Desktop (1280px): verify ABB, BDC, Direct badges on /calendar + click through account menu to /reviews, /statements, /team.
+        # 1. Desktop (1280px): calendar Gantt shows ABB, BDC, Direct badges; account menu reaches /reviews, /statements, /team.
         ctx_desk = browser.new_context(viewport={"width": 1280, "height": 1000})
         ctx_desk.add_cookies(
             [
@@ -375,7 +548,7 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
         )
         register_static_routes(ctx_desk)
         page = ctx_desk.new_page()
-        page.goto(f"{base}/calendar?start=2026-12-09")
+        page.goto(f"{base}/calendar?view=gantt&start=2026-12-09")
         page.wait_for_load_state("networkidle")
         badges = [el.inner_text().strip() for el in page.locator(".pmscal-badge").all()]
         assert "ABB" in badges and "BDC" in badges and "Direct" in badges, f"expected ABB, BDC, Direct badges, got {badges}"
@@ -399,7 +572,7 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
         assert "/team" in page.url, f"desktop account menu landed on {page.url}, want /team"
         ctx_desk.close()
 
-        # 2. Mobile (390px): start on /calendar, tap bottom tabbar Menu -> click through to /reviews, /statements, /team.
+        # 2. Mobile (390px): tap bottom tabbar More -> /team; sub-tabs reach /reviews and /statements.
         ctx_mob = browser.new_context(viewport={"width": 390, "height": 900})
         ctx_mob.add_cookies(
             [
@@ -425,4 +598,38 @@ def test_ultra_desktop_and_mobile_menus_and_ota_badges(go_web, go_cookie):
             mpage.locator("[data-ultra-more-team]").click()
         assert "/team" in mpage.url, f"mobile more sheet landed on {mpage.url}, want /team"
         ctx_mob.close()
+        browser.close()
+
+
+def test_ultra_sidebar_option_b_and_calendar_month_default(go_web, go_cookie):
+    base = go_web["base_url"]
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**chromium_launch_kwargs())
+        ctx = browser.new_context(viewport={"width": 1280, "height": 1000})
+        ctx.add_cookies(
+            [
+                {"name": "ubyhost_session", "value": go_cookie, "url": base + "/"},
+                {"name": "ubyhost_lang", "value": "cs", "url": base + "/"},
+            ]
+        )
+        register_static_routes(ctx)
+        page = ctx.new_page()
+        page.goto(f"{base}/calendar?start=2026-12-09")
+        page.wait_for_load_state("networkidle")
+
+        labels = page.evaluate(SIDEBAR_LABELS_JS)
+        assert labels == SIDEBAR_OPTION_B, f"sidebar must be Option B 2+2+2, got {labels}"
+        sidebar_text = page.locator("aside.ultra-side").inner_text()
+        for retired in SIDEBAR_RETIRED:
+            assert retired not in sidebar_text, f"{retired!r} must not sit in the top-level sidebar"
+        assert page.locator("aside.ultra-side nav.side-nav").count() == 3
+
+        assert page.locator(".pmscal-month-view").first.is_visible(), "/calendar must default to the Month view"
+        assert page.locator(".pmscal-month-view").count() == 1
+
+        page.goto(f"{base}/calendar?view=gantt&start=2026-12-09")
+        page.wait_for_load_state("networkidle")
+        badges = {el.inner_text().strip() for el in page.locator(".pmscal-badge").all()}
+        assert {"ABB", "BDC", "Direct"} <= badges, f"gantt must show ABB, BDC, Direct badges, got {badges}"
+        ctx.close()
         browser.close()

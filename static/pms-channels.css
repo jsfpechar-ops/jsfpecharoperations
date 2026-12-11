@@ -91,10 +91,13 @@
   border-top-color: var(--ok);
   color: inherit;
 }
+.ui-channels .ui-section-card + .ui-section-card {
+  margin-top: var(--space-5);
+}
 .ui-channels .ui-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin-top: var(--space-4);
 }
 .ui-channels .ui-actions form {
