@@ -1,4 +1,4 @@
-{{define "inbox_settings.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261211-ultra-slice-c">{{end}}
+{{define "inbox_settings.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261211-ultra-slice-c2">{{end}}
 {{define "inbox_settings.secondary"}}<a class="ui-btn ui-btn-secondary" href="{{.BackHref}}">{{t "inbox.thread.back"}}</a>{{end}}
 {{define "inbox_settings"}}
 <section class="ui-page-narrow inbox-settings">
@@ -170,7 +170,7 @@
       <h3 id="inbox-guide-import-h">{{t "inbox.settings.guide.import.heading"}}</h3>
       <p class="inbox-thread-meta">{{t "inbox.settings.guide.import.lead"}}</p>
       {{if eq .Mode "off"}}
-      <p class="inbox-empty">{{t "inbox.settings.guide.import.off"}}</p>
+      <p class="inbox-thread-meta">{{t "inbox.settings.guide.import.off"}}</p>
       {{else}}
       {{if eq .Mode "mock"}}<p><span class="inbox-pill">{{t "inbox.settings.guide.import.mock"}}</span></p>{{end}}
       <form class="inbox-settings-form" method="post" action="/inbox/settings/guide/import">

@@ -213,7 +213,7 @@
 .inbox-btn-danger { color: var(--danger); }
 .inbox-guide-form { padding-top: var(--space-3); border-top: 1px solid var(--line-1); }
 .inbox-guide-form h3 { margin: 0; }
-.inbox-guide-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.inbox-guide-pick { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: var(--space-4); row-gap: var(--space-3); }
 .inbox-guide-pick .inbox-field { flex: 1 1 220px; }
 .inbox-guide-import {
   display: grid; gap: var(--space-3); padding: var(--space-4); margin-bottom: var(--space-4);
