@@ -63,6 +63,7 @@ type InboxDeps struct {
 	Drafter        Drafter
 	Broker         *Broker
 	Simulator      GuestSimulator
+	GuideImport    GuideListingImporter
 	StayLoader     StayLoaderFunc
 	Render         RenderFunc
 	RenderSettings SettingsRenderFunc

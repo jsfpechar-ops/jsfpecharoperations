@@ -667,6 +667,98 @@ func (s *PGStore) DeleteWorkspaceGuideCard(ctx context.Context, ownerID, cardID 
 	return tag.RowsAffected() == 1, nil
 }
 
+// GuideApartmentOption is one apartment in the Guide tab's picker.
+type GuideApartmentOption struct {
+	ID   int64
+	Name string
+}
+
+// ApartmentGuideItem is one guide card of an apartment, as the Guide tab's
+// listing import panel reads it.
+type ApartmentGuideItem struct {
+	ID          int64
+	ApartmentID int64
+	Kind        string
+	Topic       string
+	Title       string
+	Location    string
+	Steps       string
+	WatchOut    string
+	State       string
+	Source      string
+}
+
+// GuideImportStore is the optional read and write surface of the listing
+// import panel on the Guide tab. PGStore implements it; stores without it
+// render the panel without drafts or the checklist.
+type GuideImportStore interface {
+	ListGuideApartments(ctx context.Context, ownerID int64) ([]GuideApartmentOption, error)
+	ListApartmentGuideItems(ctx context.Context, ownerID, apartmentID int64) ([]ApartmentGuideItem, error)
+	GetApartmentGuideItem(ctx context.Context, ownerID, itemID int64) (ApartmentGuideItem, bool, error)
+}
+
+// ListGuideApartments returns the owner's active apartments, by name.
+func (s *PGStore) ListGuideApartments(ctx context.Context, ownerID int64) ([]GuideApartmentOption, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id, COALESCE(internal_name, '')
+		FROM apartment
+		WHERE owner_user_id = $1 AND COALESCE(archived_at, '') = ''
+		ORDER BY internal_name ASC, id ASC`, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []GuideApartmentOption
+	for rows.Next() {
+		var a GuideApartmentOption
+		if err := rows.Scan(&a.ID, &a.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// ListApartmentGuideItems returns the guide cards of one apartment owned by ownerID.
+func (s *PGStore) ListApartmentGuideItems(ctx context.Context, ownerID, apartmentID int64) ([]ApartmentGuideItem, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT gi.id, gi.apartment_id, gi.kind, gi.topic, COALESCE(gi.title, ''),
+		COALESCE(gi.location, ''), COALESCE(gi.steps, ''), COALESCE(gi.watch_out, ''), gi.state, gi.source
+		FROM guide_item gi
+		JOIN apartment a ON a.id = gi.apartment_id
+		WHERE gi.apartment_id = $2 AND a.owner_user_id = $1
+		ORDER BY gi.sort_order ASC, gi.id ASC`, ownerID, apartmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ApartmentGuideItem
+	for rows.Next() {
+		var it ApartmentGuideItem
+		if err := rows.Scan(&it.ID, &it.ApartmentID, &it.Kind, &it.Topic, &it.Title, &it.Location, &it.Steps, &it.WatchOut, &it.State, &it.Source); err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+// GetApartmentGuideItem returns one guide card when it belongs to an apartment of ownerID.
+func (s *PGStore) GetApartmentGuideItem(ctx context.Context, ownerID, itemID int64) (ApartmentGuideItem, bool, error) {
+	var it ApartmentGuideItem
+	err := s.Pool.QueryRow(ctx, `SELECT gi.id, gi.apartment_id, gi.kind, gi.topic, COALESCE(gi.title, ''),
+		COALESCE(gi.location, ''), COALESCE(gi.steps, ''), COALESCE(gi.watch_out, ''), gi.state, gi.source
+		FROM guide_item gi
+		JOIN apartment a ON a.id = gi.apartment_id
+		WHERE gi.id = $1 AND a.owner_user_id = $2`, itemID, ownerID).Scan(
+		&it.ID, &it.ApartmentID, &it.Kind, &it.Topic, &it.Title, &it.Location, &it.Steps, &it.WatchOut, &it.State, &it.Source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ApartmentGuideItem{}, false, nil
+	}
+	if err != nil {
+		return ApartmentGuideItem{}, false, err
+	}
+	return it, true, nil
+}
+
 // ListPropertyJourneySettings returns per-property automated OTA check-in
 // journey settings for all connected PMS properties owned by ownerID.
 func (s *PGStore) ListPropertyJourneySettings(ctx context.Context, ownerID int64) ([]PropertyJourneySetting, error) {

@@ -135,6 +135,16 @@ var noticeKeys = map[string]string{
 	"card_saved":     "inbox.settings.notice.card_saved",
 	"card_deleted":   "inbox.settings.notice.card_deleted",
 	"journey_saved":  "inbox.settings.notice.journey_saved",
+
+	"guide_import_queued":  "inbox.settings.notice.guide_import_queued",
+	"guide_import_mock":    "inbox.settings.notice.guide_import_mock",
+	"guide_import_off":     "inbox.settings.notice.guide_import_off",
+	"guide_import_link":    "inbox.settings.notice.guide_import_link",
+	"guide_import_busy":    "inbox.settings.notice.guide_import_busy",
+	"guide_import_plan":    "inbox.settings.notice.guide_import_plan",
+	"guide_import_refused": "inbox.settings.notice.guide_import_refused",
+	"guide_promoted":       "inbox.settings.notice.guide_promoted",
+	"guide_promote_exists": "inbox.settings.notice.guide_promote_exists",
 }
 
 var filterKeys = []struct{ Name, Label string }{

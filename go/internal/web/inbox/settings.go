@@ -30,6 +30,7 @@ type settingsPageData struct {
 	GuideCards      []guideCardView
 	EditCard        *WorkspaceGuideCard
 	TopicOptions    []guideTopicOption
+	GuideImport     guideImportPanel
 	Tab             string
 }
 
@@ -227,6 +228,16 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			}
 		}
 		lang := hostweb.Lang(r)
+		tab := resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared)
+		var guideImport guideImportPanel
+		if canManageShared && tab == "guide" {
+			requested, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("apt_id")), 10, 64)
+			guideImport, err = buildGuideImportPanel(r.Context(), deps.store(), h, owner, guideImportModeName(deps.GuideImport), requested, cards, lang)
+			if err != nil {
+				serverError(w, "settings load guide import", err)
+				return
+			}
+		}
 		data := settingsPageData{
 			Notice:          noticeKey(r.URL.Query().Get("notice")),
 			BackHref:        "/inbox",
@@ -242,7 +253,8 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			GuideCards:      guideCardViews(cards, lang),
 			EditCard:        editCard,
 			TopicOptions:    guideTopicOptions(lang),
-			Tab:             resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared),
+			GuideImport:     guideImport,
+			Tab:             tab,
 		}
 		deps.respondSettings(w, r, h, data, at)
 	}
