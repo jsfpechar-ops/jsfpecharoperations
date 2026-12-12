@@ -637,6 +637,16 @@
     "name": "space_category_id",
     "not_null": false,
     "type": "bigint"
+   },
+   {
+    "name": "door_code_early_hours",
+    "not_null": false,
+    "type": "bigint"
+   },
+   {
+    "name": "door_code_late_hours",
+    "not_null": false,
+    "type": "bigint"
    }
   ],
   "apartment_slug": [

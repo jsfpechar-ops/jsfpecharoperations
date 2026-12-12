@@ -553,6 +553,13 @@
     "724e347951b1658c8aff7c194d4768c4f2ae88f209110636a3626259967c3ccb",
     "4b8904f9d2661388c2e48dcda176c61ac8411166631ec05c2a0031acddbfec29"
    ]
+  },
+  "00044_apartment_door_code_early_late_hours.sql": {
+   "ok": [
+    "83b47dcfc48a6472641116ddc5470301b1aa9f36b0e30b93dbdb95e62de18071",
+    "b4ec3664248906f07eef5cb649aae4c5a73e75b91d889fd26da95803918a794b",
+    "2799fa07581c3244c6db9882c71aafffd4d8d5f01cc2c68ac6ca0dacf60c3687"
+   ]
   }
  },
  "goose": [
