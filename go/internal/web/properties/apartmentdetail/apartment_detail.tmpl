@@ -842,13 +842,51 @@
 {{end}}
 
 {{define "apartmentdetail.lock"}}
-{{$a := .A}}{{$d := .Door}}
-<details class="prop-sec" id="sec-lock"{{if index .Open "sec-lock"}} open{{end}} data-prop-tier="optional"><summary><span class="dot {{if or (and $d (eq $d.State "on")) (and $.EntryCodes (gt $.EntryCodes.Active 0))}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.lock.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "lock" "root" $ "text" .LockState)}}</summary>
+{{$a := .A}}{{$d := .Door}}{{$ec := .EntryCodes}}
+<details class="prop-sec" id="sec-lock"{{if index .Open "sec-lock"}} open{{end}} data-prop-tier="optional"><summary><span class="dot {{if or (and $d (eq $d.State "on")) (and $ec (gt $ec.Active 0))}}g{{else}}n{{end}}" aria-hidden="true"></span><div><b>{{t "property_page.sec.lock.title"}}</b></div>{{template "apartmentdetail.state" (kv "key" "lock" "root" $ "text" .LockState)}}</summary>
   <div class="fields-wrap">
   {{template "apartmentdetail.notice" (kv "root" $ "section" "lock")}}
+    <div class="door-access-picker" aria-label="{{t "property_page.door.picker_title"}}">
+      <div class="door-access-picker-head">
+        <h2 class="door-access-picker-title">{{t "property_page.door.picker_title"}}</h2>
+        <p class="door-access-picker-sub">{{t "property_page.door.picker_sub"}}</p>
+      </div>
+      <div class="door-method-grid">
+        {{if $ec}}
+        <a class="door-method-card" href="#entry-codes"{{if gt $ec.Active 0}} data-active="true"{{end}}>
+          <div class="door-method-top">
+            <span class="door-method-name">{{t "property_page.entry_codes.title"}}</span>
+            <span class="door-method-badge{{if gt $ec.Active 0}} is-on{{end}}">{{if gt $ec.Active 0}}{{t "property_page.entry_codes.active_count" "count" $ec.Active}}{{else}}{{t "property_nav.switch_off"}}{{end}}</span>
+          </div>
+          <span class="door-method-sub">{{t "property_page.door.method_permanent_sub"}}</span>
+        </a>
+        {{end}}
+        <a class="door-method-card" href="#ttlock-card"{{if and $d (eq $d.State "on")}} data-active="true"{{end}}>
+          <div class="door-method-top">
+            <span class="door-method-name">{{t "property_page.door.method_ttlock_title"}}</span>
+            <span class="door-method-badge{{if and $d (eq $d.State "on")}} is-on{{else if and $d (or (eq $d.State "offline") (eq $d.State "times"))}} is-warn{{else if and $d $d.Account}} is-progress{{end}}">{{if and $d (eq $d.State "on")}}{{t "property_nav.switch_enabled"}}{{else if and $d (eq $d.State "offline")}}{{t "property_page.strip.door_offline"}}{{else if and $d (eq $d.State "times")}}{{t "property_page.strip.door_times"}}{{else if and $d $d.Account (not $d.Locks)}}{{t "property_page.door.step_waiting"}}{{else if and $d $d.Account $d.Locks}}{{t "property_page.door.step_ready"}}{{else}}{{t "property_nav.switch_off"}}{{end}}</span>
+          </div>
+          <span class="door-method-sub">{{t "property_page.door.method_ttlock_sub"}}</span>
+        </a>
+      </div>
+    </div>
+
     {{template "apartmentdetail.entrycodes" .}}
+
+    <div class="ttlock-card" id="ttlock-card">
+      <div class="ttlock-card-head">
+        <div class="field-label-row">
+          <h2 class="property-section-title">{{t "property_page.door.method_ttlock_title"}}{{help_tip "ttlock-intro-help" (t "why.door_lock") "/guide#door-codes"}}</h2>
+        </div>
+        {{if $d}}
+        <ol class="ttlock-stepper" aria-label="{{t "property_page.door.method_ttlock_title"}}">
+          <li class="ttlock-step{{if $d.Account}} is-done{{else}} is-current{{end}}">{{t "property_page.door.step_1"}}</li>
+          <li class="ttlock-step{{if and $d.Account $d.Locks}} is-done{{else if $d.Account}} is-current{{end}}">{{t "property_page.door.step_2"}}</li>
+          <li class="ttlock-step{{if eq $d.State "on"}} is-done{{else if and $d.Account $d.Locks}} is-current{{end}}">{{t "property_page.door.step_3"}}</li>
+        </ol>
+        {{end}}
+      </div>
   {{if and $d (or (eq $d.State "offline") (eq $d.State "times"))}}<div class="prop-sec-missing" data-missing="lock" role="note"><p>{{if eq $d.State "offline"}}{{t "health.door.offline"}} {{t "smart_locks.offline_fix"}}{{else}}{{t "health.door.times"}}{{end}}</p></div>{{end}}
-    <p class="property-group-intro">{{t "why.door_lock"}}</p>
     {{if and $d $d.Account $d.Locks}}
     <div class="lock-state" id="lock-connected-off" data-state="{{$d.State}}" role="status">
       <i class="sd" aria-hidden="true"></i>
@@ -871,7 +909,10 @@
     </div>
     {{end}}
     {{if $d}}
-    {{template "apartmentdetail.doorwindow" .Window}}
+    <details class="ttlock-window-details"{{if or (eq $d.State "times") .LockTimesError (and $d.Account $d.Locks)}} open{{end}}>
+      <summary>{{t "property_page.door.window_toggle"}}</summary>
+      {{template "apartmentdetail.doorwindow" .Window}}
+    </details>
     {{if and $d.Account $d.Locks}}
     <section class="panel property-section ui-section" id="door-code">
       <p class="ui-sub">{{t "why.times"}}</p>
@@ -909,7 +950,6 @@
     {{end}}
     <input form="property-settings-form" type="hidden" name="door_code_section" value="1">
     {{else}}
-    <p class="ui-sub">{{t "smart_locks.lede"}}</p>
     <div class="lock-state" id="lock-unavailable" data-state="off" role="status">
       <i class="sd" aria-hidden="true"></i>
       <div class="lock-state-text"><b>{{t "smart_locks.state_off"}}</b><small>{{t "wizard.door_lock.unavailable"}}</small></div>
@@ -919,27 +959,41 @@
   <section class="panel property-section ui-section" id="{{if and $d.Account $d.Locks}}smart-locks{{else}}door-code{{end}}">
     {{if not (and $d.Account $d.Locks)}}
     <h2 class="property-section-title sr-only">{{t "smart_locks.title"}}</h2>
-    <p class="ui-sub">{{t "smart_locks.lede"}}</p>
     {{end}}
     {{template "apartmentdetail.locks" .}}
   </section>
+    {{end}}
+    </div>
+
+    {{if $ec}}
+    <div class="entry-codes-preview door-arrival-preview">
+      <h3 class="entry-codes-preview-title">{{t "property_page.entry_codes.preview.title"}}</h3>
+      {{if $ec.PreviewEmpty}}<p class="entry-codes-empty">{{t "property_page.entry_codes.preview.empty"}}</p>{{else}}
+      <div class="ui-kv">
+      {{range $ec.Preview}}{{if .Door}}
+      <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.preview.door"}}</span><span class="ui-kv-value">{{t "property_page.entry_codes.preview.door_value"}}</span></div>
+      {{else}}<div class="ui-kv-row"><span class="ui-kv-label">{{.Label}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>{{end}}{{end}}
+      </div>{{end}}
+    </div>
     {{end}}
   </div>
 </details>
 {{end}}
 
 {{define "apartmentdetail.lockshare"}}
-  <h2>{{t "smart_locks.share_title"}}</h2>
-  <p><strong>{{t "smart_locks.name_label"}}</strong></p>
-  <p><code id="{{.id}}">{{.receiver}}</code> {{copy_button .id}}</p>
-  <h3 class="smart-locks-steps-title">{{t "smart_locks.steps_title"}}
-    {{help_tip (print "smart-locks-steps-help-" .section) (t "smart_locks.steps_help") "/guide#door-codes-share"}}</h3>
-  <ol class="guide-steps"><li>{{t "smart_locks.essential1"}}</li><li>{{t "smart_locks.essential2"}}</li><li>{{t "smart_locks.essential3"}}</li></ol>
-  <p class="ui-sub">{{t "smart_locks.warn_owner"}}</p>
-  <p class="ui-sub"><strong>{{t "smart_locks.warn_ekey"}}</strong></p>
-  <form method="post" action="/smart-locks/refresh"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="return_to" value="{{.return_to}}">
-    <input type="hidden" name="section" value="{{.section}}">
-    <div class="action-group"><button class="{{if .primary}}ui-btn ui-btn-primary{{else}}ui-btn ui-btn-secondary{{end}}" type="submit">{{t "smart_locks.check"}}</button></div></form>
+  <div class="ttlock-share-block">
+    <h3 class="ttlock-subhead">{{t "smart_locks.share_title"}}</h3>
+    <p class="ttlock-copy-label">{{t "smart_locks.name_label"}}</p>
+    <div class="ttlock-copy-row"><code id="{{.id}}">{{.receiver}}</code>{{copy_button .id}}</div>
+    <div class="ttlock-steps-box">
+      <h4 class="smart-locks-steps-title">{{t "smart_locks.steps_title"}}
+        {{help_tip (print "smart-locks-steps-help-" .section) (print (t "smart_locks.steps_help") " " (t "smart_locks.warn_owner") " " (t "smart_locks.warn_ekey")) "/guide#door-codes-share"}}</h4>
+      <ol class="guide-steps"><li>{{t "smart_locks.essential1"}}</li><li>{{t "smart_locks.essential2"}}</li><li>{{t "smart_locks.essential3"}}</li></ol>
+    </div>
+    <form method="post" action="/smart-locks/refresh"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="return_to" value="{{.return_to}}">
+      <input type="hidden" name="section" value="{{.section}}">
+      <div class="action-group"><button class="{{if .primary}}ui-btn ui-btn-primary{{else}}ui-btn ui-btn-secondary{{end}}" type="submit">{{t "smart_locks.check"}}</button></div></form>
+  </div>
 {{end}}
 
 {{define "apartmentdetail.locks"}}
@@ -1006,6 +1060,8 @@
   </div>
 {{if not $ec.Codes}}
 {{$defaultType := "building_entrance"}}{{if and $ec.Form $ec.Form.CodeType}}{{$defaultType = $ec.Form.CodeType}}{{end}}
+<details class="entry-codes-add-details"{{if and $ec.Form $ec.Form.Open}} open{{end}}>
+<summary class="ui-btn ui-btn-secondary entry-codes-add">{{t "property_page.entry_codes.add"}}</summary>
 <form method="post" action="{{$ec.PostURL}}" class="entry-codes-form" data-entry-codes-form data-code-type="{{$defaultType}}">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 <input type="hidden" name="action" value="save">
@@ -1022,6 +1078,7 @@
 </div>
 <div class="action-group"><button class="ui-btn ui-btn-primary" type="submit">{{t "property_page.entry_codes.save"}}</button></div>
 </form>
+</details>
 {{else}}
 {{range $ec.Codes}}
 <div class="entry-code-card">
@@ -1086,15 +1143,6 @@
 </details>
 {{end}}
 {{end}}
-  <div class="entry-codes-preview">
-    <h3 class="entry-codes-preview-title">{{t "property_page.entry_codes.preview.title"}}</h3>
-    {{if $ec.PreviewEmpty}}<p class="entry-codes-empty">{{t "property_page.entry_codes.preview.empty"}}</p>{{else}}
-    <div class="ui-kv">
-    {{range $ec.Preview}}{{if .Door}}
-    <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.preview.door"}}</span><span class="ui-kv-value">{{t "property_page.entry_codes.preview.door_value"}}</span></div>
-    {{else}}<div class="ui-kv-row"><span class="ui-kv-label">{{.Label}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>{{end}}{{end}}
-    </div>{{end}}
-  </div>
 </section>
 {{end}}
 {{end}}
