@@ -150,6 +150,7 @@ common.optional
 common.remove
 common.required_legend
 common.restore
+common.save
 common.save_changes
 confirm.cancel
 confirm.disconnect_feed
@@ -289,6 +290,16 @@ property_page.strip.guide_live
 property_page.strip.operator_missing
 property_page.strip.police_login
 property_page.strip.police_missing
+property_page.trust.assisted
+property_page.trust.assisted_desc
+property_page.trust.autopilot
+property_page.trust.autopilot_desc
+property_page.trust.help
+property_page.trust.lead
+property_page.trust.manual
+property_page.trust.manual_desc
+property_page.trust.saved
+property_page.trust.title
 setup.label.facility
 setup.label.idub
 setup.label.login

@@ -58,11 +58,34 @@ var apartmentDetailTemplates = layout.MustParseFuncs(apartmentDetailStrings, tem
 // Section ids, the PROPERTY_VIEWS and PROPERTY_SETTINGS_SECTIONS of admin.py.
 var (
 	detailViews    = map[string]bool{"overview": true, "bookings": true, "settings": true}
-	detailSections = map[string]bool{"property": true, "guests": true, "reporting": true, "lock": true, "automation": true}
-	// detailExplicit is explicit_map of the sec_open macro.
-	detailExplicit = map[string][]string{"property": {"sec-basics"}, "guests": {"sec-messages", "sec-guide"},
-		"reporting": {"sec-police", "sec-fee"}, "automation": {"sec-police"}, "lock": {"sec-lock"}}
+	detailSections = map[string]bool{
+		"basics": true, "messages": true, "police": true, "autopilot": true,
+		"calendars": true, "fee": true, "lock": true, "guide": true,
+	}
+	// detailExplicit maps canonical section slugs to their section id.
+	detailExplicit = map[string][]string{
+		"basics": {"sec-basics"}, "messages": {"sec-messages"}, "police": {"sec-police"},
+		"autopilot": {"trust-ladder"}, "calendars": {"sec-calendars"}, "fee": {"sec-fee"},
+		"lock": {"sec-lock"}, "guide": {"sec-guide"},
+	}
 )
+
+// normalizeDetailSection maps canonical and legacy section slugs to the 8
+// canonical sub-pages, or "" for the Property Settings hub.
+func normalizeDetailSection(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case "property":
+		return "basics"
+	case "guests":
+		return "messages"
+	case "reporting", "automation":
+		return "police"
+	}
+	if detailSections[raw] {
+		return raw
+	}
+	return ""
+}
 
 // detailStrip is one pill of the strip: its state, whether it is a problem
 // (bad or warn) and the health row it came from.
@@ -95,8 +118,10 @@ type detailView struct {
 
 	// The page state (_property_view_state and the 1099 short editor).
 	PropertyView, SettingsSection string
+	SectionTitle                  string
 	AddCalendar, JustCreated      bool
 	FirstSetup, ReadyCard         bool
+	TrustSaved                    bool
 	SetupOpen                     string
 	SectionExplicit               bool
 	SectionDone                   map[string]bool
@@ -151,6 +176,7 @@ type detailView struct {
 	AutomationModes  []string
 	AutomationShown  string
 	TrustLevel       string
+	TrustLevelLabel  string
 	BasicsState      string
 	PoliceState      string
 	CalendarsState   string
@@ -330,25 +356,41 @@ func (s *Pages) detailBuild(ctx context.Context, r *http.Request, host *session.
 	if v.SettingsSection != "" {
 		section = v.SettingsSection
 	}
-	if !detailSections[section] {
-		section = ""
-	}
+	section = normalizeDetailSection(section)
 	if !detailViews[view] {
 		view = "overview"
 		if section != "" {
 			view = "settings"
 		}
 	}
-	v.PropertyView, v.SettingsSection = view, section
-	if v.SettingsSection == "" {
-		v.SettingsSection = "property"
+	if view == "bookings" && section == "" {
+		section = "calendars"
 	}
+	if section == "" && queryLast(r, "copy_from") != "" {
+		section = "basics"
+		view = "settings"
+	}
+	if v.FeeAccountError || v.FeeLinkError {
+		section = "fee"
+	} else if section == "" && len(v.SaveErrors) > 0 {
+		section = normalizeDetailSection(v.SaveErrors[0].Section)
+	}
+	v.PropertyView, v.SettingsSection = view, section
 	v.AddCalendar = queryLast(r, "add_calendar") == "1"
+	v.TrustSaved = queryLast(r, "trust_saved") == "1"
 	v.CopySection = v.SettingsSection
+	if v.CopySection == "" {
+		v.CopySection = "basics"
+	}
 	// templating.render: the flash and the inline section.
 	v.FlashError, v.FlashMsg = queryLast(r, "err"), queryLast(r, "msg")
 	if sec := queryLast(r, "sec"); sec != "" && isAlphaWord(sec) {
 		v.InlineFlashSection = sec
+		if v.SettingsSection == "" && (v.FlashError != "" || v.FlashMsg != "") {
+			if norm := normalizeDetailSection(sec); norm != "" {
+				v.SettingsSection = norm
+			}
+		}
 	}
 	v.EditorSaved = queryLast(r, "saved") == "1"
 
@@ -687,6 +729,27 @@ func (v *detailView) derive(lang string) {
 		v.OpError = v.OperatorError
 	}
 	v.ControllerError = v.OperatorError == "flash.error.no_such_controller"
+	switch v.TrustLevel {
+	case "autopilot":
+		v.TrustLevelLabel = detailT(lang, "property_page.trust.autopilot")
+	case "manual":
+		v.TrustLevelLabel = detailT(lang, "property_page.trust.manual")
+	default:
+		v.TrustLevelLabel = detailT(lang, "property_page.trust.assisted")
+	}
+	sectionTitleKeys := map[string]string{
+		"basics":    "property_page.sec.basics.title",
+		"messages":  "property_page.sec.messages.title",
+		"police":    "property_page.sec.police.title",
+		"autopilot": "property_page.trust.title",
+		"calendars": "property_page.sec.calendars.title",
+		"fee":       "property_page.sec.fee.title",
+		"lock":      "property_page.sec.lock.title",
+		"guide":     "property_page.sec.guide.title",
+	}
+	if key, ok := sectionTitleKeys[v.SettingsSection]; ok {
+		v.SectionTitle = detailT(lang, key)
+	}
 	v.Open = map[string]bool{}
 	for _, id := range []string{"sec-basics", "sec-messages", "sec-guide", "sec-police", "sec-fee", "sec-calendars", "sec-lock"} {
 		key := id[4:]
