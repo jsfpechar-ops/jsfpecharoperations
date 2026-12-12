@@ -472,7 +472,7 @@ func TestDetailHelpers(t *testing.T) {
 		in, out *int64
 		want    bool
 	}{{nil, h(10), false}, {h(14), h(10), false}, {h(10), h(10), true}, {h(11), h(10), true}, {h(2), h(23), false}, {h(0), h(23), true}} {
-		if got := detailHoursOverlap(c.in, c.out, 1); got != c.want {
+		if got := detailHoursOverlap(c.in, c.out, 1, 1); got != c.want {
 			t.Errorf("overlap(%v,%v) = %v", c.in, c.out, got)
 		}
 	}

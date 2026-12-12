@@ -795,6 +795,8 @@ func (v *detailView) FacilityHelp() template.HTML {
 // detailWindow is what _door_code_window.html computes from the two hours.
 type detailWindow struct {
 	Buffer                 int
+	EarlyHours             int
+	LateHours              int
 	Checkin, Checkout      string
 	Complete               bool
 	StartHour, EndHour     int
@@ -804,7 +806,7 @@ type detailWindow struct {
 // Window is _door_code_window.html: the check-in and check-out hours count
 // only as 0..23, as Python's hour_values test has it.
 func (v *detailView) Window() detailWindow {
-	w := detailWindow{Buffer: v.Door.Buffer}
+	w := detailWindow{EarlyHours: v.Door.EarlyHours, LateHours: v.Door.LateHours, Buffer: v.Door.EarlyHours}
 	valid := func(h *int64) bool { return h != nil && *h >= 0 && *h <= 23 }
 	in, out := v.A.CheckinHour, v.A.CheckoutHour
 	if valid(in) {
@@ -814,11 +816,16 @@ func (v *detailView) Window() detailWindow {
 		w.Checkout = strconv.FormatInt(*out, 10)
 	}
 	if w.Complete = valid(in) && valid(out); w.Complete {
-		start, end := int(*in)-w.Buffer, int(*out)+w.Buffer
+		start, end := int(*in)-w.EarlyHours, int(*out)+w.LateHours
 		w.StartHour, w.StartPrevious = ((start%24)+24)%24, start < 0
 		w.EndHour, w.EndNext = end%24, end >= 24
 	}
 	return w
+}
+
+// BufferHourOptions is the 0..6 hour choice for the early and late selects.
+func (v *detailView) BufferHourOptions() []int {
+	return []int{0, 1, 2, 3, 4, 5, 6}
 }
 
 // detailFeeReturnPath is stay_fees.fee_return_path: a validated way back to

@@ -179,6 +179,19 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 				draft.DoorCodeBufferHours = 1
 			}
 		}
+		if v, ok := apartmentAccessHours(formStr(r, "door_code_early_hours")); ok && has(r, "door_code_early_hours") {
+			draft.DoorCodeEarlyHours = v
+		}
+		if v, ok := apartmentAccessHours(formStr(r, "door_code_late_hours")); ok && has(r, "door_code_late_hours") {
+			draft.DoorCodeLateHours = v
+		}
+		if !has(r, "door_code_early_hours") && !has(r, "door_code_late_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0", "1":
+				legacy, _ := apartmentAccessHours(formStr(r, "door_code_buffer_hours"))
+				draft.DoorCodeEarlyHours, draft.DoorCodeLateHours = legacy, legacy
+			}
+		}
 		view.AddressErrors, view.PoliceErrors, view.OperatorError, view.SharedTimeError, view.TimingError = ref.addressErrors, ref.policeErrors, ref.operatorError, ref.sharedTimeError, ref.timingError
 		for _, field := range ref.addressOrder {
 			view.SaveErrors = append(view.SaveErrors, detailSaveError{"basics", field})
@@ -274,6 +287,14 @@ func apartmentLockTabHours(r *http.Request, a *detailApt) {
 
 // apartmentHour is int(raw) for an hour: ok is false when Python's int()
 // fails or the value is outside 0..23 (flash.error.door_code_hours).
+// apartmentAccessHours accepts only a single whole-number digit 0..6 for the early and late hours.
+func apartmentAccessHours(s string) (int64, bool) {
+	if len(s) != 1 || s[0] < '0' || s[0] > '6' {
+		return 0, false
+	}
+	return int64(s[0] - '0'), true
+}
+
 func apartmentHour(raw string) (int64, bool) {
 	if !apartmentNewIntRE.MatchString(raw) {
 		return 0, false
@@ -512,6 +533,27 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 				cols = setColumn(cols, "door_code_buffer_hours", 0)
 			case "1":
 				cols = setColumn(cols, "door_code_buffer_hours", 1)
+			}
+		}
+		early, okEarly := apartmentAccessHours(formStr(r, "door_code_early_hours"))
+		late, okLate := apartmentAccessHours(formStr(r, "door_code_late_hours"))
+		if okEarly && has(r, "door_code_early_hours") {
+			cols = setColumn(cols, "door_code_early_hours", early)
+		}
+		if okLate && has(r, "door_code_late_hours") {
+			cols = setColumn(cols, "door_code_late_hours", late)
+		}
+		if okEarly && okLate && early == late && early <= 1 {
+			cols = setColumn(cols, "door_code_buffer_hours", early)
+		}
+		if !has(r, "door_code_early_hours") && !has(r, "door_code_late_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0":
+				cols = setColumn(cols, "door_code_early_hours", 0)
+				cols = setColumn(cols, "door_code_late_hours", 0)
+			case "1":
+				cols = setColumn(cols, "door_code_early_hours", 1)
+				cols = setColumn(cols, "door_code_late_hours", 1)
 			}
 		}
 		lockID := formStr(r, "lock_id")
