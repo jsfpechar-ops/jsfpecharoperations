@@ -244,9 +244,6 @@ func (d stayClaimDeps) claimLanding(w http.ResponseWriter, r *http.Request) {
 		d.redirectLang(w, r, guestPath(token, resID)+langQuery(lang), lang)
 		return
 	}
-	if redir := d.pinRedirect(w, r, token, lang, resID); redir {
-		return
-	}
 	apt, stay, code := d.loadClaimable(r.Context(), token, resID)
 	if code != 0 {
 		d.scWriteUnavailable(w, r, lang, token, code)
@@ -304,9 +301,6 @@ func (d stayClaimDeps) claimConfirm(w http.ResponseWriter, r *http.Request) {
 		d.redirectLang(w, r, guestPath(token, resID)+langQuery(lang), lang)
 		return
 	}
-	if redir := d.pinRedirect(w, r, token, lang, resID); redir {
-		return
-	}
 	if err := r.ParseForm(); err != nil {
 		scError(w, err)
 		return
@@ -350,6 +344,15 @@ func (d stayClaimDeps) claimConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rememberClaim(w, r, d.getenv, resID, row.tokenVersion)
+	if expected := strings.TrimSpace(apt.pin); expected != "" {
+		lockToken := apt.token
+		if lockToken == "" {
+			lockToken = token
+		}
+		if appSecret, err := secure.LoadSecret(d.getenv); err == nil {
+			_ = attachPinSession(w, appSecret, lockToken, expected, d.getenv, at)
+		}
+	}
 	d.redirectLang(w, r, guestPath(token, resID)+langQuery(lang), lang)
 }
 

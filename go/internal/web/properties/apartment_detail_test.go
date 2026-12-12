@@ -181,7 +181,8 @@ func TestApartmentDetailAccess(t *testing.T) {
 func TestApartmentDetailPage(t *testing.T) {
 	pool := testPool(t)
 	adWorld(t, pool)
-	body := adGet(adMux(pool, nil), "/apartments/130201", 130001, 0, "en").Body.String()
+	mux := adMux(pool, nil)
+	body := adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
 	adCheck(t, "loft", body, []string{
 		`<title>Loft &lt;A&gt;`,
 		`<a class="airbnb-back" href="/apartments" aria-label="Back">`,
@@ -196,31 +197,44 @@ func TestApartmentDetailPage(t *testing.T) {
 		`data-strip="business" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Business details</b><small>Alpha Co</small>`,
 		`data-strip="fee" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Stay fee</b><small>50 Kč</small>`,
 		`data-strip="door" data-state="off"><i class="sd" aria-hidden="true"></i><b>Door &amp; codes</b><small>Off</small>`,
-		// the settings form
-		`<form method="post" action="/apartments/130201" enctype="multipart/form-data" class="property-settings-form" id="property-settings-form" data-property-settings-form data-unsaved-guard>`,
-		`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=property" data-property-return>`,
-		`<details class="prop-sec" id="sec-basics" data-prop-tier="core"><summary>`,
+		// 8-row Airbnb settings hub
+		`data-hub-row="basics"`, `data-hub-row="messages"`, `data-hub-row="police"`, `data-hub-row="autopilot"`,
+		`data-hub-row="calendars"`, `data-hub-row="fee"`, `data-hub-row="lock"`, `data-hub-row="guide"`,
+		`action="/apartments/130201/archive"`, `data-confirm-message="This item will move to Archived.">`,
+	}, []string{`Gone Co`, `Other Co`, `Other host`, `Foreign feed`, `foreign.ics`, `class="ready-card"`, `data-leon-card`, `<details class="prop-sec"`})
+	if bad := adPostFormsHaveCSRF(adPageBody(body)); len(bad) > 0 {
+		t.Errorf("hub post forms without _csrf: %q", bad)
+	}
+	// Check each focused sub-page renders its fields and CSRF cleanly.
+	basicsBody := adGet(mux, "/apartments/130201?view=settings&section=basics", 130001, 0, "en").Body.String()
+	adCheck(t, "basics", basicsBody, []string{
+		`data-settings-section="basics"`,
+		`<input type="hidden" name="settings_section" value="basics">`,
+		`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=basics" data-property-return>`,
 		`<input type="text" id="internal_name" name="internal_name" value="Loft &lt;A&gt;" required`,
 		`<option value="130101" selected>Alpha Co</option>`, `<option value="130102">Beta &amp; Sons &lt;s.r.o.&gt;</option>`,
-		`<a href="/entities?edit=130101&amp;next=%2fapartments%2f130201">Business &amp; legal details </a>`,
 		`<option value="">Same as operator</option>`,
 		`<option value="14" selected>14:00</option>`, `<option value="10" selected>10:00</option>`,
 		`id="addr_street" name="addr_street" autocomplete="off" value="Vinohradská" maxlength="48"`, `data-ruian-suggest`,
 		`id="addr_zip" name="addr_zip" autocomplete="off" value="12000" maxlength="6" inputmode="numeric"`,
 		`id="addr_obec_cast" name="addr_obec_cast" autocomplete="off" value="Vinohrady"`, `id="addr_okres" name="addr_okres" autocomplete="off" value="Praha"`,
 		`<textarea id="notes" name="notes" aria-describedby="notes-help">Note &amp; more</textarea>`,
-		`formaction="/apartments/130201/archive"`, `data-confirm-message="This item will move to Archived.">`,
-		// guest link
+	}, []string{`<details class="prop-sec"`})
+	msgBody := adGet(mux, "/apartments/130201?view=settings&section=messages", 130001, 0, "en").Body.String()
+	adCheck(t, "messages", msgBody, []string{
+		`data-settings-section="messages"`,
 		`<input type="text" id="permalink_pin" name="permalink_pin" value="123456" class="mono"`,
 		`formaction="/apartments/130201/regenerate-pin"`, `formaction="/apartments/130201/regenerate-link"`,
 		`placeholder="For example: Welcome! Please complete this form before arrival.">Welcome &lt;b&gt;</textarea>`,
 		`name="permalink_window_days" min="1" max="30" aria-describedby="permalink_window_days-help"
-                 value="4"`,
+               value="4"`,
 		`name="permalink_reachback_days" min="1" max="3650" aria-describedby="permalink_reachback_days-help"
-                 value="365"`,
+               value="365"`,
 		`<option value="required_foreign" selected>`, `id="ocr_scan" name="ocr_scan" value="1" checked`,
-		// reporting
-		`<details class="prop-sec" id="sec-police"`,
+	}, []string{`<details class="prop-sec"`})
+	policeBody := adGet(mux, "/apartments/130201?view=settings&section=police", 130001, 0, "en").Body.String()
+	adCheck(t, "police", policeBody, []string{
+		`data-settings-section="police"`,
 		`id="uby_idub" name="uby_idub" value="123456789012" maxlength="14" aria-required="true"`,
 		`id="uby_ws_user" name="uby_ws_user" value="UBY-WS_AAKLI"`, `placeholder="••••••••" aria-describedby="uby_ws_password-help uby_ws_password-hint"`,
 		`id="uby_mark" name="uby_mark" value="AAKLI" maxlength="6"`, `id="uby_name" name="uby_name" value="BYT VINOHRADSKA 12" maxlength="35"`,
@@ -229,10 +243,11 @@ func TestApartmentDetailPage(t *testing.T) {
 		`name="automation_mode" value="immediate" checked`, `id="automation-scheduled-help"`,
 		`id="automation-immediate-help"`, `id="automation-manual-help"`, `<option value="27" selected>Employment</option>`,
 		`id="submit_after_hours" name="submit_after_hours" min="1" max="24" value="3"`,
-		// calendars
-		`<details class="prop-sec" id="sec-fee"`,
-		`<details class="prop-sec" id="sec-calendars"`,
-		`<td data-label="Name"><strong>Loft on Airbnb</strong></td>`, `<strong>Booking.com</strong>`, `<strong>`,
+	}, []string{`<details class="prop-sec"`})
+	calBody := adGet(mux, "/apartments/130201?view=settings&section=calendars", 130001, 0, "en").Body.String()
+	adCheck(t, "calendars", calBody, []string{
+		`data-settings-section="calendars"`,
+		`<td data-label="Name"><strong>Loft on Airbnb</strong></td>`, `<strong>Booking.com</strong>`,
 		`<span class="ui-badge ui-badge-done" data-tone="green">`, `<span class="ui-badge ui-badge-action" data-tone="red">`,
 		`<div class="ui-sub">2026-11-13 09:30</div>`, `<div class="small err-text">Feed &lt;gone&gt;</div>`,
 		`title="https://www.airbnb.com/calendar/ical/1.ics"`,
@@ -240,13 +255,27 @@ func TestApartmentDetailPage(t *testing.T) {
 		`<form method="post" action="/apartments/130201/feeds" class="panel calendar-add-form" id="calendar-add">`,
 		`<option value="other">`,
 		`<div class="calendar-connect is-collapsed" id="calendar-connect"`,
-		`<div class="savebar save-on-dirty" data-for="property-settings-form">`,
-	}, []string{`Gone Co`, `Other Co`, `Other host`, `Foreign feed`, `foreign.ics`, `class="ready-card"`, `data-leon-card`})
-	if bad := adPostFormsHaveCSRF(adPageBody(body)); len(bad) > 0 {
-		t.Errorf("post forms without _csrf: %q", bad)
-	}
-	if strings.Count(adPageBody(body), `name="_csrf"`) < 4 {
-		t.Errorf("_csrf inputs: %d", strings.Count(adPageBody(body), `name="_csrf"`))
+	}, []string{`<details class="prop-sec"`, `Foreign feed`, `foreign.ics`})
+	autoBody := adGet(mux, "/apartments/130201?view=settings&section=autopilot&trust_saved=1", 130001, 0, "en").Body.String()
+	adCheck(t, "autopilot", autoBody, []string{
+		`data-settings-section="autopilot"`,
+		`id="trust-ladder"`,
+		`action="/apartments/130201/trust-level"`,
+		`class="trust-ladder-radio"`,
+		`Automation level saved.`,
+		`>Save</button>`,
+	}, []string{`<details class="prop-sec"`, `common.save`, `property_page.trust.`})
+	for _, sub := range []string{basicsBody, msgBody, policeBody, calBody, autoBody} {
+		lane := adBlock(t, sub, `class="prop-subpage-lane"`, `</main>`)
+		if strings.Contains(lane, `style="`) {
+			t.Errorf("inline style found inside prop-subpage-lane")
+		}
+		if bad := adPostFormsHaveCSRF(adPageBody(sub)); len(bad) > 0 {
+			t.Errorf("subpage post forms without _csrf: %q", bad)
+		}
+		if leak := regexp.MustCompile(`>(?:apartment|property_page|property_nav|setup|wizard|health|automation|police_letter|why|nav|leon_page|door_code|workflow|calendar|common)\.[a-z_.0-9]+<`).FindString(sub); leak != "" {
+			t.Errorf("untranslated key in subpage: %s", leak)
+		}
 	}
 	// the page strings come from the catalog, never as bare keys
 	if leak := regexp.MustCompile(`>(?:apartment|property_page|property_nav|setup|wizard|health|automation|police_letter|why|nav|leon_page|door_code|workflow|calendar)\.[a-z_.0-9]+<`).FindString(body); leak != "" {
@@ -259,26 +288,34 @@ func TestApartmentDetailPage(t *testing.T) {
 func TestApartmentDetailBare(t *testing.T) {
 	pool := testPool(t)
 	adWorld(t, pool)
-	body := adGet(adMux(pool, nil), "/apartments/130202", 130001, 0, "en").Body.String()
+	mux := adMux(pool, nil)
+	body := adGet(mux, "/apartments/130202", 130001, 0, "en").Body.String()
 	var pin string
 	if err := pool.QueryRow(context.Background(), `SELECT permalink_pin FROM apartment WHERE id = 130202`).Scan(&pin); err != nil || len(pin) != 6 {
 		t.Fatalf("the PIN was not made: %q %v", pin, err)
 	}
-	adCheck(t, "bare", body, []string{
-		`value="` + pin + `" class="mono"`,
-		`<option value="" disabled selected>Choose operator</option>`,
+	adCheck(t, "bare hub", body, []string{
 		`data-strip="business" data-state="warn"><i class="sd" aria-hidden="true"></i><b>Business details</b><small class="is-problem">`,
 		`<small class="is-problem">Operator missing</small>`,
 		`data-strip="police" data-state="warn"`,
+		`class="dot r"`,
+		`<input class="sr-only" type="text" id="overview-guest-url" readonly value="https://ubyhost.example/l/" tabindex="-1" aria-hidden="true">`,
+	}, []string{`<div class="sub prop-phone-sub">`})
+	basicsBody := adGet(mux, "/apartments/130202?view=settings&section=basics", 130001, 0, "en").Body.String()
+	adCheck(t, "bare basics", basicsBody, []string{
+		`<option value="" disabled selected>Choose operator</option>`,
+		`<div class="prop-sec-missing" data-missing="basics" role="note">`,
+		`<a href="#basics" data-fix-label=`,
+	}, []string{`<select id="legal_entity_id" name="legal_entity_id" required aria-describedby`})
+	msgBody := adGet(mux, "/apartments/130202?view=settings&section=messages", 130001, 0, "en").Body.String()
+	adCheck(t, "bare messages", msgBody, []string{`value="` + pin + `" class="mono"`}, nil)
+	calBody := adGet(mux, "/apartments/130202?view=settings&section=calendars", 130001, 0, "en").Body.String()
+	adCheck(t, "bare calendars", calBody, []string{
 		`<div class="panel empty">`,
 		`<div class="calendar-connect" id="calendar-connect"`,
-		`<div class="prop-sec-missing" data-missing="basics" role="note">`,
 		`<div class="prop-sec-missing" data-missing="calendars" role="note">`,
-		`<a href="#basics" data-fix-label=`,
-		`class="dot r"`,
 		`<form method="post" action="/apartments/130202/feeds"`,
-		`<input class="sr-only" type="text" id="overview-guest-url" readonly value="https://ubyhost.example/l/" tabindex="-1" aria-hidden="true">`,
-	}, []string{`<div class="sub prop-phone-sub">`, `<select id="legal_entity_id" name="legal_entity_id" required aria-describedby`, `href="/apartments/130202?view=bookings&amp;add_calendar=1#calendar-connect"`})
+	}, []string{`add_calendar=1#calendar-connect"`})
 	if bad := adPostFormsHaveCSRF(adPageBody(body)); len(bad) > 0 {
 		t.Errorf("post forms without _csrf: %q", bad)
 	}
@@ -290,7 +327,7 @@ func TestApartmentDetailArchived(t *testing.T) {
 	pool := testPool(t)
 	adWorld(t, pool)
 	body := adGet(adMux(pool, nil), "/apartments/130203", 130001, 0, "en").Body.String()
-	adCheck(t, "archived", body, []string{`formaction="/apartments/130203/unarchive"`, `>Restore</button>`, `<p class="prop-archive-note"><strong>Archived 03.01.2026</strong>`},
+	adCheck(t, "archived", body, []string{`action="/apartments/130203/unarchive"`, `>Restore</button>`, `<p class="prop-archive-note"><strong>Archived 03.01.2026</strong>`},
 		[]string{`/archive"`})
 }
 
@@ -304,22 +341,23 @@ func TestApartmentDetailQuery(t *testing.T) {
 		name, query string
 		has, lacks  []string
 	}{
-		{"bookings view opens calendars", "?view=bookings", []string{`<details class="prop-sec" id="sec-calendars" open data-prop-tier="core">`}, nil},
-		{"section reporting", "?section=reporting", []string{`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=reporting" data-property-return>`,
-			`<div class="prop-layout" data-start-section="sec-fee">`}, nil},
-		{"section opens its sections", "?section=guests", []string{`<details class="prop-sec" id="sec-messages" open data-prop-tier="core">`}, []string{`id="sec-basics" open`}},
-		{"unknown section is ignored", "?section=nope&view=nope", []string{`section=property" data-property-return`}, nil},
-		{"error beside its section", "?sec=basics&err=Boom%20%3Cx%3E", []string{`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`,
+		{"bookings view opens calendars", "?view=bookings", []string{`data-settings-section="calendars"`}, nil},
+		{"legacy section reporting maps to police", "?section=reporting", []string{`data-settings-section="police"`, `<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=police" data-property-return>`}, nil},
+		{"legacy section guests maps to messages", "?section=guests", []string{`data-settings-section="messages"`}, []string{`id="basics"`}},
+		{"legacy section property maps to basics", "?section=property", []string{`data-settings-section="basics"`}, []string{`id="communication"`}},
+		{"legacy section automation maps to police", "?section=automation", []string{`data-settings-section="police"`}, nil},
+		{"unknown section shows hub", "?section=nope&view=nope", []string{`data-hub-row="basics"`}, []string{`data-settings-section=`}},
+		{"error beside its section", "?sec=basics&err=Boom%20%3Cx%3E", []string{`data-settings-section="basics"`,
 			`<div class="banner err section-notice" role="alert" tabindex="-1" data-section-notice><span class="grow">Boom &lt;x&gt;</span></div>`}, nil},
-		{"message beside its section", "?sec=messages&msg=Done", []string{`<div class="banner ok section-notice" role="status" tabindex="-1" data-section-notice><span class="grow">Done</span></div>`}, nil},
+		{"message beside its section", "?sec=messages&msg=Done", []string{`data-settings-section="messages"`, `<div class="banner ok section-notice" role="status" tabindex="-1" data-section-notice><span class="grow">Done</span></div>`}, nil},
 		{"sec must be letters", "?sec=a1&msg=Done", nil, []string{`data-section-notice`}},
-		{"saved banner", "?saved=1&msg=Saved%20it", []string{`<div class="banner ok section-notice save-summary" role="status" tabindex="-1" data-save-summary><span class="grow">Saved it</span></div>`}, nil},
-		{"message without saved", "?msg=Saved%20it", nil, []string{`save-summary`}},
-		{"fee return", "?return_to=/stay-fees/130201%3Fmonth%3D2026-10", []string{`<input type="hidden" name="fee_return_to" value="/stay-fees/130201?month=2026-10">`}, nil},
-		{"fee return of another property", "?return_to=/stay-fees/130202", nil, []string{`fee_return_to`}},
-		{"fee list return", "?return_to=/stay-fees", []string{`name="fee_return_to" value="/stay-fees"`}, nil},
+		{"saved banner", "?section=basics&saved=1&msg=Saved%20it", []string{`<div class="banner ok section-notice save-summary" role="status" tabindex="-1" data-save-summary><span class="grow">Saved it</span></div>`}, nil},
+		{"message without saved", "?section=basics&msg=Saved%20it", nil, []string{`save-summary`}},
+		{"fee return", "?section=fee&return_to=/stay-fees/130201%3Fmonth%3D2026-10", []string{`<input type="hidden" name="fee_return_to" value="/stay-fees/130201?month=2026-10">`}, nil},
+		{"fee return of another property", "?section=fee&return_to=/stay-fees/130202", nil, []string{`fee_return_to`}},
+		{"fee list return", "?section=fee&return_to=/stay-fees", []string{`name="fee_return_to" value="/stay-fees"`}, nil},
 		{"add calendar", "?view=bookings&add_calendar=1", []string{`<div class="calendar-connect" id="calendar-connect"`}, nil},
-		{"created", "?created=1", []string{`<div class="calendar-connect" id="calendar-connect"`}, []string{`#add-stay-panel`}},
+		{"created", "?view=settings&section=calendars&created=1", []string{`<div class="calendar-connect" id="calendar-connect"`}, []string{`#add-stay-panel`}},
 	} {
 		rec := adGet(mux, "/apartments/130201"+c.query, 130001, 0, "en")
 		if rec.Code != 200 {
@@ -364,11 +402,11 @@ func TestApartmentDetailSetup(t *testing.T) {
 	adCheck(t, "first setup", body, []string{
 		`<section class="pv setup-continue-card" aria-label="Property setup">`, `<a class="ui-btn ui-btn-primary" href="/apartments/130202/setup/property">Continue</a>`,
 		`<form method="post" action="/apartments/130202/setup" class="inline">`, `name="action" value="hide"`,
-		`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`, `<div class="prop-layout" data-start-section="sec-basics">`,
-		`<a class="ui-btn ui-btn-secondary ui-btn-compact copy-settings-open" href="/apartments/130202?view=settings&amp;section=property&amp;copy=choose" data-sheet-open="copy-settings">`,
+		`data-hub-row="basics"`,
+		`<a class="ui-btn ui-btn-secondary ui-btn-compact copy-settings-open" href="/apartments/130202?view=settings&amp;section=basics&amp;copy=choose" data-sheet-open="copy-settings">`,
 		`<form method="get" action="/apartments/130202" class="copy-property-form">`,
 		`<option value="130201">Loft &lt;A&gt;</option>`,
-	}, []string{`id="sec-archive"`, `id="sec-police" open`, `Old archived`, `Other host`})
+	}, []string{`id="sec-archive"`, `Old archived`, `Other host`})
 	// a hidden guide
 	if err := onboarding.SetHidden(ctx, settings, adPlain, true); err != nil {
 		t.Fatal(err)
@@ -422,16 +460,20 @@ func TestApartmentDetailCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := adGet(adMux(pool, nil), "/apartments/130202?copy_from=130201&copy=choose", 130001, 0, "en").Body.String()
-	adCheck(t, "copy", body, []string{
-		`<div class="copy-settings-bar">`, `Copied from Loft &lt;A&gt;`,
+	adCheck(t, "copy basics", body, []string{
 		`<option value="130101" selected>Alpha Co</option>`,                       // the operator
 		`<option value="130102" selected>Beta &amp; Sons &lt;s.r.o.&gt;</option>`, // the controller
 		`<option value="130201" selected>Loft &lt;A&gt;</option>`,                 // the dialog
 		`<dialog id="copy-settings" class="ui-dialog copy-settings-dialog" aria-labelledby="copy-settings-title" open>`,
+	}, nil)
+	msgBody := adGet(adMux(pool, nil), "/apartments/130202?view=settings&section=messages&copy_from=130201", 130001, 0, "en").Body.String()
+	adCheck(t, "copy messages", msgBody, []string{
 		`id="permalink_window_days" name="permalink_window_days" min="1" max="30" aria-describedby="permalink_window_days-help"
-                 value="4"`, // an empty window is filled from the loft
-		`data-strip="fee" data-state="ok"><i class="sd" aria-hidden="true"></i><b>Stay fee</b><small>40 Kč</small>`,
-		`<option value="10" selected>Tourism</option>`, // a purpose that is set stays
+               value="4"`,
+	}, nil)
+	polBody := adGet(adMux(pool, nil), "/apartments/130202?view=settings&section=police&copy_from=130201", 130001, 0, "en").Body.String()
+	adCheck(t, "copy police", polBody, []string{
+		`<option value="10" selected>Tourism</option>`,
 		`name="automation_mode" value="scheduled" checked`,
 	}, []string{`<option value="27" selected>`})
 	var legal *int64
@@ -513,22 +555,24 @@ func TestApartmentDetailDoor(t *testing.T) {
 	adWorld(t, pool)
 	env := adLockWorld(t, pool)
 	mux := adMux(pool, env)
-	body := adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
-	adCheck(t, "on", body, []string{`data-strip="door" data-state="ok">`, `<small>Enabled</small>`,
+	hubBody := adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
+	adCheck(t, "on hub", hubBody, []string{`data-strip="door" data-state="ok">`, `<small>Enabled</small>`}, nil)
+	body := adGet(mux, "/apartments/130201?view=settings&section=lock", 130001, 0, "en").Body.String()
+	adCheck(t, "on", body, []string{
 		`<div data-door-code-window data-buffer="1"`, `data-checkin="14" data-checkout="10"`,
 		`<dd data-window-start>13:00 · arrival day</dd>`, `<dd data-window-end>11:00 · departure day</dd>`,
 		`<dl class="ui-facts" data-window-values>`, `<p data-window-missing hidden>`,
 		// the Door lock section
-		`<details class="prop-sec" id="sec-lock"`, `<div class="lock-state" id="lock-connected-off" data-state="on" role="status">`, `<b>Automatic door codes: On</b>`, `<small>Lock online</small>`,
+		`data-settings-section="lock"`, `<div class="lock-state" id="lock-connected-off" data-state="on" role="status">`, `<b>Automatic door codes: On</b>`, `<small>Lock online</small>`,
 		`<form method="post" action="/apartments/130201/door-codes" class="lock-state-form">`, `<input type="hidden" name="mode" value="off">`, `>Turn off</button>`,
 		`<input type="hidden" name="return_to" value="/apartments/130201?view=settings&amp;section=lock#sec-lock">`,
-		`<section class="panel property-section ui-section" id="door-code">`, `<select form="property-settings-form" id="lock_checkin_hour" name="lock_checkin_hour" data-hour-twin="checkin_hour" required>`,
+		`<div class="property-section" id="door-code">`, `<select form="property-settings-form" id="lock_checkin_hour" name="lock_checkin_hour" data-hour-twin="checkin_hour" required>`,
 		`<option value="14" selected>14:00</option>`,
 		`<option value="7001" selected>Front door (ID 7001)</option>`,
 		`<option value="7002" disabled>Cellar &lt;x&gt; (ID 7002) · in use by Plain</option>`,
-		`<input form="property-settings-form" type="hidden" name="door_code_section" value="1">`,
+		`<input type="hidden" name="door_code_section" value="1">`,
 		// the lock list
-		`<section class="panel property-section ui-section" id="smart-locks">`, `<details class="ui-section" id="smart-locks-add-more">`, `<code id="ttlock-receiver-more">uh-test</code>`,
+		`<section class="ui-section-card property-section" id="smart-locks">`, `<details class="ui-details-box" id="smart-locks-add-more">`, `<code id="ttlock-receiver-more">uh-test</code>`,
 		`<section class="ui-section" id="smart-locks-list">`, `<p><strong>Front door</strong> · ID 7001`, `· battery 85 %</p>`, `<p><strong>Cellar &lt;x&gt;</strong> · ID 7002`,
 		`<p class="ui-sub">Plain</p>`, `<p class="ui-sub">Loft &lt;A&gt;</p>`, `<p class="ui-sub"><strong>Time zone is not Prague. Fix it in the TTLock app.</strong></p>`,
 		`<form method="post" action="/smart-locks/refresh" class="inline"><input type="hidden" name="_csrf"`, `<form method="post" action="/smart-locks/remove" class="inline"`,
@@ -538,15 +582,15 @@ func TestApartmentDetailDoor(t *testing.T) {
 	}
 	// a lock that the account no longer lists is offline; missing hours are "times"
 	mustExec(t, pool, `UPDATE lock_account SET status = 'reauth'`)
-	body = adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
-	adCheck(t, "offline", body, []string{`data-strip="door" data-state="bad">`, `<div class="prop-sec-missing" data-missing="lock" role="note"><p>Lock offline.`,
+	body = adGet(mux, "/apartments/130201?view=settings&section=lock", 130001, 0, "en").Body.String()
+	adCheck(t, "offline", body, []string{`<div class="prop-sec-missing" data-missing="lock" role="note"><p>Lock offline.`,
 		`<small>TTLock no longer accepts this connection.`, `data-state="offline" role="status">`}, nil)
 	mustExec(t, pool, `UPDATE apartment SET checkout_hour = NULL WHERE id = $1`, adLoft)
-	body = adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
-	adCheck(t, "times", body, []string{`data-strip="door" data-state="bad">`, `<dl class="ui-facts" data-window-values hidden>`, `<p data-window-missing>`, `data-checkout=""`}, nil)
+	body = adGet(mux, "/apartments/130201?view=settings&section=lock", 130001, 0, "en").Body.String()
+	adCheck(t, "times", body, []string{`<dl class="ui-facts" data-window-values hidden>`, `<p data-window-missing>`, `data-checkout=""`}, nil)
 	// near midnight the window wraps to the previous and the next day
 	mustExec(t, pool, `UPDATE apartment SET checkin_hour = 0, checkout_hour = 23 WHERE id = $1`, adLoft)
-	body = adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
+	body = adGet(mux, "/apartments/130201?view=settings&section=lock", 130001, 0, "en").Body.String()
 	adCheck(t, "wrap", body, []string{`<dd data-window-start>23:00 · day before arrival</dd>`, `<dd data-window-end>00:00 · day after departure</dd>`}, nil)
 	// door codes off, or not in the owner's plan: no door state, no window
 	for name, extra := range map[string]map[string]string{"switched off": nil, "billing without the add-on": {"UBYHOST_DOOR_CODES": "1", "UBYHOST_TTLOCK_CLIENT_ID": "id",
@@ -554,8 +598,8 @@ func TestApartmentDetailDoor(t *testing.T) {
 		if name != "switched off" {
 			mustExec(t, pool, `INSERT INTO billing_account (owner_user_id, status, plan, addon_ttlock, updated_at) VALUES (130001, 'active', 'standard', 0, $1)`, stamp0)
 		}
-		body = adGet(adMux(pool, extra), "/apartments/130201", 130001, 0, "en").Body.String()
-		adCheck(t, name, body, []string{`data-strip="door" data-state="off">`, `<div class="lock-state" id="lock-unavailable" data-state="off" role="status">`,
+		body = adGet(adMux(pool, extra), "/apartments/130201?view=settings&section=lock", 130001, 0, "en").Body.String()
+		adCheck(t, name, body, []string{`<div class="lock-state" id="lock-unavailable" data-state="off" role="status">`,
 			`<small>Door codes are not enabled on this deployment.</small>`}, []string{`data-door-code-window`, `door_code_section`, `id="smart-locks"`})
 	}
 }
@@ -584,7 +628,7 @@ func TestApartmentDetailPoliceFindings(t *testing.T) {
 	adWorld(t, pool)
 	mux := adMux(pool, nil)
 	mustExec(t, pool, `UPDATE apartment SET uby_ws_user = 'portal-login', uby_mark = 'LOGIN', uby_name = 'FLAT WITHOUT ADDRESS' WHERE id = $1`, adLoft)
-	body := adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
+	body := adGet(mux, "/apartments/130201?view=settings&section=police", 130001, 0, "en").Body.String()
 	adCheck(t, "findings", body, []string{
 		`<p class="police-letter-note" role="note" data-police-check-code="login_prefix">The login does not start with UBY-WS.`,
 		`<p class="police-letter-note" role="note" data-police-check-code="name_address">The facility name has no street and house number.`,
@@ -592,10 +636,10 @@ func TestApartmentDetailPoliceFindings(t *testing.T) {
 	}, []string{`mark_is_login_suffix`})
 	// matching UBY-WS_ suffix and uby_mark produces no warning
 	mustExec(t, pool, `UPDATE apartment SET uby_ws_user = 'UBY-WS_ZZTOP', uby_mark = 'zztop', uby_name = 'BYT VINOHRADSKA 12' WHERE id = $1`, adLoft)
-	body = adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
+	body = adGet(mux, "/apartments/130201?view=settings&section=police", 130001, 0, "en").Body.String()
 	adCheck(t, "mark", body, nil, []string{`mark_is_login_suffix`, `login_prefix`, `name_address`})
 	// once a report was accepted, only the facts about the saved values remain
 	mustExec(t, pool, `INSERT INTO submission (id, apartment_id, created_at, state) VALUES (1, $1, $2, 'ok_duplicate')`, adLoft, stamp0)
-	body = adGet(mux, "/apartments/130201", 130001, 0, "en").Body.String()
+	body = adGet(mux, "/apartments/130201?view=settings&section=police", 130001, 0, "en").Body.String()
 	adCheck(t, "accepted", body, nil, []string{`data-police-check-code`})
 }
