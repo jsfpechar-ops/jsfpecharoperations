@@ -69,3 +69,4 @@ Append-only.
 - 2026-12-05 [infra] Python & `App/` deleted (2119); `migrations_pg/`, `static/`, `tests/` top-level; CI Go+PG+layout-lint | owner | 2119
 - 2026-12-08 [workflow] Disabled hard `read_guard.py` block by default (`READ_GUARD_STRICT=1` to opt in) | owner | 2131
 - 2026-12-08 [pms/ai] Plan B `UbyHost Ultra` on Channex WhiteLabel API v1 (`$0` staging, EU DPA, Channel iFrame; Hostex rejected WL/DPA, NextPax 50-unit min) + Leon Inbox AI + native TTLock | owner | [plan](../plans/pms-whitelabel-channex-20261208.md)
+- 2026-12-12 [door-codes] TTLock per-property custom early/late hours: independent `door_code_early_hours` and `door_code_late_hours`, 0–6 h each (default 1/1) | owner | [2163](../tasks/2163-ttlock-custom-early-late-hours.md)
