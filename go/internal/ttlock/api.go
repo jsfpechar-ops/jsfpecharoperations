@@ -111,7 +111,13 @@ func validPermanentPIN(pin string) bool {
 // widening the window by bufferHours elapsed hours on each side (before check-in and after check-out).
 // Resolving the nominal Prague hours first keeps the margin at exact elapsed hours across DST switches.
 func StayWindow(dateFrom, dateTo string, checkinHour, checkoutHour, bufferHours int) (int64, int64, error) {
-	if bufferHours < 0 {
+	return StayWindowAsymmetric(dateFrom, dateTo, checkinHour, checkoutHour, bufferHours, bufferHours)
+}
+
+// StayWindowAsymmetric is StayWindow with independent margins: earlyHours before check-in and
+// lateHours after check-out, both in elapsed hours.
+func StayWindowAsymmetric(dateFrom, dateTo string, checkinHour, checkoutHour, earlyHours, lateHours int) (int64, int64, error) {
+	if earlyHours < 0 || lateHours < 0 {
 		return 0, 0, ErrBufferHours
 	}
 	if checkinHour < 0 || checkinHour > 23 || checkoutHour < 0 || checkoutHour > 23 {
@@ -129,9 +135,10 @@ func StayWindow(dateFrom, dateTo string, checkinHour, checkoutHour, bufferHours 
 	if err != nil {
 		return 0, 0, fmt.Errorf("ttlock: date_to: %w", err)
 	}
-	buffer := time.Duration(bufferHours) * time.Hour
-	start := time.Date(startDay.Year(), startDay.Month(), startDay.Day(), checkinHour, 0, 0, 0, loc).Add(-buffer)
-	end := time.Date(endDay.Year(), endDay.Month(), endDay.Day(), checkoutHour, 0, 0, 0, loc).Add(buffer)
+	early := time.Duration(earlyHours) * time.Hour
+	late := time.Duration(lateHours) * time.Hour
+	start := time.Date(startDay.Year(), startDay.Month(), startDay.Day(), checkinHour, 0, 0, 0, loc).Add(-early)
+	end := time.Date(endDay.Year(), endDay.Month(), endDay.Day(), checkoutHour, 0, 0, 0, loc).Add(late)
 	if !end.After(start) {
 		return 0, 0, ErrWindow
 	}
