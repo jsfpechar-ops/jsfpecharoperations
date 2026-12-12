@@ -278,7 +278,7 @@ def test_checkin_autofiling_geometry_and_tooltips(go_web, go_cookie, autofiling_
 
             for label, path in (
                 ("apartments-new", "/apartments/new"),
-                ("property-settings", f"/apartments/{w['apt_scheduled']}"),
+                ("property-settings", f"/apartments/{w['apt_scheduled']}?view=settings&section=basics"),
                 ("wizard-property", f"/apartments/{w['apt_scheduled']}/setup/property"),
             ):
                 resp = page.goto(f"{base}{path}")
