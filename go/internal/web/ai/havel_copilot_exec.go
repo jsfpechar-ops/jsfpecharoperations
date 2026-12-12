@@ -279,7 +279,7 @@ func prepareProposalStep(ctx context.Context, tc *CopilotToolContext, typ string
 			return step, err
 		}
 		step.Title = fmt.Sprintf("Update operational notes on %s", name)
-		step.Detail = summariseChangedFields(params, "guide_url", "checkin_hour", "checkout_hour", "door_code_buffer_hours")
+		step.Detail = summariseChangedFields(params, "guide_url", "checkin_hour", "checkout_hour", "door_code_early_hours", "door_code_late_hours", "door_code_buffer_hours")
 	case "resolve_alert":
 		aid, ok := argInt64(params, "alert_id")
 		if !ok {
@@ -779,8 +779,18 @@ func executeOneStepKeyed(ctx context.Context, pool *pgxpool.Pool, ownerID int64,
 		if notes.checkout != nil {
 			addSet("checkout_hour", *notes.checkout)
 		}
-		if notes.buffer != nil {
-			addSet("door_code_buffer_hours", *notes.buffer)
+		if notes.earlyHours != nil {
+			addSet("door_code_early_hours", *notes.earlyHours)
+		}
+		if notes.lateHours != nil {
+			addSet("door_code_late_hours", *notes.lateHours)
+		}
+		bufferSync := notes.buffer
+		if bufferSync == nil && notes.earlyHours != nil && notes.lateHours != nil && *notes.earlyHours == *notes.lateHours && *notes.earlyHours <= 1 {
+			bufferSync = notes.earlyHours
+		}
+		if bufferSync != nil {
+			addSet("door_code_buffer_hours", *bufferSync)
 		}
 		tag, err := pool.Exec(ctx, "UPDATE apartment SET "+strings.Join(sets, ", ")+" WHERE id = $1 AND owner_user_id = $2 AND archived_at IS NULL", qArgs...)
 		if err != nil || tag.RowsAffected() == 0 {
@@ -1048,6 +1058,7 @@ func propertyOwnedBy(ctx context.Context, pool *pgxpool.Pool, pid, ownerID int64
 type propertyNotesUpdate struct {
 	guideURL                  string
 	checkin, checkout, buffer *int64
+	earlyHours, lateHours     *int64
 }
 
 func parsePropertyNotes(params map[string]any) (propertyNotesUpdate, error) {
@@ -1060,11 +1071,25 @@ func parsePropertyNotes(params map[string]any) (propertyNotesUpdate, error) {
 	if u.checkout, err = parseHourParam(params, "checkout_hour", 23); err != nil {
 		return u, err
 	}
+	if u.earlyHours, err = parseHourParam(params, "door_code_early_hours", 6); err != nil {
+		return u, err
+	}
+	if u.lateHours, err = parseHourParam(params, "door_code_late_hours", 6); err != nil {
+		return u, err
+	}
 	if u.buffer, err = parseHourParam(params, "door_code_buffer_hours", 1); err != nil {
 		return u, err
 	}
-	if u.guideURL == "" && u.checkin == nil && u.checkout == nil && u.buffer == nil {
-		return u, fmt.Errorf("update_property_notes needs at least one of guide_url, checkin_hour, checkout_hour, door_code_buffer_hours")
+	if u.buffer != nil {
+		if u.earlyHours == nil {
+			u.earlyHours = u.buffer
+		}
+		if u.lateHours == nil {
+			u.lateHours = u.buffer
+		}
+	}
+	if u.guideURL == "" && u.checkin == nil && u.checkout == nil && u.earlyHours == nil && u.lateHours == nil && u.buffer == nil {
+		return u, fmt.Errorf("update_property_notes needs at least one of guide_url, checkin_hour, checkout_hour, door_code_early_hours, door_code_late_hours, door_code_buffer_hours")
 	}
 	return u, nil
 }

@@ -14,6 +14,64 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
 
+type flushRecorder struct {
+	*httptest.ResponseRecorder
+	flushed chan struct{}
+}
+
+func newFlushRecorder() *flushRecorder {
+	return &flushRecorder{
+		ResponseRecorder: httptest.NewRecorder(),
+		flushed:          make(chan struct{}, 16),
+	}
+}
+
+func (r *flushRecorder) Flush() {
+	r.ResponseRecorder.Flush()
+	select {
+	case r.flushed <- struct{}{}:
+	default:
+	}
+}
+
+func waitForSubscriber(t *testing.T, b *Broker, ownerID int64, done <-chan struct{}) {
+	t.Helper()
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		b.mu.RLock()
+		n := len(b.subs[ownerID])
+		b.mu.RUnlock()
+		if n > 0 {
+			return
+		}
+		select {
+		case <-done:
+			return
+		case <-deadline.C:
+			t.Fatalf("timed out waiting for SSE subscriber for owner %d", ownerID)
+		case <-ticker.C:
+		}
+	}
+}
+
+func waitForFlushes(t *testing.T, ch <-chan struct{}, want int, done <-chan struct{}) {
+	t.Helper()
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	for got := 0; got < want; got++ {
+		select {
+		case <-ch:
+		case <-done:
+			return
+		case <-deadline.C:
+			t.Fatalf("timed out waiting for %d SSE flushes (got %d)", want, got)
+		}
+	}
+}
+
 func parseSSEEvents(t *testing.T, body string) []Event {
 	t.Helper()
 	var out []Event
@@ -125,20 +183,20 @@ func TestDelegatedInboxEventsAndUnreadCountsScopedPG(t *testing.T) {
 	mCtx, mCancel := context.WithCancel(context.Background())
 	mReq := httptest.NewRequest(http.MethodGet, "/inbox/events", nil).WithContext(mCtx)
 	mReq.AddCookie(&http.Cookie{Name: session.CookieName, Value: memberTok})
-	mRec := httptest.NewRecorder()
+	mRec := newFlushRecorder()
 	mDone := make(chan struct{})
 	go func() {
 		handler.ServeHTTP(mRec, mReq)
 		close(mDone)
 	}()
 
-	time.Sleep(40 * time.Millisecond)
+	waitForSubscriber(t, broker, ownerID, mDone)
 	// Excluded-property event & unscoped/nil-apartment event must be dropped.
 	broker.Publish(ownerID, Event{Type: "thread_updated", ThreadID: threadExcluded1, ApartmentID: aptExcluded, Unread: 3})
 	broker.Publish(ownerID, Event{Type: "thread_updated", ThreadID: threadExcluded2, ApartmentID: 0, Unread: 3})
 	// Authorized-property event must arrive with scoped unread count (1, not 3).
 	broker.Publish(ownerID, Event{Type: "draft_ready", ThreadID: threadAllowed, ApartmentID: aptAllowed, Unread: 3})
-	time.Sleep(40 * time.Millisecond)
+	waitForFlushes(t, mRec.flushed, 2, mDone)
 	mCancel()
 	<-mDone
 
@@ -164,17 +222,17 @@ func TestDelegatedInboxEventsAndUnreadCountsScopedPG(t *testing.T) {
 	oCtx, oCancel := context.WithCancel(context.Background())
 	oReq := httptest.NewRequest(http.MethodGet, "/inbox/events", nil).WithContext(oCtx)
 	oReq.AddCookie(&http.Cookie{Name: session.CookieName, Value: ownerTok})
-	oRec := httptest.NewRecorder()
+	oRec := newFlushRecorder()
 	oDone := make(chan struct{})
 	go func() {
 		handler.ServeHTTP(oRec, oReq)
 		close(oDone)
 	}()
 
-	time.Sleep(40 * time.Millisecond)
+	waitForSubscriber(t, broker, ownerID, oDone)
 	broker.Publish(ownerID, Event{Type: "thread_updated", ThreadID: threadExcluded1, ApartmentID: aptExcluded, Unread: 3})
 	broker.Publish(ownerID, Event{Type: "draft_ready", ThreadID: threadAllowed, ApartmentID: aptAllowed, Unread: 3})
-	time.Sleep(40 * time.Millisecond)
+	waitForFlushes(t, oRec.flushed, 3, oDone)
 	oCancel()
 	<-oDone
 

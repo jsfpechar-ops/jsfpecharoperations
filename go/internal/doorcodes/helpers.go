@@ -146,9 +146,9 @@ func hourOf(h *int64) int {
 	return int(*h)
 }
 
-// bufferHoursOf returns the per-property buffer (0 or 1), falling back to the global setting.
-func bufferHoursOf(h *int64, fallback int) int {
-	if h != nil && (*h == 0 || *h == 1) {
+// accessHoursOf returns a per-property early or late margin (0..6 hours), falling back to the global setting.
+func accessHoursOf(h *int64, fallback int) int {
+	if h != nil && *h >= 0 && *h <= 6 {
 		return int(*h)
 	}
 	return fallback
