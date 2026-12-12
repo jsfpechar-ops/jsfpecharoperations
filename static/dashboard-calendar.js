@@ -336,7 +336,7 @@
     const overlay = el("div", "cal-pills"), ends = [], hidden = [0, 0, 0, 0, 0, 0, 0];
     let shown = 1; // 0905: stays that overlap stack in their own lanes; only a 4th and later stay folds into "+N"
     const thinBars = cleaningMode && !matchMedia("(min-width:768px)").matches; // phone: decorative 8 px bars, not tap targets
-    const PILL_LANES = matchMedia("(min-width:768px)").matches || cleaningMode ? 3 : 1; // the dashboard phone tile shows every stay as a dot; the cleaning page shows thin bars
+    const PILL_LANES = 3; // stack overlapping stays into up to 3 lanes on all viewports; 4th+ folds into "+N"
     state.events.filter(event => event.kind !== "cleaning" && event.start < to && event.end > from)
       .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end) || String(a.id).localeCompare(String(b.id)))
       .forEach(event => {
@@ -360,8 +360,8 @@
         pill.append(el("span", "cal-pill-avatar", (name.trim().charAt(0) || "·").toUpperCase()), el("span", "cal-pill-name", name));
         overlay.append(pill);
       });
-    // 0967: on the host calendar at 768 px and up the "+N" badge gets its own last grid row under the stay lanes, so it never covers a bar.
-    const overflowLane = !cleaningMode && matchMedia("(min-width:768px)").matches && hidden.some(Boolean);
+    // 0967: "+N" badge gets its own last grid row under the stay lanes so it never covers a bar.
+    const overflowLane = !cleaningMode && hidden.some(Boolean);
     hidden.forEach((count, index) => {
       if (!count) return;
       const date = addDays(week, index), more = el("button", "cal-pill-more", "+" + String(count));
@@ -1101,13 +1101,15 @@
   }));
   ["date_from", "date_to", "apartment_id"].forEach(name => form.elements[name].addEventListener("change", updateNights));
   async function refreshDashboardRegions() {
+    const keys = ["stats", "work"].filter(key => document.querySelector('[data-dashboard-refresh="' + key + '"]'));
+    if (!keys.length) return;
     const response = await fetch(location.pathname + location.search, {
       credentials: "same-origin", headers: { Accept: "text/html" }, cache: "no-store"
     });
     if (!response.ok || response.redirected || !(response.headers.get("content-type") || "").includes("text/html"))
       throw new Error("dashboard-refresh");
     const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
-    for (const key of ["stats", "work"]) {
+    for (const key of keys) {
       const current = document.querySelector('[data-dashboard-refresh="' + key + '"]');
       const fresh = parsed.querySelector('[data-dashboard-refresh="' + key + '"]');
       if (!current || !fresh) throw new Error("dashboard-refresh");
