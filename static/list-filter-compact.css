@@ -190,6 +190,7 @@ body.v2 #entry-codes .entry-codes-form-grid{display:grid;grid-template-columns:m
 body.v2 #entry-codes .entry-codes-form .field{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
 body.v2 #entry-codes .entry-codes-form .field label{font-size:13px;font-weight:600;color:var(--ink2);margin:0}
 body.v2 #entry-codes .entry-codes-form .field :is(input,select){margin:0;height:40px}
+body.v2 #entry-codes .entry-codes-form .field input[type="date"]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none}
 body.v2 #entry-codes .entry-codes-form .field select{padding-right:34px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23625f5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
 body.v2 #entry-codes .entry-codes-form .action-group{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0}
 body.v2 #entry-codes .entry-codes-add-details{margin:0;border:0;padding:0;background:transparent}
@@ -204,3 +205,62 @@ body.v2 .cleaning-form textarea{min-height:120px;height:auto;padding:12px 14px;l
 .cleaning-code-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .cleaning-timing-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 body.v2 .ov-head .head-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+
+/* Inline section notices: clean 1px border, no programmatic blue focus ring */
+body.v2 .section-notice:focus:not(:focus-visible){outline:none;box-shadow:none}
+body.v2 .section-notice.ok{border:1px solid #b9dcc8;border-left-width:1px;border-radius:var(--radius-md,12px);background:#f3faf6}
+body.v2 .section-notice.err{border:1px solid #e8b8b4;border-left-width:1px;border-radius:var(--radius-md,12px);background:#fdf5f5}
+
+/* Door access & codes: unified 2-card method picker + 3-step TTLock wizard card */
+body.v2 .door-access-picker{display:grid;gap:12px;margin:0 0 18px}
+body.v2 .door-access-picker-head{display:grid;gap:2px}
+body.v2 .door-access-picker-title{margin:0;font-size:16px;font-weight:700;color:var(--ink)}
+body.v2 .door-access-picker-sub{margin:0;font-size:13.5px;color:var(--ink3);line-height:1.4}
+body.v2 .door-method-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:640px){body.v2 .door-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body.v2 .door-method-card{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink);transition:border-color 0.15s ease,background-color 0.15s ease}
+body.v2 .door-method-card:hover{border-color:var(--ink3)}
+body.v2 .door-method-card[data-active="true"]{border-color:#147a4a;background:#f8fcf9}
+body.v2 .door-method-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+body.v2 .door-method-name{font-size:15px;font-weight:700;color:var(--ink)}
+body.v2 .door-method-sub{font-size:13px;line-height:1.4;color:var(--ink3)}
+body.v2 .door-method-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--canvas-subtle,#f4f3ef);color:var(--ink2);white-space:nowrap}
+body.v2 .door-method-badge.is-on{background:#e7f6ee;color:#147a4a}
+body.v2 .door-method-badge.is-progress{background:#eef3fa;color:#28558a}
+body.v2 .door-method-badge.is-warn{background:#fdf3e4;color:#995c00}
+
+body.v2 .ttlock-card{display:grid;gap:14px;padding:20px;background:#fff;border:1px solid var(--line);border-radius:16px;margin:0 0 18px}
+body.v2 .ttlock-card-head{display:grid;gap:12px}
+body.v2 .ttlock-card-head h2.property-section-title{margin:0;font-size:18px;font-weight:700;color:var(--ink)}
+body.v2 .ttlock-card > section.panel.property-section{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+body.v2 .ttlock-stepper{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+body.v2 .ttlock-step{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--canvas-subtle,#fafaf8);color:var(--ink3)}
+body.v2 .ttlock-step.is-current{border-color:var(--ink);background:var(--ink);color:#fff}
+body.v2 .ttlock-step.is-done{border-color:#b9dcc8;background:#f3faf6;color:#147a4a}
+body.v2 .ttlock-share-block{display:grid;gap:12px}
+body.v2 .ttlock-subhead{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
+body.v2 .ttlock-copy-label{margin:0;font-size:13.5px;color:var(--ink2)}
+body.v2 .ttlock-copy-row{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;background:var(--canvas-subtle,#fafaf8);border:1px solid var(--line);border-radius:12px;min-width:0}
+body.v2 .ttlock-copy-row code{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;background:transparent;padding:0;border:0}
+body.v2 .ttlock-copy-row .copy-btn{flex:none;margin:0;width:auto;min-height:36px;padding:0 14px;background:#fff;border:1px solid var(--line);border-radius:10px}
+body.v2 .ttlock-steps-box{display:grid;gap:8px;padding:14px 16px;background:var(--canvas-subtle,#fafaf8);border:1px solid var(--line);border-radius:12px}
+body.v2 .ttlock-steps-box .smart-locks-steps-title{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+body.v2 .ttlock-steps-box .guide-steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13.5px;line-height:1.45;color:var(--ink2)}
+body.v2 .ttlock-window-details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--canvas-subtle,#fafaf8)}
+body.v2 .ttlock-window-details > summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink2);list-style:none;display:flex;align-items:center;justify-content:space-between}
+body.v2 .ttlock-window-details > summary::-webkit-details-marker{display:none}
+body.v2 .ttlock-window-details[open] > summary{margin-bottom:10px}
+body.v2 .door-arrival-preview{padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:16px;margin:0}
+
+/* Calendars section mobile facelift: proper bordered feed cards & aligned actions */
+@media (max-width:1023px){
+  body.v2 #sec-calendars .property-view-head .actions{width:100%;justify-content:flex-start;gap:10px}
+  body.v2 #sec-calendars .property-view-head .actions .ui-btn,
+  body.v2 #sec-calendars .property-view-head .actions .sync-btn{min-height:44px}
+  body.v2 #sec-calendars .panel.tight.scroll-x{border:0;background:transparent;padding:0;box-shadow:none}
+  body.v2 .feed-table tbody{display:grid;gap:12px}
+  body.v2 .feed-table tbody tr,
+  body.v2 .feed-table tbody tr:hover{background:#fff !important;border:1px solid var(--line);border-radius:14px;padding:16px;cursor:default}
+  body.v2 .feed-table tbody tr:last-child{border-bottom:1px solid var(--line)}
+  body.v2 .feed-table td.row-actions{display:flex;justify-content:flex-end;padding-top:4px;border-top:1px solid var(--line)}
+}

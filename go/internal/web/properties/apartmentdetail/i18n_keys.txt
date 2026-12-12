@@ -362,3 +362,4 @@ workflow.link.next_stay
 workflow.link.next_stay_now
 workflow.link.no_stay
 workflow.link.no_stay.*
+property_page.door.*
