@@ -1,6 +1,6 @@
 # 2163: TTLock per-property custom early check-in and late check-out hours (0–6 h)
 
-Status: todo
+Status: review
 
 ## 1. Objective
 Replace the symmetric 0 h / 1 h TTLock door-code buffer toggle on each property with independent per-property **hours before check-in** (`door_code_early_hours`, 0–6, default 1) and **hours after check-out** (`door_code_late_hours`, 0–6, default 1), so hosts can allow flexible early check-in or late check-out without manually editing codes in TTLock.
