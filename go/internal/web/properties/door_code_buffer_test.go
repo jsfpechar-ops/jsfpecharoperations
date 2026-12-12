@@ -101,14 +101,11 @@ func TestDoorCodeBufferChoiceRenderSaveAndRefusal(t *testing.T) {
 		t.Fatalf("after invalid post door_code_buffer_hours = %d, want 0", gotBuf)
 	}
 
-	// Refused save preserves unsaved buffer=1 choice in re-rendered form (while DB stays 0).
+	// Refused save preserves unsaved buffer=1 choice in re-rendered lock sub-page (while DB stays 0).
 	rec = apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
-		"internal_name":          "Loft",
-		"legal_entity_id":        "21",
-		"checkin_hour":           "12",
-		"checkout_hour":          "11",
-		"automation_mode":        "scheduled",
-		"submit_after_hours":     "99",
+		"settings_section":       "lock",
+		"lock_checkin_hour":      "",
+		"lock_checkout_hour":     "11",
 		"door_code_section":      "1",
 		"door_code_buffer_hours": "1",
 	})

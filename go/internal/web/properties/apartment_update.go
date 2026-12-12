@@ -104,7 +104,10 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 	p := &Pages{pool: s.pool, getenv: s.getenv, now: s.now}
 	draft := *a
 	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyOpen: queryLast(r, "copy") == "choose",
-		PropertyView: "settings", SettingsSection: "property"}
+		PropertyView: "settings", SettingsSection: "basics"}
+	if sec := normalizeDetailSection(formStr(r, "settings_section")); sec != "" {
+		view.SettingsSection = sec
+	}
 	// _property_draft: the posted text fields, as typed.
 	for _, field := range apartmentTextFields {
 		if has(r, field) {
@@ -148,7 +151,7 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 		if has(r, "stay_fee_council_account") {
 			draft.StayFeeCouncilAccount, draft.StayFeeCouncilIBAN = formStr(r, "stay_fee_council_account"), ""
 		}
-		view.Status, view.SettingsSection, view.FeeAccountError = http.StatusBadRequest, "reporting", true
+		view.Status, view.SettingsSection, view.FeeAccountError = http.StatusBadRequest, "fee", true
 		view.SaveErrors = []detailSaveError{{"fee", "stay_fee_council_account"}}
 		// flash_error and fee_return_to of the extra win over the query, as
 		// data.setdefault does (a posted fee_return_to never reaches here).
@@ -196,6 +199,9 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 		}
 		if ref.timingError != "" {
 			view.SaveErrors = append(view.SaveErrors, detailSaveError{"police", "submit_after_hours"})
+		}
+		if ref.timingError != "" || len(ref.policeErrors) > 0 {
+			view.SettingsSection = "police"
 		}
 		if ref.lockTimesError {
 			// 0397: stay on the Door lock tab with the lock the host chose.
@@ -405,16 +411,44 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	operatorError, email, err := s.apartmentOperatorError(ctx, r, ws, pay)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	if operatorError != "" {
-		s.refuseApartmentSave(w, r, q, a, apartmentRefusal{operatorError: operatorError})
-		return
+	partialSection := normalizeDetailSection(formStr(r, "settings_section"))
+	var operatorError, email string
+	if partialSection == "" || has(r, "legal_entity_id") {
+		operatorError, email, err = s.apartmentOperatorError(ctx, r, ws, pay)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if operatorError != "" {
+			s.refuseApartmentSave(w, r, q, a, apartmentRefusal{operatorError: operatorError})
+			return
+		}
 	}
 	cols := applyPoliceDefaults(pay, email)
+	if partialSection != "" {
+		// Focused sub-page forms only submit their own fields; drop any omitted
+		// columns so saving one sub-page never blanks another sub-page's data.
+		for _, field := range apartmentTextFields {
+			if !has(r, field) {
+				cols = dropColumns(cols, field)
+			}
+		}
+		if !has(r, "legal_entity_id") {
+			cols = dropColumns(cols, "legal_entity_id")
+		}
+		if !has(r, "permalink_window_days") {
+			cols = dropColumns(cols, "permalink_window_days")
+		}
+		if !has(r, "permalink_reachback_days") {
+			cols = dropColumns(cols, "permalink_reachback_days")
+		}
+		if !has(r, "passport_photo_policy") {
+			cols = dropColumns(cols, "passport_photo_policy")
+		}
+		if !has(r, "ocr_scan") && partialSection != "messages" {
+			cols = dropColumns(cols, "ocr_scan")
+		}
+	}
 	// 0088: an ordinary save never switches a property off; archived stays off.
 	cols = setColumn(cols, "active", map[bool]int{true: 0, false: 1}[a.ArchivedAt != ""])
 	if !has(r, "automation_mode") {

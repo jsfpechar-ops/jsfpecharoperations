@@ -2921,11 +2921,6 @@ body.v2 .feed-url-details summary{cursor:pointer;min-height:44px;display:inline-
 body.v2 .feed-url-details summary{gap:8px}
 body.v2 .feed-url-value{display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-all;white-space:normal}
 body.v2 .feed-url-details:not([open])>.feed-url-value{visibility:hidden}
-body.v2 details.prop-sec{border:0;border-radius:0;background:transparent;margin-bottom:0;box-shadow:none}
-body.v2 details.prop-sec>summary{padding-left:0;padding-right:0}
-body.v2 details.prop-sec>summary:after{content:"";width:8px;height:8px;margin-right:6px;border:0;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform .15s;font-size:0;color:transparent;align-self:center}
-body.v2 details.prop-sec[open]>summary:after{transform:rotate(-135deg)}
-body.v2 details.prop-sec:not([open])>:not(summary){display:none}
 body.v2 .feed-url-details{border:0;border-radius:0;background:transparent;margin:0 0 var(--space-2);padding:0;display:block}
 body.v2 .feed-url-details>summary{padding:0;min-height:44px;justify-content:flex-start;font-weight:600;color:var(--ink2)}
 body.v2 .feed-url-details>summary:after{content:"";width:6px;height:6px;margin-left:8px;border:0;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);font-size:0;color:transparent}
@@ -4257,32 +4252,237 @@ body.v2 [data-leon-page] details.leon-details[open]::details-content{block-size:
     color: var(--ink);
   }
 
-  /* Property editor: quieter optional module cards below core setup */
+  /* Property editor: quieter optional status strip items */
   body.v2 .prop-strip-v2 .prop-strip-list .sc[data-prop-tier="optional"][data-state="off"] {
     background: var(--sand-50);
     border-color: var(--border);
   }
-  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"] {
-    background: var(--sand-50);
-    border-color: var(--border);
+}
+
+/* Property Settings hub & focused ?view=settings&section=<slug> sub-pages (briefs 2163-2166) */
+body.v2 .prop-settings-hub,
+body.v2 .prop-archive-card,
+body.v2 .prop-subpage-lane {
+  width: 100%;
+  max-width: 720px;
+  box-sizing: border-box;
+}
+body.v2 .prop-settings-hub > .sec {
+  margin: var(--space-4) 0 var(--space-2);
+  text-align: left;
+}
+body.v2 .prop-hub-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  overflow: hidden;
+}
+body.v2 .prop-hub-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-3) var(--space-4);
+  box-sizing: border-box;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  transition: background var(--motion-1) var(--ease-standard);
+}
+body.v2 .prop-hub-row + .prop-hub-row {
+  border-top: 1px solid var(--border);
+}
+body.v2 .prop-hub-row:hover {
+  background: var(--sand-50);
+}
+body.v2 .prop-hub-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+body.v2 .prop-hub-row > .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+body.v2 .prop-hub-row .airbnb-index-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+body.v2 .prop-hub-row .airbnb-index-title {
+  font-size: var(--size-16);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+body.v2 .prop-hub-row .airbnb-index-sub {
+  font-size: var(--size-14);
+  line-height: 1.35;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.v2 .prop-hub-row .airbnb-index-chev {
+  flex: 0 0 auto;
+  color: var(--ink-3);
+}
+body.v2 .prop-archive-card {
+  margin-top: var(--space-4);
+}
+body.v2 .prop-archive-card .prop-archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+body.v2 .prop-archive-card .prop-archive-actions .ui-btn-secondary {
+  background: var(--surface);
+  color: var(--bad);
+  border: 1px solid var(--bad);
+  box-shadow: none;
+}
+
+body.v2 .prop-subpage-header {
+  align-items: center;
+}
+body.v2 .prop-subpage-title-group {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+body.v2 .prop-subpage-crumb {
+  margin: 0;
+  font-size: var(--size-13);
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+body.v2 .prop-subpage-lane {
+  display: grid;
+  gap: var(--space-4);
+}
+body.v2 .prop-subpage-form {
+  display: grid;
+  gap: var(--space-4);
+}
+body.v2 .prop-subpage-form .required-legend {
+  margin: 0;
+}
+body.v2 .prop-subpage-lane .property-section {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+body.v2 .prop-subpage-lane .property-section > .ui-sub,
+body.v2 .prop-subpage-lane .property-section > .prop-sec-lede {
+  margin: 0;
+}
+body.v2 .prop-subpage-lane .property-section .field {
+  margin: 0;
+}
+body.v2 .prop-subpage-lane .property-section .grid {
+  row-gap: var(--space-4);
+}
+body.v2 .prop-subpage-lane .field-narrow {
+  max-width: 320px;
+}
+body.v2 .prop-subpage-lane .field-medium {
+  max-width: 420px;
+}
+body.v2 .prop-subpage-lane .copyrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+body.v2 .prop-subpage-lane .guest-copy-row {
+  gap: 12px 16px;
+}
+body.v2 .prop-subpage-lane .guest-link-actions {
+  gap: 12px 16px;
+}
+body.v2 .prop-subpage-lane .copyrow > select#fee-copy-source {
+  margin-bottom: 0;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+body.v2 .prop-subpage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: var(--space-1);
+}
+body.v2 .prop-subpage-actions .ui-btn {
+  min-height: 44px;
+}
+
+/* Autopilot trust level radio cards (brief 2163) */
+body.v2 .prop-trust-form {
+  display: grid;
+  gap: var(--space-4);
+}
+body.v2 .prop-trust-lead {
+  margin: 0;
+}
+body.v2 .trust-ladder-choices {
+  display: grid;
+  gap: var(--space-2);
+}
+body.v2 .trust-ladder-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  cursor: pointer;
+  margin: 0;
+  transition: border-color var(--motion-1) var(--ease-standard), background var(--motion-1) var(--ease-standard);
+}
+body.v2 .trust-ladder-card:hover {
+  border-color: var(--ink-3);
+}
+body.v2 .trust-ladder-card:has(.trust-ladder-radio:checked) {
+  border-color: var(--ink);
+  background: var(--sand-50);
+}
+body.v2 .trust-ladder-radio {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+body.v2 .trust-ladder-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+body.v2 .trust-ladder-name {
+  font-size: var(--size-15);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+@media (max-width: 1023px) {
+  body.v2 .prop-subpage-lane input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  body.v2 .prop-subpage-lane select,
+  body.v2 .prop-subpage-lane textarea {
+    min-height: 44px;
+    box-sizing: border-box;
   }
-  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"] > summary b {
-    color: var(--ink-2);
-    font-weight: 600;
+  body.v2:has(.prop-subpage-lane) main {
+    padding-bottom: calc(var(--tabbar-h, 64px) + var(--tabbar-safe, 0px) + 96px);
   }
-  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"][open] {
-    background: var(--surface);
-  }
-  body.v2 .form.prop-form-single details.prop-sec[data-prop-tier="optional"][open] > summary b {
-    color: var(--ink);
-  }
-  body.v2 .form.prop-form-single .prop-tier-heading[data-prop-tier="optional"] {
-    margin-top: var(--space-6);
-    margin-bottom: var(--space-1);
-    color: var(--ink-3);
-    font-size: var(--size-14);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  body.v2:has(.prop-subpage-lane) .havel-fab {
+    display: none;
   }
 }
