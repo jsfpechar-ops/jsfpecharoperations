@@ -60,12 +60,16 @@
   </div>
 {{end}}
 
-{{define "apartmentdetail.doorwindow"}}<div data-door-code-window data-buffer="{{.Buffer}}"
+{{define "apartmentdetail.doorwindow"}}<div data-door-code-window data-buffer="{{.Buffer}}" data-early="{{.EarlyHours}}" data-late="{{.LateHours}}"
      data-checkin="{{.Checkin}}" data-checkout="{{.Checkout}}"
      data-arrival="{{t "door_code.window.arrival"}}" data-departure="{{t "door_code.window.departure"}}"
      data-previous="{{t "door_code.window.previous"}}" data-next="{{t "door_code.window.next"}}"
-     data-margin-one="{{t "door_code.window.margin" "hours" 1}}" data-margin-exact="{{t "door_code.window.margin_exact"}}">
-  <p><strong>{{t "door_code.window.title"}}</strong><br><span data-window-margin>{{if eq .Buffer 0}}{{t "door_code.window.margin_exact"}}{{else}}{{t "door_code.window.margin" "hours" .Buffer}}{{end}}</span></p>
+     data-margin-exact="{{t "door_code.window.margin_exact"}}"
+     data-margin-early="{{t "door_code.window.margin_early" "early" "%(early)s"}}"
+     data-margin-late="{{t "door_code.window.margin_late" "late" "%(late)s"}}"
+     data-margin-both="{{t "door_code.window.margin_both" "early" "%(early)s" "late" "%(late)s"}}">
+  <span hidden>{{range $n := 7}}<span data-hour-word="{{$n}}">{{t (print "door_code.window.hour_acc_" $n)}}</span>{{end}}</span>
+  <p><strong>{{t "door_code.window.title"}}</strong><br><span data-window-margin>{{if and (eq .EarlyHours 0) (eq .LateHours 0)}}{{t "door_code.window.margin_exact"}}{{else if eq .LateHours 0}}{{t "door_code.window.margin_early" "early" (t (print "door_code.window.hour_acc_" .EarlyHours))}}{{else if eq .EarlyHours 0}}{{t "door_code.window.margin_late" "late" (t (print "door_code.window.hour_acc_" .LateHours))}}{{else}}{{t "door_code.window.margin_both" "early" (t (print "door_code.window.hour_acc_" .EarlyHours)) "late" (t (print "door_code.window.hour_acc_" .LateHours))}}{{end}}</span></p>
   <div aria-live="polite" aria-atomic="true">
     <dl class="ui-facts" data-window-values{{if not .Complete}} hidden{{end}}>
       <div><dt>{{t "door_code.window.from"}}</dt>
@@ -889,9 +893,15 @@
       </div>
       <div class="field">
         <label id="door-code-buffer-label">{{t "apartment.form.door_code.buffer_label"}}</label>
-        <div class="ui-choice-cards" id="door_code_buffer_hours" role="radiogroup" aria-labelledby="door-code-buffer-label">
-          {{choice_card "door_code_buffer_hours" "1" (t "apartment.form.door_code.buffer_1h") (ne $d.Buffer 0) "door-code-buffer-1h-help" (t "apartment.form.door_code.buffer_1h_help") (kv "form" "property-settings-form")}}
-          {{choice_card "door_code_buffer_hours" "0" (t "apartment.form.door_code.buffer_0h") (eq $d.Buffer 0) "door-code-buffer-0h-help" (t "apartment.form.door_code.buffer_0h_help") (kv "form" "property-settings-form")}}
+        <div class="grid two" role="group" aria-labelledby="door-code-buffer-label">
+          <div class="field"><label for="door_code_early_hours">{{t "apartment.form.door_code.early_label"}}</label>
+            <select form="property-settings-form" id="door_code_early_hours" name="door_code_early_hours">
+              {{range $.BufferHourOptions}}<option value="{{.}}"{{if eq . $d.EarlyHours}} selected{{end}}>{{t (print "apartment.form.door_code.hours_opt_" .)}}</option>{{end}}
+            </select></div>
+          <div class="field"><label for="door_code_late_hours">{{t "apartment.form.door_code.late_label"}}</label>
+            <select form="property-settings-form" id="door_code_late_hours" name="door_code_late_hours">
+              {{range $.BufferHourOptions}}<option value="{{.}}"{{if eq . $d.LateHours}} selected{{end}}>{{t (print "apartment.form.door_code.hours_opt_" .)}}</option>{{end}}
+            </select></div>
         </div>
       </div>
       <div class="field-label-row"><h2 class="property-section-title">{{t "host.door_code"}}{{help_tip "door-code-help" (print (t "apartment.form.door_code.lede") " " (t "apartment.form.door_code.manual")) "/guide#door-codes"}}</h2></div>

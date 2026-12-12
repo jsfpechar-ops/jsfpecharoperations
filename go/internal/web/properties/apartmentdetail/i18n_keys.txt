@@ -159,7 +159,6 @@ door_code.window.*
 door_code.window.arrival
 door_code.window.departure
 door_code.window.from
-door_code.window.margin
 door_code.window.missing
 door_code.window.next
 door_code.window.previous

@@ -399,16 +399,31 @@
         Number(from) >= 0 && Number(from) <= 23 && Number(until) >= 0 && Number(until) <= 23;
       var bufInput = document.querySelector('input[name="door_code_buffer_hours"]:checked') || document.querySelector('select[name="door_code_buffer_hours"]');
       var buffer = bufInput && (bufInput.value === '0' || bufInput.value === '1') ? Number(bufInput.value) : Number(preview.dataset.buffer);
+      var hourOf = function (raw, fallback) {
+        return typeof raw === 'string' && /^[0-6]$/.test(raw) ? Number(raw) : fallback;
+      };
+      var earlySel = document.querySelector('select[name="door_code_early_hours"]');
+      var lateSel = document.querySelector('select[name="door_code_late_hours"]');
+      var early = hourOf(earlySel ? earlySel.value : preview.dataset.early, buffer);
+      var late = hourOf(lateSel ? lateSel.value : preview.dataset.late, buffer);
       var marginEl = preview.querySelector('[data-window-margin]');
       if (marginEl) {
-        var marginText = buffer === 0 ? preview.dataset.marginExact : preview.dataset.marginOne;
-        if (marginText) marginEl.textContent = marginText;
+        var hourWord = function (n) {
+          var word = preview.querySelector('[data-hour-word="' + n + '"]');
+          return word ? word.textContent : String(n);
+        };
+        var marginText = early === 0 && late === 0 ? preview.dataset.marginExact
+          : late === 0 ? preview.dataset.marginEarly
+          : early === 0 ? preview.dataset.marginLate
+          : preview.dataset.marginBoth;
+        if (preview.dataset.early === undefined) marginText = buffer === 0 ? preview.dataset.marginExact : preview.dataset.marginOne;
+        if (marginText) marginEl.textContent = marginText.replace('%(early)s', hourWord(early)).replace('%(late)s', hourWord(late));
       }
       preview.querySelector('[data-window-values]').hidden = !complete;
       preview.querySelector('[data-window-missing]').hidden = complete;
       if (!complete) return;
-      var start = Number(from) - buffer;
-      var end = Number(until) + buffer;
+      var start = Number(from) - early;
+      var end = Number(until) + late;
       var clock = function (hour) { return String(((hour % 24) + 24) % 24).padStart(2, '0') + ':00'; };
       preview.querySelector('[data-window-start]').textContent =
         clock(start) + ' · ' + (start < 0 ? preview.dataset.previous : preview.dataset.arrival);
@@ -424,7 +439,7 @@
         if (other !== event.target) other.value = event.target.value;
       });
     }
-    if (twin || event.target.matches('select[name="checkin_hour"], select[name="checkout_hour"], select[name="door_code_buffer_hours"], input[name="door_code_buffer_hours"]')) updateDoorCodeWindows();
+    if (twin || event.target.matches('select[name="checkin_hour"], select[name="checkout_hour"], select[name="door_code_buffer_hours"], input[name="door_code_buffer_hours"], select[name="door_code_early_hours"], select[name="door_code_late_hours"]')) updateDoorCodeWindows();
     // 0414: door codes need both times, so the Door lock tab's pickers are required while the switch is on.
     if (event.target.id === 'door_codes') {
       document.querySelectorAll('[data-lock-times] select').forEach(function (select) {
