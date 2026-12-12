@@ -120,3 +120,93 @@ func TestBarMetaAndDisplayLabel(t *testing.T) {
 		t.Errorf("barDisplayLabel without meta = %q, want Claire Martin", got)
 	}
 }
+
+func TestBuildPropertyRails_CheckInBeforeCheckOut(t *testing.T) {
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+
+	t.Run("turnover day puts check-in first and keeps check-out right beside it", func(t *testing.T) {
+		apts := []apartmentRow{{ID: 1, Name: "Modern Apartment", Active: true}}
+		rows := []stays.Row{
+			// Departing today (earlier DateFrom, as returned by SQL)
+			{Reservation: stays.Reservation{ID: 101, ApartmentID: 1, Status: "active", DateFrom: "2026-12-08", DateTo: "2026-12-12"}, Progress: stays.Progress{Status: "failed"}},
+			// Arriving today
+			{Reservation: stays.Reservation{ID: 102, ApartmentID: 1, Status: "active", DateFrom: "2026-12-12", DateTo: "2026-12-13"}, Progress: stays.Progress{Status: "reported"}},
+			// Upcoming next week
+			{Reservation: stays.Reservation{ID: 103, ApartmentID: 1, Status: "active", DateFrom: "2026-12-19", DateTo: "2026-12-21"}, Progress: stays.Progress{Status: "reported"}},
+		}
+
+		rails, _ := buildPropertyRails(apts, rows, today)
+		if len(rails) != 1 || len(rails[0].Cards) != 3 {
+			t.Fatalf("got %d rails / %d cards, want 1 / 3", len(rails), len(rails[0].Cards))
+		}
+		got := []int64{rails[0].Cards[0].Row.Reservation.ID, rails[0].Cards[1].Row.Reservation.ID, rails[0].Cards[2].Row.Reservation.ID}
+		if got[0] != 102 || got[1] != 101 || got[2] != 103 {
+			t.Errorf("card order = %v, want [102 (today), 101 (leaves), 103 (upcoming)]", got)
+		}
+		if rails[0].Cards[0].Kind != "today" || rails[0].Cards[1].Kind != "leaves" || rails[0].Cards[2].Kind != "upcoming" {
+			t.Errorf("kinds = [%s, %s, %s], want [today, leaves, upcoming]", rails[0].Cards[0].Kind, rails[0].Cards[1].Kind, rails[0].Cards[2].Kind)
+		}
+	})
+
+	t.Run("tomorrow check-in also precedes today check-out", func(t *testing.T) {
+		apts := []apartmentRow{{ID: 1, Name: "Loft", Active: true}}
+		rows := []stays.Row{
+			{Reservation: stays.Reservation{ID: 201, ApartmentID: 1, Status: "active", DateFrom: "2026-12-09", DateTo: "2026-12-12"}, Progress: stays.Progress{Status: "reported"}},
+			{Reservation: stays.Reservation{ID: 202, ApartmentID: 1, Status: "active", DateFrom: "2026-12-13", DateTo: "2026-12-15"}, Progress: stays.Progress{Status: "reported"}},
+			{Reservation: stays.Reservation{ID: 203, ApartmentID: 1, Status: "active", DateFrom: "2026-12-20", DateTo: "2026-12-22"}, Progress: stays.Progress{Status: "reported"}},
+		}
+
+		rails, _ := buildPropertyRails(apts, rows, today)
+		got := []int64{rails[0].Cards[0].Row.Reservation.ID, rails[0].Cards[1].Row.Reservation.ID, rails[0].Cards[2].Row.Reservation.ID}
+		if got[0] != 202 || got[1] != 201 || got[2] != 203 {
+			t.Errorf("card order = %v, want [202 (tomorrow), 201 (leaves), 203 (upcoming)]", got)
+		}
+	})
+
+	t.Run("checkout stays first when no check-in is today or tomorrow", func(t *testing.T) {
+		apts := []apartmentRow{{ID: 1, Name: "Studio", Active: true}}
+		rows := []stays.Row{
+			{Reservation: stays.Reservation{ID: 301, ApartmentID: 1, Status: "active", DateFrom: "2026-12-09", DateTo: "2026-12-12"}, Progress: stays.Progress{Status: "reported"}},
+			{Reservation: stays.Reservation{ID: 302, ApartmentID: 1, Status: "active", DateFrom: "2026-12-19", DateTo: "2026-12-21"}, Progress: stays.Progress{Status: "reported"}},
+		}
+
+		rails, _ := buildPropertyRails(apts, rows, today)
+		if rails[0].Cards[0].Row.Reservation.ID != 301 || rails[0].Cards[0].Kind != "leaves" {
+			t.Errorf("card[0] = id %d kind %q, want 301 leaves", rails[0].Cards[0].Row.Reservation.ID, rails[0].Cards[0].Kind)
+		}
+	})
+
+	t.Run("property with check-in today sorts before property with only check-out today", func(t *testing.T) {
+		apts := []apartmentRow{
+			{ID: 1, Name: "Departing Only", Active: true},
+			{ID: 2, Name: "Arriving Today", Active: true},
+		}
+		rows := []stays.Row{
+			{Reservation: stays.Reservation{ID: 401, ApartmentID: 1, Status: "active", DateFrom: "2026-12-08", DateTo: "2026-12-12"}, Progress: stays.Progress{Status: "reported"}},
+			{Reservation: stays.Reservation{ID: 402, ApartmentID: 2, Status: "active", DateFrom: "2026-12-12", DateTo: "2026-12-14"}, Progress: stays.Progress{Status: "reported"}},
+		}
+
+		rails, _ := buildPropertyRails(apts, rows, today)
+		if rails[0].ID != 2 || rails[1].ID != 1 {
+			t.Errorf("rail order = [%d, %d], want [2, 1]", rails[0].ID, rails[1].ID)
+		}
+	})
+}
+
+func TestDesktopTurnover_CheckInBeforeCheckOut(t *testing.T) {
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	rows := []stays.Row{
+		{Reservation: stays.Reservation{ID: 101, Status: "active", DateFrom: "2026-12-08", DateTo: "2026-12-12"}},
+		{Reservation: stays.Reservation{ID: 102, Status: "active", DateFrom: "2026-12-12", DateTo: "2026-12-13"}},
+	}
+
+	todayRows := todayRowsOf(rows, today)
+	if len(todayRows) != 2 || !todayRows[0].Arriving || todayRows[0].Row.Reservation.ID != 102 || todayRows[1].Row.Reservation.ID != 101 {
+		t.Fatalf("todayRowsOf order = %+v, want [102 arriving, 101 departing]", todayRows)
+	}
+
+	_, next7 := buildDesktopWindow(rows, todayRows, "next7", today)
+	if len(next7) != 2 || !next7[0].Arriving || next7[0].Row.Reservation.ID != 102 || next7[1].Row.Reservation.ID != 101 {
+		t.Fatalf("next7 order = %+v, want [102 arriving, 101 departing]", next7)
+	}
+}
