@@ -251,6 +251,15 @@ body.v2 .ttlock-window-details > summary{cursor:pointer;font-size:13.5px;font-we
 body.v2 .ttlock-window-details > summary::-webkit-details-marker{display:none}
 body.v2 .ttlock-window-details[open] > summary{margin-bottom:10px}
 body.v2 .door-arrival-preview{padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:16px;margin:0}
+body.v2 .entry-code-instructions-field{grid-column:1 / -1}
+body.v2 .entry-code-instructions-field textarea{width:100%;max-width:100%;box-sizing:border-box;min-height:68px;resize:vertical}
+body.v2 .ttlock-instructions-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:10px}
+body.v2 .entry-order-row{display:flex;align-items:center;gap:10px}
+body.v2 .entry-order-row .ui-kv-label{flex:1 1 auto;min-width:0}
+body.v2 .entry-order-row .ui-kv-value{flex:none;text-align:right}
+body.v2 .entry-order-btns{display:inline-flex;align-items:center;gap:4px;flex:none}
+body.v2 .entry-order-btn{min-width:34px;min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font-weight:700;line-height:1}
+body.v2 .entry-order-btn[disabled]{opacity:.35;cursor:default}
 
 /* Calendars section mobile facelift: proper bordered feed cards & aligned actions */
 @media (max-width:1023px){

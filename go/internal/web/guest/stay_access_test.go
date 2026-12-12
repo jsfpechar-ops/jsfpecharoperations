@@ -157,7 +157,7 @@ func TestLoadEntryCodesStayRequiresTTLockProvider(t *testing.T) {
 		},
 	}
 
-	_, hasLock, err := deps.loadEntryCodesStay(ctx, aptID, "2026-06-01", "2026-06-05")
+	_, hasLock, _, _, err := deps.loadEntryCodesStay(ctx, aptID, "2026-06-01", "2026-06-05")
 	if err != nil {
 		t.Fatalf("loadEntryCodesStay disabled: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestLoadEntryCodesStayRequiresTTLockProvider(t *testing.T) {
 	}
 
 	mustExec(t, pool, `UPDATE apartment SET lock_provider = 'ttlock', lock_id = 'lock-1' WHERE id = $1`, aptID)
-	_, hasLock, err = deps.loadEntryCodesStay(ctx, aptID, "2026-06-01", "2026-06-05")
+	_, hasLock, _, _, err = deps.loadEntryCodesStay(ctx, aptID, "2026-06-01", "2026-06-05")
 	if err != nil {
 		t.Fatalf("loadEntryCodesStay enabled: %v", err)
 	}

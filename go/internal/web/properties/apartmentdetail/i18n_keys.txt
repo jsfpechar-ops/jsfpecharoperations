@@ -234,12 +234,16 @@ property_page.entry_codes.clear
 property_page.entry_codes.empty
 property_page.entry_codes.expired
 property_page.entry_codes.field.code
+property_page.entry_codes.field.instructions
+property_page.entry_codes.field.instructions_help
 property_page.entry_codes.field.name
 property_page.entry_codes.field.name_help
 property_page.entry_codes.field.type
 property_page.entry_codes.field.valid_until
 property_page.entry_codes.full_page
 property_page.entry_codes.help
+property_page.entry_codes.move_down
+property_page.entry_codes.move_up
 property_page.entry_codes.preview.door
 property_page.entry_codes.preview.door_value
 property_page.entry_codes.preview.empty
