@@ -31,12 +31,16 @@ type accessCode struct {
 	Type, Label   string
 	Masked, Until string
 	ValidUntilISO string
+	Instructions  string
 	Expired       bool
 }
 
 type accessPreviewLine struct {
+	Key           string
 	Label, Masked string
 	Door          bool
+	CanMoveUp     bool
+	CanMoveDown   bool
 }
 
 type accessForm = apartmententrycode.SaveForm
@@ -53,6 +57,7 @@ type accessData struct {
 	CanAdd              bool
 	Form                *accessForm
 	TypeOptions         [][]string
+	DoorInstructions    string
 }
 
 func (s *guideServer) accessKeys() (*secure.MultiFernet, error) {
@@ -89,17 +94,17 @@ func (s *guideServer) accessLoad(ctx context.Context, apt int64, lang string, at
 	for i, c := range view.Codes {
 		codes[i] = accessCode{
 			Position: c.Position, Type: c.Type, Label: c.Label, Masked: c.Masked,
-			Until: c.Until, ValidUntilISO: c.ValidUntilISO, Expired: c.Expired,
+			Until: c.Until, ValidUntilISO: c.ValidUntilISO, Instructions: c.Instructions, Expired: c.Expired,
 		}
 	}
 	preview := make([]accessPreviewLine, len(view.Preview))
 	for i, p := range view.Preview {
-		preview[i] = accessPreviewLine{Label: p.Label, Masked: p.Masked, Door: p.Door}
+		preview[i] = accessPreviewLine{Key: p.Key, Label: p.Label, Masked: p.Masked, Door: p.Door, CanMoveUp: p.CanMoveUp, CanMoveDown: p.CanMoveDown}
 	}
 	_, extHost := apartmententrycode.ExternalGuideHost(extURL)
 	return &accessData{
 		Codes: codes, Preview: preview, PreviewExternalHost: extHost, PreviewEmpty: view.PreviewEmpty,
-		HasLock: hasLock, CanAdd: view.CanAdd, TypeOptions: view.TypeOptions,
+		HasLock: hasLock, CanAdd: view.CanAdd, TypeOptions: view.TypeOptions, DoorInstructions: view.DoorInstructions,
 	}, nil
 }
 
@@ -110,7 +115,7 @@ func accessOpenForm(r *http.Request, codes []accessCode) *accessForm {
 func toRowViews(codes []accessCode) []apartmententrycode.RowView {
 	out := make([]apartmententrycode.RowView, len(codes))
 	for i, c := range codes {
-		out[i] = apartmententrycode.RowView{Position: c.Position, Type: c.Type, Label: c.Label, Masked: c.Masked, Until: c.Until, ValidUntilISO: c.ValidUntilISO, Expired: c.Expired}
+		out[i] = apartmententrycode.RowView{Position: c.Position, Type: c.Type, Label: c.Label, Masked: c.Masked, Until: c.Until, ValidUntilISO: c.ValidUntilISO, Instructions: c.Instructions, Expired: c.Expired}
 	}
 	return out
 }
@@ -220,6 +225,7 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 		form.CodeType, _ = guideFormValue(r, "code_type")
 		form.CustomLabel, _ = guideFormValue(r, "custom_label")
 		form.ValidUntil, _ = guideFormValue(r, "valid_until")
+		form.Instructions, _ = guideFormValue(r, "instructions")
 		code, _ := guideFormValue(r, "code")
 		loc := q.at.Location()
 		accessValidate(form, code, q.at, loc)
@@ -229,7 +235,7 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 				errPath = fmt.Sprintf("%s?edit=%d#entry-codes", page, form.Position)
 			}
 			var errKey string
-			for _, k := range []string{"code_type", "custom_label", "code", "valid_until"} {
+			for _, k := range []string{"code_type", "custom_label", "code", "valid_until", "instructions"} {
 				if key, ok := form.Errors[k]; ok {
 					errKey = key
 					break
@@ -265,6 +271,31 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 			key = "flash.access_page.replaced"
 		}
 		q.back(w, back(page+"#entry-codes"), q.flash(key, nil), hostweb.Flash{})
+		return
+	case "move":
+		slot, _ := guideFormValue(r, "slot")
+		dir, _ := guideFormValue(r, "dir")
+		var lockProvider, lockID string
+		_ = s.pool.QueryRow(r.Context(), `SELECT COALESCE(lock_provider, ''), COALESCE(lock_id, '') FROM apartment WHERE id = $1`, a.ID).
+			Scan(&lockProvider, &lockID)
+		hasLock := accessHasActiveLock(lockProvider, lockID)
+		if err := apartmententrycode.MoveOrder(r.Context(), s.pool, a.ID, hasLock, slot, dir); err != nil {
+			guideFail(w, err)
+			return
+		}
+		q.back(w, back(page+"#entry-codes"), q.flash("flash.access_page.saved", nil), hostweb.Flash{})
+		return
+	case "door_instructions":
+		instr, _ := guideFormValue(r, "door_instructions")
+		if err := apartmententrycode.SaveDoorInstructions(r.Context(), s.pool, a.ID, instr); err != nil {
+			if err.Error() == "instructions_too_long" {
+				q.back(w, back(page+"#entry-codes"), hostweb.Flash{}, q.flash("flash.error.access_page.instructions", nil))
+				return
+			}
+			guideFail(w, err)
+			return
+		}
+		q.back(w, back(page+"#entry-codes"), q.flash("flash.access_page.saved", nil), hostweb.Flash{})
 		return
 	default:
 		q.back(w, back(page), hostweb.Flash{}, hostweb.Flash{})

@@ -272,20 +272,47 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
     return toast;
   }
 
+  function legacyCopyText(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("aria-hidden", "true");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    area.style.top = "0";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    if (typeof area.setSelectionRange === "function") {
+      try { area.setSelectionRange(0, text.length); } catch (error) {}
+    }
+    var ok = false;
+    try {
+      ok = document.execCommand("copy") === true;
+    } catch (error) {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+
   function copyText(text, allowLegacyFallback) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       try {
-        return Promise.resolve(navigator.clipboard.writeText(text)).then(function () { return true; }, function () { return false; });
+        return Promise.resolve(navigator.clipboard.writeText(text)).then(
+          function () { return true; },
+          function () {
+            if (allowLegacyFallback === false) return false;
+            return legacyCopyText(text);
+          }
+        );
       } catch (error) {
-        return Promise.resolve(false);
+        if (allowLegacyFallback === false) return Promise.resolve(false);
+        return Promise.resolve(legacyCopyText(text));
       }
     }
     if (allowLegacyFallback === false) return Promise.resolve(false);
-    try {
-      return Promise.resolve(document.execCommand("copy") === true);
-    } catch (error) {
-      return Promise.resolve(false);
-    }
+    return Promise.resolve(legacyCopyText(text));
   }
 
   function copyFailure(target, origin, removeOnDismiss) {
@@ -406,15 +433,6 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
         // message, so a host never has to select a paragraph by hand.
         var originalFocus = document.activeElement;
         var text = typeof target.value === "string" ? target.value : target.textContent;
-        if (typeof target.select === "function") {
-          target.select();
-        } else if (window.getSelection && document.createRange) {
-          var range = document.createRange();
-          range.selectNodeContents(target);
-          var selection = window.getSelection();
-          selection.removeAllRanges();
-          selection.addRange(range);
-        }
         copyText(text).then(function (copied) {
           if (copied) {
             if (originalFocus === button && button.isConnected) button.focus();

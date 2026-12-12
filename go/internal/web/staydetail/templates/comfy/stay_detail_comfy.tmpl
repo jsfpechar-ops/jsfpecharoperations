@@ -1,5 +1,5 @@
 {{define "stay_detail_comfy.title"}}{{end}}
-{{define "stay_detail_comfy.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261205-2119">{{end}}
+{{define "stay_detail_comfy.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261212-stay-copy"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261201-growth"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261205-2119">{{end}}
 {{define "stay_detail_comfy"}}{{host_alerts}}
 <input class="sr-only" type="text" id="stay-link" readonly value="{{.GuestLink}}" tabindex="-1" aria-hidden="true">
 
@@ -26,6 +26,11 @@
   <div><small>{{t "stays.table.departure"}}</small><b><span class="wd">{{weekday lang .Reservation.DateTo}}</span> {{date_short .Reservation.DateTo $.Now}}</b></div>
   <div class="tot">{{tp "stay.detail.facts.guests" $guestTotal}} · {{tp "stays.table.nights" (nights .Reservation.DateFrom .Reservation.DateTo)}}</div>
 </div>
+{{if and $copyInHeader $hasCta}}
+<div class="stay-mobile-copy-row ph-only">
+  <button class="btn ghost stay-mobile-copy-btn" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}">{{icon "copy" 16}}<span>{{t "host.copy_guest_form_link"}}</span></button>
+</div>
+{{end}}
 <div class="head" id="now"><div>
   <div class="crumb"><a href="{{.ReturnTo}}">{{if is_stays_return .ReturnTo}}{{t "stays.title"}}{{else}}{{t "common.back"}}{{end}}</a> {{icon "chevron-right" 14}} {{displayName $title}}</div>
   <p class="sub">{{template "staydetail.state_pill" .}}<span class="stay-sep"><a href="/apartments/{{.Reservation.ApartmentID}}?return_to={{$selfRet}}">{{.Reservation.InternalName}}</a> · {{date_cz .Reservation.DateFrom}} – {{date_cz .Reservation.DateTo}}</span></p>
@@ -53,7 +58,7 @@
       <a class="btn" href="#reports">{{t "stay.detail.cta.view_reports"}}</a>
     {{end}}
   {{else if $copyInHeader}}
-    <button class="btn ph-hide" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>
+    <button class="btn" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>
   {{end}}
   </div>
   {{if .Reservation.ArchivedAt}}<form method="post" action="/reservations/{{$id}}/unarchive" class="inline ph-hide stay-restore"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="return_to" value="{{$selfRet}}"><button class="btn" type="submit">{{t "stay.detail.menu.restore"}}</button></form>{{end}}

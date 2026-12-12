@@ -97,7 +97,7 @@ func TestPinRedirectHonoursSession(t *testing.T) {
 	}
 }
 
-func TestClaimConfirmRedirectsToPinWithoutSession(t *testing.T) {
+func TestClaimConfirmSucceedsWithoutPinSessionAndSetsPinCookie(t *testing.T) {
 	pool := testPoolOptional(t)
 	if pool == nil {
 		return
@@ -125,27 +125,33 @@ func TestClaimConfirmRedirectsToPinWithoutSession(t *testing.T) {
 		VALUES ($1, $2, 'Flat', 'Prague', 1, $3, '654321', $4)`, aptID, userID, tok, stamp)
 	mustExecGuest(t, ctx, pool, `INSERT INTO reservation (id, apartment_id, uid, status, source, date_from, date_to, created_at, updated_at)
 		VALUES ($1, $2, $3, 'active', 'manual', $4, $5, $6, $6)`, resID, aptID, fmt.Sprintf("stay-%d", resID), "2026-06-10", "2026-06-12", stamp)
+	validUntil := now().Add(20 * time.Minute).Format("2006-01-02T15:04:05+00:00")
+	mustExecGuest(t, ctx, pool, `INSERT INTO reservation_claim (reservation_id, state, token_hash, provisional_until, token_version, created_at, updated_at)
+		VALUES ($1, 'provisional', $2, $3, 1, $4, $4)`, resID, claimTokenHash("magic-secret-1"), validUntil, stamp)
 
 	d := stayClaimDeps{pool: pool, getenv: getenv, now: now}
 	postPath := fmt.Sprintf("/l/%s/%d/claim/confirm?lang=en", tok, resID)
-	req := httptest.NewRequest(http.MethodPost, postPath, strings.NewReader("secret=ignored"))
+	req := httptest.NewRequest(http.MethodPost, postPath, strings.NewReader("secret=magic-secret-1"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.SetPathValue("token", tok)
 	req.SetPathValue("reservation_id", fmt.Sprintf("%d", resID))
 	rec := httptest.NewRecorder()
 	d.claimConfirm(rec, req)
 	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("status %d, want redirect to PIN", rec.Code)
+		t.Fatalf("status %d, want 303 redirect to stay", rec.Code)
 	}
-	loc := rec.Header().Get("Location")
-	if !strings.Contains(loc, "/l/") || !strings.Contains(loc, "return_to") {
-		t.Fatalf("location %q", loc)
+	wantLoc := fmt.Sprintf("/l/%s/%d?lang=en", tok, resID)
+	if loc := rec.Header().Get("Location"); loc != wantLoc {
+		t.Fatalf("location %q, want %q", loc, wantLoc)
 	}
-	if !strings.Contains(loc, "return_to=%2Fl%2F"+tok+"%2F"+fmt.Sprintf("%d", resID)+"%2Fclaim") {
-		t.Fatalf("return_to must redirect to GET /claim (not POST-only /claim/confirm), got %q", loc)
+	var gotPinCookie bool
+	for _, ck := range rec.Result().Cookies() {
+		if ck.Name == pinCookieName && ck.Value != "" {
+			gotPinCookie = true
+		}
 	}
-	if strings.Contains(loc, "claim%2Fconfirm") || strings.Contains(loc, "claim/confirm") {
-		t.Fatalf("return_to must not point to POST-only claim/confirm, got %q", loc)
+	if !gotPinCookie {
+		t.Fatalf("expected %s cookie after magic link confirm so guest is not prompted for PIN again", pinCookieName)
 	}
 }
 

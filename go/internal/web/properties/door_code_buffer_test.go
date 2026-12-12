@@ -133,10 +133,12 @@ func TestDoorCodeEarlyLateHoursRenderSaveAndRefusal(t *testing.T) {
 		t.Fatalf("after early=-1 saved early/late = %d/%d, want 2/5", early, late)
 	}
 
-	// Refused save re-renders the posted early/late choices while the DB keeps 2/5.
-	rec = post(map[string]string{
-		"automation_mode":       "scheduled",
-		"submit_after_hours":    "99",
+	// Refused save re-renders the posted early/late choices in the lock sub-page while the DB keeps 2/5.
+	rec = apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
+		"settings_section":      "lock",
+		"lock_checkin_hour":     "",
+		"lock_checkout_hour":    "11",
+		"door_code_section":     "1",
 		"door_code_early_hours": "4",
 		"door_code_late_hours":  "2",
 	})

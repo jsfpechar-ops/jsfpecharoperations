@@ -502,7 +502,7 @@ func (s *server) refuseGuestFeeSave(w http.ResponseWriter, r *http.Request, q *r
 	p := &Pages{pool: s.pool, getenv: s.getenv, now: s.now}
 	draft := *a
 	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyOpen: queryLast(r, "copy") == "choose",
-		PropertyView: "settings", SettingsSection: "reporting", Status: http.StatusBadRequest,
+		PropertyView: "settings", SettingsSection: "fee", Status: http.StatusBadRequest,
 		FeeLinkError: ref.linkError, FeeOperatorAccountError: ref.operatorAccountError, FeeRateError: ref.rateError,
 		SaveErrors: guestPayFeeSaveErrors(ref)}
 	for _, field := range apartmentTextFields {

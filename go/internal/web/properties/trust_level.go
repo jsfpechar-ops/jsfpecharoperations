@@ -49,7 +49,7 @@ func TrustLevelPostHandler(pool *pgxpool.Pool, getenv func(string) string, now f
 			return
 		}
 
-		target := fmt.Sprintf("/apartments/%d?view=reporting&trust_saved=1#trust-ladder", id)
+		target := fmt.Sprintf("/apartments/%d?view=settings&section=autopilot&trust_saved=1", id)
 		if ret := r.PostFormValue("return_to"); safeTrustReturn(ret) {
 			target = ret
 		}

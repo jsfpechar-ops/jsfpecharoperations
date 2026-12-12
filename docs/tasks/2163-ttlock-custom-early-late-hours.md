@@ -9,7 +9,7 @@ Replace the symmetric 0 h / 1 h TTLock door-code buffer toggle on each property 
 Today `apartment.door_code_buffer_hours` (`migrations_pg/00025_apartment_door_code_buffer_hours.sql`) is a single column constrained to `IN (0, 1)`. TTLock's API accepts arbitrary millisecond timestamps, and `go/internal/doorcodes/lifecycle_cancel.go` (`handleMoves`) already replaces upcoming issued codes whenever `ttlock.StayWindow` changes. Owner approved a 0–6 h cap for each side (2026-12-12). Keep the migration strictly additive for blue/green zero-downtime deploys (`door_code_buffer_hours` remains in place, backfilled into the two new columns).
 
 ## 3. Files
-- `migrations_pg/00044_apartment_door_code_early_late_hours.sql` (new)
+- `migrations_pg/00045_apartment_door_code_early_late_hours.sql` (new)
 - `go/internal/schema/expected_schema.json`
 - `go/internal/schema/testdata/goose_statements_golden.json`
 - `go/internal/ttlock/api.go`
@@ -32,7 +32,7 @@ Today `apartment.door_code_buffer_hours` (`migrations_pg/00025_apartment_door_co
 - `go/internal/web/ai/havel_copilot_exec_test.go`
 
 ## 4. Steps
-1. **Additive Postgres migration (`migrations_pg/00044_apartment_door_code_early_late_hours.sql`):**
+1. **Additive Postgres migration (`migrations_pg/00045_apartment_door_code_early_late_hours.sql`):**
    - Add two nullable `BIGINT` columns on `apartment`:
      - `door_code_early_hours BIGINT DEFAULT 1 CHECK (door_code_early_hours IS NULL OR (door_code_early_hours >= 0 AND door_code_early_hours <= 6))`
      - `door_code_late_hours BIGINT DEFAULT 1 CHECK (door_code_late_hours IS NULL OR (door_code_late_hours >= 0 AND door_code_late_hours <= 6))`
@@ -99,7 +99,7 @@ Today `apartment.door_code_buffer_hours` (`migrations_pg/00025_apartment_door_co
   `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 python -m pytest tests/test_go_pages_layout_lint_browser.py -q -rs 2>&1 | tail -30`
 
 ## 7. Acceptance
-- `00044_apartment_door_code_early_late_hours.sql` applies cleanly, backfills existing properties without behavior change, and passes `schema` tests + `migration_guard.py`.
+- `00045_apartment_door_code_early_late_hours.sql` applies cleanly, backfills existing properties without behavior change, and passes `schema` tests + `migration_guard.py`.
 - Property settings `#sec-lock` renders two `0`–`6` hour selects (default `1` and `1`), updates the "Code works from / until" preview live (including midnight wrap), saves asymmetric values, rejects out-of-range values, and triggers the overlap warning when `gap < early + late`.
 - TTLock `StayWindowAsymmetric` and door-code issue / move / revive jobs use `door_code_early_hours` and `door_code_late_hours` and pass all unit + DB tests.
 - Havel `update_property_notes` supports `door_code_early_hours` and `door_code_late_hours` (0–6).

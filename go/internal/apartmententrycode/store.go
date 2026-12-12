@@ -24,24 +24,29 @@ type RowView struct {
 	Type, Label   string
 	Masked, Until string
 	ValidUntilISO string
+	Instructions  string
 	Expired       bool
 }
 
 // PreviewLine is one guest arrival-order row for the host preview.
 type PreviewLine struct {
+	Key           string
 	Label, Masked string
 	Door          bool
+	CanMoveUp     bool
+	CanMoveDown   bool
 }
 
 // HostView is entry codes and preview for a property settings surface.
 type HostView struct {
-	Codes        []RowView
-	Preview      []PreviewLine
-	PreviewEmpty bool
-	HasLock      bool
-	CanAdd       bool
-	ActiveCount  int
-	TypeOptions  [][]string
+	Codes            []RowView
+	Preview          []PreviewLine
+	PreviewEmpty     bool
+	HasLock          bool
+	CanAdd           bool
+	ActiveCount      int
+	TypeOptions      [][]string
+	DoorInstructions string
 }
 
 // LoadHost reads codes, builds guest-order preview, and counts active rows.
@@ -49,7 +54,10 @@ type HostView struct {
 func LoadHost(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64, at time.Time, hasLock bool, label func(key, custom string) string) (*HostView, error) {
 	loc := at.Location()
 	today := TodayISO(at, loc)
-	rows, err := pool.Query(ctx, `SELECT position, code_type, COALESCE(custom_label, ''), code_enc, COALESCE(valid_until, '')
+	var customOrder, doorInstructions string
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(access_code_order, ''), COALESCE(door_code_instructions, '') FROM apartment WHERE id = $1`, apt).
+		Scan(&customOrder, &doorInstructions)
+	rows, err := pool.Query(ctx, `SELECT position, code_type, COALESCE(custom_label, ''), code_enc, COALESCE(valid_until, ''), COALESCE(instructions, '')
 FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 	if err != nil {
 		return nil, err
@@ -60,7 +68,7 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 	for rows.Next() {
 		var c RowView
 		var enc, until string
-		if err := rows.Scan(&c.Position, &c.Type, &c.Label, &enc, &until); err != nil {
+		if err := rows.Scan(&c.Position, &c.Type, &c.Label, &enc, &until, &c.Instructions); err != nil {
 			return nil, err
 		}
 		plain, err := crypto.DecryptField(enc, at)
@@ -88,9 +96,9 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 		}
 	}
 	var preview []PreviewLine
-	for _, slot := range EntryCodeGuestOrder(orderRows, hasLock) {
+	for _, slot := range EntryCodeGuestOrderCustom(orderRows, hasLock, customOrder) {
 		if slot.Door {
-			preview = append(preview, PreviewLine{Label: label("access_page.preview.door", ""), Door: true})
+			preview = append(preview, PreviewLine{Key: "door", Label: label("access_page.preview.door", ""), Door: true})
 			continue
 		}
 		c := byPos[slot.Row.Position]
@@ -98,7 +106,11 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 			continue
 		}
 		key, custom := TypeLabelKey(c.Type, c.Label)
-		preview = append(preview, PreviewLine{Label: label(key, custom), Masked: c.Masked})
+		preview = append(preview, PreviewLine{Key: strconv.Itoa(c.Position), Label: label(key, custom), Masked: c.Masked})
+	}
+	for i := range preview {
+		preview[i].CanMoveUp = i > 0
+		preview[i].CanMoveDown = i < len(preview)-1
 	}
 	typeOpts := make([][]string, 0, len(Types))
 	for _, typ := range Types {
@@ -107,6 +119,7 @@ FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
 	return &HostView{
 		Codes: codes, Preview: preview, PreviewEmpty: len(preview) == 0,
 		HasLock: hasLock, CanAdd: len(codes) < 3, ActiveCount: active, TypeOptions: typeOpts,
+		DoorInstructions: doorInstructions,
 	}, nil
 }
 
@@ -217,11 +230,18 @@ func Save(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64
 	} else {
 		untilVal = until
 	}
-	const insertSQL = `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`
+	instr := strings.TrimSpace(form.Instructions)
+	var instrVal any
+	if instr == "" {
+		instrVal = nil
+	} else {
+		instrVal = instr
+	}
+	const insertSQL = `INSERT INTO apartment_entry_code (apartment_id, position, code_type, custom_label, code_enc, valid_until, instructions, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`
 	if form.IsNew && !existed {
 		tag, err := tx.Exec(ctx, insertSQL+` ON CONFLICT (apartment_id, position) DO NOTHING`,
-			apt, pos, form.CodeType, label, enc, untilVal, stamp)
+			apt, pos, form.CodeType, label, enc, untilVal, instrVal, stamp)
 		if err != nil {
 			return false, err
 		}
@@ -229,8 +249,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`
 			return false, fmt.Errorf("limit")
 		}
 	} else {
-		_, err = tx.Exec(ctx, insertSQL+` ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, updated_at = $7`,
-			apt, pos, form.CodeType, label, enc, untilVal, stamp)
+		_, err = tx.Exec(ctx, insertSQL+` ON CONFLICT (apartment_id, position) DO UPDATE SET code_type = $3, custom_label = $4, code_enc = $5, valid_until = $6, instructions = $7, updated_at = $8`,
+			apt, pos, form.CodeType, label, enc, untilVal, instrVal, stamp)
 		if err != nil {
 			return false, err
 		}
@@ -260,10 +280,80 @@ func Clear(ctx context.Context, pool *pgxpool.Pool, apt int64, pos int) (codeTyp
 			return "", err
 		}
 	}
+	var customOrder string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(access_code_order, '') FROM apartment WHERE id = $1`, apt).Scan(&customOrder); err == nil && customOrder != "" {
+		compacted := CompactOrder(customOrder, pos)
+		var val any
+		if compacted != "" {
+			val = compacted
+		}
+		if _, err := tx.Exec(ctx, `UPDATE apartment SET access_code_order = $2 WHERE id = $1`, apt, val); err != nil {
+			return "", err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", err
 	}
 	return codeType, nil
+}
+
+// MoveOrder moves one slot ("1", "2", "3", or "door") up or down in apartment.access_code_order.
+func MoveOrder(ctx context.Context, pool *pgxpool.Pool, apt int64, hasLock bool, slotKey, direction string) error {
+	if direction != "up" && direction != "down" {
+		return nil
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1::bigint)`, apt); err != nil {
+		return err
+	}
+	var customOrder string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(access_code_order, '') FROM apartment WHERE id = $1`, apt).Scan(&customOrder); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT position, code_type FROM apartment_entry_code WHERE apartment_id = $1 ORDER BY position`, apt)
+	if err != nil {
+		return err
+	}
+	var orderRows []Row
+	for rows.Next() {
+		var r Row
+		if err := rows.Scan(&r.Position, &r.CodeType); err != nil {
+			rows.Close()
+			return err
+		}
+		orderRows = append(orderRows, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	nextOrder := MoveSlot(orderRows, hasLock, customOrder, slotKey, direction)
+	var val any
+	if nextOrder != "" {
+		val = nextOrder
+	}
+	if _, err := tx.Exec(ctx, `UPDATE apartment SET access_code_order = $2 WHERE id = $1`, apt, val); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// SaveDoorInstructions saves optional host instructions for the TTLock door code (max 300 chars).
+func SaveDoorInstructions(ctx context.Context, pool *pgxpool.Pool, apt int64, instructions string) error {
+	instr := strings.TrimSpace(instructions)
+	if len([]rune(instr)) > 300 {
+		return fmt.Errorf("instructions_too_long")
+	}
+	var val any
+	if instr != "" {
+		val = instr
+	}
+	_, err := pool.Exec(ctx, `UPDATE apartment SET door_code_instructions = $2 WHERE id = $1`, apt, val)
+	return err
 }
 
 // OpenForm mirrors the access page ?add=1 and ?edit= query handling.
@@ -280,7 +370,7 @@ func OpenForm(add, edit string, codes []RowView) *SaveForm {
 	}
 	for _, c := range codes {
 		if c.Position == pos {
-			return &SaveForm{Open: true, Position: pos, CodeType: c.Type, CustomLabel: c.Label, ValidUntil: c.ValidUntilISO, Errors: map[string]string{}}
+			return &SaveForm{Open: true, Position: pos, CodeType: c.Type, CustomLabel: c.Label, ValidUntil: c.ValidUntilISO, Instructions: c.Instructions, Errors: map[string]string{}}
 		}
 	}
 	return &SaveForm{Open: true, Position: pos, IsNew: true, Errors: map[string]string{}}

@@ -51,11 +51,11 @@ func TypeLabelKey(codeType, custom string) (key string, customLabel string) {
 
 // SaveForm is posted entry-code fields before validation.
 type SaveForm struct {
-	Open                              bool
-	Position                          int
-	CodeType, CustomLabel, ValidUntil string
-	Errors                            map[string]string
-	IsNew                             bool
+	Open                                            bool
+	Position                                        int
+	CodeType, CustomLabel, ValidUntil, Instructions string
+	Errors                                          map[string]string
+	IsNew                                           bool
 }
 
 // ValidateSave checks a save form; errKeys are flash.error.access_page.* values.
@@ -96,6 +96,10 @@ func ValidateSave(form *SaveForm, code string, at time.Time, loc *time.Location)
 		until = ""
 	}
 	form.ValidUntil = until
+	form.Instructions = strings.TrimSpace(form.Instructions)
+	if len([]rune(form.Instructions)) > 300 {
+		form.Errors["instructions"] = "flash.error.access_page.instructions"
+	}
 }
 
 // IsActive reports whether a row counts as active on the given day (ISO date).

@@ -46,9 +46,10 @@ type CompletionDoorCode struct {
 
 // CompletionEntryCode is one extra entry code line in the receipt (marker at send time).
 type CompletionEntryCode struct {
-	Position   int
-	Label      string
-	BeforeDoor bool // gate and building_entrance render before the TTLock door line (D5)
+	Position     int
+	Label        string
+	Instructions string
+	BeforeDoor   bool // codes ordered before the TTLock door line
 }
 
 // CompletionInput is build_completion's keyword arguments. Optional values are pointers
@@ -135,8 +136,11 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	// Slot 3: access codes (door & entry codes) in high-contrast monospace cards.
 	appendEntry := func(ec CompletionEntryCode) {
 		marker := entryCodeMarker(ec.Position)
-		blocks = append(blocks, BlockCodeCard(ec.Label, marker, "", ""))
+		blocks = append(blocks, BlockCodeCard(ec.Label, marker, ec.Instructions, ""))
 		textLines = append(textLines, "", ec.Label+": "+marker)
+		if ec.Instructions != "" {
+			textLines = append(textLines, ec.Instructions)
+		}
 	}
 	for _, ec := range in.EntryCodes {
 		if ec.BeforeDoor {

@@ -197,24 +197,24 @@ func apartmentUpdateAudit(t *testing.T, ctx context.Context, pool *pgxpool.Pool,
 var apartmentRefusedPages = map[string][2][]string{
 	"hour that is not a number": {{
 		`data-property-settings-form data-unsaved-guard>`,
-		`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`,
+		`data-settings-section="basics"`,
 		`<p class="err-text" role="alert" data-field-error>Choose the check-in and check-out hour.</p>`,
 		`data-first-error="checkin_hour"><span class="grow">Not saved: fix 1 field. Nothing was changed.</span>`,
 		`<textarea id="notes" name="notes" aria-describedby="notes-help">must not be saved</textarea>`,
 		`class="airbnb-actions"`,
 	}, {`<option value="15" selected>`, `data-dirty-start`}},
 	"hour 24": {{
-		`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`,
+		`data-settings-section="basics"`,
 		`data-first-error="checkin_hour"><span class="grow">Not saved: fix 1 field. Nothing was changed.</span>`,
 		`<option value="15" selected>15:00`,
 	}, {`<option value="10" selected>`, `data-dirty-start`}},
 	"door codes need both times": {{
-		`<details class="prop-sec" id="sec-lock" open data-prop-tier="optional">`,
+		`data-settings-section="lock"`,
 		`<p class="err-text" id="door-code-times-error" role="alert" data-field-error>Check-in and check-out times are missing, so door codes cannot work yet. Set them first.</p>`,
 		`id="lock_checkin_hour" name="lock_checkin_hour" data-hour-twin="checkin_hour" aria-invalid="true" aria-describedby="door-code-times-error">`,
 		`data-first-error="lock_checkin_hour"><span class="grow">Not saved: fix 1 field. Nothing was changed.</span>`,
 		`value="L1" selected>`,
-	}, {`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`, `data-dirty-start`}},
+	}, {`data-settings-section="basics"`, `data-dirty-start`}},
 	"operator refresh": {{
 		`data-property-settings-form data-unsaved-guard>`,
 		`<textarea id="notes" name="notes" aria-describedby="notes-help">must not be saved</textarea>`,
@@ -244,13 +244,13 @@ var apartmentRefusedPages = map[string][2][]string{
 		`data-first-error="addr_zip"><span class="grow">Neuloženo: opravte 2 pole. Nic se nezměnilo.</span> <a href="#addr_zip">`,
 	}, {`data-dirty-start`, `Sokolovská`}},
 	"council account that does not check": {{
-		`<details class="prop-sec" id="sec-fee" open data-prop-tier="optional">`,
+		`data-settings-section="fee"`,
 		`<div class="toast err" data-toast data-toast-kind="error" data-toast-sticky>
             <span class="grow">This account number does not add up.`,
 		`value="19-2000145399/0800" aria-invalid="true">`,
 		`<p class="err-text small" id="stay-fee-account-error" role="alert" data-field-error>This account number does not add up.`,
 		`data-first-error="stay_fee_council_account"><span class="grow">Not saved: fix 1 field. Nothing was changed.</span>`,
-	}, {`<details class="prop-sec" id="sec-basics" open data-prop-tier="core">`, `data-dirty-start`, `fee-return-note`}},
+	}, {`data-settings-section="basics"`, `data-dirty-start`, `fee-return-note`}},
 }
 
 // TestApartmentUpdateMatchesPython sends the golden requests in order and
@@ -511,7 +511,7 @@ func TestApartmentUpdateRefusedDraft(t *testing.T) {
 		"notes": "</textarea><script>alert(1)</script>", "operator_error": "flash.apartments.saved_ready",
 		"shared_time_error": "flash.apartments.saved_ready", "address_errors": "x", "lock_times_error": "1"})
 	adCheck(t, "escaped", body, []string{
-		`<h1 class="airbnb-title">&lt;b&gt;&#34;Loft&#34;&lt;/b&gt;</h1>`,
+		`<p class="prop-subpage-crumb">&lt;b&gt;&#34;Loft&#34;&lt;/b&gt;</p>`,
 		`aria-describedby="notes-help">&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>`,
 		`data-first-error="checkin_hour"><span class="grow">Not saved: fix 1 field. Nothing was changed.</span>`,
 	}, []string{`<script>alert(1)`, `<b>"Loft"`, `This property is ready to report`, `data-dirty-start`, `door-code-times-error" role="alert"`})

@@ -187,3 +187,28 @@ body.v2 .stays-cleanup-btn {
     min-height: 34px;
   }
 }
+
+/* Stay detail mobile: keep Copy guest link one tap away (never buried only in the 3-dot menu) */
+@media (max-width: 1023px) {
+  body.v2 .host-stay-detail .stay-head-cta:has(button.btn) {
+    display: block;
+  }
+
+  body.v2 .host-stay-detail:has(.stay-head-cta button.btn) {
+    padding-bottom: 180px;
+  }
+
+  body.v2 .stay-mobile-copy-row {
+    margin: 0 0 var(--space-4, 16px);
+  }
+
+  body.v2 .stay-mobile-copy-btn {
+    width: 100%;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-md, 12px);
+  }
+}

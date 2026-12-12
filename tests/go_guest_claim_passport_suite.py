@@ -332,13 +332,8 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
             assert resp is not None and resp.status == 200
             page.wait_for_load_state("networkidle")
 
-            # Redirected to PIN page; signature.js copies #c=<secret> onto input[name="return_to"].
-            assert page.locator("#pin").is_visible()
-            return_to_val = page.locator('form[action*="/pin"] input[name="return_to"]').input_value()
-            assert return_to_val.endswith(f"#c={claim_secret}"), f"return_to missing claim fragment: {return_to_val!r}"
-
-            # Submit PIN -> Go redirects to /claim#c=<secret> (Bug #7), claim.js populates #claim-secret.
-            _unlock_pin(page, pin)
+            # Magic link skips the second PIN gate: /claim loads directly and claim.js populates #claim-secret.
+            assert page.locator("#pin").count() == 0
             assert f"/l/{tok}/{res_id}/claim" in page.url
             assert page.locator("#claim-secret").input_value() == claim_secret
             assert "#c=" not in page.url
@@ -350,6 +345,7 @@ def test_go_guest_claim_turnstile_magic_link_and_passport_upload(go_guest_web, t
             assert f"/l/{tok}/{res_id}/new" in page.url
             cookies = {c["name"]: c["value"] for c in context.cookies()}
             assert "ubyhost_claim" in cookies and cookies["ubyhost_claim"]
+            assert "ubyhost_pin" in cookies and cookies["ubyhost_pin"]
 
             with psycopg.connect(db_url) as conn:
                 with conn.cursor() as cur:

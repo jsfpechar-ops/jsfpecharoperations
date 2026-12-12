@@ -3,7 +3,7 @@
 Status: review
 
 ## Commits (executed by Haiku 5.5, verified by orchestrator)
-- `913715ec4` Step 1: `migrations_pg/00044_apartment_door_code_early_late_hours.sql`, `go/internal/schema/expected_schema.json`, `go/internal/schema/testdata/goose_statements_golden.json`
+- `913715ec4` Step 1: `migrations_pg/00045_apartment_door_code_early_late_hours.sql`, `go/internal/schema/expected_schema.json`, `go/internal/schema/testdata/goose_statements_golden.json`
 - `f39a75aed` Step 2: `go/internal/ttlock/api.go`, `go/internal/ttlock/stay_window_asymmetric_test.go`
 - `b333a024c` Step 3: `go/internal/doorcodes/{helpers,view,issue,reconcile,lifecycle_cancel}.go`, `buffer_choice_test.go`
 - `decbe0f53` Step 4: `go/internal/web/properties/{apartment_detail_data,apartment_detail,apartment_update,apartment_detail_test}.go`
