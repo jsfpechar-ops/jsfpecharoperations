@@ -569,9 +569,12 @@ body.v2 .card.cal .cgrid {
   body.v2 .head-actions .sync-btn { min-height: 44px; }
   body.v2 .cal-index-head .head-actions,
   body.v2 .dash-actions { justify-content: center; }
-  body.v2 .ov-head:has(.dash-actions .sync-cta) .ov-title-row { margin-bottom: var(--space-3, 12px); }
-  body.v2 .ov-head:has(.dash-actions .sync-cta) .ov-title-row h1.hl { margin-bottom: 0; }
-  body.v2 .dash-actions:has(.sync-cta) { margin-bottom: var(--space-5, 20px); }
+  body.v2 .ov-head:has(.dash-actions .sync-cta) .ov-title-row,
+  body.v2 .ov-head:has(.head-actions:not(.dash-actions)) .ov-title-row { margin-bottom: var(--space-3, 12px); }
+  body.v2 .ov-head:has(.dash-actions .sync-cta) .ov-title-row h1.hl,
+  body.v2 .ov-head:has(.head-actions:not(.dash-actions)) .ov-title-row h1.hl { margin-bottom: 0; }
+  body.v2 .dash-actions:has(.sync-cta),
+  body.v2 .ov-head .head-actions:not(.dash-actions) { margin-bottom: var(--space-5, 20px); }
   body.v2 .dash-actions > .btn { display: none; }
   body.v2 .ov-head .head-actions:not(.dash-actions) .sync-cta,
   body.v2 .ov-head .head-actions:not(.dash-actions) .sync-cta-form,
