@@ -637,6 +637,16 @@
     "name": "space_category_id",
     "not_null": false,
     "type": "bigint"
+   },
+   {
+    "name": "access_code_order",
+    "not_null": false,
+    "type": "text"
+   },
+   {
+    "name": "door_code_instructions",
+    "not_null": false,
+    "type": "text"
    }
   ],
   "apartment_slug": [

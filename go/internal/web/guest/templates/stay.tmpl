@@ -88,6 +88,7 @@
           {{if eq $line.Door.State "issued"}}
             <p class="g-door-code" aria-label="{{$.T "door_code_title"}}">{{$line.Door.PIN}}</p>
             <p class="g-intro">{{$.T "door_code_times" "checkin" $line.Door.Checkin "checkout" $line.Door.Checkout}}</p>
+            {{if $line.Instructions}}<p class="g-intro">{{$line.Instructions}}</p>{{end}}
             {{if $line.Door.FirstUseBy}}<p class="g-intro">{{$.T "door_code_first_use" "deadline" $line.Door.FirstUseBy}}</p>{{end}}
             {{if $.ClaimEmailMasked}}<p class="g-intro">{{$.T "door_code_sent" "email" $.ClaimEmailMasked}}</p>{{end}}
           {{else if eq $line.Door.State "failed"}}
@@ -97,6 +98,7 @@
           {{end}}
         {{else}}
           <p class="g-door-code{{if $line.Long}} g-code-long{{end}}" style="user-select:all">{{$line.Code}}</p>
+          {{if $line.Instructions}}<p class="g-intro">{{$line.Instructions}}</p>{{end}}
         {{end}}
       </div>
     {{end}}

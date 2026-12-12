@@ -1100,6 +1100,19 @@
       <div class="prop-subpage-actions">
         <button class="ui-btn ui-btn-primary" type="submit" form="property-settings-form">{{t "common.save_changes"}}</button>
       </div>
+      {{if $ec}}
+      <form method="post" action="{{$ec.PostURL}}" class="entry-codes-form ttlock-instructions-form">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="action" value="door_instructions">
+        <input type="hidden" name="return_to" value="{{$ec.ReturnTo}}">
+        <div class="field entry-code-instructions-field">
+          <label for="door-code-instructions">{{t "property_page.entry_codes.field.instructions"}}</label>
+          <textarea id="door-code-instructions" name="door_instructions" rows="2" maxlength="300" aria-describedby="door-code-instructions-help">{{$ec.DoorInstructions}}</textarea>
+          <p class="hint" id="door-code-instructions-help">{{t "property_page.entry_codes.field.instructions_help"}}</p>
+        </div>
+        <div class="action-group"><button class="ui-btn ui-btn-secondary" type="submit">{{t "property_page.entry_codes.save"}}</button></div>
+      </form>
+      {{end}}
     </div>
     {{end}}
     {{else}}
@@ -1122,10 +1135,20 @@
   <div class="entry-codes-preview door-arrival-preview">
     <h3 class="entry-codes-preview-title">{{t "property_page.entry_codes.preview.title"}}</h3>
     {{if $ec.PreviewEmpty}}<p class="entry-codes-empty">{{t "property_page.entry_codes.preview.empty"}}</p>{{else}}
+    {{$canReorder := gt (len $ec.Preview) 1}}
     <div class="ui-kv">
-    {{range $ec.Preview}}{{if .Door}}
-    <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.preview.door"}}</span><span class="ui-kv-value">{{t "property_page.entry_codes.preview.door_value"}}</span></div>
-    {{else}}<div class="ui-kv-row"><span class="ui-kv-label">{{.Label}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>{{end}}{{end}}
+    {{range $ec.Preview}}
+    <div class="ui-kv-row{{if $canReorder}} entry-order-row{{end}}">
+      <span class="ui-kv-label">{{if .Door}}{{t "property_page.entry_codes.preview.door"}}{{else}}{{.Label}}{{end}}</span>
+      <span class="ui-kv-value{{if not .Door}} ui-mono{{end}}">{{if .Door}}{{t "property_page.entry_codes.preview.door_value"}}{{else}}{{.Masked}}{{end}}</span>
+      {{if $canReorder}}
+      <span class="entry-order-btns">
+        <form method="post" action="{{$ec.PostURL}}" class="inline"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="action" value="move"><input type="hidden" name="slot" value="{{.Key}}"><input type="hidden" name="dir" value="up"><input type="hidden" name="return_to" value="{{$ec.ReturnTo}}"><button class="ui-btn ui-btn-quiet ui-btn-compact entry-order-btn" type="submit" aria-label="{{t "property_page.entry_codes.move_up"}}"{{if not .CanMoveUp}} disabled{{end}}>&#8593;</button></form>
+        <form method="post" action="{{$ec.PostURL}}" class="inline"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="action" value="move"><input type="hidden" name="slot" value="{{.Key}}"><input type="hidden" name="dir" value="down"><input type="hidden" name="return_to" value="{{$ec.ReturnTo}}"><button class="ui-btn ui-btn-quiet ui-btn-compact entry-order-btn" type="submit" aria-label="{{t "property_page.entry_codes.move_down"}}"{{if not .CanMoveDown}} disabled{{end}}>&#8595;</button></form>
+      </span>
+      {{end}}
+    </div>
+    {{end}}
     </div>{{end}}
   </div>
   {{end}}
@@ -1226,6 +1249,8 @@
 <input id="entry-custom-label" name="custom_label" type="text" maxlength="60" value="{{if $ec.Form}}{{$ec.Form.CustomLabel}}{{end}}" aria-describedby="entry-custom-label-help"><p class="hint" id="entry-custom-label-help">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-valid-until">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until" name="valid_until" type="date" value="{{if $ec.Form}}{{$ec.Form.ValidUntil}}{{end}}"></div>
+<div class="field entry-code-instructions-field"><label for="entry-instructions">{{t "property_page.entry_codes.field.instructions"}}</label>
+<textarea id="entry-instructions" name="instructions" rows="2" maxlength="300" aria-describedby="entry-instructions-help">{{if $ec.Form}}{{$ec.Form.Instructions}}{{end}}</textarea><p class="hint" id="entry-instructions-help">{{t "property_page.entry_codes.field.instructions_help"}}</p></div>
 </div>
 <div class="action-group"><button class="ui-btn ui-btn-primary" type="submit">{{t "property_page.entry_codes.save"}}</button></div>
 </form>
@@ -1248,6 +1273,8 @@
 <input id="entry-custom-label-{{.Position}}" name="custom_label" type="text" maxlength="60" value="{{$ec.Form.CustomLabel}}" aria-describedby="entry-custom-label-help-{{.Position}}"><p class="hint" id="entry-custom-label-help-{{.Position}}">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-valid-until-{{.Position}}">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until-{{.Position}}" name="valid_until" type="date" value="{{$ec.Form.ValidUntil}}"></div>
+<div class="field entry-code-instructions-field"><label for="entry-instructions-{{.Position}}">{{t "property_page.entry_codes.field.instructions"}}</label>
+<textarea id="entry-instructions-{{.Position}}" name="instructions" rows="2" maxlength="300" aria-describedby="entry-instructions-help-{{.Position}}">{{$ec.Form.Instructions}}</textarea><p class="hint" id="entry-instructions-help-{{.Position}}">{{t "property_page.entry_codes.field.instructions_help"}}</p></div>
 </div>
 <div class="action-group"><button class="ui-btn ui-btn-primary" type="submit">{{t "property_page.entry_codes.save"}}</button>
 <a class="ui-btn ui-btn-quiet" href="{{$ec.ReturnTo}}">{{t "property_page.entry_codes.cancel"}}</a></div>
@@ -1258,6 +1285,7 @@
 {{if eq .Type "other"}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.name"}}</span><span class="ui-kv-value">{{.Label}}</span></div>{{end}}
 <div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.code"}}</span><span class="ui-kv-value ui-mono">{{.Masked}}</span></div>
 {{if .Until}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.valid_until_label"}}</span><span class="ui-kv-value">{{.Until}}</span></div>{{end}}
+{{if .Instructions}}<div class="ui-kv-row"><span class="ui-kv-label">{{t "property_page.entry_codes.field.instructions"}}</span><span class="ui-kv-value">{{.Instructions}}</span></div>{{end}}
 </div>
 {{if .Expired}}<p class="entry-codes-expired" role="note">{{t "property_page.entry_codes.expired" "date" .Until}}</p>{{end}}
 <div class="action-group entry-code-card-actions">
@@ -1288,6 +1316,8 @@
 <input id="entry-custom-label-new" name="custom_label" type="text" maxlength="60" value="{{if and $ec.Form $ec.Form.IsNew}}{{$ec.Form.CustomLabel}}{{end}}" aria-describedby="entry-custom-label-help-new"><p class="hint" id="entry-custom-label-help-new">{{t "property_page.entry_codes.field.name_help"}}</p></div>
 <div class="field"><label for="entry-valid-until-new">{{t "property_page.entry_codes.field.valid_until"}}</label>
 <input id="entry-valid-until-new" name="valid_until" type="date" value="{{if and $ec.Form $ec.Form.IsNew}}{{$ec.Form.ValidUntil}}{{end}}"></div>
+<div class="field entry-code-instructions-field"><label for="entry-instructions-new">{{t "property_page.entry_codes.field.instructions"}}</label>
+<textarea id="entry-instructions-new" name="instructions" rows="2" maxlength="300" aria-describedby="entry-instructions-help-new">{{if and $ec.Form $ec.Form.IsNew}}{{$ec.Form.Instructions}}{{end}}</textarea><p class="hint" id="entry-instructions-help-new">{{t "property_page.entry_codes.field.instructions_help"}}</p></div>
 </div>
 <div class="action-group"><button class="ui-btn ui-btn-primary" type="submit">{{t "property_page.entry_codes.save"}}</button></div>
 </form>
