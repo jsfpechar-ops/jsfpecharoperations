@@ -20,9 +20,8 @@ func (c LiveConfirmations) completionEntryCodes(ctx context.Context, aptID int64
 	var codes []mailnotify.CompletionEntryCode
 	payload := map[string]any{}
 	for _, r := range rows {
-		before := r.CodeType == "gate" || r.CodeType == "building_entrance"
 		codes = append(codes, mailnotify.CompletionEntryCode{
-			Position: r.Position, Label: label(r.CodeType, r.CustomLabel), BeforeDoor: before,
+			Position: r.Position, Label: label(r.CodeType, r.CustomLabel), Instructions: r.Instructions, BeforeDoor: r.BeforeDoor,
 		})
 		key := mail.EntryCodePayloadKey(r.Position)
 		if key != "" {

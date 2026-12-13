@@ -20,9 +20,12 @@ Master version: 2.0.0. Adds only.
 - primary: `common.save` (sticky on phone); secondary: `confirm.cancel` quiet
 - errors next to fields after 422; values kept
 
-## Property detail
-- body_kind: `detail`; tabs: Overview, Bookings and calendars, Settings (existing `?view=`); side column = readiness facts; sections = existing groups (Bookings, Guest link, Police reporting with the police-letter help tips, Business details, Stay fee, Door lock) each as `section` with small forms whose Save is `secondary`; the page primary is "Finish setup" when readiness is missing, else none
-- 1008: the editor column is 720 px; each `details.prop-sec` is one thin-bordered card (CSS only, scoped under `.form.prop-form-single`); Archive is its own quiet card last, red outline button; no nested boxes ("More details" keeps `ui-details-box`).
+## Property detail (`/apartments/{id}`, `apartment_detail.tmpl`, briefs 2163–2166)
+- body_kind: `detail`; hub (`/apartments/{id}` or `?view=settings`) renders the status strip (`prop-strip-v2`), setup/ready cards when active, an Airbnb-style 8-row settings index (`prop-hub-list` / `prop-hub-row` showing status dot, title, 1-line live state, and chevron), and a quiet Archive card (`prop-archive-card`) last with a red-outline Archive button (or Restore when archived).
+- Drill-down sub-pages (`/apartments/{id}?view=settings&section=<slug>`) render inside a single 720 px lane (`.prop-subpage-lane`) with an `airbnb-header` back link (`← <Property name>` -> `?view=settings`), zero stacked `<details class="prop-sec">` accordions, zero inline `style=""`, single-level `ui-section-card`s, and one primary Save per form (working without JS).
+- Canonical slugs: `basics`, `messages`, `police`, `autopilot`, `calendars`, `fee`, `lock`, `guide`. Backward-compatible aliases: `property` -> `basics`, `guests` -> `messages`, `reporting` / `automation` -> `police`, `?view=bookings` -> `calendars`.
+- `section=autopilot` renders the Autopilot trust level radio cards (`.trust-ladder-choices` / `.trust-ladder-card`, `flex-shrink: 0` on radio inputs) with an inline `?` help tip and mobile bottom clearance above the tabbar/help FAB.
+- `section=fee` preserves the 4-step Stay fee flow, "More details" (`ui-details-box`), guest pay rails + QR preview, and host signature dialog without JS.
 
 ## Businesses (`/entities`, `entities.html`, brief 0140)
 - nav: `entities`; body_kind: `list` (the businesses table keeps the desktop table at 1280; a `settings` lane would turn it into cards); title `entities.title`; meta `entities.lede`; back link `entities.back` -> `/apartments` (or `common.back` -> `next`)

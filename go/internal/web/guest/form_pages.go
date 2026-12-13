@@ -886,6 +886,7 @@ func (d formPageDeps) formPagesReservation(ctx context.Context, apt *Apartment, 
 		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, c.guest_access_locked_at
 		FROM reservation r JOIN apartment a ON a.id = r.apartment_id LEFT JOIN reservation_claim c ON c.reservation_id = r.id
 		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'
 		  AND a.permalink_token = $3`,
 		resID, apt.ID, apt.PermalinkToken).Scan(&row.id, &row.apartmentID, &row.ownerUserID, &row.status, &source, &row.dateFrom, &row.dateTo,
 		&row.declaredGuests, &row.overrideGuests, &row.reducedGuests, &locked)

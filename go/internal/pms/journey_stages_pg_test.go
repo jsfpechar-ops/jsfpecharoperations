@@ -335,7 +335,7 @@ func TestJourneyCheckoutMorningAndPostStayPulseGatedByDatePG(t *testing.T) {
 		t.Fatalf("second sweep sent=%d err=%v, want 0 (at-most-once)", again, err)
 	}
 
-	// Verify 00045 stay_event_stage_check allowed ota_*_sent stages to land in stay_event.
+	// Verify 00047 stay_event_stage_check allowed ota_*_sent stages to land in stay_event.
 	for _, wantStage := range []string{"ota_checkout_morning_sent", "ota_post_stay_pulse_sent"} {
 		var cnt int
 		if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM stay_event WHERE owner_user_id = $1 AND stage = $2`, ownerID, wantStage).Scan(&cnt); err != nil || cnt == 0 {
@@ -422,17 +422,17 @@ func TestJourneyRollbackRelabelsStageRowsWithoutDeletingPG(t *testing.T) {
 		journeyStagesSeedRow(t, pool, ownerID, aptID, rid, kind, "sent")
 	}
 
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations_pg", "00045_pms_journey_stage_kinds.sql"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations_pg", "00047_pms_journey_stage_kinds.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	const downMarker = "-- +goose Down"
 	idx := strings.Index(string(raw), downMarker)
 	if idx < 0 {
-		t.Fatal("00045 has no Down section")
+		t.Fatal("00047 has no Down section")
 	}
 	if _, err := pool.Exec(ctx, string(raw)[idx+len(downMarker):]); err != nil {
-		t.Fatalf("00045 Down failed on seeded rows: %v", err)
+		t.Fatalf("00047 Down failed on seeded rows: %v", err)
 	}
 
 	var stayTotal, stayInvited, stayNew int

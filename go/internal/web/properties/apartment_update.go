@@ -104,7 +104,10 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 	p := &Pages{pool: s.pool, getenv: s.getenv, now: s.now}
 	draft := *a
 	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyOpen: queryLast(r, "copy") == "choose",
-		PropertyView: "settings", SettingsSection: "property"}
+		PropertyView: "settings", SettingsSection: "basics"}
+	if sec := normalizeDetailSection(formStr(r, "settings_section")); sec != "" {
+		view.SettingsSection = sec
+	}
 	// _property_draft: the posted text fields, as typed.
 	for _, field := range apartmentTextFields {
 		if has(r, field) {
@@ -148,7 +151,7 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 		if has(r, "stay_fee_council_account") {
 			draft.StayFeeCouncilAccount, draft.StayFeeCouncilIBAN = formStr(r, "stay_fee_council_account"), ""
 		}
-		view.Status, view.SettingsSection, view.FeeAccountError = http.StatusBadRequest, "reporting", true
+		view.Status, view.SettingsSection, view.FeeAccountError = http.StatusBadRequest, "fee", true
 		view.SaveErrors = []detailSaveError{{"fee", "stay_fee_council_account"}}
 		// flash_error and fee_return_to of the extra win over the query, as
 		// data.setdefault does (a posted fee_return_to never reaches here).
@@ -179,6 +182,19 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 				draft.DoorCodeBufferHours = 1
 			}
 		}
+		if v, ok := apartmentAccessHours(formStr(r, "door_code_early_hours")); ok && has(r, "door_code_early_hours") {
+			draft.DoorCodeEarlyHours = v
+		}
+		if v, ok := apartmentAccessHours(formStr(r, "door_code_late_hours")); ok && has(r, "door_code_late_hours") {
+			draft.DoorCodeLateHours = v
+		}
+		if !has(r, "door_code_early_hours") && !has(r, "door_code_late_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0", "1":
+				legacy, _ := apartmentAccessHours(formStr(r, "door_code_buffer_hours"))
+				draft.DoorCodeEarlyHours, draft.DoorCodeLateHours = legacy, legacy
+			}
+		}
 		view.AddressErrors, view.PoliceErrors, view.OperatorError, view.SharedTimeError, view.TimingError = ref.addressErrors, ref.policeErrors, ref.operatorError, ref.sharedTimeError, ref.timingError
 		for _, field := range ref.addressOrder {
 			view.SaveErrors = append(view.SaveErrors, detailSaveError{"basics", field})
@@ -196,6 +212,9 @@ func (s *server) refuseApartmentSave(w http.ResponseWriter, r *http.Request, q *
 		}
 		if ref.timingError != "" {
 			view.SaveErrors = append(view.SaveErrors, detailSaveError{"police", "submit_after_hours"})
+		}
+		if ref.timingError != "" || len(ref.policeErrors) > 0 {
+			view.SettingsSection = "police"
 		}
 		if ref.lockTimesError {
 			// 0397: stay on the Door lock tab with the lock the host chose.
@@ -274,6 +293,14 @@ func apartmentLockTabHours(r *http.Request, a *detailApt) {
 
 // apartmentHour is int(raw) for an hour: ok is false when Python's int()
 // fails or the value is outside 0..23 (flash.error.door_code_hours).
+// apartmentAccessHours accepts only a single whole-number digit 0..6 for the early and late hours.
+func apartmentAccessHours(s string) (int64, bool) {
+	if len(s) != 1 || s[0] < '0' || s[0] > '6' {
+		return 0, false
+	}
+	return int64(s[0] - '0'), true
+}
+
 func apartmentHour(raw string) (int64, bool) {
 	if !apartmentNewIntRE.MatchString(raw) {
 		return 0, false
@@ -405,16 +432,44 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	operatorError, email, err := s.apartmentOperatorError(ctx, r, ws, pay)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	if operatorError != "" {
-		s.refuseApartmentSave(w, r, q, a, apartmentRefusal{operatorError: operatorError})
-		return
+	partialSection := normalizeDetailSection(formStr(r, "settings_section"))
+	var operatorError, email string
+	if partialSection == "" || has(r, "legal_entity_id") {
+		operatorError, email, err = s.apartmentOperatorError(ctx, r, ws, pay)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if operatorError != "" {
+			s.refuseApartmentSave(w, r, q, a, apartmentRefusal{operatorError: operatorError})
+			return
+		}
 	}
 	cols := applyPoliceDefaults(pay, email)
+	if partialSection != "" {
+		// Focused sub-page forms only submit their own fields; drop any omitted
+		// columns so saving one sub-page never blanks another sub-page's data.
+		for _, field := range apartmentTextFields {
+			if !has(r, field) {
+				cols = dropColumns(cols, field)
+			}
+		}
+		if !has(r, "legal_entity_id") {
+			cols = dropColumns(cols, "legal_entity_id")
+		}
+		if !has(r, "permalink_window_days") {
+			cols = dropColumns(cols, "permalink_window_days")
+		}
+		if !has(r, "permalink_reachback_days") {
+			cols = dropColumns(cols, "permalink_reachback_days")
+		}
+		if !has(r, "passport_photo_policy") {
+			cols = dropColumns(cols, "passport_photo_policy")
+		}
+		if !has(r, "ocr_scan") && partialSection != "messages" {
+			cols = dropColumns(cols, "ocr_scan")
+		}
+	}
 	// 0088: an ordinary save never switches a property off; archived stays off.
 	cols = setColumn(cols, "active", map[bool]int{true: 0, false: 1}[a.ArchivedAt != ""])
 	if !has(r, "automation_mode") {
@@ -512,6 +567,27 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 				cols = setColumn(cols, "door_code_buffer_hours", 0)
 			case "1":
 				cols = setColumn(cols, "door_code_buffer_hours", 1)
+			}
+		}
+		early, okEarly := apartmentAccessHours(formStr(r, "door_code_early_hours"))
+		late, okLate := apartmentAccessHours(formStr(r, "door_code_late_hours"))
+		if okEarly && has(r, "door_code_early_hours") {
+			cols = setColumn(cols, "door_code_early_hours", early)
+		}
+		if okLate && has(r, "door_code_late_hours") {
+			cols = setColumn(cols, "door_code_late_hours", late)
+		}
+		if okEarly && okLate && early == late && early <= 1 {
+			cols = setColumn(cols, "door_code_buffer_hours", early)
+		}
+		if !has(r, "door_code_early_hours") && !has(r, "door_code_late_hours") {
+			switch formStr(r, "door_code_buffer_hours") {
+			case "0":
+				cols = setColumn(cols, "door_code_early_hours", 0)
+				cols = setColumn(cols, "door_code_late_hours", 0)
+			case "1":
+				cols = setColumn(cols, "door_code_early_hours", 1)
+				cols = setColumn(cols, "door_code_late_hours", 1)
 			}
 		}
 		lockID := formStr(r, "lock_id")

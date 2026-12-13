@@ -10,9 +10,12 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ttlock"
 )
 
-// stayIsLive is _stay_is_live: an active, unarchived reservation.
+// stayIsLive is _stay_is_live: an active, unarchived, assigned reservation.
 func stayIsLive(r *Reservation) bool {
-	return r != nil && r.Status == "active" && r.ArchivedAt == nil
+	if r == nil || r.Status != "active" || r.ArchivedAt != nil {
+		return false
+	}
+	return r.UnitAssignmentState != "unassigned"
 }
 
 // deleteResultUnknown is _delete_result_unknown: last_error leaves a delete's result open.

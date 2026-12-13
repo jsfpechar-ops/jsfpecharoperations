@@ -121,7 +121,8 @@ func stayHubURL(token string, resID int64, lang string) string {
 func guideReservationDates(ctx context.Context, pool *pgxpool.Pool, resID, aptID int64) (*GuideReservation, error) {
 	var res GuideReservation
 	err := pool.QueryRow(ctx, `SELECT id, COALESCE(date_from::text,''), COALESCE(date_to::text,'')
-		FROM reservation WHERE id = $1 AND apartment_id = $2 AND archived_at IS NULL`,
+		FROM reservation WHERE id = $1 AND apartment_id = $2 AND archived_at IS NULL
+		  AND COALESCE(unit_assignment_state, 'assigned') = 'assigned'`,
 		resID, aptID).Scan(&res.ID, &res.DateFrom, &res.DateTo)
 	if err != nil {
 		return nil, err

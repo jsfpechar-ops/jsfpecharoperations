@@ -84,13 +84,14 @@ type issueCounts struct {
 
 // reviveRow is one row of _revive_unissued_expired's candidate query.
 type reviveRow struct {
-	ID                  int64
-	DateFrom            string
-	DateTo              string
-	CheckinHour         *int64
-	CheckoutHour        *int64
-	DoorCodeBufferHours *int64
-	OwnerUserID         int64
+	ID                 int64
+	DateFrom           string
+	DateTo             string
+	CheckinHour        *int64
+	CheckoutHour       *int64
+	DoorCodeEarlyHours *int64
+	DoorCodeLateHours  *int64
+	OwnerUserID        int64
 }
 
 // Reconcile is door_codes.reconcile: the periodic tick. Phases run in Python's order. A phase that
@@ -297,7 +298,7 @@ func joinComma(parts []string) string {
 func (r *Reconciler) reviveUnissuedExpired(ctx context.Context) (int, error) {
 	s := r.Svc
 	rows, err := s.Pool.Query(ctx,
-		"SELECT dc.id, r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, a.door_code_buffer_hours, COALESCE(a.owner_user_id, 0) "+
+		"SELECT dc.id, r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, COALESCE(a.door_code_early_hours, a.door_code_buffer_hours), COALESCE(a.door_code_late_hours, a.door_code_buffer_hours), COALESCE(a.owner_user_id, 0) "+
 			"FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
 			"JOIN apartment a ON a.id = r.apartment_id "+
 			"WHERE dc.state = $1 AND dc.provider_code_id IS NULL AND "+eligibleSQL(s.Settings.Live, "$2"),
@@ -312,8 +313,8 @@ func (r *Reconciler) reviveUnissuedExpired(ctx context.Context) (int, error) {
 	nowMS := s.Clock.Now().UnixMilli()
 	revived := 0
 	for _, cand := range cands {
-		_, endMS, err := ttlock.StayWindow(cand.DateFrom, cand.DateTo, hourOf(cand.CheckinHour), hourOf(cand.CheckoutHour),
-			bufferHoursOf(cand.DoorCodeBufferHours, s.Settings.BufferHours))
+		_, endMS, err := ttlock.StayWindowAsymmetric(cand.DateFrom, cand.DateTo, hourOf(cand.CheckinHour), hourOf(cand.CheckoutHour),
+			accessHoursOf(cand.DoorCodeEarlyHours, s.Settings.BufferHours), accessHoursOf(cand.DoorCodeLateHours, s.Settings.BufferHours))
 		if err != nil {
 			continue
 		}

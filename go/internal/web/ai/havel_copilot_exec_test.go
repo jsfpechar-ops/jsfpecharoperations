@@ -15,7 +15,7 @@ var havelProposeParamKeys = []string{
 	"date_from", "date_to", "start_time", "end_time",
 	"guests", "summary", "guest_email", "note",
 	"stay_price", "buyer_name", "buyer_ico", "buyer_email", "period",
-	"guide_url", "checkin_hour", "checkout_hour", "door_code_buffer_hours",
+	"guide_url", "checkin_hour", "checkout_hour", "door_code_early_hours", "door_code_late_hours", "door_code_buffer_hours",
 }
 
 func havelExecFixtures(t *testing.T) *pgxpool.Pool {
@@ -124,6 +124,7 @@ func TestHavelProposeActionPlanSchemaDocumentsParams(t *testing.T) {
 		"summary": "string", "guest_email": "string", "note": "string", "stay_price": "string",
 		"buyer_name": "string", "buyer_ico": "string", "buyer_email": "string", "period": "string",
 		"guide_url": "string", "checkin_hour": "integer", "checkout_hour": "integer",
+		"door_code_early_hours": "integer", "door_code_late_hours": "integer",
 		"door_code_buffer_hours": "integer",
 	}
 	for key, want := range wantTypes {
@@ -405,6 +406,8 @@ func TestHavelUpdatePropertyNotesSetsHoursAndRejectsInvalid(t *testing.T) {
 		{"property_id": int64(11), "checkin_hour": "24"},
 		{"property_id": int64(11), "checkout_hour": "-1"},
 		{"property_id": int64(11), "door_code_buffer_hours": "2"},
+		{"property_id": int64(11), "door_code_early_hours": "7"},
+		{"property_id": int64(11), "door_code_late_hours": "-1"},
 		{"property_id": int64(11)},
 	}
 	for i, params := range invalid {
@@ -442,6 +445,23 @@ func TestHavelUpdatePropertyNotesSetsHoursAndRejectsInvalid(t *testing.T) {
 		t.Fatalf("guide url = %q", guide)
 	}
 
+	asym := map[string]any{"property_id": int64(11), "door_code_early_hours": "6", "door_code_late_hours": "0"}
+	if _, err := prepareProposalStep(ctx, tc, "update_property_notes", 1, asym); err != nil {
+		t.Fatalf("prepare asymmetric hours failed: %v", err)
+	}
+	if res := executeOneStep(ctx, pool, 1, "prop-n", "update_property_notes", asym, "", "2026-12-01T10:00:00Z"); !res.OK {
+		t.Fatalf("exec asymmetric hours failed: %+v", res)
+	}
+	var early, late int64
+	if err := pool.QueryRow(ctx,
+		`SELECT door_code_early_hours, door_code_late_hours FROM apartment WHERE id = 11`,
+	).Scan(&early, &late); err != nil {
+		t.Fatal(err)
+	}
+	if early != 6 || late != 0 {
+		t.Fatalf("early/late hours = %d/%d, want 6/0", early, late)
+	}
+
 	bad := executeOneStep(ctx, pool, 1, "prop-n", "update_property_notes",
 		map[string]any{"property_id": int64(11), "checkout_hour": "24"}, "", "2026-12-01T10:00:00Z")
 	if bad.OK {
@@ -457,6 +477,44 @@ func TestHavelUpdatePropertyNotesSetsHoursAndRejectsInvalid(t *testing.T) {
 	}
 	if checkout != 11 {
 		t.Fatalf("rejected update changed checkout_hour to %d", checkout)
+	}
+}
+
+func TestHavelPropertyNotesAsymmetricHourRange(t *testing.T) {
+	ok := []struct {
+		name        string
+		params      map[string]any
+		early, late int64
+	}{
+		{"zero early and late", map[string]any{"door_code_early_hours": "0", "door_code_late_hours": "0"}, 0, 0},
+		{"six early and late", map[string]any{"door_code_early_hours": "6", "door_code_late_hours": "6"}, 6, 6},
+		{"asymmetric six and zero", map[string]any{"door_code_early_hours": "6", "door_code_late_hours": "0"}, 6, 0},
+		{"buffer alias fills both", map[string]any{"door_code_buffer_hours": "1"}, 1, 1},
+		{"explicit early wins over buffer alias", map[string]any{"door_code_early_hours": "4", "door_code_buffer_hours": "1"}, 4, 1},
+	}
+	for _, tc := range ok {
+		u, err := parsePropertyNotes(tc.params)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", tc.name, err)
+		}
+		if u.earlyHours == nil || u.lateHours == nil || *u.earlyHours != tc.early || *u.lateHours != tc.late {
+			t.Errorf("%s: early/late hours do not match %d/%d", tc.name, tc.early, tc.late)
+		}
+	}
+
+	bad := []map[string]any{
+		{"door_code_early_hours": "7"},
+		{"door_code_late_hours": "7"},
+		{"door_code_early_hours": "-1"},
+		{"door_code_late_hours": "-1", "door_code_early_hours": "0"},
+		{"door_code_early_hours": "1.5"},
+		{"door_code_buffer_hours": "2"},
+		{},
+	}
+	for i, params := range bad {
+		if _, err := parsePropertyNotes(params); err == nil {
+			t.Errorf("case %d: expected rejection for %+v", i, params)
+		}
 	}
 }
 

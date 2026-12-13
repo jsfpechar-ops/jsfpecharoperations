@@ -368,7 +368,9 @@ func guestSaveReservation(ctx context.Context, d saveDeps, r *http.Request, apt 
 	err = d.pool.QueryRow(ctx, `SELECT r.apartment_id, a.owner_user_id, r.date_from::text, r.date_to::text,
 		r.declared_guests, r.expected_guests_override, r.lead_reduced_guests, r.status, COALESCE(r.source,''), c.guest_access_locked_at, COALESCE(a.default_purpose,'')
 		FROM reservation r JOIN apartment a ON a.id = r.apartment_id LEFT JOIN reservation_claim c ON c.reservation_id = r.id
-		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL AND a.active = 1 AND a.archived_at IS NULL AND a.permalink_token = $3`,
+		WHERE r.id = $1 AND r.apartment_id = $2 AND r.status = 'active' AND r.archived_at IS NULL
+		  AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'
+		  AND a.active = 1 AND a.archived_at IS NULL AND a.permalink_token = $3`,
 		resID, apt.ID, apt.PermalinkToken).Scan(&res.apartmentID, &cfg.ownerUserID, &res.dateFrom, &res.dateTo,
 		&res.declaredGuests, &res.overrideGuests, &res.reducedGuests, &status, &source, &locked, &cfg.defaultPurpose)
 	if err != nil {
@@ -656,16 +658,18 @@ func insertGuestSaveRow(ctx context.Context, d saveDeps, payload map[string]any,
 	var aptID int64
 	var status, archived string
 	var override, declared, reduced *int64
+	var assignment string
 	err = tx.QueryRow(ctx, `SELECT apartment_id, COALESCE(status,''), COALESCE(archived_at::text,''),
+		COALESCE(unit_assignment_state, 'assigned'),
 		expected_guests_override, declared_guests, lead_reduced_guests
-		FROM reservation WHERE id = $1 FOR UPDATE`, resID).Scan(&aptID, &status, &archived, &override, &declared, &reduced)
+		FROM reservation WHERE id = $1 FOR UPDATE`, resID).Scan(&aptID, &status, &archived, &assignment, &override, &declared, &reduced)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
 	if err != nil {
 		return out, err
 	}
-	if aptID != res.apartmentID || (partyStay{status: status, archivedAt: archived}).gone() {
+	if aptID != res.apartmentID || (partyStay{status: status, archivedAt: archived, assignment: assignment}).gone() {
 		return out, nil
 	}
 	if headcount.Expected(override, declared, reduced) == nil {

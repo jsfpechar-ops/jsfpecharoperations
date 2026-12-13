@@ -572,3 +572,20 @@ from tests.go_guest_claim_passport_suite import (  # noqa: E402, F401
     test_go_guest_claim_turnstile_magic_link_and_passport_upload,
 )
 
+
+def test_property_settings_hub_and_subpages_pass_layout_lint(go_web, go_cookie):
+    apt = go_web["apartment_id"]
+    paths = {
+        "prop-settings-hub": f"/apartments/{apt}?view=settings",
+        "prop-settings-basics": f"/apartments/{apt}?view=settings&section=basics",
+        "prop-settings-messages": f"/apartments/{apt}?view=settings&section=messages",
+        "prop-settings-police": f"/apartments/{apt}?view=settings&section=police",
+        "prop-settings-autopilot": f"/apartments/{apt}?view=settings&section=autopilot",
+        "prop-settings-calendars": f"/apartments/{apt}?view=settings&section=calendars",
+        "prop-settings-fee": f"/apartments/{apt}?view=settings&section=fee",
+        "prop-settings-lock": f"/apartments/{apt}?view=settings&section=lock",
+        "prop-settings-guide": f"/apartments/{apt}?view=settings&section=guide",
+    }
+    findings = lint_go_paths(go_web, paths, go_cookie, shot_labels={k: k for k in paths})
+    assert_no_layout_findings(findings)
+

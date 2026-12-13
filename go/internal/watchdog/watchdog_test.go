@@ -45,21 +45,21 @@ func TestMonitorHealthyAndStallEscalationWithCooldown(t *testing.T) {
 		},
 	}
 
-	// 1. Healthy queue: no mail, no fail ping.
-	probeRes = ProbeResult{OldestDueJobAgeSeconds: 30, AtRiskStays: 2, StalledProperties: 0}
+	// 1. Healthy queue (even with non-actionable stalled properties): no mail, no fail ping.
+	probeRes = ProbeResult{OldestDueJobAgeSeconds: 30, AtRiskStays: 2, StalledProperties: 2, ActionableStalledProperties: 0}
 	if err := mon.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(mails) != 0 || len(failPings) != 0 {
-		t.Fatalf("healthy pass must not escalate: mails=%v pings=%v", mails, failPings)
+		t.Fatalf("healthy pass with non-actionable stalls must not escalate: mails=%v pings=%v", mails, failPings)
 	}
-	if snap := mon.Snapshot(); snap.QueueStalled || snap.LastOKUnix != now.Unix() {
+	if snap := mon.Snapshot(); snap.QueueStalled || snap.StalledProperties != 2 || snap.ActionableStalledProperties != 0 || snap.LastOKUnix != now.Unix() {
 		t.Fatalf("unexpected healthy snapshot: %+v", snap)
 	}
 
 	// 2. Stalled queue with at-risk stays: sends direct SES + pings /fail.
 	now = now.Add(5 * time.Minute)
-	probeRes = ProbeResult{OldestDueJobAgeSeconds: 1800, AtRiskStays: 3, StalledProperties: 1}
+	probeRes = ProbeResult{OldestDueJobAgeSeconds: 1800, AtRiskStays: 3, StalledProperties: 2, ActionableStalledProperties: 1}
 	if err := mon.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,8 @@ func TestMonitorHealthyAndStallEscalationWithCooldown(t *testing.T) {
 		"ubyhost_watchdog_last_ok_timestamp_seconds ",
 		"ubyhost_watchdog_oldest_due_job_age_seconds 1800",
 		"ubyhost_watchdog_at_risk_stays 3",
-		"ubyhost_watchdog_stalled_properties 1",
+		"ubyhost_watchdog_stalled_properties 2",
+		"ubyhost_watchdog_actionable_stalled_properties 1",
 		"ubyhost_watchdog_queue_stalled 1",
 		"ubyhost_watchdog_errors_total 1",
 		"ubyhost_watchdog_direct_alerts_total 2",
@@ -176,5 +177,49 @@ func TestJobStampMatchesJobsNowLayout(t *testing.T) {
 	}
 	if _, err := parseTimestamp(got); err != nil {
 		t.Fatalf("parseTimestamp(jobStamp): %v", err)
+	}
+}
+
+func TestMonitorEscalatesOnActionableStalledPropertyEvenWithHealthyQueue(t *testing.T) {
+	now := time.Date(2026, 12, 11, 22, 0, 0, 0, time.UTC)
+	var mails []string
+	var failPings []string
+
+	mon := &Monitor{
+		Cfg: Config{
+			Enabled:        true,
+			Interval:       5 * time.Minute,
+			StallThreshold: 20 * time.Minute,
+			AlertCooldown:  60 * time.Minute,
+			OperatorEmail:  "ops@ubyhost.cz",
+			HeartbeatURL:   "https://hc.example.test/abc",
+			Deployment:     "production",
+		},
+		Now: func() time.Time { return now },
+		Probe: func(_ context.Context, _ time.Time) (ProbeResult, error) {
+			return ProbeResult{
+				OldestDueJobAgeSeconds:      0,
+				AtRiskStays:                 1,
+				StalledProperties:           2,
+				ActionableStalledProperties: 1,
+			}, nil
+		},
+		SendMail: func(_ context.Context, to, subject, body string) error {
+			mails = append(mails, to+"|"+subject+"|"+body)
+			return nil
+		},
+		PingFail: func(_ context.Context, url string) {
+			failPings = append(failPings, url)
+		},
+	}
+
+	if err := mon.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(mails) != 1 || len(failPings) != 1 {
+		t.Fatalf("actionable stall must escalate: mails=%d pings=%d", len(mails), len(failPings))
+	}
+	if !strings.Contains(mails[0], "actionable_stalled=1") {
+		t.Fatalf("expected actionable_stalled=1 in alert, got %q", mails[0])
 	}
 }

@@ -47,7 +47,14 @@ const filingStalledPropertySQL = `(COALESCE(TRIM(a.uby_idub), '') != '' ` +
 const filingStalledSQL = `SELECT r.id, r.date_from, r.apartment_id, a.internal_name,
 	a.legal_entity_id, a.owner_user_id, COALESCE(u.username, ''), COALESCE(a.automation_mode, ''),
 	CASE WHEN ` + filesWithUbyhostSQL + ` THEN 1 ELSE 0 END = 1,
-	g.nationality, g.submit_state, COALESCE(s.state, '')
+	g.nationality, g.submit_state, COALESCE(s.state, ''),
+	(COALESCE(TRIM(g.surname), '') != ''
+	 AND COALESCE(TRIM(g.first_name), '') != ''
+	 AND COALESCE(TRIM(g.birth_date), '') != ''
+	 AND COALESCE(TRIM(g.res_country), '') != ''
+	 AND COALESCE(TRIM(g.purpose), '') != ''
+	 AND (COALESCE(TRIM(g.doc_number_enc), '') != '' OR COALESCE(TRIM(g.doc_number), '') != '' OR COALESCE(TRIM(g.signed_for_at), '') != '')
+	 AND (COALESCE(TRIM(g.signature_png_enc), '') != '' OR COALESCE(TRIM(g.signature_png), '') != '' OR COALESCE(TRIM(g.signed_at), '') != '' OR COALESCE(TRIM(g.signed_for_at), '') != ''))
 	FROM reservation r
 	JOIN apartment a ON a.id = r.apartment_id
 	JOIN guest g ON g.reservation_id = r.id
@@ -66,7 +73,8 @@ const filingStalledAlertsSQL = `SELECT dedupe_key, level FROM alert WHERE resolv
 	'submission_outcome_unknown', 'sweep_failed', 'guest_record_unreadable')`
 
 // StalledProperty is one property the alarm is about. Stalled counts guests
-// past the cap plus the grace; Pending counts every unfiled reportable guest.
+// past the cap plus the grace; StalledReady counts those whose form has all
+// required fields filled; Pending counts every unfiled reportable guest.
 type StalledProperty struct {
 	ApartmentID   int64
 	Property      string
@@ -76,7 +84,18 @@ type StalledProperty struct {
 	Cause         string // "setup", "auth", "manual", "failed" or ""
 	SetupAlert    bool   // an apartment_setup alert is open
 	Stalled       int
+	StalledReady  int
 	Pending       int
+}
+
+// OperatorActionable reports whether this stalled property indicates a failed
+// UbyPort send or a potential UbyHost bug, rather than host/guest inaction
+// (incomplete guest details, unfinished police setup, bad host auth, or manual mode).
+func (p StalledProperty) OperatorActionable() bool {
+	if p.Cause == "failed" {
+		return true
+	}
+	return p.Cause == "" && p.StalledReady > 0
 }
 
 // FilingStalledResult counts one pass. Stalled is the properties with Stalled > 0.
@@ -90,7 +109,7 @@ type stalledRow struct {
 	resID, aptID                                                      int64
 	dateFrom, property, workspace, mode, nationality, state, subState string
 	entity, owner                                                     *int64
-	files                                                             bool
+	files, ready                                                      bool
 }
 
 func filingStalledCause(open map[string]string, id int64, files bool, mode string, failedGuest bool) string {
@@ -141,7 +160,7 @@ func StalledProperties(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([
 	for rows.Next() {
 		var r stalledRow
 		if err := rows.Scan(&r.resID, &r.dateFrom, &r.aptID, &r.property, &r.entity, &r.owner,
-			&r.workspace, &r.mode, &r.files, &r.nationality, &r.state, &r.subState); err != nil {
+			&r.workspace, &r.mode, &r.files, &r.nationality, &r.state, &r.subState, &r.ready); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -190,6 +209,9 @@ func StalledProperties(ctx context.Context, pool *pgxpool.Pool, at time.Time) ([
 			continue
 		}
 		p.Stalled++
+		if r.ready {
+			p.StalledReady++
+		}
 		if r.state == "error" || r.state == "blocked" || r.subState == "outcome_unknown" {
 			failed[r.aptID] = true
 		}

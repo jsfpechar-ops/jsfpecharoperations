@@ -63,7 +63,7 @@ func (l *Lifecycle) idRows(ctx context.Context, sql string, args ...any) ([]int6
 func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) error {
 	rows, err := l.doorCodeRows(ctx,
 		"SELECT "+lcDCCols+" FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
-			"WHERE (r.status != 'active' OR r.archived_at IS NOT NULL)")
+			"WHERE "+sqlStayClosed)
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 	revived, err := l.doorCodeRows(ctx,
 		"SELECT "+lcDCCols+" FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
 			"WHERE dc.state IN ($1, $2) AND r.status = 'active' AND r.archived_at IS NULL "+
-			"AND dc.pin_enc IS NOT NULL",
+			"AND "+sqlStayAssigned+" AND dc.pin_enc IS NOT NULL",
 		StateRevokePending, StateRevokeFailed)
 	if err != nil {
 		return err
@@ -117,7 +117,7 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 
 	due, err := l.idRows(ctx,
 		"SELECT dc.id FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
-			"WHERE dc.state = $1 AND (r.status != 'active' OR r.archived_at IS NOT NULL) "+
+			"WHERE dc.state = $1 AND "+sqlStayClosed+" "+
 			"AND (dc.next_attempt_at IS NULL OR dc.next_attempt_at <= $2) "+
 			"ORDER BY (dc.next_attempt_at IS NOT NULL), dc.next_attempt_at LIMIT $3",
 		StateRevokePending, nowISO, Batch)
@@ -155,18 +155,19 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 // lcMoveRow is a door_code row with the stay and apartment fields that _handle_moves reads.
 type lcMoveRow struct {
 	doorCode
-	DateFrom, DateTo    string
-	CheckinHour         *int64
-	CheckoutHour        *int64
-	DoorCodeBufferHours *int64
-	OwnerUserID         int64
+	DateFrom, DateTo   string
+	CheckinHour        *int64
+	CheckoutHour       *int64
+	DoorCodeEarlyHours *int64
+	DoorCodeLateHours  *int64
+	OwnerUserID        int64
 }
 
 // handleMoves is _handle_moves: an issued code whose stay window moved gets a new code, and the
 // old one is deleted once the new one is in place.
 func (l *Lifecycle) handleMoves(ctx context.Context, nowISO string) error {
 	rows, err := l.Pool.Query(ctx,
-		"SELECT "+lcDCCols+", r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, a.door_code_buffer_hours, "+
+		"SELECT "+lcDCCols+", r.date_from, r.date_to, a.checkin_hour, a.checkout_hour, COALESCE(a.door_code_early_hours, a.door_code_buffer_hours), COALESCE(a.door_code_late_hours, a.door_code_buffer_hours), "+
 			"COALESCE(a.owner_user_id, 0) FROM door_code dc "+
 			"JOIN reservation r ON r.id = dc.reservation_id JOIN apartment a ON a.id = dc.apartment_id "+
 			"WHERE dc.state = $1 AND r.status = 'active' AND r.archived_at IS NULL",
@@ -177,7 +178,7 @@ func (l *Lifecycle) handleMoves(ctx context.Context, nowISO string) error {
 	var moves []lcMoveRow
 	for rows.Next() {
 		var m lcMoveRow
-		dst := append(lcScanDC(&m.doorCode), &m.DateFrom, &m.DateTo, &m.CheckinHour, &m.CheckoutHour, &m.DoorCodeBufferHours, &m.OwnerUserID)
+		dst := append(lcScanDC(&m.doorCode), &m.DateFrom, &m.DateTo, &m.CheckinHour, &m.CheckoutHour, &m.DoorCodeEarlyHours, &m.DoorCodeLateHours, &m.OwnerUserID)
 		if err := rows.Scan(dst...); err != nil {
 			rows.Close()
 			return err
@@ -202,8 +203,8 @@ func (l *Lifecycle) moveRow(ctx context.Context, row lcMoveRow, nowISO string) e
 	if derefOr(row.NextAttemptAt, "") != "" && *row.NextAttemptAt > nowISO {
 		return nil
 	}
-	startMS, endMS, err := ttlock.StayWindow(row.DateFrom, row.DateTo, hourOf(row.CheckinHour),
-		hourOf(row.CheckoutHour), bufferHoursOf(row.DoorCodeBufferHours, l.Settings.BufferHours))
+	startMS, endMS, err := ttlock.StayWindowAsymmetric(row.DateFrom, row.DateTo, hourOf(row.CheckinHour),
+		hourOf(row.CheckoutHour), accessHoursOf(row.DoorCodeEarlyHours, l.Settings.BufferHours), accessHoursOf(row.DoorCodeLateHours, l.Settings.BufferHours))
 	if err != nil {
 		return nil
 	}

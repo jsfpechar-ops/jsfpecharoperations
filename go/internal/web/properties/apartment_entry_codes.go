@@ -26,17 +26,18 @@ func entryCodeLabel(lang, key, custom string) string {
 
 // detailEntryAccess is inline entry codes on the property page (#sec-lock).
 type detailEntryAccess struct {
-	PostURL      string
-	ReturnTo     string
-	AccessURL    string
-	Codes        []apartmententrycode.RowView
-	Preview      []apartmententrycode.PreviewLine
-	PreviewEmpty bool
-	CanAdd       bool
-	HasLock      bool
-	Active       int
-	Form         *apartmententrycode.SaveForm
-	TypeOptions  [][]string
+	PostURL          string
+	ReturnTo         string
+	AccessURL        string
+	Codes            []apartmententrycode.RowView
+	Preview          []apartmententrycode.PreviewLine
+	PreviewEmpty     bool
+	CanAdd           bool
+	HasLock          bool
+	Active           int
+	Form             *apartmententrycode.SaveForm
+	TypeOptions      [][]string
+	DoorInstructions string
 }
 
 func apartmentHasActiveLock(lockProvider, lockID string) bool {
@@ -62,6 +63,6 @@ func (s *Pages) detailEntryCodes(ctx context.Context, lang string, a *detailApt,
 		AccessURL: base + "/access?return_to=" + url.QueryEscape(base+"#sec-lock"),
 		Codes:     view.Codes, Preview: view.Preview, PreviewEmpty: view.PreviewEmpty,
 		CanAdd: view.CanAdd, HasLock: view.HasLock, Active: view.ActiveCount,
-		Form: form, TypeOptions: view.TypeOptions,
+		Form: form, TypeOptions: view.TypeOptions, DoorInstructions: view.DoorInstructions,
 	}, nil
 }

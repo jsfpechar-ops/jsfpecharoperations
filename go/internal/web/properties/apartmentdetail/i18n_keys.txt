@@ -150,6 +150,7 @@ common.optional
 common.remove
 common.required_legend
 common.restore
+common.save
 common.save_changes
 confirm.cancel
 confirm.disconnect_feed
@@ -159,7 +160,6 @@ door_code.window.*
 door_code.window.arrival
 door_code.window.departure
 door_code.window.from
-door_code.window.margin
 door_code.window.missing
 door_code.window.next
 door_code.window.previous
@@ -234,12 +234,16 @@ property_page.entry_codes.clear
 property_page.entry_codes.empty
 property_page.entry_codes.expired
 property_page.entry_codes.field.code
+property_page.entry_codes.field.instructions
+property_page.entry_codes.field.instructions_help
 property_page.entry_codes.field.name
 property_page.entry_codes.field.name_help
 property_page.entry_codes.field.type
 property_page.entry_codes.field.valid_until
 property_page.entry_codes.full_page
 property_page.entry_codes.help
+property_page.entry_codes.move_down
+property_page.entry_codes.move_up
 property_page.entry_codes.preview.door
 property_page.entry_codes.preview.door_value
 property_page.entry_codes.preview.empty
@@ -289,6 +293,16 @@ property_page.strip.guide_live
 property_page.strip.operator_missing
 property_page.strip.police_login
 property_page.strip.police_missing
+property_page.trust.assisted
+property_page.trust.assisted_desc
+property_page.trust.autopilot
+property_page.trust.autopilot_desc
+property_page.trust.help
+property_page.trust.lead
+property_page.trust.manual
+property_page.trust.manual_desc
+property_page.trust.saved
+property_page.trust.title
 setup.label.facility
 setup.label.idub
 setup.label.login
@@ -351,3 +365,4 @@ workflow.link.next_stay
 workflow.link.next_stay_now
 workflow.link.no_stay
 workflow.link.no_stay.*
+property_page.door.*

@@ -89,7 +89,7 @@
       <a class="btn" href="#reports">{{t "stay.detail.cta.view_reports"}}</a>
     {{end}}
   {{else if $copyInHeader}}
-    <button class="btn ph-hide" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>
+    <button class="btn" type="button" data-copy="stay-link" data-copied-label="{{t "stay.detail.link_copied"}}" data-stay-header-copy>{{t "host.copy_guest_form_link"}}</button>
   {{end}}
   </div>
   {{if .Reservation.ArchivedAt}}<form method="post" action="/reservations/{{$id}}/unarchive" class="inline ph-hide stay-restore"><input type="hidden" name="_csrf" value="{{csrf}}"><button class="btn" type="submit">{{t "stay.detail.menu.restore"}}</button></form>{{end}}

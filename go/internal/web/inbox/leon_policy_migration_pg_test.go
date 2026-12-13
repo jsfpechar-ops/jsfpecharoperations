@@ -8,16 +8,16 @@ import (
 	"testing"
 )
 
-func TestMigration00049DownHandlesFlatWithoutWorkspaceRowPG(t *testing.T) {
+func TestMigration00051DownHandlesFlatWithoutWorkspaceRowPG(t *testing.T) {
 	pool := inboxTestPool(t)
 	ctx := context.Background()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "migrations_pg", "00049_leon_policy_topic_inherit.sql"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "migrations_pg", "00051_leon_policy_topic_inherit.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, down, ok := strings.Cut(string(raw), "-- +goose Down")
 	if !ok {
-		t.Fatal("00049 has no Down section")
+		t.Fatal("00051 has no Down section")
 	}
 
 	tx, err := pool.Begin(ctx)
@@ -50,7 +50,7 @@ func TestMigration00049DownHandlesFlatWithoutWorkspaceRowPG(t *testing.T) {
 	}
 
 	if _, err := tx.Exec(ctx, down); err != nil {
-		t.Fatalf("00049 down with a flat that has no workspace row: %v", err)
+		t.Fatalf("00051 down with a flat that has no workspace row: %v", err)
 	}
 
 	var wifi, rules, early, ext, clean, confidence string

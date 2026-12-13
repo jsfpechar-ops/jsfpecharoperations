@@ -91,21 +91,23 @@ func parseSeconds(raw string, def, minVal, maxVal time.Duration) time.Duration {
 
 // ProbeResult is the zero-PII operational snapshot produced by one check pass.
 type ProbeResult struct {
-	OldestDueJobAgeSeconds float64
-	AtRiskStays            int
-	StalledProperties      int
+	OldestDueJobAgeSeconds      float64
+	AtRiskStays                 int
+	StalledProperties           int
+	ActionableStalledProperties int
 }
 
 // Snapshot is the thread-safe Prometheus view of Monitor state.
 type Snapshot struct {
-	LastOKUnix             int64
-	LastRunUnix            int64
-	OldestDueJobAgeSeconds float64
-	AtRiskStays            int
-	StalledProperties      int
-	QueueStalled           bool
-	ErrorsTotal            int64
-	DirectAlertsTotal      int64
+	LastOKUnix                  int64
+	LastRunUnix                 int64
+	OldestDueJobAgeSeconds      float64
+	AtRiskStays                 int
+	StalledProperties           int
+	ActionableStalledProperties int
+	QueueStalled                bool
+	ErrorsTotal                 int64
+	DirectAlertsTotal           int64
 }
 
 // Monitor runs periodic deadline and queue-stall checks.
@@ -168,7 +170,7 @@ func (m *Monitor) RunOnce(ctx context.Context) error {
 	}
 
 	stalled := res.OldestDueJobAgeSeconds >= m.Cfg.StallThreshold.Seconds()
-	shouldAlert := stalled || res.StalledProperties > 0
+	shouldAlert := stalled || res.ActionableStalledProperties > 0
 
 	var sendDirect bool
 	m.mu.Lock()
@@ -177,6 +179,7 @@ func (m *Monitor) RunOnce(ctx context.Context) error {
 	m.snap.OldestDueJobAgeSeconds = res.OldestDueJobAgeSeconds
 	m.snap.AtRiskStays = res.AtRiskStays
 	m.snap.StalledProperties = res.StalledProperties
+	m.snap.ActionableStalledProperties = res.ActionableStalledProperties
 	m.snap.QueueStalled = stalled
 	if shouldAlert && m.Cfg.OperatorEmail != "" {
 		if m.lastAlertSent.IsZero() || at.Sub(m.lastAlertSent) >= m.Cfg.AlertCooldown {
@@ -195,15 +198,17 @@ func (m *Monitor) RunOnce(ctx context.Context) error {
 	}
 
 	if sendDirect {
-		subj := fmt.Sprintf("[UbyHost %s] Deadline watchdog alert: queue_stalled=%v at_risk=%d", m.Cfg.Deployment, stalled, res.AtRiskStays)
+		subj := fmt.Sprintf("[UbyHost %s] Deadline watchdog alert: queue_stalled=%v actionable_stalled=%d at_risk=%d",
+			m.Cfg.Deployment, stalled, res.ActionableStalledProperties, res.AtRiskStays)
 		body := fmt.Sprintf(
 			"UbyHost T4 deadline watchdog detected a potential stall.\n\n"+
 				"Deployment: %s\nChecked (UTC): %s\nOldest due job age: %.0fs (threshold %.0fs)\n"+
-				"At-risk UbyPort stays (<=24h / overdue): %d\nStalled properties: %d\n\n"+
+				"At-risk UbyPort stays (<=24h / overdue): %d\n"+
+				"Actionable stalled properties (failed send / auto-send bug): %d (total stalled: %d)\n\n"+
 				"This alert was sent directly via SES bypassing email_outbox. Zero guest PII is included.\n",
 			m.Cfg.Deployment, at.Format(time.RFC3339),
 			res.OldestDueJobAgeSeconds, m.Cfg.StallThreshold.Seconds(),
-			res.AtRiskStays, res.StalledProperties,
+			res.AtRiskStays, res.ActionableStalledProperties, res.StalledProperties,
 		)
 		sendFn := m.SendMail
 		if sendFn == nil {
@@ -252,6 +257,7 @@ func (m *Monitor) PrometheusText() string {
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_oldest_due_job_age_seconds Age in seconds of oldest due pending job.\n# TYPE ubyhost_watchdog_oldest_due_job_age_seconds gauge\nubyhost_watchdog_oldest_due_job_age_seconds %.0f\n", s.OldestDueJobAgeSeconds)
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_at_risk_stays Foreign stays with <=24h or overdue UbyPort deadline.\n# TYPE ubyhost_watchdog_at_risk_stays gauge\nubyhost_watchdog_at_risk_stays %d\n", s.AtRiskStays)
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_stalled_properties Properties with stalled UbyPort filings.\n# TYPE ubyhost_watchdog_stalled_properties gauge\nubyhost_watchdog_stalled_properties %d\n", s.StalledProperties)
+	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_actionable_stalled_properties Properties with failed UbyPort sends or unsent complete auto-filing guests.\n# TYPE ubyhost_watchdog_actionable_stalled_properties gauge\nubyhost_watchdog_actionable_stalled_properties %d\n", s.ActionableStalledProperties)
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_queue_stalled 1 when oldest due job exceeds stall threshold.\n# TYPE ubyhost_watchdog_queue_stalled gauge\nubyhost_watchdog_queue_stalled %d\n", stalled)
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_errors_total Count of failed watchdog probe passes.\n# TYPE ubyhost_watchdog_errors_total counter\nubyhost_watchdog_errors_total %d\n", s.ErrorsTotal)
 	fmt.Fprintf(&b, "# HELP ubyhost_watchdog_direct_alerts_total Count of direct SES escalation alerts sent.\n# TYPE ubyhost_watchdog_direct_alerts_total counter\nubyhost_watchdog_direct_alerts_total %d\n", s.DirectAlertsTotal)

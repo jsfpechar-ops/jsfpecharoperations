@@ -56,6 +56,8 @@ type detailApt struct {
 	LockProvider, LockID                                       string
 	CheckinHour, CheckoutHour                                  *int64
 	DoorCodeBufferHours                                        int64
+	DoorCodeEarlyHours                                         int64
+	DoorCodeLateHours                                          int64
 	LeonEnabled                                                int64
 	LeonTermsVersion                                           string
 }
@@ -72,7 +74,8 @@ const detailAptSQL = `SELECT id, owner_user_id, COALESCE(legal_entity_id, 0), CO
   COALESCE(stay_fee_payee, ''), COALESCE(stay_fee_instruction, ''), stay_fee_collect, stay_fee_guest_rails,
   COALESCE(stay_fee_guest_revolut_link, ''), COALESCE(stay_fee_guest_cash_note, ''), stay_fee_guest_default_rail,
   active, created_at, COALESCE(archived_at, ''), COALESCE(lock_provider, ''), COALESCE(lock_id, ''), checkin_hour, checkout_hour,
-  COALESCE(door_code_buffer_hours, 1), leon_enabled, COALESCE(leon_terms_version, '')
+  COALESCE(door_code_buffer_hours, 1), COALESCE(door_code_early_hours, door_code_buffer_hours, 1),
+  COALESCE(door_code_late_hours, door_code_buffer_hours, 1), leon_enabled, COALESCE(leon_terms_version, '')
 FROM apartment WHERE id = $1 AND owner_user_id IS NOT DISTINCT FROM $2`
 
 // detailLoad is access.apartment(request, id): nil when it is not the workspace's.
@@ -86,7 +89,7 @@ func (s *Pages) detailLoad(ctx context.Context, owner, id int64) (*detailApt, er
 		&a.StayFeeVS, &a.StayFeeAuthorityName, &a.StayFeeAuthorityAddress, &a.StayFeeAuthorityContact, &a.StayFeeAuthorityDatabox,
 		&a.StayFeePayee, &a.StayFeeInstruction, &a.StayFeeCollect, &a.StayFeeGuestRails, &a.StayFeeGuestRevolutLink,
 		&a.StayFeeGuestCashNote, &a.StayFeeGuestDefaultRail, &a.Active, &a.CreatedAt, &a.ArchivedAt, &a.LockProvider, &a.LockID,
-		&a.CheckinHour, &a.CheckoutHour, &a.DoorCodeBufferHours, &a.LeonEnabled, &a.LeonTermsVersion)
+		&a.CheckinHour, &a.CheckoutHour, &a.DoorCodeBufferHours, &a.DoorCodeEarlyHours, &a.DoorCodeLateHours, &a.LeonEnabled, &a.LeonTermsVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -600,6 +603,8 @@ type detailDoor struct {
 	CheckinHour, CheckoutHour *int64
 	TZWarning, Overlap        bool
 	Buffer                    int
+	EarlyHours                int
+	LateHours                 int
 	TestMode                  bool
 	StateKey                  string // the smart_locks.state_* text of the state
 	Reauth                    bool   // the account needs the owner to sign in again
@@ -669,11 +674,11 @@ func detailLockTZWrong(offset any) bool {
 }
 
 // detailHoursOverlap is admin._door_code_hours_overlap.
-func detailHoursOverlap(in, out *int64, buffer int) bool {
+func detailHoursOverlap(in, out *int64, early, late int) bool {
 	if in == nil || out == nil {
 		return false
 	}
-	needed := int64(2 * buffer)
+	needed := int64(early + late)
 	var gap int64
 	if *in >= *out {
 		gap = *in - *out
@@ -683,6 +688,14 @@ func detailHoursOverlap(in, out *int64, buffer int) bool {
 	return gap < needed
 }
 
+// detailAccessHours keeps a stored early/late hour count in 0..6; anything else is the 1 h default.
+func detailAccessHours(v int64) int {
+	if v < 0 || v > 6 {
+		return 1
+	}
+	return int(v)
+}
+
 // detailDoorContext is _door_code_context: nil unless door codes are offered
 // to the property's owner.
 func (s *Pages) detailDoorContext(ctx context.Context, a *detailApt) (*detailDoor, error) {
@@ -690,11 +703,8 @@ func (s *Pages) detailDoorContext(ctx context.Context, a *detailApt) (*detailDoo
 	if err != nil || !allowed {
 		return nil, err
 	}
-	buf := 1
-	if a.DoorCodeBufferHours == 0 {
-		buf = 0
-	}
-	d := &detailDoor{Buffer: buf, CheckinHour: a.CheckinHour, CheckoutHour: a.CheckoutHour, LockID: a.LockID}
+	early, late := detailAccessHours(a.DoorCodeEarlyHours), detailAccessHours(a.DoorCodeLateHours)
+	d := &detailDoor{EarlyHours: early, LateHours: late, Buffer: early, CheckinHour: a.CheckinHour, CheckoutHour: a.CheckoutHour, LockID: a.LockID}
 	switch s.getenv("UBYHOST_DOOR_CODES_LIVE") {
 	case "1", "true", "yes":
 	default:
@@ -758,7 +768,7 @@ func (s *Pages) detailDoorContext(ctx context.Context, a *detailApt) (*detailDoo
 	}
 	d.FreeLockCount = len(free)
 	d.TZWarning = selected != nil && detailLockTZWrong(selected.TZOffsetMS)
-	d.Overlap = detailHoursOverlap(a.CheckinHour, a.CheckoutHour, d.Buffer)
+	d.Overlap = detailHoursOverlap(a.CheckinHour, a.CheckoutHour, d.EarlyHours, d.LateHours)
 	return d, nil
 }
 

@@ -220,3 +220,25 @@ func TestFilingStalledSkipsPropertyWithoutPoliceFields(t *testing.T) {
 		t.Fatalf("property without police fields listed: %+v, err %v", props, err)
 	}
 }
+
+func TestStalledPropertyOperatorActionable(t *testing.T) {
+	cases := []struct {
+		name string
+		prop StalledProperty
+		want bool
+	}{
+		{"incomplete guest form", StalledProperty{Cause: "", Stalled: 1, StalledReady: 0}, false},
+		{"unfinished host setup", StalledProperty{Cause: "setup", Stalled: 1, StalledReady: 1}, false},
+		{"rejected host auth", StalledProperty{Cause: "auth", Stalled: 1, StalledReady: 1}, false},
+		{"manual mode", StalledProperty{Cause: "manual", Stalled: 1, StalledReady: 1}, false},
+		{"failed UbyPort send", StalledProperty{Cause: "failed", Stalled: 1, StalledReady: 0}, true},
+		{"complete auto guest unsent", StalledProperty{Cause: "", Stalled: 1, StalledReady: 1}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.prop.OperatorActionable(); got != c.want {
+				t.Fatalf("OperatorActionable(%+v) = %v, want %v", c.prop, got, c.want)
+			}
+		})
+	}
+}

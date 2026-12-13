@@ -129,6 +129,7 @@ type partyStay struct {
 	id, apartmentID, ownerID int64
 	status                   string
 	archivedAt               string
+	assignment               string
 	override                 *int64
 	declared                 *int64
 	reduced                  *int64
@@ -142,14 +143,15 @@ type partyStay struct {
 func (d partyDeps) loadPartyStay(ctx context.Context, token string, resID int64) (*partyStay, bool, error) {
 	var s partyStay
 	err := d.pool.QueryRow(ctx, `SELECT r.id, r.apartment_id, COALESCE(a.owner_user_id,0),
-		COALESCE(r.status,''), COALESCE(r.archived_at::text,''),
+		COALESCE(r.status,''), COALESCE(r.archived_at::text,''), COALESCE(r.unit_assignment_state, 'assigned'),
 		r.expected_guests_override, r.declared_guests, r.lead_reduced_guests,
 		COALESCE(r.date_from::text,''), COALESCE(r.date_to::text,''), COALESCE(a.checkin_hour::text,''),
 		COALESCE(r.lead_reduced_changes,0), r.lead_reduced_from
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
-		WHERE r.id = $1 AND a.permalink_token = $2`,
-		resID, token).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt,
+		WHERE r.id = $1 AND a.permalink_token = $2
+		  AND COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'`,
+		resID, token).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt, &s.assignment,
 		&s.override, &s.declared, &s.reduced, &s.dateFrom, &s.dateTo, &s.checkinHour, &s.leadChanges, &s.leadReducedFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
@@ -158,7 +160,7 @@ func (d partyDeps) loadPartyStay(ctx context.Context, token string, resID int64)
 }
 
 func (s partyStay) gone() bool {
-	return s.status != "active" || s.archivedAt != ""
+	return s.status != "active" || s.archivedAt != "" || s.assignment == "unassigned"
 }
 
 type rowQuerier interface {
@@ -197,13 +199,13 @@ func (d partyDeps) applyDeclaredTx(ctx context.Context, tx pgx.Tx, resID int64, 
 	var err error
 	var s partyStay
 	err = tx.QueryRow(ctx, `SELECT r.id, r.apartment_id, COALESCE(a.owner_user_id,0),
-		COALESCE(r.status,''), COALESCE(r.archived_at::text,''),
+		COALESCE(r.status,''), COALESCE(r.archived_at::text,''), COALESCE(r.unit_assignment_state, 'assigned'),
 		r.expected_guests_override, r.declared_guests, r.lead_reduced_guests,
 		COALESCE(r.date_from::text,''), COALESCE(a.checkin_hour::text,''),
 		COALESCE(r.lead_reduced_changes,0), r.lead_reduced_from
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
-		WHERE r.id = $1 FOR UPDATE OF r`, resID).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt,
+		WHERE r.id = $1 FOR UPDATE OF r`, resID).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt, &s.assignment,
 		&s.override, &s.declared, &s.reduced, &s.dateFrom, &s.checkinHour, &s.leadChanges, &s.leadReducedFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return codeStayGone, nil
@@ -312,13 +314,13 @@ func (d partyDeps) changeByLead(ctx context.Context, resID int64, count, shown i
 	defer tx.Rollback(ctx)
 	var s partyStay
 	err = tx.QueryRow(ctx, `SELECT r.id, r.apartment_id, COALESCE(a.owner_user_id,0),
-		COALESCE(r.status,''), COALESCE(r.archived_at::text,''),
+		COALESCE(r.status,''), COALESCE(r.archived_at::text,''), COALESCE(r.unit_assignment_state, 'assigned'),
 		r.expected_guests_override, r.declared_guests, r.lead_reduced_guests,
 		COALESCE(r.date_from::text,''), COALESCE(a.checkin_hour::text,''),
 		COALESCE(r.lead_reduced_changes,0), r.lead_reduced_from
 		FROM reservation r
 		JOIN apartment a ON a.id = r.apartment_id
-		WHERE r.id = $1 FOR UPDATE OF r`, resID).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt,
+		WHERE r.id = $1 FOR UPDATE OF r`, resID).Scan(&s.id, &s.apartmentID, &s.ownerID, &s.status, &s.archivedAt, &s.assignment,
 		&s.override, &s.declared, &s.reduced, &s.dateFrom, &s.checkinHour, &s.leadChanges, &s.leadReducedFrom)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return codeStayGone, nil

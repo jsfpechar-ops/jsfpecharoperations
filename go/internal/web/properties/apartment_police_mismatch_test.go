@@ -16,8 +16,8 @@ func TestApartmentUpdatePoliceUnderscoreMatch(t *testing.T) {
 	RegisterApartmentDetail(mux, noWrap, pool, env, testClock)
 	RegisterApartmentUpdate(mux, noWrap, pool, env, testClock)
 
-	// GET page has no letter-paste UI and keeps "where to find" collapsed.
-	req := httptest.NewRequest(http.MethodGet, "/apartments/130201", nil)
+	// GET police sub-page has no letter-paste UI and keeps "where to find" collapsed.
+	req := httptest.NewRequest(http.MethodGet, "/apartments/130201?view=settings&section=police", nil)
 	req.Header.Set("Accept", "text/html")
 	req.AddCookie(&http.Cookie{Name: "ubyhost_lang", Value: "cs"})
 	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: session.Sign(apartmentCreateSecret, map[string]any{"uid": int64(130001), "sv": 1}, testNow)})
@@ -25,13 +25,13 @@ func TestApartmentUpdatePoliceUnderscoreMatch(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	body := rec.Body.String()
 	adCheck(t, "no paste UI", body, []string{
-		`<details class="police-letter-find">`,
+		`<details class="police-letter-find ui-details-box">`,
 		`data-mark-mismatch="Zkratka musí odpovídat části za UBY-WS_ v přihlašovacím jménu."`,
 	}, []string{
 		`police-letter-paste`,
 		`police-letter-form`,
 		`data-letter-paste`,
-		`<details class="police-letter-find" open>`,
+		`<details class="police-letter-find ui-details-box" open>`,
 	})
 
 	post := func(lang string, vals map[string]string) (int, string, string) {
@@ -57,7 +57,7 @@ func TestApartmentUpdatePoliceUnderscoreMatch(t *testing.T) {
 	adCheck(t, "mismatch error", resp, []string{
 		`id="uby_mark-error"`,
 		`Zkratka musí odpovídat části za UBY-WS_ v přihlašovacím jménu.`,
-		`<details class="prop-sec" id="sec-police" open data-prop-tier="core">`,
+		`data-settings-section="police"`,
 	}, nil)
 	var savedMark string
 	if err := pool.QueryRow(t.Context(), `SELECT uby_mark FROM apartment WHERE id = $1`, adLoft).Scan(&savedMark); err != nil {

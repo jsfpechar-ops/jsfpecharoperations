@@ -95,6 +95,17 @@
     min-height: 0;
   }
 
+  /* Departing guest stays visible right next to an arriving check-in, in a calmer secondary tone. */
+  body.v2 .prop-rail-card[data-kind="leaves"] {
+    background: var(--canvas-subtle);
+  }
+
+  body.v2 .prop-rail-card[data-kind="leaves"] .prop-rail-av {
+    background: var(--surface);
+    color: var(--ink2);
+    border: 1px solid var(--line);
+  }
+
   body.v2 .prop-rail-card .prop-rail-top {
     display: flex;
     align-items: center;

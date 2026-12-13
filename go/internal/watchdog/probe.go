@@ -65,6 +65,11 @@ func (m *Monitor) probePostgres(ctx context.Context, at time.Time) (ProbeResult,
 	}
 	if stalledProps, serr := calendar.StalledProperties(ctx, m.Pool, at); serr == nil {
 		res.StalledProperties = len(stalledProps)
+		for _, p := range stalledProps {
+			if p.OperatorActionable() {
+				res.ActionableStalledProperties++
+			}
+		}
 	}
 	return res, nil
 }

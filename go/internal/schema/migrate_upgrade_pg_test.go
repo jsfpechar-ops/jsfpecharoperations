@@ -119,6 +119,10 @@ func assertAppliedOnce(t *testing.T, ctx context.Context, conn *pgx.Conn, want [
 	}
 }
 
+// mainLastMigration is the highest migration on origin/main. The branch chain
+// is numbered after it, so an upgrade from main applies exactly 1..45 first.
+const mainLastMigration = 45
+
 func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 	url := os.Getenv("UBYHOST_TEST_DATABASE_URL")
 	if url == "" {
@@ -129,8 +133,8 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(allVersions) < 43 {
-		t.Fatalf("expected at least 43 migrations, got %d", len(allVersions))
+	if len(allVersions) < mainLastMigration {
+		t.Fatalf("expected at least %d migrations, got %d", mainLastMigration, len(allVersions))
 	}
 
 	ctx := context.Background()
@@ -148,12 +152,12 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 		}
 	})
 
-	t.Run("upgrade_from_main_00039", func(t *testing.T) {
+	t.Run("upgrade_from_main_00045", func(t *testing.T) {
 		conn := openFreshTestDB(t, ctx, url, "go_mig_upgrade")
 
 		var mainVersions, prVersions []int
 		for _, v := range allVersions {
-			if v <= 39 {
+			if v <= mainLastMigration {
 				mainVersions = append(mainVersions, v)
 			} else {
 				prVersions = append(prVersions, v)
@@ -167,7 +171,7 @@ func TestMigrationsCleanAndUpgradeFromMainPG(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(pending, prVersions) {
-			t.Fatalf("pending from main 00039 = %v, want %v", pending, prVersions)
+			t.Fatalf("pending from main 00045 = %v, want %v", pending, prVersions)
 		}
 
 		applyRangeInDB(t, ctx, conn, dir, pending)
