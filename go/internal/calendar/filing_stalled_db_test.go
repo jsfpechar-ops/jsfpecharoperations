@@ -234,6 +234,7 @@ func TestStalledPropertiesCountsStalledReadyFromGuestForm(t *testing.T) {
 		t.Fatalf("Stalled = %d, want >= 1", props[0].Stalled)
 	}
 	readyBefore := props[0].StalledReady
+	stalledBefore := props[0].Stalled
 	if readyBefore < 1 {
 		t.Fatalf("seed guest should be filing-ready: StalledReady=%d", readyBefore)
 	}
@@ -245,8 +246,8 @@ func TestStalledPropertiesCountsStalledReadyFromGuestForm(t *testing.T) {
 	if err != nil || len(props) != 1 {
 		t.Fatalf("after clear surname: props %+v err %v", props, err)
 	}
-	if props[0].Stalled != readyBefore {
-		t.Fatalf("Stalled = %d, want %d (unchanged past cap)", props[0].Stalled, readyBefore)
+	if props[0].Stalled != stalledBefore {
+		t.Fatalf("Stalled = %d, want %d (unchanged past cap)", props[0].Stalled, stalledBefore)
 	}
 	if props[0].StalledReady != 0 {
 		t.Fatalf("StalledReady = %d, want 0 when required guest fields are missing", props[0].StalledReady)
