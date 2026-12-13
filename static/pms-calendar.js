@@ -1,4 +1,11 @@
 (function () {
+  var aptSelect = document.querySelector('[data-pmscal-apt]');
+  if (aptSelect && aptSelect.form) {
+    aptSelect.addEventListener('change', function () { aptSelect.form.submit(); });
+  }
+})();
+
+(function () {
   var panel = document.getElementById('pmscal-ari');
   if (!panel) return;
   var form = panel.querySelector('form');
@@ -6,31 +13,75 @@
   var aptInput = form.querySelector('input[name="apartment_id"]');
   var fromInput = form.querySelector('input[name="date_from"]');
   var toInput = form.querySelector('input[name="date_to"]');
+  var daysInput = form.querySelector('select[name="days"]');
   if (!aptInput || !fromInput || !toInput) return;
 
-  var cells = document.querySelectorAll('.pmscal-cell[data-apt-id][data-day]');
-  var phoneDays = document.querySelectorAll('.pmscal-day[data-apt-id][data-day]');
+  var dayCells = document.querySelectorAll('[data-pmscal-day][data-apt-id][data-day]');
   var rows = document.querySelectorAll('[data-pmscal-row]');
   var groups = document.querySelectorAll('[data-pmscal-group]');
+  var grid = document.querySelector('[data-pmscal-grid]');
   var nameEl = panel.querySelector('[data-pmscal-apt-name]');
   var fromEl = panel.querySelector('[data-pmscal-from]');
   var toEl = panel.querySelector('[data-pmscal-to]');
   var nightsEl = panel.querySelector('[data-pmscal-nights]');
   var closeBtn = panel.querySelector('[data-pmscal-close]');
   var openBtns = document.querySelectorAll('[data-pmscal-open]');
+  var presetBtns = panel.querySelectorAll('[data-pmscal-preset]');
   var searchInput = document.querySelector('[data-pmscal-search]');
   var catFilter = document.querySelector('[data-pmscal-filter]');
 
   var anchor = null;
   var drag = null;
+  var lastMouseDown = false;
 
-  function nightCount(a, b) {
-    var pa = a.split('-');
-    var pb = b.split('-');
-    var ta = Date.UTC(+pa[0], +pa[1] - 1, +pa[2]);
-    var tb = Date.UTC(+pb[0], +pb[1] - 1, +pb[2]);
+  function pad(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function parseDay(s) {
+    var p = s.split('-');
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
+
+  function isoDay(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function addDays(s, n) {
+    return isoDay(parseDay(s) + n * 86400000);
+  }
+
+  function monthEnd(s) {
+    var p = s.split('-');
+    return isoDay(Date.UTC(+p[0], +p[1], 0));
+  }
+
+  function addThreeMonthsMinusOne(s) {
+    var p = s.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1 + 3, +p[2]));
+    d.setUTCDate(d.getUTCDate() - 1);
+    return isoDay(d.getTime());
+  }
+
+  function weekdayMatch(s) {
+    if (!daysInput) return true;
+    var wd = new Date(parseDay(s)).getUTCDay();
+    if (daysInput.value === 'weekdays') return wd >= 1 && wd <= 4;
+    if (daysInput.value === 'weekend') return wd === 5 || wd === 6 || wd === 0;
+    return true;
+  }
+
+  function matchingNights(a, b) {
+    if (!a || !b) return '';
+    var ta = parseDay(a);
+    var tb = parseDay(b);
     if (isNaN(ta) || isNaN(tb) || tb < ta) return '';
-    return String(Math.round((tb - ta) / 86400000) + 1);
+    var n = 0;
+    for (var t = ta; t <= tb; t += 86400000) {
+      if (weekdayMatch(isoDay(t))) n++;
+    }
+    return String(n);
   }
 
   function nameFor(apt) {
@@ -59,25 +110,37 @@
   function refreshSummary() {
     if (fromEl) fromEl.textContent = fromInput.value;
     if (toEl) toEl.textContent = toInput.value;
-    if (nightsEl) nightsEl.textContent = nightCount(fromInput.value, toInput.value);
+    if (nightsEl) nightsEl.textContent = matchingNights(fromInput.value, toInput.value);
   }
 
-  function select(apt, a, b) {
+  function select(apt, a, b, paint) {
     if (a > b) {
       var swap = a;
       a = b;
       b = swap;
     }
-    Array.prototype.forEach.call(cells, function (cell) {
-      var on = cell.dataset.aptId === apt && cell.dataset.day >= a && cell.dataset.day <= b;
-      cell.classList.toggle('is-selected', on);
-    });
+    if (paint !== false) {
+      Array.prototype.forEach.call(dayCells, function (cell) {
+        var day = cell.getAttribute('data-day');
+        var on = cell.getAttribute('data-apt-id') === apt && day >= a && day <= b;
+        cell.classList.toggle('is-selected', on);
+      });
+    }
     aptInput.value = apt;
     fromInput.value = a;
     toInput.value = b;
     var name = nameFor(apt);
     if (nameEl && name) nameEl.textContent = name;
     refreshSummary();
+  }
+
+  function selectFrom(apt, day, extend) {
+    if (extend && anchor && anchor.apt === apt) {
+      select(apt, anchor.day, day);
+      return;
+    }
+    anchor = { apt: apt, day: day };
+    select(apt, day, day);
   }
 
   function open() {
@@ -102,7 +165,7 @@
     if (!cell) return;
     if (!target.closest('.pmscal-bar')) event.preventDefault();
     var apt = row.getAttribute('data-apt-id');
-    var day = cell.dataset.day;
+    var day = cell.getAttribute('data-day');
     if (event.shiftKey && anchor && anchor.apt === apt) {
       drag = { apt: apt, start: anchor.day };
     } else {
@@ -113,14 +176,56 @@
     open();
   });
 
+  if (grid) {
+    grid.addEventListener('pointerdown', function (event) {
+      lastMouseDown = event.button === 0 && event.pointerType === 'mouse';
+      if (!lastMouseDown || !event.target.closest) return;
+      if (event.target.closest('.cal-event')) return;
+      var cell = event.target.closest('[data-pmscal-day]');
+      if (!cell) return;
+      event.preventDefault();
+      var apt = cell.getAttribute('data-apt-id');
+      var day = cell.getAttribute('data-day');
+      if (event.shiftKey && anchor && anchor.apt === apt) {
+        drag = { apt: apt, start: anchor.day, grid: true };
+      } else {
+        anchor = { apt: apt, day: day };
+        drag = { apt: apt, start: day, grid: true };
+      }
+      select(apt, drag.start, day);
+      open();
+    });
+
+    grid.addEventListener('click', function (event) {
+      if (event.target.closest('.cal-event')) return;
+      var cell = event.target.closest('[data-pmscal-day]');
+      if (!cell) return;
+      event.preventDefault();
+      if (lastMouseDown) {
+        lastMouseDown = false;
+        return;
+      }
+      selectFrom(cell.getAttribute('data-apt-id'), cell.getAttribute('data-day'), event.shiftKey);
+      open();
+    });
+  }
+
   document.addEventListener('pointermove', function (event) {
     if (!drag) return;
+    if (drag.grid) {
+      var el = document.elementFromPoint(event.clientX, event.clientY);
+      var hit = el && el.closest ? el.closest('[data-pmscal-day]') : null;
+      if (hit && hit.getAttribute('data-apt-id') === drag.apt) {
+        select(drag.apt, drag.start, hit.getAttribute('data-day'));
+      }
+      return;
+    }
     var row = rowFor(drag.apt);
     if (!row) return;
     var box = row.getBoundingClientRect();
     if (event.clientY < box.top || event.clientY > box.bottom) return;
     var cell = cellAtX(row, event.clientX);
-    if (cell) select(drag.apt, drag.start, cell.dataset.day);
+    if (cell) select(drag.apt, drag.start, cell.getAttribute('data-day'));
   });
 
   function endDrag() {
@@ -129,27 +234,13 @@
   document.addEventListener('pointerup', endDrag);
   document.addEventListener('pointercancel', endDrag);
 
-  Array.prototype.forEach.call(cells, function (cell) {
+  Array.prototype.forEach.call(document.querySelectorAll('.pmscal-cell[data-apt-id][data-day]'), function (cell) {
     cell.addEventListener('click', function (event) {
       event.preventDefault();
       if (event.detail === 0) {
-        var apt = cell.dataset.aptId;
-        var day = cell.dataset.day;
-        anchor = { apt: apt, day: day };
-        select(apt, day, day);
+        selectFrom(cell.getAttribute('data-apt-id'), cell.getAttribute('data-day'), event.shiftKey);
         open();
       }
-    });
-  });
-
-  Array.prototype.forEach.call(phoneDays, function (link) {
-    link.addEventListener('click', function (event) {
-      event.preventDefault();
-      var apt = link.dataset.aptId;
-      var day = link.dataset.day;
-      anchor = { apt: apt, day: day };
-      select(apt, day, day);
-      open();
     });
   });
 
@@ -171,8 +262,27 @@
     });
   });
 
-  fromInput.addEventListener('change', refreshSummary);
-  toInput.addEventListener('change', refreshSummary);
+  Array.prototype.forEach.call(presetBtns, function (btn) {
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      var a = fromInput.value;
+      if (!a) return;
+      var preset = btn.getAttribute('data-pmscal-preset');
+      var b;
+      if (preset === 'month') b = monthEnd(a);
+      else if (preset === 'quarter') b = addThreeMonthsMinusOne(a);
+      else b = addDays(a, parseInt(preset, 10) - 1);
+      select(aptInput.value, a, b);
+    });
+  });
+
+  fromInput.addEventListener('change', function () {
+    select(aptInput.value, fromInput.value, toInput.value);
+  });
+  toInput.addEventListener('change', function () {
+    select(aptInput.value, fromInput.value, toInput.value);
+  });
+  if (daysInput) daysInput.addEventListener('change', refreshSummary);
 
   function applyFilter() {
     var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
@@ -189,6 +299,7 @@
   if (searchInput) searchInput.addEventListener('input', applyFilter);
   if (catFilter) catFilter.addEventListener('change', applyFilter);
 
+  if (fromInput.value && toInput.value) select(aptInput.value, fromInput.value, toInput.value, window.location.search.indexOf('from=') !== -1);
   refreshSummary();
   if (window.location.search.indexOf('from=') !== -1) open();
 })();

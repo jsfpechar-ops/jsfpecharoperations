@@ -22,7 +22,8 @@
   <link rel="preload" href="/static/fonts/Manrope-latin.woff2?v=20261101-0495" as="font" type="font/woff2" crossorigin>
   {{if .V2}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/tokens.css?v=20261120-host-palette-1865bb">
-  <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261205-menu-sweep1">
+  <link rel="stylesheet" data-turbo-track="reload" href="/static/app2.css?v=20261211-ultra-ia1">
+  {{if and .ShowNav .HasPMS}}<link rel="stylesheet" data-turbo-track="reload" href="/static/ultra-shell.css?v=20261211-ultra-ia2">{{end}}
   {{if .ShowNav}}<link rel="stylesheet" data-turbo-track="reload" href="/static/command.css?v=20261103-0935">{{end}}
   {{if and .ShowNav .SignedIn}}<link rel="stylesheet" data-turbo-track="reload" href="/static/havel-copilot.css?v=20261205-2119">{{end}}
   <link rel="stylesheet" data-turbo-track="reload" href="/static/list-filter-compact.css?v=20261207-stayfee-v2">
@@ -61,8 +62,8 @@
 <body class="layout-host {{if .ShowNav}}host-workspace{{end}} {{if not .ShowNav}}no-nav{{end}}{{if .V2}} v2{{end}}{{if .AdminWorkspace}} admin-workspace{{end}}">
 <a class="skip-link" href="#main-content">{{t "a11y.skip_to_content"}}</a>
 {{if .V2}}
-<div class="app">
-{{if .ShowNav}}{{template "layout.shell_v2" .}}{{end}}
+<div class="app{{if and .ShowNav .HasPMS}} ultra-shell{{end}}">
+{{if .ShowNav}}{{if .HasPMS}}{{template "layout.shell_ultra" .}}{{else}}{{template "layout.shell_v2" .}}{{end}}{{end}}
 <main id="main-content" class="main">
 {{else}}
 {{if .ShowNav}}{{template "layout.shell_sidebar" .}}{{end}}
@@ -238,7 +239,7 @@
 </dialog>
 
 {{if .SecurityPrompt}}{{template "layout.security_prompt" .}}{{end}}
-{{if .ShowNav}}{{template "layout.shell_tabbar" .}}{{end}}
+{{if .ShowNav}}{{if .HasPMS}}{{template "layout.shell_ultra_tabbar" .}}{{else}}{{template "layout.shell_tabbar" .}}{{end}}{{end}}
 </body>
 </html>
 {{end}}
@@ -256,6 +257,12 @@
     <strong>{{if .MockProduction}}{{t "env.mock_production_title"}}{{else}}{{t "env.mock_title"}}{{end}}</strong>
     <span class="env-body">{{if .MockProduction}}{{t "env.mock_production_body"}}{{else}}{{t "env.mock_body"}}{{end}}</span>
     <details class="env-more"><summary>{{t "how.toggle"}}</summary><span>{{if .MockProduction}}{{t "env.mock_production_body"}}{{else}}{{t "env.mock_body"}}{{end}}</span></details>
+  </aside>
+{{end}}
+{{if .ChannexMock}}
+  <aside class="env-banner mock" role="status">
+    <strong>CHANNEX MOCK</strong>
+    <span class="env-body">Kanály jsou simulované. Nic se neodesílá na Airbnb, Booking.com ani Vrbo.</span>
   </aside>
 {{end}}
 {{end}}
@@ -277,10 +284,27 @@
     {{end}}
   </header>
   {{end}}
+  {{if .Section}}{{template "layout.section_tabs" .}}{{end}}
   {{.Tabs}}
   {{.Toolbar}}
   <div class="ui-body ui-body-{{.BodyKind}}">{{.Body}}</div>
 </div>
+{{end}}
+
+{{define "layout.section_tabs"}}
+{{- if or (eq .Section "stay_fees") (eq .Section "invoices") (eq .Section "statements")}}
+<nav class="ui-tabs" data-sub-tabs aria-label="{{t "nav.ultra_authorities"}}">
+  {{- if not (index .NavHidden "/stay-fees")}}<a class="ui-tab" href="/stay-fees"{{if eq .Section "stay_fees"}} aria-current="page"{{end}}>{{t "nav.stay_fees"}}</a>{{end}}
+  {{- if not (index .NavHidden "/invoices")}}<a class="ui-tab" href="/invoices"{{if eq .Section "invoices"}} aria-current="page"{{end}}>{{t "nav.invoices"}}</a>{{end}}
+  {{- if and .CanStatements (not (index .NavHidden "/statements"))}}<a class="ui-tab" href="/statements"{{if eq .Section "statements"}} aria-current="page"{{end}}>{{t "nav.statements"}}</a>{{end}}
+  {{- if not (index .NavHidden "/entities")}}<a class="ui-tab" href="{{.FinanceSettingsHref}}">{{t "host.invoice_settings"}}</a>{{end}}
+</nav>
+{{- else if or (eq .Section "inbox") (eq .Section "reviews")}}
+<nav class="ui-tabs" data-sub-tabs aria-label="{{t "nav.ultra_messages"}}">
+  <a class="ui-tab" href="/inbox"{{if eq .Section "inbox"}} aria-current="page"{{end}}>{{t "nav.ultra_messages"}}</a>
+  {{- if and .CanReviews (not (index .NavHidden "/reviews"))}}<a class="ui-tab" href="/reviews"{{if eq .Section "reviews"}} aria-current="page"{{end}}>{{t "nav.reviews"}}</a>{{end}}
+</nav>
+{{- end}}
 {{end}}
 
 {{define "layout.shell_v2"}}
@@ -299,14 +323,11 @@
     <a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="{{if .HasPMS}}/calendar{{else}}/?cal_view=auto{{end}}" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>
     <a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>
     <a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>
-    {{- if .HasPMS}}
-    <a class="nav{{if eq .Nav "channels"}} on{{end}}" href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>{{icon "external-link" 18}}{{t "nav.channels"}}</a>
-    {{- end}}
     <a class="nav{{if eq .Nav "cleaning"}} on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>
     <a class="nav{{if eq .Nav "stay_fees"}} on{{end}}" href="/stay-fees" {{if eq .Nav "stay_fees"}}aria-current="page"{{end}}>{{icon "receipt-text" 18}}{{t "nav.stay_fees"}}</a>
   </nav>
   {{if .SignedIn}}
-  {{with .Billing}}{{if .ShowTrialPill}}
+  {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
   <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
     <span class="trial-pill-dot" aria-hidden="true"></span>
     <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
@@ -376,7 +397,7 @@
       {{if .HavelOn}}<a class="host-help" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 20}}<span>{{t "nav.ask_havel"}}</span></a>{{end}}
       <a class="host-help host-help-guide" href="/guide" title="{{t "nav.guide"}}"{{if eq .Nav "guide"}} aria-current="page"{{end}}>{{icon "book-open" 20}}<span>{{t "nav.guide"}}</span></a>
     </nav>
-    {{with .Billing}}{{if .ShowTrialPill}}
+    {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
     <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
       <span class="trial-pill-dot" aria-hidden="true"></span>
       <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
@@ -422,6 +443,99 @@
         </form>
 {{end}}
 
+{{define "layout.shell_ultra"}}
+<aside class="side ultra-side" id="app-sidebar">
+  <div class="ui-brand"><a class="logo" href="{{if .Delegated}}{{.HomeHref}}{{else}}/{{end}}" aria-label="UbyHost Ultra"><img class="mark" src="/static/ubyhost-mark.png?v=20261125-logo" alt="" width="22" height="22"><span>UbyHost</span><span class="ultra-brand-tag">Ultra</span></a></div>
+  {{if ne .UbyportEnv "prod"}}<span class="env-badge ui-env {{.UbyportEnv}}" title="{{t "env.where_reports_go"}}">{{t (printf "env.%s" .UbyportEnv)}}</span>{{end}}
+  <button class="search" type="button" data-command-open style="width:auto;margin-bottom:10px;justify-content:space-between">
+    <span style="display:flex;align-items:center;gap:8px">{{icon "search" 16}}{{t "host.search"}}</span>
+    <kbd data-command-shortcut style="font-size:11px;background:#fff;border-radius:5px;padding:1px 6px;color:var(--ink3)"><span class="kbd-pc">Ctrl K</span><span class="kbd-mac">⌘ K</span></kbd>
+  </button>
+  <nav class="side-nav" aria-label="{{t "a11y.main_navigation"}}">
+    {{if not (index .NavHidden "/")}}<a class="nav{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 18}}{{t "nav.today"}}{{if .NavBadge}}<span class="badge">{{.NavBadge}}</span>{{end}}</a>{{end}}
+    {{if not (index .NavHidden "/apartments")}}<a class="nav{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 18}}{{t "nav.properties"}}</a>{{end}}
+  </nav>
+  <nav class="side-nav ultra-section" aria-labelledby="ultra-nav-guests">
+    <span class="ultra-group" id="ultra-nav-guests">{{t "nav.ultra_guests"}}</span>
+    {{if not (index .NavHidden "/inbox")}}<a class="nav{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 18}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="badge" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>{{end}}
+    {{if not (index .NavHidden "/calendar")}}<a class="nav{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 18}}{{t "nav.calendar"}}</a>{{end}}
+  </nav>
+  <nav class="side-nav ultra-section" aria-labelledby="ultra-nav-authorities">
+    <span class="ultra-group" id="ultra-nav-authorities">{{t "nav.ultra_authorities"}}</span>
+    {{if not (index .NavHidden "/reservations")}}<a class="nav{{if .StaysNav}} on{{end}}" href="/reservations" {{if .StaysNav}}aria-current="page"{{end}}>{{icon "users" 18}}{{t "nav.stays"}}</a>{{end}}
+    {{if not (index .NavHidden "/stay-fees")}}<a class="nav{{if .StayFeesNav}} on{{end}}" href="/stay-fees" {{if .StayFeesNav}}aria-current="page"{{end}}>{{icon "coins" 18}}{{t "nav.stay_fees"}}</a>{{end}}
+  </nav>
+  {{if .SignedIn}}
+  {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}
+  <a class="trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill>
+    <span class="trial-pill-dot" aria-hidden="true"></span>
+    <span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span>
+  </a>
+  {{end}}{{end}}
+  {{if .HavelOn}}
+  <a class="side-havel" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>
+    <span class="side-havel-ic" aria-hidden="true">{{icon "sparkles" 18}}</span>
+    <span class="side-havel-copy"><strong>{{t "havel.name"}}</strong><small>{{t "nav.ask_havel"}}</small></span>
+  </a>
+  {{end}}
+  <details class="me-menu host-account" data-host-account>
+    <summary class="me" aria-label="{{t "nav.account"}}: {{.WorkspaceName}}">
+      <i>{{.Initial}}</i>
+      <div>{{.WorkspaceName}}<small>{{tp "nav.property_count" .PropertyCount}}</small></div>
+    </summary>
+    <div class="me-menu-list" role="menu">
+      {{if not (index .NavHidden "/cleaning")}}<a role="menuitem" class="{{if eq .Nav "cleaning"}}on{{end}}" href="/cleaning" {{if eq .Nav "cleaning"}}aria-current="page"{{end}}>{{icon "sparkles" 18}}{{t "nav.cleaning"}}</a>{{end}}
+      {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a role="menuitem" href="/team" data-ultra-nav-team>{{icon "users" 18}}{{t "nav.team"}}</a>{{- end}}
+      {{if not (index .NavHidden "/settings")}}<a role="menuitem" class="{{if eq .Nav "settings"}}on{{end}}" href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>{{icon "settings" 18}}{{t "nav.settings"}}</a>{{end}}
+      {{if .IsAdmin}}
+      <a role="menuitem" href="/admin/fakturace#funnel">{{icon "coins" 18}}{{t "billing.admin.funnel.title"}}</a>
+      <a role="menuitem" class="{{if eq .Nav "admin"}}on{{end}}" href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}>{{icon "shield" 18}}{{t "nav.admin"}}</a>
+      {{end}}
+      <a role="menuitem" href="/guide">{{icon "circle-help" 18}}{{t "nav.guide"}}</a>
+      {{if .HavelOn}}<a role="menuitem" href="/havel" data-sheet-open="havel-sheet" data-havel-launcher>{{icon "message-circle-question" 18}}{{t "nav.ask_havel"}}</a>{{end}}
+      {{if .OperatorEmail}}<a role="menuitem" class="support-link" href="mailto:{{.OperatorEmail}}">{{icon "mail" 18}}{{t "nav.support"}}</a>{{end}}
+      <form method="post" action="/logout" class="side-logout"><button class="nav" role="menuitem" type="submit">{{icon "log-out" 18}}{{t "nav.logout"}}</button></form>
+    </div>
+  </details>
+  {{end}}
+</aside>
+{{if .SignedIn}}
+<nav class="tabs ultra-tabs" aria-label="{{t "a11y.main_navigation"}}">
+  <a class="tab{{if eq .Nav "dashboard"}} on{{end}}" href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}>{{icon "layout-dashboard" 22}}{{t "nav.today"}}{{if .NavBadge}}<span class="n">{{.NavBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "inbox"}} on{{end}}" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav>{{icon "mail" 22}}{{t "nav.ultra_messages"}}{{if .InboxBadge}}<span class="n" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>
+  <a class="tab{{if eq .Nav "calendar"}} on{{end}}" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar-days" 22}}{{t "nav.calendar"}}</a>
+  <a class="tab{{if .PropertiesNav}} on{{end}}" href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}>{{icon "house" 22}}{{t "nav.properties"}}</a>
+  <a class="tab{{if .MenuNav}} on{{end}}" href="/menu" {{if .MenuNav}}aria-current="page"{{end}}>{{icon "menu" 22}}{{t "nav.more"}}</a>
+</nav>
+{{end}}
+{{end}}
+
+{{define "layout.shell_ultra_tabbar"}}
+<nav class="ui-tabbar ultra-tabbar" aria-label="{{t "a11y.main_navigation"}}">
+  {{if not (index .NavHidden "/")}}<a href="/" {{if eq .Nav "dashboard"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "layout-dashboard" 24}}</span><span>{{t "nav.today"}}</span>{{if .NavBadge}}<span class="ui-nav-count">{{.NavBadge}}</span>{{end}}</a>{{end}}
+  {{if not (index .NavHidden "/inbox")}}<a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}} data-inbox-nav><span class="ui-tabbar-ic">{{icon "mail" 24}}</span><span>{{t "nav.ultra_messages"}}</span>{{if .InboxBadge}}<span class="ui-nav-count" data-inbox-badge>{{.InboxBadge}}</span>{{end}}</a>{{end}}
+  {{if not (index .NavHidden "/calendar")}}<a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "calendar-days" 24}}</span><span>{{t "nav.calendar"}}</span></a>{{end}}
+  {{if not (index .NavHidden "/apartments")}}<a href="/apartments" {{if .PropertiesNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "house" 24}}</span><span>{{t "nav.properties"}}</span></a>{{end}}
+  <a href="/settings" data-sheet-open="more-sheet" data-no-skeleton aria-label="{{t "nav.more_menu"}}" {{if .MoreNav}}aria-current="page"{{end}}><span class="ui-tabbar-ic">{{icon "ellipsis" 24}}</span><span>{{t "nav.more"}}</span></a>
+</nav>
+<dialog id="more-sheet" class="ui-dialog" aria-label="{{t "nav.more"}}">
+  <div class="ui-sheet">
+    <span class="ui-sheet-handle" aria-hidden="true"></span>
+    <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
+      <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
+      {{if not (index .NavHidden "/reservations")}}<a class="ui-menu-item" href="/reservations">{{icon "users" 16}}{{t "nav.stays"}}</a>{{end}}
+      {{if not (index .NavHidden "/stay-fees")}}<a class="ui-menu-item" href="/stay-fees">{{icon "coins" 16}}{{t "nav.stay_fees"}}</a>{{end}}
+      {{if not (index .NavHidden "/cleaning")}}<a class="ui-menu-item" href="/cleaning">{{icon "sparkles" 16}}{{t "nav.cleaning"}}</a>{{end}}
+      {{- if and .CanTeam (not (index .NavHidden "/team"))}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
+      {{if not (index .NavHidden "/settings")}}<a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>{{end}}
+      {{if not (index .NavHidden "/guide")}}<a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>{{end}}
+      <form method="post" action="/logout"><button class="ui-menu-item" type="submit">{{icon "log-out" 16}}{{t "nav.logout"}}</button></form>
+    </nav>
+    <button class="ui-btn ui-btn-secondary" type="button" data-sheet-close>{{t "common.close"}}</button>
+  </div>
+</dialog>
+{{end}}
+
 {{define "layout.shell_tabbar"}}
 <nav class="ui-tabbar" aria-label="{{t "a11y.main_navigation"}}">
   {{- if .HasPMS}}
@@ -443,12 +557,11 @@
     <span class="ui-sheet-handle" aria-hidden="true"></span>
     <nav class="ui-menu-panel ui-sheet-list" aria-label="{{t "nav.more"}}">
       <button class="ui-menu-item" type="button" data-command-open>{{icon "search" 16}}{{t "host.search"}}</button>
-      {{- if .HasPMS}}<a class="ui-menu-item" href="/channels" data-ultra-more-channels>{{icon "external-link" 16}}{{t "nav.channels"}}</a>{{- end}}
       <a class="ui-menu-item" href="/stay-fees">{{icon "receipt-text" 16}}{{t "nav.stay_fees"}}</a>
       {{- if .CanReviews}}<a class="ui-menu-item" href="/reviews" data-ultra-more-reviews>{{icon "sparkles" 16}}{{t "nav.reviews"}}</a>{{- end}}
       {{- if .CanStatements}}<a class="ui-menu-item" href="/statements" data-ultra-more-statements>{{icon "receipt-text" 16}}{{t "nav.statements"}}</a>{{- end}}
       {{- if .CanTeam}}<a class="ui-menu-item" href="/team" data-ultra-more-team>{{icon "users" 16}}{{t "nav.team"}}</a>{{- end}}
-      {{with .Billing}}{{if .ShowTrialPill}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
+      {{with .Billing}}{{if and .ShowTrialPill (not $.Delegated)}}<a class="ui-menu-item trial-pill{{if .TrialUrgent}} is-urgent{{end}}" href="/predplatne" data-trial-pill><span class="trial-pill-dot" aria-hidden="true"></span><span class="trial-pill-text">{{tp "trial.pill" .TrialDaysLeft}}</span></a>{{end}}{{end}}
       <a class="ui-menu-item" href="/settings">{{icon "settings" 16}}{{t "nav.settings"}}</a>
       {{if .HavelOn}}<a class="ui-menu-item" href="/havel" data-havel-more>{{icon "message-circle-question" 16}}{{t "nav.ask_havel"}}</a>{{end}}
       <a class="ui-menu-item" href="/guide">{{icon "book-open" 16}}{{t "nav.guide"}}</a>

@@ -62,6 +62,8 @@ type InboxDeps struct {
 	Sender         ThreadSender
 	Drafter        Drafter
 	Broker         *Broker
+	Simulator      GuestSimulator
+	GuideImport    GuideListingImporter
 	StayLoader     StayLoaderFunc
 	Render         RenderFunc
 	RenderSettings SettingsRenderFunc
@@ -92,7 +94,7 @@ func (d InboxDeps) loadStay(ctx context.Context, ownerID int64, t Thread, at tim
 	if d.StayLoader != nil {
 		return d.StayLoader(ctx, ownerID, t, at)
 	}
-	return LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), ownerID, t, at)
+	return LoadStayDetails(ctx, d.Pool, d.getenv("UBYHOST_PUBLIC_BASE_URL"), d.getenv, ownerID, t, at)
 }
 
 func (d InboxDeps) loginHost(w http.ResponseWriter, r *http.Request, at time.Time) (*session.Host, error) {
@@ -121,11 +123,11 @@ func (d InboxDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (
 	if h == nil {
 		return nil, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if caps := billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv); !caps.HasInbox {
+	if caps := billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv); !caps.HasInbox {
 		http.NotFound(w, r)
 		return nil, false
 	}
@@ -206,6 +208,7 @@ func (d InboxDeps) publish(ctx context.Context, ownerID, tid, aptID int64, kind 
 }
 
 func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Host, data pageData, at time.Time) {
+	data.SimulateGuest = d.simulateGuestEnabled()
 	var err error
 	if d.Render != nil {
 		err = d.Render(w, r, h, data)
@@ -215,6 +218,9 @@ func (d InboxDeps) respond(w http.ResponseWriter, r *http.Request, h *session.Ho
 			Nav:      "inbox",
 			BodyKind: "list",
 			V2:       true,
+		}
+		if data.Active == nil {
+			page.Section = "inbox"
 		}
 		err = layout.Render(w, r, layout.Env{Pool: d.Pool, Getenv: d.getenv, Now: at}, h, page, inboxTemplates, "inbox", data)
 	}

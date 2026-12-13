@@ -63,6 +63,10 @@ func PlanChangeHandler(pool *pgxpool.Pool, getenv func(string) string, now func(
 			return nil
 		}
 		raw := pyStrip(formValue(r, "value"))
+		if field == "plan" && raw == "ultra" && !billing.UltraEnabled(c.getenv) {
+			c.refuse(w, r, "billing.admin.plan.refused")
+			return nil
+		}
 		var value any
 		switch field {
 		case "apartments", "addon_ttlock", "addon_whitelabel":
@@ -107,6 +111,10 @@ func AssignPlanHandler(pool *pgxpool.Pool, getenv func(string) string, now func(
 		values, errs := billing.ReadForm(formMap(r))
 		if len(errs) > 0 {
 			c.refuse(w, r, "billing.admin.assign.error")
+			return nil
+		}
+		if values.Plan == "ultra" && !billing.UltraEnabled(c.getenv) {
+			c.refuse(w, r, "billing.admin.assign.refused")
 			return nil
 		}
 		inv := newRequestInvoicer(c)

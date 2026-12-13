@@ -69,20 +69,51 @@ type ChannelsDeps struct {
 	Provider pms.Provider
 	Feed     FeedSync
 	Render   RenderFunc
+	// FrameBase, when set, serves the Channel iFrame from this same-origin path
+	// instead of Channex. Only the staging mock sets it.
+	FrameBase string
+	// OnConnected runs after a connect mints its token. The staging mock seeds demo data here.
+	OnConnected func(ctx context.Context, ownerID, apartmentID int64, pm pms.PropertyMapRecord)
+}
+
+func (d ChannelsDeps) frameBase() string {
+	if d.FrameBase != "" {
+		return d.FrameBase
+	}
+	return d.channexBase()
+}
+
+// frameSrc is the CSP frame-src value for the iFrame origin.
+func (d ChannelsDeps) frameSrc() string {
+	if d.FrameBase != "" {
+		return "'self'"
+	}
+	return channexOrigin(d.channexBase())
 }
 
 // channelsPageData matches the fields read by templates/channels.tmpl.
 type channelsPageData struct {
-	ApartmentName string
-	LastSync      string
-	StatusKey     string
-	ConnectPath   string
-	SyncPath      string
-	BackPath      string
-	HubPath       string
-	FrameURL      string
-	Notice        string
-	Steps         []channelsStep
+	ApartmentName  string
+	LastSync       string
+	StatusKey      string
+	ConnectPath    string
+	SyncPath       string
+	BackPath       string
+	HubPath        string
+	FrameURL       string
+	Notice         string
+	Steps          []channelsStep
+	Pills          []channelsPill
+	NeedsReconnect bool
+	StatusBadge    string
+	ConnectFailed  bool
+}
+
+// channelsPill is one Live Sync Health pill: a label plus its state badge.
+type channelsPill struct {
+	LabelKey   string
+	StateKey   string
+	BadgeClass string
 }
 
 type channelsScope struct {

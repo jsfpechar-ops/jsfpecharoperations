@@ -53,6 +53,9 @@ type UltraTodayView struct {
 	Tiles          []UltraTodayTile
 	Queue          []UltraActionItem
 	AllSyncedLabel string
+	ClearLine      string
+	Receipt        Receipt24h
+	ReceiptLine    string
 }
 
 // UltraTodayStore is the narrow read surface the command center needs. Every
@@ -122,6 +125,7 @@ func BuildUltraToday(ctx context.Context, store UltraTodayStore, ownerID int64, 
 		Tiles:          ultraTodayTiles(labels, len(replies), arrivingToday, policeDue, alerts),
 		Queue:          MergeUltraActionQueue(all),
 		AllSyncedLabel: labels["ultra.tile.all_synced"],
+		ClearLine:      labels["ultra.clear.line"],
 	}, nil
 }
 

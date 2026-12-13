@@ -284,6 +284,9 @@ body.host-workspace .ui-section.cleaning-panel { border: 1px solid var(--line); 
 .host-workspace .ui-nav-count { margin-left: auto; min-width: var(--size-18); height: var(--size-18); padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--size-11); font-weight: 600; display: grid; place-items: center; }
 .host-workspace .ui-nav-gap { display: block; height: var(--space-4); }
 .host-workspace .host-rail-bottom { margin-top: auto; }
+@media (max-width: 1023px) {
+  .host-workspace .havel-fab:not([hidden]) { bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom, 0px) + var(--space-4)); }
+}
 .host-workspace .ui-tabbar { display: none; }
 body.host-workspace.sidebar-collapsed .ui-sidebar { width: var(--nav-w-collapsed); padding: var(--space-3) var(--space-2); }
 body.host-workspace.sidebar-collapsed .wrap.with-sidebar { margin-left: var(--nav-w-collapsed); }

@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/aigateway"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pms/channex"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/reviews"
 )
 
@@ -20,11 +19,7 @@ func init() {
 }
 
 func registerWebReviewsRoutes(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
-	baseURL := os.Getenv("CHANNEX_BASE_URL")
-	if baseURL == "" {
-		baseURL = pmsDefaultBaseURL
-	}
-	client := &channex.Client{BaseURL: baseURL, APIKey: os.Getenv("CHANNEX_API_KEY")}
+	client := newPMSProvider(os.Getenv)
 	gw := aigateway.New(pool, aigateway.ConfigFromEnv(os.LookupEnv))
 	deps := reviews.Deps{
 		Pool:     pool,

@@ -444,5 +444,70 @@
     }
   }
 
+  // 12. Slice 7 permanent rules.
+  // 12a. Heading or label text that runs to within 2 px of, or past, an overflow:clip|hidden
+  // ancestor's edge. Only card-like ancestors count (a visible border or a border-radius):
+  // `<main>` and the page wrappers use overflow-x: clip purely to stop sideways scrolling,
+  // which is not the "sliced across the card's rounded corner" the rule is after.
+  const hasClip = (cs) => /clip|hidden/.test(cs.overflowX + ' ' + cs.overflowY);
+  const isCardClip = (a, cs) => {
+    if (a.tagName === 'MAIN' || a.tagName === 'BODY' || a.tagName === 'HTML') return false;
+    const radius = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomLeftRadius, cs.borderBottomRightRadius].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+    const border = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+    return radius > 0 || border > 0;
+  };
+  for (const el of all.filter((e) => e.matches('h1,h2,h3,h4,label,.field-label-row') && vis(e) && !skipZone(e) && (e.innerText || '').trim())) {
+    const lr = rectOf(el);
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (!hasClip(cs) || !isCardClip(a, cs)) continue;
+      const ar = rectOf(a);
+      if (lr.left < ar.left + 2 || lr.right > ar.right - 2 || lr.top < ar.top + 2 || lr.bottom > ar.bottom - 2) add('ancestor-clipped-text', el, 'text reaches the edge of a clipped container');
+      break;
+    }
+  }
+  // 12b. A summary with its own chevron icon and also a non-empty ::after marker (two chevrons).
+  // Only chevron-indicating children count: a leading or trailing SVG whose class, data-icon,
+  // or wrapper names a chevron. A pencil, mail, or circle-help icon beside the ::after marker
+  // is a legitimate leading icon, not a duplicate chevron.
+  const isChevronNode = (el) => {
+    if (el.matches('[class*=chevron]')) return true;
+    const di = el.getAttribute && el.getAttribute('data-icon');
+    if (di && /chevron/i.test(di)) return true;
+    const par = el.parentElement;
+    if (par && par.matches && par.matches('[class*=chevron]')) return true;
+    return false;
+  };
+  for (const sm of document.querySelectorAll('summary')) {
+    if (!vis(sm) || skipZone(sm)) continue;
+    const chev = [...sm.querySelectorAll('[class*=chevron],svg')].find((c) => vis(c) && isChevronNode(c));
+    const after = getComputedStyle(sm, '::after').content;
+    if (chev && after && !['none', 'normal', '""', "''"].includes(after)) add('double-chevron', sm, 'chevron icon plus a ::after marker');
+  }
+  // 12c. A bare details/summary used as a "?" help control; use the shared help tip instead.
+  // The shared `{{help_tip}}` macro is a v2 host-side pattern. Guest pages (no `body.v2`)
+  // keep their own JS-free `<details class="g-claim-help">` button, so exempt them.
+  if (document.body.classList.contains('v2')) {
+    for (const sm of document.querySelectorAll('details > summary')) {
+      if (vis(sm) && !skipZone(sm) && (sm.textContent || '').trim() === '?') add('raw-help-details', sm, 'use the shared help tip, not a details "?"');
+    }
+  }
+  // 12d. v1 card/stat/dl classes on a v2 page must still carry their own border, background,
+  // padding, or at least a grid/flex container role. `.ui-stats` on admin pages is a styled
+  // grid container whose `.ui-stat` children carry the borders; a plain block with no visible
+  // layout and no chrome is the unstyled v1 leak this rule is after.
+  if (document.body.classList.contains('v2')) {
+    for (const el of document.querySelectorAll('.ui-dl,.ui-card,.ui-stats')) {
+      if (!vis(el) || skipZone(el)) continue;
+      if (el.matches('.ui-dl')) { add('unstyled-legacy-class', el, 'class .ui-dl does not exist in v2'); continue; }
+      const s = getComputedStyle(el);
+      const border = [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+      const pad = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].reduce((n, w) => n + (parseFloat(w) || 0), 0);
+      const bg = s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent';
+      const layout = /grid|flex/.test(s.display);
+      if (border === 0 && pad === 0 && bg && !layout) add('unstyled-legacy-class', el, 'legacy class with no border, background, padding, or layout role');
+    }
+  }
+
   return out;
 })()

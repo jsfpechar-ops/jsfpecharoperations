@@ -30,6 +30,7 @@ type DraftMeta struct {
 	MergedCards []ai.LeonCard
 	UsedCardIDs []int64
 	Tone        ai.WorkspaceLeonTone
+	Policy      ai.LeonAutonomyPolicy
 }
 
 // MetaDrafter is implemented by GatewayDrafter so AutoDrafter gets full verdict
@@ -256,8 +257,12 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 
 	// Level 2 opt-in safe autopilot: fail-closed unless every check, 2nd-model
 	// verifier, AND a fresh re-read of conversation state + opt-in level approve.
-	if meta.Tone.AutoReplyLevel == 2 && a.Sender != nil && a.SecondVerifier != nil {
-		dec := ai.EvaluateLevel2AutoReply(ctx, meta.Verdict, meta.MergedCards, meta.UsedCardIDs, meta.Tone.AutoReplyLevel,
+	policy := meta.Policy
+	if policy.Topics == nil {
+		policy = ai.LegacyAutonomyPolicy(meta.Tone.AutoReplyLevel)
+	}
+	if policy.Autopilot && a.Sender != nil && a.SecondVerifier != nil {
+		dec := ai.EvaluateLevel2AutoReply(ctx, meta.Verdict, meta.MergedCards, meta.UsedCardIDs, policy,
 			func(vctx context.Context, text string) (bool, error) {
 				return a.SecondVerifier(vctx, ownerID, text)
 			},
@@ -266,10 +271,17 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 			var won bool
 			var claimErr error
 			if claimer, ok := a.Store.(AutoReplyClaimer); ok {
-				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, atStr)
+				guard := AutoReplyGuard{
+					ApartmentID: t.ApartmentID,
+					Confidence:  policy.Confidence,
+					Text:        meta.Draft.Body,
+					Cards:       meta.MergedCards,
+					UsedCardIDs: meta.UsedCardIDs,
+				}
+				won, claimErr = claimer.ClaimAutoReplyForSend(ctx, ownerID, t.ID, draftID, lastGuestMsgID, guard, atStr)
 			} else if a.autoReplyStillFresh(ctx, ownerID, t.ID, lastGuestMsgID) {
 				if claimer, ok := a.Store.(DraftEditClaimer); ok {
-					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", atStr)
+					won, claimErr = claimer.ClaimDraftForSend(ctx, ownerID, t.ID, draftID, "draft", "", SendActorLeonAuto, atStr)
 				} else {
 					won, claimErr = a.Store.TransitionMessageState(ctx, ownerID, draftID, "draft", "sending", atStr)
 				}
@@ -316,7 +328,16 @@ func (a *AutoDrafter) RunOnce(ctx context.Context, ownerID, threadID int64) erro
 }
 
 func (a *AutoDrafter) autoReplyStillFresh(ctx context.Context, ownerID, threadID, expectedGuestMsgID int64) bool {
-	if ss, ok := a.Store.(SettingsStore); ok {
+	if lps, ok := a.Store.(LeonPolicyStore); ok {
+		var aptID *int64
+		if t, err := a.Store.GetThread(ctx, ownerID, threadID); err == nil {
+			aptID = t.ApartmentID
+		}
+		p, err := lps.GetLeonPolicy(ctx, ownerID, aptID)
+		if err != nil || !p.Autopilot {
+			return false
+		}
+	} else if ss, ok := a.Store.(SettingsStore); ok {
 		tone, err := ss.GetLeonSettings(ctx, ownerID)
 		if err != nil || tone.AutoReplyLevel != 2 {
 			return false

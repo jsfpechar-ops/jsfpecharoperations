@@ -33,6 +33,7 @@ func TestDelegatedSessionsFullMuxHTTPPG(t *testing.T) {
 	const secret = "full-mux-delegated-test-secret-0123456789"
 	t.Setenv("UBYHOST_SECRET_KEY", secret)
 	t.Setenv("UBYHOST_PMS_ENABLED", "1")
+	t.Setenv("UBYHOST_ULTRA_ENABLED", "1")
 	t.Setenv("UBYHOST_BILLING_ENABLED", "1")
 	t.Setenv("UBYHOST_TERMS_VERSION", "t1")
 	t.Setenv("UBYHOST_PRIVACY_VERSION", "p1")

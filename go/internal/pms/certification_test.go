@@ -106,7 +106,7 @@ func (w *world) Pending(_ context.Context, now time.Time, limit int) ([]pms.ARIO
 	return out, nil
 }
 
-func (w *world) MarkPushing(_ context.Context, ids []int64) ([]int64, error) {
+func (w *world) MarkPushing(_ context.Context, ids []int64, _ time.Time) ([]int64, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var got []int64
@@ -119,7 +119,11 @@ func (w *world) MarkPushing(_ context.Context, ids []int64) ([]int64, error) {
 	return got, nil
 }
 
-func (w *world) MarkSynced(_ context.Context, ids []int64, _ time.Time) error {
+func (w *world) ReleaseStale(_ context.Context, _ []int64) ([]int64, error) {
+	return nil, nil
+}
+
+func (w *world) MarkSynced(_ context.Context, ids []int64, _ time.Time, _ bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, r := range w.rows {

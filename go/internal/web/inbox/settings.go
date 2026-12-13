@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/team"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/web/ai"
@@ -23,12 +24,61 @@ type settingsPageData struct {
 	CanManageShared bool
 	Tone            string
 	CzechAddressing string
-	AutoReplyLevel  int
+	Policy          leonPolicyForm
+	Graduation      shadowGraduationCard
 	Properties      []PropertyJourneySetting
-	GuideCards      []WorkspaceGuideCard
+	GuideCards      []guideCardView
 	EditCard        *WorkspaceGuideCard
-	Topics          []string
+	TopicOptions    []guideTopicOption
+	GuideImport     guideImportPanel
 	Tab             string
+}
+
+// guideTopicOption is one Guide topic: Value is the stored enum, Label the
+// page-language title.
+type guideTopicOption struct {
+	Value string
+	Label string
+}
+
+// guideCardView is a workspace Guide card with its topic and visibility shown
+// in the page language.
+type guideCardView struct {
+	WorkspaceGuideCard
+	TopicLabel      string
+	VisibilityLabel string
+}
+
+func guideTopicOptions(lang string) []guideTopicOption {
+	topics := ai.GuideTopics()
+	out := make([]guideTopicOption, 0, len(topics))
+	for _, topic := range topics {
+		out = append(out, guideTopicOption{Value: topic, Label: ai.GuideTopicTitle(topic, lang)})
+	}
+	return out
+}
+
+func guideVisibilityLabel(vis, lang string) string {
+	key := "inbox.settings.guide.vis_booked"
+	switch vis {
+	case "everyone":
+		key = "inbox.settings.guide.vis_everyone"
+	case "host":
+		key = "inbox.settings.guide.vis_host"
+	}
+	return inboxCatalog.T(lang, key, nil)
+}
+
+func guideCardViews(cards []WorkspaceGuideCard, lang string) []guideCardView {
+	out := make([]guideCardView, 0, len(cards))
+	for _, c := range cards {
+		out = append(out, guideCardView{
+			WorkspaceGuideCard: c,
+			TopicLabel:         ai.GuideTopicTitle(c.Topic, lang),
+			VisibilityLabel:    guideVisibilityLabel(c.Visibility, lang),
+		})
+	}
+	return out
 }
 
 var settingsNoticeTab = map[string]string{
@@ -68,8 +118,18 @@ func filterJourneyPropsForHost(props []PropertyJourneySetting, h *session.Host) 
 	return out
 }
 
-func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
+// canWriteWorkspaceGuide reports whether this session may write workspace-default
+// Guide content: no apartment restriction and the pricing-write permission the
+// central router enforces for /inbox/settings.
+func canWriteWorkspaceGuide(h *session.Host) bool {
 	if len(h.AllowedApartmentIDs) > 0 {
+		return false
+	}
+	return team.Can(h.RoleOrOwner(), team.PermPricingWrite)
+}
+
+func requireWorkspaceWideSettings(w http.ResponseWriter, h *session.Host) bool {
+	if !canWriteWorkspaceGuide(h) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return false
 	}
@@ -113,12 +173,22 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 		}
 		owner := h.Workspace.ID
 		canManageShared := len(h.AllowedApartmentIDs) == 0
+		lps, isPolicy := deps.store().(LeonPolicyStore)
+		if !isPolicy {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		var policy ai.LeonAutonomyPolicy
 		var tone ai.WorkspaceLeonTone
 		var cards []WorkspaceGuideCard
 		var err error
 		if canManageShared {
 			if tone, err = ss.GetLeonSettings(r.Context(), owner); err != nil {
 				serverError(w, "settings load leon", err)
+				return
+			}
+			if policy, err = lps.GetLeonPolicy(r.Context(), owner, nil); err != nil {
+				serverError(w, "settings load leon policy", err)
 				return
 			}
 			if cards, err = ss.ListWorkspaceGuideCards(r.Context(), owner); err != nil {
@@ -146,6 +216,28 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 				}
 			}
 		}
+		graduation := shadowGraduationCard{
+			Tone:            tone.Tone,
+			CzechAddressing: tone.CzechAddressing,
+			Policy:          newLeonPolicyForm(policy),
+		}
+		if lac, ok := deps.store().(LeonApprovalCounter); ok && canManageShared {
+			if n, err := lac.CountLeonApprovedDrafts(r.Context(), owner); err == nil {
+				graduation.Approvals = n
+				graduation.Show = shadowGraduationEligible(policy.Autopilot, n)
+			}
+		}
+		lang := hostweb.Lang(r)
+		tab := resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared)
+		var guideImport guideImportPanel
+		if canManageShared && tab == "guide" {
+			requested, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("apt_id")), 10, 64)
+			guideImport, err = buildGuideImportPanel(r.Context(), deps.store(), h, owner, guideImportModeName(deps.GuideImport), requested, cards, lang)
+			if err != nil {
+				serverError(w, "settings load guide import", err)
+				return
+			}
+		}
 		data := settingsPageData{
 			Notice:          noticeKey(r.URL.Query().Get("notice")),
 			BackHref:        "/inbox",
@@ -155,12 +247,14 @@ func InboxSettingsPageHandler(deps InboxDeps) http.HandlerFunc {
 			CanManageShared: canManageShared,
 			Tone:            tone.Tone,
 			CzechAddressing: tone.CzechAddressing,
-			AutoReplyLevel:  tone.AutoReplyLevel,
+			Policy:          newLeonPolicyForm(policy),
+			Graduation:      graduation,
 			Properties:      props,
-			GuideCards:      cards,
+			GuideCards:      guideCardViews(cards, lang),
 			EditCard:        editCard,
-			Topics:          ai.GuideTopics(),
-			Tab:             resolveSettingsTab(r.URL.Query().Get("tab"), canManageShared),
+			TopicOptions:    guideTopicOptions(lang),
+			GuideImport:     guideImport,
+			Tab:             tab,
 		}
 		deps.respondSettings(w, r, h, data, at)
 	}
@@ -189,19 +283,45 @@ func InboxLeonSettingsPostHandler(deps InboxDeps) http.HandlerFunc {
 			redirectSettingsNotice(w, r, "invalid")
 			return
 		}
-		level, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("auto_reply_level")))
-		if err != nil || (level != 1 && level != 2) {
+		policy, ok := parseLeonPolicyForm(r)
+		if !ok {
 			redirectSettingsNotice(w, r, "invalid")
 			return
+		}
+		lps, isPolicy := deps.store().(LeonPolicyStore)
+		if !isPolicy {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		level := 1
+		if policy.Autopilot {
+			level = 2
 		}
 		cfg := ai.WorkspaceLeonTone{
 			Tone:            tone,
 			CzechAddressing: addr,
 			AutoReplyLevel:  level,
 		}
-		if err := ss.SaveLeonSettings(r.Context(), h.Workspace.ID, cfg, stamp(at)); err != nil {
-			serverError(w, "settings save leon", err)
-			return
+		if txStore, ok := deps.store().(LeonPolicyTxStore); ok {
+			err := txStore.WithLeonPolicyTx(r.Context(), h.Workspace.ID, func(db leonPolicyDB) error {
+				if err := saveLeonSettingsRow(r.Context(), db, h.Workspace.ID, cfg, stamp(at)); err != nil {
+					return err
+				}
+				return saveLeonPolicyRow(r.Context(), db, h.Workspace.ID, nil, policy, stamp(at))
+			})
+			if err != nil {
+				serverError(w, "settings save leon", err)
+				return
+			}
+		} else {
+			if err := ss.SaveLeonSettings(r.Context(), h.Workspace.ID, cfg, stamp(at)); err != nil {
+				serverError(w, "settings save leon", err)
+				return
+			}
+			if err := lps.SaveLeonPolicy(r.Context(), h.Workspace.ID, nil, policy, stamp(at)); err != nil {
+				serverError(w, "settings save leon policy", err)
+				return
+			}
 		}
 		redirectSettingsNotice(w, r, "settings_saved")
 	}

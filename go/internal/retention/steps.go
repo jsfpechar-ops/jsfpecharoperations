@@ -454,6 +454,11 @@ func stepCleaning(ctx context.Context, r *runner) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	turnovers, err := r.scalar(ctx, `SELECT COUNT(*) FROM cleaner_turnover_state WHERE issue_note_enc IS NOT NULL
+		AND cleaning_event_id IN (SELECT e.id FROM cleaning_event e WHERE e.scheduled_date < $1 AND `+scope+`)`, cutoff, r.owner)
+	if err != nil {
+		return 0, err
+	}
 	shares, err := r.scalar(ctx, `SELECT COUNT(*) FROM cleaning_share WHERE expires_at < $1
 		AND ($2::bigint IS NULL OR owner_user_id = $2)`, cutoff, r.owner)
 	if err != nil {
@@ -464,12 +469,17 @@ func stepCleaning(ctx context.Context, r *runner) (int, error) {
 			cutoff, r.owner); err != nil {
 			return 0, err
 		}
+		if _, err := r.exec(ctx, `UPDATE cleaner_turnover_state SET issue_note_enc = NULL WHERE issue_note_enc IS NOT NULL
+			AND cleaning_event_id IN (SELECT e.id FROM cleaning_event e WHERE e.scheduled_date < $1 AND `+scope+`)`,
+			cutoff, r.owner); err != nil {
+			return 0, err
+		}
 		if _, err := r.exec(ctx, `DELETE FROM cleaning_share WHERE expires_at < $1
 			AND ($2::bigint IS NULL OR owner_user_id = $2)`, cutoff, r.owner); err != nil {
 			return 0, err
 		}
 	}
-	return notes + shares, nil
+	return notes + turnovers + shares, nil
 }
 
 // stepPush is push.purge (owner-scoped runs included): outside a dry run the

@@ -1,9 +1,9 @@
-{{define "inbox.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261210-1"><script src="/static/pms-inbox.js?v=20261209-2" defer></script>{{end}}
+{{define "inbox.head"}}<link rel="stylesheet" href="/static/pms-inbox.css?v=20261211-ultra-slice-c3"><script src="/static/pms-inbox.js?v=20261209-2" defer></script>{{end}}
 {{define "inbox.secondary"}}<a class="ui-btn ui-btn-secondary" href="{{.SettingsHref}}">{{t "inbox.settings.link"}}</a>{{end}}
 {{define "inbox"}}
 <section class="ui-section" data-inbox-root data-events-url="{{.EventsURL}}"{{with .Active}} data-thread-id="{{.ID}}"{{end}}>
   {{if .Notice}}
-  <div class="ui-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card inbox-notice"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if or .Threads .Active}}
   <div class="inbox{{if .Active}} inbox--detail{{else}} inbox--idle{{end}}">
@@ -63,6 +63,25 @@
         <li class="inbox-msg inbox-msg--{{.Sender}}">
           <span class="inbox-msg-meta">{{t .SenderKey}}{{if .TimeLabel}} · <time>{{.TimeLabel}}</time>{{end}}</span>
           <p class="inbox-msg-body">{{.Body}}</p>
+          {{if .CorrectPath}}
+          <details class="inbox-teach-wrap inbox-correct">
+            <summary class="ui-btn ui-btn-quiet">{{t "inbox.correct.summary"}}</summary>
+            <form class="inbox-savebar" method="post" action="{{.CorrectPath}}">
+              <input type="hidden" name="_csrf" value="{{csrf}}">
+              <h3>{{t "inbox.correct.heading"}}</h3>
+              <label>{{t "inbox.correct.topic.label"}}
+                <select name="guide_topic">{{range .Topics}}<option value="{{.}}">{{t (printf "inbox.correct.topic.%s" .)}}</option>{{end}}</select>
+              </label>
+              <label>{{t "inbox.correct.text.label"}}
+                <textarea name="correction" required maxlength="4000"></textarea>
+              </label>
+              <div class="inbox-form-actions">
+                <button class="ui-btn ui-btn-secondary" type="submit" name="action" value="guide">{{t "inbox.correct.guide"}}</button>
+                {{if .CanSuggest}}<button class="ui-btn ui-btn-secondary" type="submit" name="action" value="suggest" formnovalidate>{{t "inbox.correct.suggest"}}</button>{{end}}
+              </div>
+            </form>
+          </details>
+          {{end}}
           {{if .Pills}}
           <ul class="inbox-pills">
             {{range .Pills}}<li class="inbox-pill{{if .Upset}} inbox-pill--upset{{end}}">{{t .Key}}</li>{{end}}
@@ -79,6 +98,20 @@
       </div>
       {{end}}
 
+      {{if $.SimulateGuest}}{{with $.Active}}
+      <form class="inbox-simulate" method="post" action="/inbox/_staging/simulate-guest-message" data-staging-simulate>
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <input type="hidden" name="thread_id" value="{{.ID}}">
+        <label for="inbox-simulate-sample">{{t "inbox.simulate.label"}}</label>
+        <select id="inbox-simulate-sample" name="sample">
+          <option value="wifi">{{t "inbox.simulate.wifi"}}</option>
+          <option value="checkin">{{t "inbox.simulate.checkin"}}</option>
+          <option value="heating">{{t "inbox.simulate.heating"}}</option>
+        </select>
+        <button type="submit">{{t "inbox.simulate.button"}}</button>
+        <span>CHANNEX MOCK</span>
+      </form>
+      {{end}}{{end}}
       <div class="inbox-composer{{if .Draft}} inbox-draft{{end}}"{{if .Draft}} data-leon-draft{{end}}>
         {{with .Draft}}
         <div class="inbox-draft-head">
@@ -116,7 +149,7 @@
           <input type="hidden" name="_csrf" value="{{csrf}}">
           <h3>{{t "inbox.save.heading"}}</h3>
           <label>{{t "inbox.save.topic"}}
-            <select name="topic">{{range $.Topics}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+            <select name="topic">{{range $.TopicOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
           </label>
           <label>{{t "inbox.save.title"}}
             <input type="text" name="title" required maxlength="120">
@@ -133,7 +166,7 @@
           <label>{{t "inbox.save.scope"}}
             <select name="scope">
               <option value="this_flat">{{t "inbox.save.scope_this"}}</option>
-              <option value="all_flats">{{t "inbox.save.scope_all"}}</option>
+              {{if $.CanWriteWorkspaceGuide}}<option value="all_flats">{{t "inbox.save.scope_all"}}</option>{{end}}
             </select>
           </label>
           <div class="inbox-savebar-actions">
@@ -159,6 +192,13 @@
           <div class="inbox-turnaround">
             {{if .SameDayCheckoutBefore}}<span class="inbox-pill inbox-pill--attention">{{t "inbox.rail.turnover_before"}}</span>{{end}}
             {{if .SameDayCheckinAfter}}<span class="inbox-pill inbox-pill--attention">{{t "inbox.rail.turnover_after"}}</span>{{end}}
+          </div>
+          {{end}}
+          {{if .CleanerIssueNote}}
+          <div class="stay-cleaner-issue" role="note" aria-label="{{t "inbox.cleaner.issue_label"}}">
+            <strong>{{t "inbox.cleaner.issue_heading"}}</strong>
+            <p>{{.CleanerIssueNote}}</p>
+            {{if .CleanerIssueReportedAt}}<small>{{t "inbox.cleaner.issue_reported_at"}}: {{.CleanerIssueReportedAt}}</small>{{end}}
           </div>
           {{end}}
           <div class="inbox-stay-actions">

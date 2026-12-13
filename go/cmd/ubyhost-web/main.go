@@ -433,6 +433,10 @@ func run() int {
 		slog.Error(err.Error())
 		return 1
 	}
+	if err := envguard.ValidateChannexMock(os.Getenv); err != nil {
+		slog.Error(err.Error())
+		return 1
+	}
 	if err := checkSchema(ctx, dbURL, migrations, redact); err != nil {
 		return 1
 	}

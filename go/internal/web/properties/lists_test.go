@@ -112,6 +112,13 @@ func TestListsMatchPython(t *testing.T) {
 			t.Errorf("case %d differs\n got: %s\nwant: %s", i, g, w)
 			continue
 		}
+		gotItems, gotSeats := stripSeatBlock(got.Items)
+		wantItems, wantSeats := stripSeatBlock(want.Items)
+		if gotSeats != wantSeats {
+			t.Errorf("case %s: registered-seat blocks go %d, py %d", tc.Name, gotSeats, wantSeats)
+			continue
+		}
+		got.Items, want.Items = gotItems, wantItems
 		if !reflect.DeepEqual(got.Items, want.Items) {
 			n := 0
 			for n < len(got.Items) && n < len(want.Items) && got.Items[n] == want.Items[n] {
@@ -159,6 +166,46 @@ func stripHostAlertsItems(items []string) []string {
 		out = append(out, it)
 	}
 	return out
+}
+
+// stripSeatBlock removes the registered-seat block from one rendering: from its
+// title (Python's section title, or Go's collapsible details) up to the grid
+// that follows it. The block is found through its seat input, so no other
+// section is touched. It returns the items left and how many blocks it removed.
+// Go's block is collapsible on purpose (Ultra UX); TestEntitySeatDetailsStates
+// pins its markup and open state, and the golden pins the rest of the page.
+func stripSeatBlock(items []string) ([]string, int) {
+	isTitle := func(it string) bool {
+		return strings.HasPrefix(it, "<p class=property-section-title>") || strings.HasPrefix(it, "<details class=ui-details-box entity-seat-details")
+	}
+	seats := 0
+	for {
+		i := -1
+		for k, it := range items {
+			if strings.HasPrefix(it, "<input ") && strings.Contains(it, " name=seat ") {
+				i = k
+				break
+			}
+		}
+		if i < 0 {
+			return items, seats
+		}
+		seats++
+		start := i
+		for start > 0 && !isTitle(items[start]) {
+			start--
+		}
+		end := i
+		for end < len(items) && items[end] != "<div class=grid>" {
+			end++
+		}
+		if !isTitle(items[start]) || end == len(items) {
+			return items, seats
+		}
+		next := make([]string, 0, len(items)-(end-start))
+		next = append(next, items[:start]...)
+		items = append(next, items[end:]...)
+	}
 }
 
 func TestListHelpers(t *testing.T) {

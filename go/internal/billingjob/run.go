@@ -56,6 +56,10 @@ type Runner struct {
 	Pool     *pgxpool.Pool
 	Invoicer *Invoicer // nil: an Invoicer on Pool
 	Owner    int64
+
+	// afterExpiryListRead runs in the window between reading the trialing
+	// list and the locked expiry. Tests use it as a barrier.
+	afterExpiryListRead func(owner int64)
 }
 
 func (r *Runner) invoicer() *Invoicer {

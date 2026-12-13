@@ -28,7 +28,7 @@ var tmplKeyRe = regexp.MustCompile(`\{\{t "([a-z_.]+)"`)
 
 func testEnv(key string) string {
 	switch key {
-	case "UBYHOST_PMS_ENABLED":
+	case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 		return "1"
 	case "UBYHOST_SECRET_KEY":
 		return "test-secret-key-0123456789abcdef0123456789abcdef"

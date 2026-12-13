@@ -150,11 +150,11 @@ func (d TeamDeps) scope(w http.ResponseWriter, r *http.Request, at time.Time) (*
 	if !ok {
 		return nil, false
 	}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := h.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if !billing.ResolveCapabilities(plan, status, h.Workspace.Username, d.getenv).HasPMS {
+	if !billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, h.Workspace.Username, at, d.getenv).HasPMS {
 		http.NotFound(w, r)
 		return nil, false
 	}
@@ -487,11 +487,11 @@ func (d TeamDeps) TeamSwitchHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		var wsUser, wsPlan, wsStatus string
-		if err := d.Pool.QueryRow(r.Context(), `SELECT u.username, COALESCE(b.plan, ''), COALESCE(b.status, '')
+		var wsUser, wsPlan, wsStatus, wsTrialEnds string
+		if err := d.Pool.QueryRow(r.Context(), `SELECT u.username, COALESCE(b.plan, ''), COALESCE(b.status, ''), COALESCE(b.trial_ends_at, '')
 			FROM user_account u LEFT JOIN billing_account b ON b.owner_user_id = u.id
-			WHERE u.id = $1 AND u.active = 1`, targetWS).Scan(&wsUser, &wsPlan, &wsStatus); err != nil ||
-			!billing.ResolveCapabilities(wsPlan, wsStatus, wsUser, d.getenv).HasPMS {
+			WHERE u.id = $1 AND u.active = 1`, targetWS).Scan(&wsUser, &wsPlan, &wsStatus, &wsTrialEnds); err != nil ||
+			!workspaceHasPMS(wsPlan, wsStatus, wsTrialEnds, wsUser, at, d.getenv) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}

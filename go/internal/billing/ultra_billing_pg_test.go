@@ -61,9 +61,9 @@ func TestUltraCapabilitiesFailClosedWithoutPMS(t *testing.T) {
 		env    map[string]string
 		want   Capabilities
 	}{
-		{"active with PMS on", "active", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, full},
+		{"active with PMS on", "active", map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"}, full},
 		{"active with PMS off", "active", map[string]string{"UBYHOST_PMS_ENABLED": "0"}, Capabilities{}},
-		{"paused with PMS on", "paused", map[string]string{"UBYHOST_PMS_ENABLED": "1"}, Capabilities{}},
+		{"paused with PMS on", "paused", map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"}, Capabilities{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -187,15 +187,10 @@ func reconcile(ctx context.Context, pool *pgxpool.Pool, owner *int64, at time.Ti
 		return err
 	}
 
+	// Update synced cleaning events and reset turnover only when scheduled_date changes,
+	// in a single CTE statement so reconcile keeps its batched SQL budget.
 	if _, err = tx.Exec(ctx,
-		`UPDATE cleaning_event ce
-		    SET apartment_id = s.apartment_id,
-		        source_date = s.date_to,
-		        scheduled_date = CASE WHEN ce.overridden = 0 THEN s.date_to ELSE ce.scheduled_date END,
-		        state = CASE WHEN ce.state = 'source_cancelled' THEN 'scheduled' ELSE ce.state END,
-		        revision = ce.revision + 1,
-		        updated_at = $3
-		   FROM (
+		`WITH active_stays AS (
 		        SELECT r.id, r.apartment_id, r.date_to
 		          FROM reservation r
 		          JOIN apartment a ON a.id = r.apartment_id
@@ -206,7 +201,27 @@ func reconcile(ctx context.Context, pool *pgxpool.Pool, owner *int64, at time.Ti
 		           AND COALESCE(r.source, '') <> 'demo'
 		           AND r.date_to >= $1
 		           AND a.owner_user_id IS NOT DISTINCT FROM $2
-		   ) s
+		 ),
+		 reset_turnover AS (
+		        UPDATE cleaner_turnover_state t
+		           SET state = 'scheduled', started_at = NULL, ready_at = NULL,
+		               issue_reported_at = NULL, issue_note_enc = NULL,
+		               revision = t.revision + 1, updated_at = $3
+		          FROM cleaning_event ce
+		          JOIN active_stays s ON s.id = ce.source_reservation_id
+		         WHERE t.cleaning_event_id = ce.id
+		           AND (ce.apartment_id <> s.apartment_id
+		                OR (ce.overridden = 0 AND ce.scheduled_date <> s.date_to))
+		           AND (ce.apartment_id <> s.apartment_id OR ce.source_date <> s.date_to OR ce.state = 'source_cancelled')
+		 )
+		 UPDATE cleaning_event ce
+		    SET apartment_id = s.apartment_id,
+		        source_date = s.date_to,
+		        scheduled_date = CASE WHEN ce.overridden = 0 THEN s.date_to ELSE ce.scheduled_date END,
+		        state = CASE WHEN ce.state = 'source_cancelled' THEN 'scheduled' ELSE ce.state END,
+		        revision = ce.revision + 1,
+		        updated_at = $3
+		   FROM active_stays s
 		  WHERE ce.source_reservation_id = s.id
 		    AND (ce.apartment_id <> s.apartment_id OR ce.source_date <> s.date_to OR ce.state = 'source_cancelled')`,
 		cutoff, owner, now); err != nil {

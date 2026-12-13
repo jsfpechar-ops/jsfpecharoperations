@@ -28,7 +28,7 @@ func TestDelegatedWorkspaceDefaultDenyAndFeatureGatePG(t *testing.T) {
 		switch k {
 		case "UBYHOST_SECRET_KEY":
 			return secret
-		case "UBYHOST_PMS_ENABLED":
+		case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 			return "1"
 		case "UBYHOST_BILLING_ENABLED":
 			return "1"
@@ -42,7 +42,7 @@ func TestDelegatedWorkspaceDefaultDenyAndFeatureGatePG(t *testing.T) {
 		return ""
 	}
 	pmsOff := func(k string) string {
-		if k == "UBYHOST_PMS_ENABLED" {
+		if k == "UBYHOST_PMS_ENABLED" || k == "UBYHOST_ULTRA_ENABLED" {
 			return "0"
 		}
 		return pmsOn(k)

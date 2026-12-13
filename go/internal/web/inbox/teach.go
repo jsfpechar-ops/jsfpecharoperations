@@ -39,6 +39,10 @@ func InboxTeachHandler(deps InboxDeps) http.HandlerFunc {
 			}
 			aptID = t.ApartmentID
 		}
+		if aptID == nil && !canWriteWorkspaceGuide(h) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
 		if _, err := deps.store().SaveGuideCard(r.Context(), owner, aptID, card, stamp(at)); err != nil {
 			if errors.Is(err, ErrThreadNotFound) {
 				http.NotFound(w, r)

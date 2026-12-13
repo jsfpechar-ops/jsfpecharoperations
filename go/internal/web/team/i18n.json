@@ -1,7 +1,6 @@
 {
  "cs": {
   "team.title": "Tým",
-  "team.help_label": "Nápověda",
   "team.owner_only": "Členy může spravovat jen vlastník účtu.",
   "team.notice.invited": "Pozvánka je připravena. Odkaz se zobrazí jen teď, zkopírujte ho.",
   "team.notice.updated": "Role a přístup k bytům jsou uloženy.",
@@ -38,7 +37,6 @@
  },
  "en": {
   "team.title": "Team",
-  "team.help_label": "Help",
   "team.owner_only": "Only the account owner can manage members.",
   "team.notice.invited": "Invite created. The link is shown only now, so copy it.",
   "team.notice.updated": "Role and apartment access saved.",

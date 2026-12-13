@@ -321,6 +321,7 @@ type menuData struct {
 	Initial        string
 	Guests, Police int64
 	IsAdmin        bool
+	HasPMS         bool
 	CanReviews     bool
 	CanStatements  bool
 	CanTeam        bool
@@ -356,12 +357,13 @@ func (p *Pages) menu(w http.ResponseWriter, r *http.Request) {
 	start := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	end := start.AddDate(0, 1, 0)
 	d := menuData{IsAdmin: host.Account.Role == "admin"}
-	var plan, status string
+	var plan, status, trialEndsAt string
 	if b := host.WorkspaceBilling; b != nil && b.Loaded {
-		plan, status = b.Plan, b.Status
+		plan, status, trialEndsAt = b.Plan, b.Status, b.TrialEndsAt
 	}
-	if billing.ResolveCapabilities(plan, status, host.Workspace.Username, p.getenv).HasPMS {
+	if billing.ResolveCapabilitiesAt(plan, status, trialEndsAt, host.Workspace.Username, now, p.getenv).HasPMS {
 		role := host.RoleOrOwner()
+		d.HasPMS = true
 		d.CanReviews = team.Can(role, team.PermInboxWrite)
 		d.CanStatements = team.Can(role, team.PermStatementsRead)
 		d.CanTeam = team.Can(role, team.PermTeamManage)

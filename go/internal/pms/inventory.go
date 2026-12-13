@@ -255,6 +255,10 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 	if extPropID == "" || extRoomTypeID == "" {
 		return nil
 	}
+	canonicalAptID, err := resolveCanonicalMapApartmentTx(ctx, tx, ownerID, apartmentID, provider, extPropID)
+	if err != nil {
+		return err
+	}
 
 	today := now.UTC().Format(time.DateOnly)
 	days := make([]string, 0, len(daySet))
@@ -287,7 +291,7 @@ func EnqueueEffectiveAvailabilityTx(ctx context.Context, tx pgx.Tx, ownerID, apa
 	if err != nil {
 		return err
 	}
-	return enqueueARIOutboxTx(ctx, tx, ownerID, apartmentID, ariKindAvail, payload, now)
+	return enqueueARIOutboxTx(ctx, tx, ownerID, canonicalAptID, ariKindAvail, payload, now)
 }
 
 // resolveCanonicalInventoryTargetTx resolves the Channex property and room type
@@ -310,6 +314,27 @@ func resolveCanonicalInventoryTargetTx(ctx context.Context, tx pgx.Tx, ownerID, 
 		return "", "", nil
 	}
 	return extPropID, extRoomTypeID, err
+}
+
+// resolveCanonicalMapApartmentTx returns the apartment_id that owns the
+// pms_property_map row for the canonical external property an apartment pushes
+// to. For a pooled sibling, that is a different apartment in the same category.
+// For a standalone or title-only unit it returns apartmentID.
+func resolveCanonicalMapApartmentTx(ctx context.Context, tx pgx.Tx, ownerID, apartmentID int64, provider, extPropID string) (int64, error) {
+	if extPropID == "" {
+		return apartmentID, nil
+	}
+	var canonical int64
+	err := tx.QueryRow(ctx, `SELECT apartment_id FROM pms_property_map
+		WHERE owner_user_id = $1 AND provider = $2 AND external_property_id = $3
+		ORDER BY apartment_id LIMIT 1`, ownerID, provider, extPropID).Scan(&canonical)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apartmentID, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return canonical, nil
 }
 
 // apartmentUsesPooledInventoryTx is true only when the apartment's space

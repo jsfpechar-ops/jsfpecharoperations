@@ -12,7 +12,8 @@ import (
 func ultraGet(t *testing.T, target string) *httptest.ResponseRecorder {
 	t.Helper()
 	d := Deps{Getenv: func(k string) string {
-		if k == "UBYHOST_ULTRA_PUBLIC" {
+		switch k {
+		case "UBYHOST_ULTRA_PUBLIC", "UBYHOST_ULTRA_ENABLED", "UBYHOST_PMS_ENABLED":
 			return "1"
 		}
 		return ""
@@ -131,5 +132,21 @@ func TestUltraRatesComeFromBilling(t *testing.T) {
 	}
 	if got := ultraRate(9, "month"); got != 230 {
 		t.Errorf("band index not clamped: %d", got)
+	}
+}
+
+// UBYHOST_ULTRA_PUBLIC alone does not open the page: the Ultra gate must be on too.
+func TestUltraPageDarkWithoutMasterGate(t *testing.T) {
+	d := Deps{Getenv: func(k string) string {
+		switch k {
+		case "UBYHOST_ULTRA_PUBLIC", "UBYHOST_PMS_ENABLED":
+			return "1"
+		}
+		return ""
+	}, SignedIn: func(*http.Request) bool { return false }}
+	rec := httptest.NewRecorder()
+	UltraHandler(d)(rec, httptest.NewRequest(http.MethodGet, "/ultra", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /ultra with the Ultra gate off = %d, want 404", rec.Code)
 	}
 }

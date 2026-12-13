@@ -70,6 +70,7 @@ help.tip.more
 host.delete
 host.filter.all_properties
 host.filter.filters
+host.invoice_settings
 host.search
 host.section_navigation
 housebook.apartment
@@ -121,13 +122,13 @@ nav.admin
 nav.ask_havel
 nav.booking_sites
 nav.calendar
-nav.channels
 nav.cleaning
 nav.guide
 nav.inbox
 nav.reviews
 nav.statements
 nav.team
+nav.invoices
 nav.logout
 nav.menu
 nav.more
@@ -144,6 +145,9 @@ nav.stay_fees
 nav.stays
 nav.support
 nav.today
+nav.ultra_authorities
+nav.ultra_guests
+nav.ultra_messages
 payments.fix.bank
 payments.fix.stripe
 send.all_ready

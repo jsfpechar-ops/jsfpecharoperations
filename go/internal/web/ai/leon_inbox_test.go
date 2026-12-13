@@ -128,7 +128,7 @@ func TestEvaluateLevel2AutoReply(t *testing.T) {
 			if tc.verify != nil {
 				verify = func(ctx context.Context, s string) (bool, error) { calls++; return tc.verify(ctx, s) }
 			}
-			got := EvaluateLevel2AutoReply(context.Background(), tc.v, l2Cards, tc.used, tc.level, verify)
+			got := EvaluateLevel2AutoReply(context.Background(), tc.v, l2Cards, tc.used, LegacyAutonomyPolicy(tc.level), verify)
 			if got.Reason != tc.want {
 				t.Fatalf("reason = %q, want %q", got.Reason, tc.want)
 			}

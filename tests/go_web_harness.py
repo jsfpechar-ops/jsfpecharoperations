@@ -295,6 +295,7 @@ def lint_go_paths(
     extra: dict[str, Callable[[Any], None]] | None = None,
     after: dict[str, Callable[[Any], None]] | None = None,
     shot_labels: dict[str, str] | None = None,
+    lang: str = "en",
 ) -> list[dict[str, Any]]:
     """Run layout lint at 390/768/1280 for each named Go path."""
     out = _out_dir()
@@ -316,7 +317,7 @@ def lint_go_paths(
             context.add_cookies(
                 [
                     {"name": "ubyhost_session", "value": cookie, "url": base_url + "/"},
-                    {"name": "ubyhost_lang", "value": "en", "url": base_url + "/"},
+                    {"name": "ubyhost_lang", "value": lang, "url": base_url + "/"},
                 ]
             )
             register_static_routes(context)

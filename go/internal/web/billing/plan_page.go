@@ -236,6 +236,13 @@ func buildPlanView(c *call, owner int64, pg planPage) (planView, error) {
 			if p == "max" {
 				extra = `<span class="ui-badge ui-badge-action">` + html.EscapeString(lang.t("billing.order.popular")) + `</span>` + extra
 			}
+			if p == "ultra" {
+				start := "billing.order.ultra_starts_now"
+				if acc.Status == "trialing" {
+					start = "billing.order.ultra_starts_now_ends_trial"
+				}
+				extra += `<p class="ui-sub" data-ultra-start>` + html.EscapeString(lang.t(start)) + `</p>`
+			}
 			v.PlanCards = append(v.PlanCards, choiceCard{Value: p, Label: lang.t("billing.plan.name." + p),
 				Checked: pg.Values.Plan == p,
 				Extra:   template.HTML(extra)})

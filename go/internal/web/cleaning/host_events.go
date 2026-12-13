@@ -156,7 +156,15 @@ func (s *hostServer) saveEvent(ctx context.Context, apartmentID int64, values ma
 	if existing.Overridden != 0 || day != existing.Date {
 		overridden = 1
 	}
-	tag, err := s.pool.Exec(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT id FROM cleaning_event WHERE id = $1 FOR UPDATE`, existing.ID); err != nil {
+		return 0, "", err
+	}
+	tag, err := tx.Exec(ctx,
 		`UPDATE cleaning_event SET apartment_id = $1, scheduled_date = $2, start_time = $3, end_time = $4,
 		        notes_enc = $5, overridden = $6, updated_at = $7, revision = $8
 		  WHERE id = $9 AND revision = $10 AND state = 'scheduled'`,
@@ -166,6 +174,14 @@ func (s *hostServer) saveEvent(ctx context.Context, apartmentID int64, values ma
 	}
 	if tag.RowsAffected() != 1 {
 		return 0, keyChanged, nil
+	}
+	if day != existing.Date || apartmentID != existing.ApartmentID {
+		if _, err := tx.Exec(ctx, resetMovedTurnoverSQL, existing.ID, now); err != nil {
+			return 0, "", err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, "", err
 	}
 	return existing.ID, "", nil
 }

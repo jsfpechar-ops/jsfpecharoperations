@@ -1,7 +1,6 @@
 {
  "cs": {
   "statements.title": "Výkaz pro vlastníka",
-  "statements.help_label": "Nápověda",
   "statements.help": "Výkaz za vybraný měsíc počítá obsazenost, zdroje rezervací, poplatky za pobyt v Kč a shodu s UbyPort.",
   "statements.filter.heading": "Měsíc a byt",
   "statements.filter.submit": "Zobrazit",
@@ -19,6 +18,9 @@
   "statements.kpi.compliance": "Shoda s UbyPort",
   "statements.channels.heading": "Zdroje rezervací",
   "statements.channels.stays": "pobytů",
+  "statements.channel.channex": "Channex",
+  "statements.channel.direct": "Přímá rezervace",
+  "statements.channel.ical": "iCal",
   "statements.channels.nights": "nocí",
   "statements.channels.empty": "V tomto měsíci nejsou žádné rezervace.",
   "statements.fees.heading": "Poplatky za pobyt a UbyPort",
@@ -29,7 +31,6 @@
  },
  "en": {
   "statements.title": "Owner statement",
-  "statements.help_label": "Help",
   "statements.help": "The statement for the chosen month counts occupancy, booking sources, stay fees in CZK and UbyPort compliance.",
   "statements.filter.heading": "Month and apartment",
   "statements.filter.submit": "Show",
@@ -47,6 +48,9 @@
   "statements.kpi.compliance": "UbyPort compliance",
   "statements.channels.heading": "Booking channels",
   "statements.channels.stays": "stays",
+  "statements.channel.channex": "Channex",
+  "statements.channel.direct": "Direct booking",
+  "statements.channel.ical": "iCal",
   "statements.channels.nights": "nights",
   "statements.channels.empty": "No bookings this month.",
   "statements.fees.heading": "Stay fees and UbyPort",

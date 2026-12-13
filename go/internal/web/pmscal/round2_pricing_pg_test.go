@@ -77,7 +77,7 @@ func TestScopedManagerPricingScopeAndFullHorizonMovePG(t *testing.T) {
 		d := CalendarDeps{
 			Pool: pool,
 			Getenv: func(k string) string {
-				if k == "UBYHOST_PMS_ENABLED" {
+				if k == "UBYHOST_PMS_ENABLED" || k == "UBYHOST_ULTRA_ENABLED" {
 					return "1"
 				}
 				return ""

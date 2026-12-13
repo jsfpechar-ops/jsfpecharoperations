@@ -16,12 +16,13 @@ import (
 
 // Compile-time checks that PGStore satisfies the sync-side interfaces.
 var (
-	_ ARIQueue         = (*PGStore)(nil)
-	_ ExceptionSink    = (*PGStore)(nil)
-	_ PropertyResolver = (*PGStore)(nil)
-	_ BookingWriter    = (*PGStore)(nil)
-	_ UnmappedRecorder = (*PGStore)(nil)
-	_ UnmappedResolver = (*PGStore)(nil)
+	_ ARIQueue          = (*PGStore)(nil)
+	_ ExceptionSink     = (*PGStore)(nil)
+	_ VerifyingMapStore = (*PGStore)(nil)
+	_ PropertyResolver  = (*PGStore)(nil)
+	_ BookingWriter     = (*PGStore)(nil)
+	_ UnmappedRecorder  = (*PGStore)(nil)
+	_ UnmappedResolver  = (*PGStore)(nil)
 )
 
 const ariLeaseDuration = 2 * time.Minute
@@ -84,6 +85,11 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 		o.attempts, o.available_at, o.processed_at, o.last_error, o.created_at
 		FROM pms_ari_outbox o
 		WHERE o.state = 'pending' AND o.available_at <= $1
+		  AND EXISTS (
+		    SELECT 1 FROM pms_property_map pm
+		    WHERE pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
+		      AND pm.status IN ('active', 'verifying')
+		  )
 		  AND NOT EXISTS (
 		    SELECT 1 FROM pms_ari_outbox older
 		    WHERE older.apartment_id = o.apartment_id
@@ -102,19 +108,64 @@ func (s *PGStore) Pending(ctx context.Context, now time.Time, limit int) ([]ARIO
 
 // MarkPushing atomically claims pending rows with a unique per-worker claim
 // token and durable lease so a crash cannot strand rows and an expired worker
-// can never complete or reschedule a replacement worker's claim.
-func (s *PGStore) MarkPushing(ctx context.Context, ids []int64) ([]int64, error) {
+// can never complete or reschedule a replacement worker's claim. A row is
+// claimed only while its property map is still eligible (active or verifying)
+// and was not updated after the list was read at listedAt.
+func (s *PGStore) MarkPushing(ctx context.Context, ids []int64, listedAt time.Time) ([]int64, error) {
 	lease := stamp(time.Now().Add(ariLeaseDuration))
-	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox SET state = 'pushing', lease_until = $2, claimed_by = $3
-		WHERE id = ANY($1) AND state = 'pending' RETURNING id`, ids, lease, s.claimID())
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pushing', lease_until = $2, claimed_by = $3, claimed_reconnect_gen = pm.reconnect_gen
+		FROM pms_property_map pm
+		WHERE o.id = ANY($1) AND o.state = 'pending'
+		  AND pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id
+		  AND pm.status IN ('active', 'verifying')
+		  AND pm.updated_at <= $4
+		RETURNING o.id`, ids, lease, s.claimID(), stamp(listedAt))
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
+// RelocateOrphanedOutboxRows moves pending outbox rows whose apartment has no
+// pms_property_map onto the canonical pooled sibling that does. Returns the
+// number of rows moved. Safe to call repeatedly.
+func (s *PGStore) RelocateOrphanedOutboxRows(ctx context.Context) (int64, error) {
+	tag, err := s.Pool.Exec(ctx, `WITH orphan AS (
+  SELECT o.id, o.owner_user_id, o.apartment_id, c.external_property_id
+    FROM pms_ari_outbox o
+    JOIN apartment a ON a.id = o.apartment_id AND a.owner_user_id = o.owner_user_id
+    JOIN pms_space_category c ON c.id = a.space_category_id
+     AND c.owner_user_id = a.owner_user_id
+   WHERE o.state = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM pms_property_map pm
+                     WHERE pm.owner_user_id = o.owner_user_id
+                       AND pm.apartment_id = o.apartment_id)
+     AND c.external_property_id <> ''
+), target AS (
+  SELECT orphan.id, pm.apartment_id AS canonical_apt
+    FROM orphan
+    JOIN pms_property_map pm ON pm.owner_user_id = orphan.owner_user_id
+     AND pm.external_property_id = orphan.external_property_id
+   ORDER BY orphan.id, pm.apartment_id LIMIT 10000
+)
+UPDATE pms_ari_outbox SET apartment_id = target.canonical_apt
+  FROM target WHERE pms_ari_outbox.id = target.id`)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+// MarkSynced persists the outcome of a claimed batch. The verifying->active
+// promotion runs only when verified is true, i.e. a non-empty update reached the provider.
+func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time, verified bool) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `UPDATE pms_ari_outbox SET state = 'synced', processed_at = $2, lease_until = '', claimed_by = '', last_error = ''
 		WHERE id = ANY($1) AND state = 'pushing' AND claimed_by = $3`, ids, stamp(at), s.claimID())
 	if err != nil {
 		return err
@@ -122,7 +173,31 @@ func (s *PGStore) MarkSynced(ctx context.Context, ids []int64, at time.Time) err
 	if tag.RowsAffected() == 0 && len(ids) > 0 {
 		return ErrNotFound
 	}
-	return nil
+	if !verified {
+		return tx.Commit(ctx)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE pms_property_map pm SET status = 'active', last_error = '', updated_at = $2
+		WHERE pm.status = 'verifying' AND EXISTS (
+		  SELECT 1 FROM pms_ari_outbox o
+		  WHERE o.id = ANY($1) AND o.owner_user_id = pm.owner_user_id AND o.apartment_id = pm.apartment_id AND o.state = 'synced' AND o.claimed_reconnect_gen = pm.reconnect_gen
+		)`, ids, stamp(at)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ReleaseStale returns claimed rows whose reconnect generation no longer matches
+// the property map to pending at once, so the new generation picks them up.
+func (s *PGStore) ReleaseStale(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := s.Pool.Query(ctx, `UPDATE pms_ari_outbox o SET state = 'pending', lease_until = '', claimed_by = ''
+		WHERE o.id = ANY($1) AND o.state = 'pushing' AND o.claimed_by = $2
+		  AND o.claimed_reconnect_gen <> (SELECT pm.reconnect_gen FROM pms_property_map pm
+		    WHERE pm.owner_user_id = o.owner_user_id AND pm.apartment_id = o.apartment_id)
+		RETURNING o.id`, ids, s.claimID())
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
 func (s *PGStore) Retry(ctx context.Context, id int64, attempts int, availableAt time.Time, lastError string) error {
@@ -394,6 +469,19 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 				})
 			}
 		}
+		if !isCancel && assignState == "assigned" {
+			overlaps, oerr := findLegacyICalOverlapsTx(ctx, tx, targetAptID, rev.ArrivalDate, rev.DepartureDate)
+			if oerr != nil {
+				return oerr
+			}
+			if len(overlaps) > 0 {
+				exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+					Code:     "pms_ical_overlap",
+					Severity: "warning",
+					Detail:   fmt.Sprintf("channex booking overlaps %d active legacy iCal stay(s)", len(overlaps)),
+				})
+			}
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO reservation (apartment_id, source, uid, date_from, date_to, summary,
 			declared_guests, guest_email, phone_last4, status, space_category_id, unit_assignment_state, assigned_unit_at, created_at, updated_at)
 			VALUES ($1, 'channex', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) RETURNING id`,
@@ -450,6 +538,20 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 						Detail:   "amended pooled booking held unassigned; no single physical unit free for full stay",
 					})
 				}
+			}
+		}
+		dateMoved := prevFrom != rev.ArrivalDate || prevTo != rev.DepartureDate
+		if !isCancel && dateMoved && nextAssignState == "assigned" {
+			overlaps, oerr := findLegacyICalOverlapsTx(ctx, tx, nextAptID, rev.ArrivalDate, rev.DepartureDate)
+			if oerr != nil {
+				return oerr
+			}
+			if len(overlaps) > 0 {
+				exceptionsToWrite = append(exceptionsToWrite, ExceptionDraft{
+					Code:     "pms_ical_overlap",
+					Severity: "warning",
+					Detail:   fmt.Sprintf("amended channex booking overlaps %d active legacy iCal stay(s)", len(overlaps)),
+				})
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE reservation SET apartment_id = $2, date_from = $3, date_to = $4, summary = $5,
@@ -534,6 +636,83 @@ func (s *PGStore) UpsertFromRevision(ctx context.Context, in BookingInput) error
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// MarkPropertyMapError transitions an active/pending/paused property map to
+// status='error' when the provider refuses credentials (HTTP 401/403).
+// VerifyingPropertyMaps lists maps awaiting the ARI verification probe.
+func (s *PGStore) VerifyingPropertyMaps(ctx context.Context) ([]PropertyMapRecord, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT `+propertyMapColumns+`
+		FROM pms_property_map WHERE status = 'verifying' AND external_property_id <> ''
+		ORDER BY apartment_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PropertyMapRecord
+	for rows.Next() {
+		rec, err := scanPropertyMap(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
+// MarkPropertyMapActiveGen promotes a verifying map only when the probe's
+// generation is still current. A stale probe is a no-op.
+func (s *PGStore) MarkPropertyMapActiveGen(ctx context.Context, ownerID, apartmentID, gen int64, at time.Time) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'active', last_error = '', updated_at = $4
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND status = 'verifying' AND reconnect_gen = $3`,
+		ownerID, apartmentID, gen, stamp(at))
+	return err
+}
+
+// MarkPropertyMapErrorGen moves a map to error only when the probe's generation
+// is still current. It reports whether a row changed.
+func (s *PGStore) MarkPropertyMapErrorGen(ctx context.Context, ownerID, apartmentID, gen int64, lastError string, at time.Time) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'error', last_error = $4, updated_at = $5
+		WHERE owner_user_id = $1 AND apartment_id = $2 AND reconnect_gen = $3
+		  AND status IN ('pending', 'active', 'paused', 'verifying')`,
+		ownerID, apartmentID, gen, lastError, stamp(at))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (s *PGStore) MarkPropertyMapError(ctx context.Context, ownerID, apartmentID int64, lastError string, at time.Time) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE pms_property_map
+		SET status = 'error', last_error = $3, updated_at = $4
+		WHERE owner_user_id = $1 AND apartment_id = $2
+		  AND status IN ('pending', 'active', 'paused', 'verifying')`,
+		ownerID, apartmentID, lastError, stamp(at))
+	return err
+}
+
+// MarkPropertyMapErrorForOutbox moves the property map behind an outbox row to
+// error only when that row's claimed_reconnect_gen still matches the map's
+// current reconnect_gen. This closes the millisecond window between
+// ReleaseStale and MarkPropertyMapError in the ARI push path: if a fresh
+// reconnect has bumped reconnect_gen since the forbidden push was claimed, the
+// demotion is a no-op. Reports whether the map was demoted.
+func (s *PGStore) MarkPropertyMapErrorForOutbox(ctx context.Context, outboxID int64, lastError string, at time.Time) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `UPDATE pms_property_map pm
+		SET status = 'error', last_error = $2, updated_at = $3
+		FROM pms_ari_outbox o
+		WHERE o.id = $1
+		  AND pm.owner_user_id = o.owner_user_id
+		  AND pm.apartment_id = o.apartment_id
+		  AND pm.reconnect_gen = o.claimed_reconnect_gen
+		  AND pm.status IN ('pending', 'active', 'paused', 'verifying')`,
+		outboxID, lastError, stamp(at))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func lockStayGuestsTx(ctx context.Context, tx pgx.Tx, reservationID int64) error {

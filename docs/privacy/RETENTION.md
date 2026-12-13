@@ -39,6 +39,7 @@ under the GDPR storage-limitation principle, also a ceiling.
 | Urgent-alert devices (push address and keys, encrypted; language; device family; last visit) | `push_subscription` | last visit | 180 days unseen; at once when the host turns alerts off, removes the device, logs out on it, or the push service says it is gone; deleted with the account | `retention.py` push step (`push.purge`); workspace deletion | Contract |
 | Queued urgent alerts (kind, stay date, property name) | `push_outbox` | created | 30 days | `retention.py` push step; workspace deletion | Operations |
 | WebAuthn challenges | `webauthn_challenge` | expiry (5 min) | 1 day after expiry | `retention.py` webauthn-challenge step (`passkeys.purge`) | Security |
+| Off-app action tokens | `host_action_token` (HMAC digest, action kind, target id, times) | expiry or use | 1 day after expiry or use | Go retention step `host_action_tokens` (global run only) | Security |
 | Door code PIN | `door_code.pin_enc` | code expiry | 1 day after the code expires | `retention.py` door-code-PIN step | Minimisation |
 | Extra entry codes (`apartment_entry_code`) | `apartment_entry_code.code_enc` | valid-until or archive | encrypted; deleted 1 day after valid-until or after the apartment is archived; with no end date until the host clears them | `retention.py` entry_codes step | Minimisation |
 | Host payment requests (guest e-mail, optional note) — **dormant, off since 22 Nov 2026** (`UBYHOST_PAYMENTS_RETIRED`) | `payment_request` | request paid or expired; workspace deleted | life of the workspace; deleted with the account | `retention.py` workspace deletion; paid/expired rows kept as the host's money trail while the feature is live | Contract |
@@ -54,6 +55,7 @@ under the GDPR storage-limitation principle, also a ceiling.
 | Closed non-stay inquiry threads (Channex messages) | `inbox_thread`, `inbox_message` (cascade) | last message | 180 days after the last message, closed inquiries without a reservation | `retention.PurgePMSData` (not yet in the nightly run) | **LAWYER REVIEW** (basis not yet set) |
 
 ## Cleaning operational data
+- `cleaner_turnover_state.issue_note_enc`: encrypted free-text note a cleaner adds when reporting an issue; wiped 30 days after the cleaning date, with the cleaning notes. The `state` enum holds no personal data.
 - `cleaning_event.notes_enc`: encrypted cleaning-only notes; wiped 30 days after
   the scheduled date by the existing retention runner, including its dry-run
   behavior. Minimal source IDs/override/dismissal records remain with the

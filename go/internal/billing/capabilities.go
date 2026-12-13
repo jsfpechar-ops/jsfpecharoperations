@@ -12,11 +12,12 @@ type Capabilities struct {
 }
 
 // ResolveCapabilities maps a plan, billing status and host email to features.
-// UBYHOST_PMS_ENABLED=1 is ALWAYS required so host UI, webhooks, and workers
-// never split-brain. When enabled, active/trialing/canceling Ultra accounts
-// and allowlisted pilot emails (UBYHOST_PMS_EMAILS) receive PMS access.
+// UltraEnabled is the dark-launch gate: with it off nobody gets PMS features,
+// not even Ultra accounts or pilot emails. When it is on, active/trialing/
+// canceling Ultra accounts and allowlisted pilot emails (UBYHOST_PMS_EMAILS)
+// receive PMS access.
 func ResolveCapabilities(plan, status, email string, getenv func(string) string) Capabilities {
-	if !PMSEnabled(getenv) {
+	if !UltraEnabled(getenv) {
 		return Capabilities{}
 	}
 	if status != "active" && status != "trialing" && status != "canceling" {
@@ -33,20 +34,29 @@ func PMSEnabled(getenv func(string) string) bool {
 	return strings.TrimSpace(getenv("UBYHOST_PMS_ENABLED")) == "1"
 }
 
-// UltraPublicEnabled reports whether the public /ultra marketing page and
-// /cenik cross-link are open. Off by default during gated pilot.
+// UltraEnabled is the one dark-launch gate for UbyHost Ultra. It is off unless
+// UBYHOST_ULTRA_ENABLED=1, and it also needs UBYHOST_PMS_ENABLED=1, because
+// Ultra sells PMS service and must never be offered without the runtime behind
+// it. Every Ultra surface (plan card, order, capabilities, public page, nav,
+// routes) checks this function and nothing else.
+func UltraEnabled(getenv func(string) string) bool {
+	return strings.TrimSpace(getenv("UBYHOST_ULTRA_ENABLED")) == "1" && PMSEnabled(getenv)
+}
+
+// UltraPublicEnabled reports whether the public /ultra marketing page and the
+// /cenik cross-link are open: UltraEnabled plus UBYHOST_ULTRA_PUBLIC=1.
 func UltraPublicEnabled(getenv func(string) string) bool {
-	return strings.TrimSpace(getenv("UBYHOST_ULTRA_PUBLIC")) == "1"
+	return UltraEnabled(getenv) && strings.TrimSpace(getenv("UBYHOST_ULTRA_PUBLIC")) == "1"
 }
 
 // EligiblePlans returns the plans that a workspace may select in checkout or
 // switch to via plan change. Standard and Max are always eligible so existing
-// Ultra customers can always downgrade or manage their account. Ultra requires
-// UBYHOST_PMS_ENABLED=1 (so checkout never sells unavailable PMS service) plus
-// either UBYHOST_ULTRA_PUBLIC=1, pilot allowlist membership, or an existing
-// Ultra plan.
+// Ultra customers can always downgrade or manage their account. Ultra needs
+// UltraEnabled plus either UBYHOST_ULTRA_PUBLIC=1 (open sale), pilot allowlist
+// membership, or an existing Ultra plan.
 func EligiblePlans(acc *BillingAccount, username string, getenv func(string) string) []string {
-	ultraOK := PMSEnabled(getenv) && (UltraPublicEnabled(getenv) ||
+	openSale := strings.TrimSpace(getenv("UBYHOST_ULTRA_PUBLIC")) == "1"
+	ultraOK := UltraEnabled(getenv) && (openSale ||
 		inPilotList(username, getenv("UBYHOST_PMS_EMAILS")) ||
 		(acc != nil && acc.Plan == "ultra"))
 	if ultraOK {

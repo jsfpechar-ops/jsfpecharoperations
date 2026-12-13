@@ -36,6 +36,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/envguard"
 	stdhtml "html"
 	"html/template"
 	"io/fs"
@@ -90,15 +91,21 @@ type Env struct {
 // Page is the page's part of the Jinja context: the values a page template
 // sets at the top (nav, body_kind, v2, show_nav, how_key) and its title.
 type Page struct {
-	Title      string // the <title> text; also the h1 unless "<name>.title" is defined
-	Nav        string
-	BodyKind   string // list | detail | form | settings; "" is list
-	V2         bool
-	HideNav    bool // show_nav = false
-	HowKey     string
-	BackURL    string
-	BackIconPx int // 0 = 16; admin_customer passes 20 like Python's ph_back override
-	Status     int // 0 is 200
+	Title string // the <title> text; also the h1 unless "<name>.title" is defined
+	Nav   string
+	// Section is the in-page tab this page sits under: stay_fees, invoices,
+	// statements (the Poplatky z pobytu hub) or inbox, reviews (the Zprávy hub).
+	// Empty shows no tab bar.
+	Section string
+	// FinanceSettingsHref is the Nastavení faktur tab; empty means /entities.
+	FinanceSettingsHref string
+	BodyKind            string // list | detail | form | settings; "" is list
+	V2                  bool
+	HideNav             bool // show_nav = false
+	HowKey              string
+	BackURL             string
+	BackIconPx          int // 0 = 16; admin_customer passes 20 like Python's ph_back override
+	Status              int // 0 is 200
 
 	// Added in 1380 beyond the promised API.
 	AdminWorkspace  bool   // render() sets admin_workspace for admin_* templates
@@ -161,10 +168,14 @@ type shell struct {
 	HavelOn            bool
 	HavelState         string     // _havel_panel_state state: "off", a limit, or "" (may send)
 	Billing            billingRow // the workspace's billing_account row
+	Delegated          bool       // a team member switched into another owner's workspace
+	HomeHref           string     // where the brand links for a delegated member
 	Alerts             []alertRow // alerts.open_alerts(workspace), ordered by level
 	Progress           map[int64]calendar.AlertProgress
-	InboxUnread        int    // open inbox_thread rows with needs_host = true (Ultra only)
-	WorkspaceRole      string // "owner" or team member role
+	InboxUnread        int             // open inbox_thread rows with needs_host = true (Ultra only)
+	LeonAutopilot      bool            // true when workspace or flat Leon policy is set to autopilot (Ultra only)
+	NavHidden          map[string]bool // Ultra shell routes a delegated role may not open
+	WorkspaceRole      string          // "owner" or team member role
 }
 
 // shellSQL is auth.workspace_user's display_name and deletion_due_at, the
@@ -253,6 +264,64 @@ func loadInboxUnread(ctx context.Context, pool *pgxpool.Pool, ownerID int64, all
 	return n, nil
 }
 
+// loadLeonAutopilot reports whether Leon Autopilot is active for the workspace
+// (or any flat override). Falls back to workspace_leon_settings.auto_reply_level
+// when no leon_autonomy_policy row exists, and returns false on stripped schemas.
+func loadLeonAutopilot(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (bool, error) {
+	if pool == nil {
+		return false, nil
+	}
+	var wsMode string
+	err := pool.QueryRow(ctx,
+		`SELECT mode FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NULL`,
+		ownerID,
+	).Scan(&wsMode)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return loadLeonAutopilotLegacy(ctx, pool, ownerID)
+	case err != nil:
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return loadLeonAutopilotLegacy(ctx, pool, ownerID)
+		}
+		return false, err
+	}
+	if wsMode != "autopilot" {
+		return false, nil
+	}
+	var anyFlat, anyFlatOn bool
+	if err := pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NOT NULL),
+		        EXISTS (SELECT 1 FROM leon_autonomy_policy WHERE owner_user_id = $1 AND apartment_id IS NOT NULL AND mode = 'autopilot')`,
+		ownerID,
+	).Scan(&anyFlat, &anyFlatOn); err != nil {
+		return false, err
+	}
+	if !anyFlat {
+		return true, nil
+	}
+	return anyFlatOn, nil
+}
+
+func loadLeonAutopilotLegacy(ctx context.Context, pool *pgxpool.Pool, ownerID int64) (bool, error) {
+	var level int
+	err := pool.QueryRow(ctx,
+		`SELECT auto_reply_level FROM workspace_leon_settings WHERE owner_user_id = $1`,
+		ownerID,
+	).Scan(&level)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return false, nil
+		}
+		return false, err
+	}
+	return level == 2, nil
+}
+
 func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host) (shell, error) {
 	if host == nil {
 		return shell{}, nil
@@ -270,6 +339,10 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 		HavelState:         "off",
 	}
 
+	if host.Delegated && !host.Impersonating {
+		s.Delegated = true
+		s.HomeHref = hostweb.DelegatedLandingPath(host.RoleOrOwner())
+	}
 	haveBilling := host.WorkspaceBilling != nil && host.WorkspaceBilling.Loaded && !host.Impersonating
 	if haveBilling {
 		s.Billing = billingRow{
@@ -352,9 +425,10 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 	}
 
 	var inboxUnread int
-	var errInbox error
+	var leonAutopilot bool
+	var errInbox, errAutopilot error
 	if billing.PMSEnabled(env.Getenv) {
-		wg.Add(1)
+		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			inboxUnread, errInbox = loadInboxUnread(qCtx, env.Pool, host.Workspace.ID, host.AllowedApartmentIDs)
@@ -362,15 +436,26 @@ func loadShell(ctx context.Context, r *http.Request, env Env, host *session.Host
 				cancel()
 			}
 		}()
+		go func() {
+			defer wg.Done()
+			leonAutopilot, errAutopilot = loadLeonAutopilot(qCtx, env.Pool, host.Workspace.ID)
+			if errAutopilot != nil {
+				cancel()
+			}
+		}()
 	}
 
 	wg.Wait()
 
-	if err := shellParallelErrors(errShell, errHavel, errAlerts, errInbox); err != nil {
+	if err := shellParallelErrors(errShell, errHavel, errAlerts, errInbox, errAutopilot); err != nil {
 		return shell{}, err
 	}
 
 	s.InboxUnread = inboxUnread
+	s.LeonAutopilot = leonAutopilot
+	if host.Delegated && !host.Impersonating {
+		s.NavHidden = delegatedNavHidden(host.RoleOrOwner())
+	}
 
 	s.Alerts = alerts
 	s.Progress = progress
@@ -819,6 +904,7 @@ type view struct {
 	DeletionDue                                string
 	UbyportEnv                                 string
 	MockProduction                             bool
+	ChannexMock                                bool
 	OperatorEmail                              string
 	Passkeys                                   bool
 	HavelOn                                    bool // havel_on (launcher links)
@@ -831,6 +917,8 @@ type view struct {
 	AccountID                                  int64
 	Alerts                                     alertStack
 	Billing                                    *billingLine
+	Delegated                                  bool
+	HomeHref                                   string
 	SecurityPrompt                             bool // the dialog is shown
 	SecurityPasskeys                           bool // and offers a passkey
 	Celebration                                string
@@ -841,10 +929,13 @@ type view struct {
 	UndoStay, UndoReturn                       string
 	MinutesText                                string
 	MinutesLeft                                *int
-	StaysNav, PropertiesNav                    bool
+	StaysNav, PropertiesNav, StayFeesNav       bool
 	MoreNav, MenuNav                           bool
+	Section, FinanceSettingsHref               string
 	PaymentsHidden                             bool
 	HasPMS, CanReviews, CanStatements, CanTeam bool
+	LeonAutopilot                              bool
+	NavHidden                                  map[string]bool
 	NavBadge, NavCount, InboxBadge             string
 	SideNav                                    []navLink
 	Body, H1, Meta, Primary                    template.HTML
@@ -889,6 +980,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	}
 	v.UbyportEnv = strings.ToLower(getenvOr(getenv, "UBYHOST_UBYPORT_ENV", "mock"))
 	v.MockProduction = strings.ToLower(getenvOr(getenv, "UBYHOST_DEPLOYMENT", "local")) == "production"
+	v.ChannexMock = envguard.ChannexMockActive(getenv)
 	v.OperatorEmail = strings.TrimSpace(getenv("UBYHOST_OPERATOR_EMAIL"))
 	if v.OperatorEmail == "" {
 		v.OperatorEmail = "support@ubyhost.com"
@@ -932,6 +1024,8 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	}
 	// 1381: alerts, billing line, Havel, security prompt, celebration.
 	v.ReturnPath = r.URL.Path
+	v.Delegated = sh.Delegated
+	v.HomeHref = sh.HomeHref
 	if v.ShowNav && !(p.HideAlertStack || p.V2) {
 		v.Alerts = bodyAlertStack(r, env, sh, c, p)
 	}
@@ -957,7 +1051,7 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 	v.Celebration, v.SentGuestCount = p.CelebrationMilestone, p.SentGuestCount
 	v.PaymentsHidden = appconfig.PaymentsHidden(getenv)
 	if sh.SignedIn {
-		caps := billing.ResolveCapabilities(sh.Billing.Plan, sh.Billing.Status, sh.WorkspaceUsername, getenv)
+		caps := billing.ResolveCapabilitiesAt(sh.Billing.Plan, sh.Billing.Status, sh.Billing.TrialEndsAt, sh.WorkspaceUsername, env.Now, getenv)
 		v.HasPMS = caps.HasPMS
 		if v.HasPMS {
 			role := sh.WorkspaceRole
@@ -967,6 +1061,8 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			v.CanReviews = team.Can(role, team.PermInboxWrite)
 			v.CanStatements = team.Can(role, team.PermStatementsRead)
 			v.CanTeam = team.Can(role, team.PermTeamManage)
+			v.LeonAutopilot = sh.LeonAutopilot
+			v.NavHidden = sh.NavHidden
 		}
 		if v.HasPMS && sh.InboxUnread > 0 {
 			if sh.InboxUnread >= 10 {
@@ -982,6 +1078,15 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 		v.StaysNav = true
 	case "apartments", "guest_links", "automation", "entities", "smart_locks":
 		v.PropertiesNav = true
+	}
+	switch p.Nav {
+	case "stay_fees", "invoices", "statements":
+		v.StayFeesNav = true
+	}
+	v.Section = p.Section
+	v.FinanceSettingsHref = p.FinanceSettingsHref
+	if v.FinanceSettingsHref == "" {
+		v.FinanceSettingsHref = "/entities"
 	}
 	switch p.Nav {
 	case "invoices", "stay_fees", "settings", "admin", "guide":
@@ -1017,9 +1122,8 @@ func buildView(r *http.Request, env Env, sh shell, c *reqCtx, p Page) view {
 			{"/calendar", "calendar-days", "nav.calendar", p.Nav == "calendar"},
 			{"/reservations", "users", "nav.stays", v.StaysNav},
 			{"/apartments", "house", "nav.properties", v.PropertiesNav},
-			{"/channels", "external-link", "nav.channels", p.Nav == "channels"},
 			{"/cleaning", "sparkles", "nav.cleaning", p.Nav == "cleaning"},
-			{"/stay-fees", "receipt-text", "nav.stay_fees", p.Nav == "stay_fees"},
+			{"/stay-fees", "receipt-text", "nav.stay_fees", v.StayFeesNav},
 		}
 	}
 	for _, l := range navDefs {

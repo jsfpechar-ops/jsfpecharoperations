@@ -2,7 +2,7 @@
 .rv-tab{display:inline-flex;align-items:center;min-height:var(--control-h-phone);padding:var(--space-2) var(--space-3);color:var(--ink-2);text-decoration:none;border-bottom:2px solid transparent}
 .rv-tab.is-active{color:var(--ink);border-bottom-color:var(--accent)}
 .rv-tab:focus-visible,.rv-card a:focus-visible,.rv-card textarea:focus-visible{outline:none;box-shadow:var(--focus-ring-2)}
-.rv-card{display:grid;gap:var(--space-3)}
+body.v2 .rv-card{display:grid;gap:var(--space-3)}
 .rv-card h2{margin:0;font-size:1rem;color:var(--ink)}
 .rv-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .rv-channel{font-weight:600;color:var(--ink)}
@@ -17,5 +17,10 @@
 .rv-scores dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
 .rv-card form{display:grid;gap:var(--space-4);justify-items:start}
 .rv-card form + form{margin-top:var(--space-4)}
-.rv-card form:has(textarea){justify-items:stretch}
+.rv-card form:has(textarea){justify-items:start}
+@media (max-width:767.98px){.rv-card form:has(textarea)>.ui-btn{width:100%}}
 .rv-card textarea{width:100%;min-height:7rem;padding:var(--space-3);border:1px solid var(--line-1);border-radius:var(--card-radius);background:var(--surface);color:var(--ink);font:inherit}
+.rv-card{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line-1);border-radius:var(--card-radius);background:var(--surface)}
+.rv-card header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-3)}
+.rv-card form:has(textarea){padding-top:var(--space-3);border-top:1px solid var(--line-1)}
+@media (max-width:767.98px){.rv-card{padding:var(--space-3)}}

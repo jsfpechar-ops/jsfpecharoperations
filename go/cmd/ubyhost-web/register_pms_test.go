@@ -38,6 +38,7 @@ func TestPMSWorkerOffWhenDisabled(t *testing.T) {
 
 func TestPMSWorkerOffWithoutAPIKey(t *testing.T) {
 	t.Setenv("UBYHOST_PMS_ENABLED", "1")
+	t.Setenv("UBYHOST_ULTRA_ENABLED", "1")
 	t.Setenv("CHANNEX_API_KEY", "")
 	fn, err := pmsWorkerTask(nil)
 	if fn != nil || err != nil {
@@ -57,6 +58,7 @@ func TestChannexRouteIs404WhenDisabled(t *testing.T) {
 
 func TestChannexRouteRejectsInvalidHMACWith401(t *testing.T) {
 	t.Setenv("UBYHOST_PMS_ENABLED", "1")
+	t.Setenv("UBYHOST_ULTRA_ENABLED", "1")
 	t.Setenv("CHANNEX_WEBHOOK_SECRET", "synthetic-secret")
 	rec := httptest.NewRecorder()
 	pmsTestMux().ServeHTTP(rec, pmsTestPost(strings.Repeat("0", 64)))
@@ -68,6 +70,7 @@ func TestChannexRouteRejectsInvalidHMACWith401(t *testing.T) {
 func TestChannexRouteAcceptsValidHMACAndNudgesWorker(t *testing.T) {
 	const secret = "synthetic-secret"
 	t.Setenv("UBYHOST_PMS_ENABLED", "1")
+	t.Setenv("UBYHOST_ULTRA_ENABLED", "1")
 	t.Setenv("CHANNEX_WEBHOOK_SECRET", secret)
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	mac := hmac.New(sha256.New, []byte(secret))

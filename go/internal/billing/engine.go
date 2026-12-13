@@ -30,7 +30,7 @@ var Statuses = []string{"trial_pending", "trialing", "active", "overdue", "cance
 
 // Transitions is billing.TRANSITIONS: the moves SetStatus allows.
 var Transitions = map[string][]string{
-	"trial_pending": {"trialing"},
+	"trial_pending": {"trialing", "active"},
 	"trialing":      {"active", "paused"},
 	"active":        {"overdue", "canceling"},
 	"overdue":       {"active", "paused"},
@@ -39,7 +39,7 @@ var Transitions = map[string][]string{
 }
 
 // Plans is billing.PLANS (Standard/Max), Intervals is billing.INTERVALS.
-// AllPlans includes Ultra for self-serve ordering once UBYHOST_ULTRA_PUBLIC=1.
+// AllPlans lists every plan. Ultra is offered only while UltraEnabled is on (see EligiblePlans).
 var (
 	Plans     = []string{"standard", "max"}
 	AllPlans  = []string{"standard", "max", "ultra"}

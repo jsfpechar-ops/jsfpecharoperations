@@ -38,8 +38,8 @@ func TestAllowed(t *testing.T) {
 
 func TestMachines(t *testing.T) {
 	names := Machines()
-	if len(names) != 18 {
-		t.Fatalf("Machines() has %d names, want 18: %v", len(names), names)
+	if len(names) != 19 {
+		t.Fatalf("Machines() has %d names, want 19: %v", len(names), names)
 	}
 	if !sort.StringsAreSorted(names) {
 		t.Errorf("Machines() is not sorted: %v", names)

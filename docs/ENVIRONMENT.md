@@ -377,13 +377,15 @@ containers start only when "monitoring" is in COMPOSE_PROFILES.
 Gated white-label channel manager, unified OTA inbox, ARI calendar, and reviews
 engine backed by Channex WhiteLabel API v1 (`docs/plans/pms-whitelabel-channex-20261208.md`).
 All variables are forwarded as bare keys to `ubyhost-go` and `ubyhost-go-b` in
-`deploy/lightsail/docker-compose.yml`. Both feature flags default to dark (`0`).
+`deploy/lightsail/docker-compose.yml`. The feature flags default to dark (`0`). `UBYHOST_ULTRA_ENABLED` is the one gate for Ultra; `UBYHOST_PMS_ENABLED` is the PMS runtime it depends on.
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `UBYHOST_ULTRA_ENABLED` | `0` | **Dark-launch gate for UbyHost Ultra.** Default off: production ships with no Ultra surface. `1` opens every Ultra surface (the Ultra plan on `/predplatne` and its pre-submit disclosure, Ultra orders and plan changes, Ultra capabilities for `ultra`, `UBYHOST_PMS_EMAILS` and the public page, the Ultra sidebar, `/calendar` ARI, `/inbox`, `/reviews`, `/channels`, the Channels strip on apartments). It also needs `UBYHOST_PMS_ENABLED=1`, because Ultra sells PMS service; with either flag off every Ultra route returns `404` and Ultra cannot be ordered. Standard and Max are unchanged either way. Set `1` on staging together with `UBYHOST_PMS_ENABLED=1` and `UBYHOST_CHANNEX_MODE=mock` to test Ultra. |
 | `UBYHOST_PMS_ENABLED` | `0` | Master switch (`1` enables Channex webhook intake, background ARI/feed/messaging worker, and Ultra host routes for eligible workspaces; `0` keeps everything dormant and returns `404`). |
-| `UBYHOST_PMS_EMAILS` | unset | Comma-separated pilot host email allowlist granted Ultra capabilities when `UBYHOST_PMS_ENABLED=1` (in addition to active/trialing `ultra` workspaces). |
-| `UBYHOST_ULTRA_PUBLIC` | `0` | `1` serves the public `GET /ultra` marketing page; `0` returns `404`. |
+| `UBYHOST_PMS_EMAILS` | unset | Comma-separated pilot host email allowlist granted Ultra capabilities when `UBYHOST_ULTRA_ENABLED=1` and `UBYHOST_PMS_ENABLED=1` (in addition to active/trialing `ultra` workspaces). |
+| `UBYHOST_ULTRA_PUBLIC` | `0` | `1` serves the public `GET /ultra` marketing page and the `/cenik` cross-link, and opens Ultra sale to every host. Only effective with `UBYHOST_ULTRA_ENABLED=1`; otherwise `/ultra` returns `404`. |
+| `UBYHOST_CHANNEX_MODE` | unset | Set to `mock` on staging only. Replaces Channex with an in-memory stand-in (seeded OTA bookings, guest chats, reviews, 60 nights of rates; no outbound calls) and enables the `Simulovat zprávu hosta` button on `/inbox`. Startup refuses it unless `UBYHOST_DEPLOYMENT` is `staging` or `local` and `UBYHOST_UBYPORT_ENV` is not `prod`. |
 | `CHANNEX_BASE_URL` | `https://staging.channex.io` | Channex API base URL (`https://staging.channex.io` on staging, `https://app.channex.io` in production). Also sets the `frame-src` origin for the embedded headless Channel iFrame. |
 | `CHANNEX_API_KEY` | unset | Channex master account API key (`user-api-key` header). Required for the background PMS worker, ARI outbox, channel provisioning, inbox sending, and `ubyhost-web pms doctor`. |
 | `CHANNEX_WEBHOOK_SECRET` | unset | Shared HMAC-SHA256 secret used to verify `x-hmac-signature-256` / `x-hmac-timestamp` on `POST /webhooks/channex`. |

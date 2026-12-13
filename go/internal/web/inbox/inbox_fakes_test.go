@@ -199,9 +199,11 @@ func host(plan string) *session.Host {
 
 func testDeps(st *fakeStore, sender ThreadSender, plan string) InboxDeps {
 	return InboxDeps{
-		Getenv: func(k string) string { return map[string]string{"UBYHOST_PMS_ENABLED": "1"}[k] },
-		Now:    func() time.Time { return fixedNow },
-		Login:  func(http.ResponseWriter, *http.Request, time.Time) (*session.Host, error) { return host(plan), nil },
+		Getenv: func(k string) string {
+			return map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"}[k]
+		},
+		Now:   func() time.Time { return fixedNow },
+		Login: func(http.ResponseWriter, *http.Request, time.Time) (*session.Host, error) { return host(plan), nil },
 		CSRF: func(w http.ResponseWriter, r *http.Request, _ time.Time) bool {
 			if r.PostFormValue("_csrf") != "ok" {
 				http.Error(w, "forbidden", http.StatusForbidden)

@@ -19,6 +19,7 @@ func init() { registerRoutes(registerWebCleaning) }
 func registerWebCleaning(mux *http.ServeMux, m *metrics, pool *pgxpool.Pool) {
 	mux.Handle("GET /cleaning/schedule", m.wrap("/cleaning/schedule", cleaning.ScheduleHandler(pool, os.Getenv, time.Now)))
 	mux.Handle("GET /cleaning/shared/{token}", m.wrap("/cleaning/shared/{token}", cleaning.SharedPageHandler(pool, os.Getenv, time.Now)))
+	mux.Handle("POST /cleaning/shared/{token}/events/{id}/turnover", m.wrap("/cleaning/shared/{token}/events/{id}/turnover", cleaning.SharedTurnoverHandler(pool, os.Getenv, time.Now)))
 	mux.Handle("GET /cleaning/shared/{token}/schedule", m.wrap("/cleaning/shared/{token}/schedule", cleaning.SharedScheduleHandler(pool, os.Getenv, time.Now)))
 	mux.Handle("POST /cleaning/events/{id}/delete", m.wrap("/cleaning/events/{id}/delete", cleaning.DeleteHandler(pool, os.Getenv, time.Now)))
 	mux.Handle("POST /cleaning/shares/{id}/revoke", m.wrap("/cleaning/shares/{id}/revoke", cleaning.RevokeHandler(pool, os.Getenv, time.Now)))

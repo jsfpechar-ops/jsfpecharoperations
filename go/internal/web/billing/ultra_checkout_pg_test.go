@@ -63,7 +63,7 @@ func TestUltraCheckoutAndUpgradeEligibilityPG(t *testing.T) {
 	// 2. Flag ON (UBYHOST_ULTRA_PUBLIC=1): prefill, quote, order, upgrade, and invoice ALL succeed!
 	onEnv := testEnvMap(map[string]string{
 		"UBYHOST_ULTRA_PUBLIC": "1",
-		"UBYHOST_PMS_ENABLED":  "1",
+		"UBYHOST_PMS_ENABLED":  "1", "UBYHOST_ULTRA_ENABLED": "1",
 	})
 	muxOn := testMux(pool, onEnv)
 

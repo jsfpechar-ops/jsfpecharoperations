@@ -9476,6 +9476,7 @@
     "active"
    ],
    "trial_pending": [
+    "active",
     "trialing"
    ],
    "trialing": [

@@ -208,7 +208,7 @@ func (c *call) list() error {
 	}
 	data.ExportZipURL = "/invoices/export.zip?month=" + exportMonth
 	data.Filter = c.filterContext(view, today, props, invoiceStatuses)
-	page := layout.Page{Title: c.t("invoices.title", nil), Nav: "invoices", BodyKind: "list", V2: true, HowKey: "invoices", TurboCache: "cache"}
+	page := layout.Page{Title: c.t("invoices.title", nil), Nav: "invoices", Section: "invoices", BodyKind: "list", V2: true, HowKey: "invoices", TurboCache: "cache"}
 	return layout.Render(c.w, c.r, layout.Env{Pool: c.pool, Getenv: c.getenv, Now: c.at}, c.h, page, pages, "invoices", data)
 }
 

@@ -232,7 +232,8 @@ func sharedPayload(r *http.Request, pool *pgxpool.Pool, getenv func(string) stri
 // SharedScheduleHandler serves GET /cleaning/shared/{token}/schedule.
 func SharedScheduleHandler(pool *pgxpool.Pool, getenv func(string) string, now func() time.Time) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p, found, err := sharedPayload(r, pool, getenv, hostweb.Lang(r), now())
+		lang := hostweb.Lang(r)
+		p, found, err := sharedPayload(r, pool, getenv, lang, now())
 		switch {
 		case !found && err == nil:
 			writeDetail(w, http.StatusNotFound, "Not Found")
@@ -245,6 +246,16 @@ func SharedScheduleHandler(pool *pgxpool.Pool, getenv func(string) string, now f
 			serverError(w)
 		default:
 			setPrivate(w)
+			if hostweb.WantsHTML(r) {
+				body, err := renderSchedule(schedulePageOf(p, lang, r.PathValue("token")))
+				if err != nil {
+					serverError(w)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write([]byte(body))
+				return
+			}
 			writeJSON(w, http.StatusOK, p)
 		}
 	}
@@ -278,13 +289,12 @@ func SharedPageHandler(pool *pgxpool.Pool, getenv func(string) string, now func(
 			serverError(w)
 			return
 		}
-		pg := page{
-			Lang: lang, Today: iso(today(at)), Tier: strings.ToLower(getenv("UBYHOST_DEPLOYMENT")),
-			Source: "/cleaning/shared/" + r.PathValue("token") + "/schedule", From: p.From, To: p.To,
-			Groups: groupsOf(p.Cleanings), Props: p.Properties,
-			LabelsScript: labelsScript(lang), CalScripts: calScripts(lang, p.Properties),
+		cardPg, err := cleanerCard(r.Context(), pool, p, lang, r.PathValue("token"), at, r.URL.Query().Get("notice"))
+		if err != nil {
+			serverError(w)
+			return
 		}
-		body, err := render("shared.html", pg)
+		body, err := renderCard(cardPg)
 		if err != nil {
 			serverError(w)
 			return

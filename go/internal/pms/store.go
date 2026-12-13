@@ -62,6 +62,7 @@ type PropertyMapRecord struct {
 	LastError          string
 	CreatedAt          string
 	UpdatedAt          string
+	ReconnectGen       int64
 }
 
 type RatePlanRecord struct {
@@ -131,7 +132,7 @@ type ARIOutboxItem struct {
 
 const propertyMapColumns = `apartment_id, owner_user_id, provider, external_property_id,
 	external_room_type_id, external_rate_plan_id, chat_enabled, status, last_sync_at,
-	last_error, created_at, updated_at`
+	last_error, created_at, updated_at, reconnect_gen`
 
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -144,7 +145,7 @@ func scanPropertyMap(row pgx.Row) (PropertyMapRecord, error) {
 	var r PropertyMapRecord
 	err := row.Scan(&r.ApartmentID, &r.OwnerUserID, &r.Provider, &r.ExternalPropertyID,
 		&r.ExternalRoomTypeID, &r.ExternalRatePlanID, &r.ChatEnabled, &r.Status,
-		&r.LastSyncAt, &r.LastError, &r.CreatedAt, &r.UpdatedAt)
+		&r.LastSyncAt, &r.LastError, &r.CreatedAt, &r.UpdatedAt, &r.ReconnectGen)
 	return r, notFound(err)
 }
 
@@ -180,18 +181,19 @@ func (s *PGStore) GetPropertyMapByExternal(ctx context.Context, provider, extern
 
 func (s *PGStore) UpsertPropertyMap(ctx context.Context, rec PropertyMapRecord) error {
 	tag, err := s.Pool.Exec(ctx, `INSERT INTO pms_property_map (`+propertyMapColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (apartment_id) DO UPDATE SET provider = EXCLUDED.provider,
 			external_property_id = EXCLUDED.external_property_id,
 			external_room_type_id = EXCLUDED.external_room_type_id,
 			external_rate_plan_id = EXCLUDED.external_rate_plan_id,
 			chat_enabled = EXCLUDED.chat_enabled, status = EXCLUDED.status,
 			last_sync_at = EXCLUDED.last_sync_at, last_error = EXCLUDED.last_error,
-			updated_at = EXCLUDED.updated_at
+			updated_at = EXCLUDED.updated_at,
+			reconnect_gen = GREATEST(pms_property_map.reconnect_gen, EXCLUDED.reconnect_gen)
 		WHERE pms_property_map.owner_user_id = EXCLUDED.owner_user_id`,
 		rec.ApartmentID, rec.OwnerUserID, rec.Provider, rec.ExternalPropertyID,
 		rec.ExternalRoomTypeID, rec.ExternalRatePlanID, rec.ChatEnabled, rec.Status,
-		rec.LastSyncAt, rec.LastError, rec.CreatedAt, rec.UpdatedAt)
+		rec.LastSyncAt, rec.LastError, rec.CreatedAt, rec.UpdatedAt, rec.ReconnectGen)
 	if err != nil {
 		return err
 	}

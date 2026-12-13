@@ -657,6 +657,11 @@
     "name": "door_code_late_hours",
     "not_null": false,
     "type": "bigint"
+   },
+   {
+    "name": "ota_expanded_stages_enabled",
+    "not_null": true,
+    "type": "boolean"
    }
   ],
   "apartment_slug": [

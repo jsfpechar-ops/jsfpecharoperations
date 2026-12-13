@@ -136,7 +136,7 @@ func GroupTimeline(rows []TimelineRow) []TimelineGroup {
 // channelBadge maps a reservation OTA name or source to the badge shown on the timeline.
 func channelBadge(source string) string {
 	switch strings.ToLower(strings.TrimSpace(source)) {
-	case "booking", "booking.com", "bdc", "bookingcom":
+	case "booking", "booking.com", "bdc", "bookingcom", "booking_com":
 		return "BDC"
 	case "airbnb", "abb":
 		return "ABB"

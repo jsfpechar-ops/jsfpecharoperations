@@ -8,7 +8,18 @@
     "ultra.action.review_draft": "Review draft",
     "ultra.action.open_stay": "Open stay",
     "ultra.action.remind_guest": "Remind guest",
-    "ultra.action.check_channels": "Check channels"
+    "ultra.action.check_channels": "Check channels",
+    "ultra.clear.line": "All synced, nothing needs you",
+    "ultra.receipt.label": "Handled for you (24h)",
+    "ultra.receipt.sep": " · ",
+    "ultra.receipt.leon_one": "Leon replied to 1 guest",
+    "ultra.receipt.leon_many": "Leon replied to %d guests",
+    "ultra.receipt.filings_one": "1 UbyPort filing accepted",
+    "ultra.receipt.filings_few": "%d UbyPort filings accepted",
+    "ultra.receipt.filings_many": "%d UbyPort filings accepted",
+    "ultra.receipt.pins_one": "1 PIN scheduled",
+    "ultra.receipt.pins_few": "%d PINs scheduled",
+    "ultra.receipt.pins_many": "%d PINs scheduled"
   },
   "cs": {
     "ultra.tile.needs_reply": "Čeká na odpověď",
@@ -19,6 +30,17 @@
     "ultra.action.review_draft": "Zkontrolovat koncept",
     "ultra.action.open_stay": "Otevřít pobyt",
     "ultra.action.remind_guest": "Připomenout hostovi",
-    "ultra.action.check_channels": "Zkontrolovat kanály"
+    "ultra.action.check_channels": "Zkontrolovat kanály",
+    "ultra.clear.line": "Vše synchronizováno, nic nečeká na vás",
+    "ultra.receipt.label": "Vyřízeno za vás (24 h)",
+    "ultra.receipt.sep": " · ",
+    "ultra.receipt.leon_one": "Leon odpověděl 1 hostovi",
+    "ultra.receipt.leon_many": "Leon odpověděl %d hostům",
+    "ultra.receipt.filings_one": "1 podání UbyPort přijato",
+    "ultra.receipt.filings_few": "%d podání UbyPort přijata",
+    "ultra.receipt.filings_many": "%d podání UbyPort přijato",
+    "ultra.receipt.pins_one": "Naplánován 1 PIN",
+    "ultra.receipt.pins_few": "Naplánovány %d PINy",
+    "ultra.receipt.pins_many": "Naplánováno %d PINů"
   }
 }
