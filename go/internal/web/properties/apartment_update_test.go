@@ -812,6 +812,52 @@ func TestApartmentPartialSaveKeepsAuthFailedPauseAndSlug(t *testing.T) {
 	}
 }
 
+// TestApartmentLockSectionSaveKeepsSlugAndPause mirrors the police focused
+// sub-page: the lock settings form does not post internal_name or uby_ws_user.
+func TestApartmentLockSectionSaveKeepsSlugAndPause(t *testing.T) {
+	g := loadApartmentUpdateGolden(t)
+	pool := testPool(t)
+	apartmentCreateSeed(t, pool, apartmentCreateGolden{Seed: g.Seed})
+	mux := http.NewServeMux()
+	RegisterApartmentUpdate(mux, noWrap, pool, apartmentUpdateGetenv, testClock)
+	ctx := context.Background()
+
+	openAlerts := func() []string {
+		t.Helper()
+		return apartmentUpdateRead(t, ctx, pool, g, 201).Alerts
+	}
+	var slugBefore string
+	if err := pool.QueryRow(ctx, `SELECT slug FROM apartment_slug WHERE apartment_id = 201 AND is_current = 1`).Scan(&slugBefore); err != nil {
+		t.Fatal(err)
+	}
+	if len(openAlerts()) != 1 || openAlerts()[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("seed alerts = %v", openAlerts())
+	}
+
+	rec := apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
+		"settings_section":       "lock",
+		"return_to":              "/apartments/201?view=settings&section=lock",
+		"door_code_section":      "1",
+		"door_code_early_hours":  "2",
+		"door_code_late_hours":   "0",
+		"checkin_hour":           "15",
+		"checkout_hour":          "10",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("lock save: status %d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	if got := openAlerts(); len(got) != 1 || got[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("lock save must not lift ubyport_auth_failed: %v", got)
+	}
+	var slugAfter string
+	if err := pool.QueryRow(ctx, `SELECT slug FROM apartment_slug WHERE apartment_id = 201 AND is_current = 1`).Scan(&slugAfter); err != nil {
+		t.Fatal(err)
+	}
+	if slugAfter != slugBefore {
+		t.Fatalf("lock save rewrote slug %q -> %q", slugBefore, slugAfter)
+	}
+}
+
 // TestApartmentUpdateRegisterDoesNotTouchThePool: building the route uses no
 // pool, and only POST is mounted.
 func TestApartmentUpdateRegisterDoesNotTouchThePool(t *testing.T) {

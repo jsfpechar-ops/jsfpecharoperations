@@ -221,6 +221,52 @@ func TestFilingStalledSkipsPropertyWithoutPoliceFields(t *testing.T) {
 	}
 }
 
+func TestStalledPropertiesCountsStalledReadyFromGuestForm(t *testing.T) {
+	ctx := context.Background()
+	pool, _ := stalledSeed(t)
+	at := stalledLimit(t, pool).Add(time.Hour)
+
+	props, err := StalledProperties(ctx, pool, at)
+	if err != nil || len(props) != 1 {
+		t.Fatalf("props %+v err %v", props, err)
+	}
+	if props[0].Stalled < 1 {
+		t.Fatalf("Stalled = %d, want >= 1", props[0].Stalled)
+	}
+	readyBefore := props[0].StalledReady
+	if readyBefore < 1 {
+		t.Fatalf("seed guest should be filing-ready: StalledReady=%d", readyBefore)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE guest SET surname = '' WHERE reservation_id = 201`); err != nil {
+		t.Fatal(err)
+	}
+	props, err = StalledProperties(ctx, pool, at)
+	if err != nil || len(props) != 1 {
+		t.Fatalf("after clear surname: props %+v err %v", props, err)
+	}
+	if props[0].Stalled != readyBefore {
+		t.Fatalf("Stalled = %d, want %d (unchanged past cap)", props[0].Stalled, readyBefore)
+	}
+	if props[0].StalledReady != 0 {
+		t.Fatalf("StalledReady = %d, want 0 when required guest fields are missing", props[0].StalledReady)
+	}
+	if props[0].OperatorActionable() {
+		t.Fatal("incomplete guest form must not page the operator")
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE guest SET surname = 'Novak' WHERE reservation_id = 201`); err != nil {
+		t.Fatal(err)
+	}
+	props, err = StalledProperties(ctx, pool, at)
+	if err != nil || len(props) != 1 || props[0].StalledReady != readyBefore {
+		t.Fatalf("restored guest: props %+v err %v, want StalledReady %d", props, err, readyBefore)
+	}
+	if !props[0].OperatorActionable() {
+		t.Fatal("complete auto-filing guest past cap must be operator-actionable")
+	}
+}
+
 func TestStalledPropertyOperatorActionable(t *testing.T) {
 	cases := []struct {
 		name string
