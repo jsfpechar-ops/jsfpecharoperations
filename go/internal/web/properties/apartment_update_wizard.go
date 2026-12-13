@@ -258,7 +258,7 @@ func (s *server) apartmentWizardSave(w http.ResponseWriter, r *http.Request, q *
 			fail(w, err)
 			return
 		}
-		credentialsChanged = pay.password != "" || pay.text["uby_ws_user"] != a.UbyWSUser
+		credentialsChanged = apartmentCredentialsChanged(r, pay, a)
 	}
 	if err := s.writeApartmentSave(ctx, q, a, cols, apartmentPayload{}, ""); err != nil {
 		fail(w, err)

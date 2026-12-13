@@ -354,7 +354,7 @@ func (s *server) testConnectionSave(ctx context.Context, w http.ResponseWriter, 
 		fail(w, err)
 		return nil, false
 	}
-	credentialsChanged := pay.password != "" || pay.text["uby_ws_user"] != a.UbyWSUser
+	credentialsChanged := apartmentCredentialsChanged(r, pay, a)
 	if err := s.writeApartmentSave(ctx, q, a, cols, apartmentPayload{}, ""); err != nil {
 		fail(w, err)
 		return nil, false
