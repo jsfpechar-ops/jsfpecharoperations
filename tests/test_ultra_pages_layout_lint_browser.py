@@ -187,14 +187,17 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
                )""",
             (apt_id,),
         )
+        # Checkout must not fall on today: the cleaner-card seed adds today's turnover
+        # for this apartment, and a checkout today would make reconcile add a second one.
+        dir_to = datetime.date.today() - datetime.timedelta(days=1)
         cur.execute(
             """INSERT INTO reservation (
                    apartment_id, source, uid, date_from, date_to, summary, status, created_at, updated_at
                ) VALUES (
-                   %s, 'direct', 'dir-res-2', '2026-12-10', '2026-12-13',
+                   %s, 'direct', 'dir-res-2', %s, %s,
                    'Martin Dvorak', 'active', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'
                )""",
-            (apt2_id,),
+            (apt2_id, (dir_to - datetime.timedelta(days=3)).isoformat(), dir_to.isoformat()),
         )
         cur.execute(
             """INSERT INTO guest (
