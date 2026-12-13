@@ -34,6 +34,7 @@ type propertyRail struct {
 	HasMore      bool
 	TotalStays   int
 	urgent       bool
+	bestRank     int
 	soonestISO   string
 	origIdx      int
 }
@@ -72,9 +73,6 @@ func buildPropertyRails(apts []apartmentRow, rows []stays.Row, today time.Time) 
 		}
 		totalActive++
 		aptRows := byApt[a.ID]
-		sort.SliceStable(aptRows, func(i, j int) bool {
-			return aptRows[i].Reservation.DateFrom < aptRows[j].Reservation.DateFrom
-		})
 
 		rail := propertyRail{
 			ID:           a.ID,
@@ -82,38 +80,69 @@ func buildPropertyRails(apts []apartmentRow, rows []stays.Row, today time.Time) 
 			CalendarHref: fmt.Sprintf("/?cal_view=calendar&cal_property=%d", a.ID),
 			MoreHref:     fmt.Sprintf("/reservations?apartment=%d", a.ID),
 			TotalStays:   len(aptRows),
+			bestRank:     99,
 			soonestISO:   "9999-99-99",
 			origIdx:      idx,
 		}
 
+		cards := make([]railCard, 0, len(aptRows))
 		for _, r := range aptRows {
 			from := strings.TrimSpace(r.Reservation.DateFrom)
 			to := strings.TrimSpace(r.Reservation.DateTo)
 			kind := railStayKind(from, to, todayISO, tomorrowISO)
+			rank := railKindPriority(kind)
 			urg := railStayUrgent(r, today)
 			if urg {
 				rail.urgent = true
 			}
-			if from != "" && from < rail.soonestISO {
-				rail.soonestISO = from
+			if rank < rail.bestRank {
+				rail.bestRank = rank
 			}
-			if len(rail.Cards) < maxCardsPerRail {
-				rail.Cards = append(rail.Cards, railCard{
-					Row:    r,
-					Label:  rowGuestLabel(r),
-					Nights: todayNights(r.Reservation),
-					Kind:   kind,
-					Urgent: urg,
-				})
+			evDate := from
+			if kind == "leaves" && to != "" {
+				evDate = to
 			}
+			if evDate != "" && evDate < rail.soonestISO {
+				rail.soonestISO = evDate
+			}
+			cards = append(cards, railCard{
+				Row:    r,
+				Label:  rowGuestLabel(r),
+				Nights: todayNights(r.Reservation),
+				Kind:   kind,
+				Urgent: urg,
+			})
 		}
-		rail.HasMore = len(aptRows) > maxCardsPerRail
+
+		sort.SliceStable(cards, func(i, j int) bool {
+			ri, rj := railKindPriority(cards[i].Kind), railKindPriority(cards[j].Kind)
+			if ri != rj {
+				return ri < rj
+			}
+			if ri < 4 && cards[i].Urgent != cards[j].Urgent {
+				return cards[i].Urgent
+			}
+			if cards[i].Row.Reservation.DateFrom != cards[j].Row.Reservation.DateFrom {
+				return cards[i].Row.Reservation.DateFrom < cards[j].Row.Reservation.DateFrom
+			}
+			return cards[i].Row.Reservation.ID < cards[j].Row.Reservation.ID
+		})
+
+		if len(cards) > maxCardsPerRail {
+			rail.Cards = cards[:maxCardsPerRail]
+			rail.HasMore = true
+		} else {
+			rail.Cards = cards
+		}
 		all = append(all, rail)
 	}
 
 	sort.SliceStable(all, func(i, j int) bool {
 		if all[i].urgent != all[j].urgent {
 			return all[i].urgent
+		}
+		if all[i].bestRank != all[j].bestRank {
+			return all[i].bestRank < all[j].bestRank
 		}
 		if all[i].soonestISO != all[j].soonestISO {
 			return all[i].soonestISO < all[j].soonestISO
@@ -125,6 +154,24 @@ func buildPropertyRails(apts []apartmentRow, rows []stays.Row, today time.Time) 
 		all = all[:maxPropertyRails]
 	}
 	return all, totalActive
+}
+
+// railKindPriority orders stays within a property rail so arriving guests
+// (who drive police registration & reporting) always appear ahead of a
+// departing check-out, while keeping check-out right beside them.
+func railKindPriority(kind string) int {
+	switch kind {
+	case "today":
+		return 0
+	case "in_house":
+		return 1
+	case "tomorrow":
+		return 2
+	case "leaves":
+		return 3
+	default:
+		return 4
+	}
 }
 
 func railStayKind(from, to, todayISO, tomorrowISO string) string {
@@ -218,6 +265,9 @@ func buildDesktopWindow(rows []stays.Row, todayRows []todayRow, rawWindow string
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].DateISO != out[j].DateISO {
 			return out[i].DateISO < out[j].DateISO
+		}
+		if out[i].Arriving != out[j].Arriving {
+			return out[i].Arriving
 		}
 		return out[i].Row.Reservation.ID < out[j].Row.Reservation.ID
 	})

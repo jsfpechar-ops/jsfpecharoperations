@@ -1,5 +1,5 @@
 {{define "dashboard.title"}}{{end}}
-{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261201-ux-polish4"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261212-sync-gap"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261209-2134">{{end}}
+{{define "dashboard.head"}}<link rel="stylesheet" href="/static/comfy.css?v=20261126-2088"><link rel="stylesheet" href="/static/comfy-responsive.css?v=20261126-2093"><link rel="stylesheet" href="/static/comfy-polish.css?v=20261205-menu-sweep1"><link rel="stylesheet" href="/static/comfy-notifications.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-phone.css?v=20261212-turnover-order"><link rel="stylesheet" href="/static/comfy-stays.css?v=20261126-2102"><link rel="stylesheet" href="/static/comfy-journey.css?v=20261127-2097"><link rel="stylesheet" href="/static/comfy-dashboard.css?v=20261212-sync-gap"><link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261209-2134">{{end}}
 {{define "dashboard"}}
 {{- $d := . -}}
 {{if not $d.Apartments}}
@@ -149,7 +149,7 @@
     {{- if .Cards}}
     <div class="prop-rail-track" data-prop-rail-track>
       {{- range .Cards}}
-      <a class="card prop-rail-card" href="/reservations/{{.Row.Reservation.ID}}?return_to=/" data-stay-id="{{.Row.Reservation.ID}}">
+      <a class="card prop-rail-card" href="/reservations/{{.Row.Reservation.ID}}?return_to=/" data-stay-id="{{.Row.Reservation.ID}}" data-kind="{{.Kind}}"{{if .Urgent}} data-urgent{{end}}>
         <div class="prop-rail-top">
           <span class="prop-rail-av" aria-hidden="true">{{dash_first .Label}}</span>
           <span class="prop-rail-name">{{.Label}}</span>

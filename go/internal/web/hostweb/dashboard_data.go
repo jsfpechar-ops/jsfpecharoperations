@@ -2,6 +2,7 @@ package hostweb
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -749,6 +750,9 @@ func todayRowsOf(rows []stays.Row, today time.Time) []todayRow {
 		}
 		out = append(out, todayRow{Row: row, Nights: todayNights(row.Reservation), Arriving: from == iso})
 	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Arriving && !out[j].Arriving
+	})
 	return out
 }
 
