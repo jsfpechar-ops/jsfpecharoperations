@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"reflect"
 	"strings"
@@ -705,6 +706,109 @@ func TestApartmentUpdateHelpers(t *testing.T) {
 	cols := dropColumns([]column{{"a", 1}, {"b", 2}, {"c", 3}}, "b", "x")
 	if !reflect.DeepEqual(cols, []column{{"a", 1}, {"c", 3}}) {
 		t.Errorf("dropColumns = %v", cols)
+	}
+}
+
+func TestApartmentCredentialsChanged(t *testing.T) {
+	a := &detailApt{UbyWSUser: "UBY-WS_OLD"}
+	post := func(fields map[string]string) *http.Request {
+		t.Helper()
+		form := url.Values{}
+		for k, v := range fields {
+			form.Set(k, v)
+		}
+		r := httptest.NewRequest(http.MethodPost, "/apartments/201", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if err := r.ParseForm(); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	payOf := func(r *http.Request) apartmentPayload {
+		return apartmentPayload{text: map[string]string{"uby_ws_user": formStr(r, "uby_ws_user")}, password: formStr(r, "uby_ws_password")}
+	}
+	cases := []struct {
+		name string
+		form map[string]string
+		want bool
+	}{
+		{"sub-page omits login", map[string]string{"settings_section": "police", "automation_mode": "scheduled"}, false},
+		{"same login posted", map[string]string{"uby_ws_user": "UBY-WS_OLD"}, false},
+		{"new login posted", map[string]string{"uby_ws_user": "UBY-WS_NEW"}, true},
+		{"typed password", map[string]string{"uby_ws_password": "typed-pass"}, true},
+		{"same login and password", map[string]string{"uby_ws_user": "UBY-WS_OLD", "uby_ws_password": "typed-pass"}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := post(tc.form)
+			if got := apartmentCredentialsChanged(r, payOf(r), a); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestApartmentPartialSaveKeepsAuthFailedPauseAndSlug covers the property
+// settings hub: a focused sub-page does not post uby_ws_user or internal_name.
+// Treating those omitted fields as empty used to resolve ubyport_auth_failed
+// (AR-18) and rewrite the guest slug to stay-<code>.
+func TestApartmentPartialSaveKeepsAuthFailedPauseAndSlug(t *testing.T) {
+	g := loadApartmentUpdateGolden(t)
+	pool := testPool(t)
+	apartmentCreateSeed(t, pool, apartmentCreateGolden{Seed: g.Seed})
+	mux := http.NewServeMux()
+	RegisterApartmentUpdate(mux, noWrap, pool, apartmentUpdateGetenv, testClock)
+	ctx := context.Background()
+
+	openAlerts := func() []string {
+		t.Helper()
+		return apartmentUpdateRead(t, ctx, pool, g, 201).Alerts
+	}
+	currentSlug := func() string {
+		t.Helper()
+		var slug string
+		if err := pool.QueryRow(ctx, `SELECT slug FROM apartment_slug WHERE apartment_id = 201 AND is_current = 1`).Scan(&slug); err != nil {
+			t.Fatal(err)
+		}
+		return slug
+	}
+	if got := openAlerts(); len(got) != 1 || got[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("seed alerts = %v, want [ubyport_auth_failed:201]", got)
+	}
+	if slug := currentSlug(); slug != "loft-karlin-abc234" {
+		t.Fatalf("seed slug = %q, want loft-karlin-abc234", slug)
+	}
+
+	// Police automation Save: the live form posts settings_section=police with
+	// timing fields and no UBY-WS login or property name.
+	rec := apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
+		"settings_section":   "police",
+		"return_to":          "/apartments/201?view=settings&section=police",
+		"automation_mode":    "scheduled",
+		"submit_after_hours": "24",
+		"default_purpose":    "10",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("partial police save: status %d, want 303 loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	if got := openAlerts(); len(got) != 1 || got[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("partial save resolved ubyport_auth_failed: %v", got)
+	}
+	if slug := currentSlug(); slug != "loft-karlin-abc234" {
+		t.Fatalf("partial save rewrote guest slug to %q", slug)
+	}
+
+	rec = apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
+		"settings_section": "police",
+		"return_to":        "/apartments/201?view=settings&section=police",
+		"uby_ws_user":      "UBY-WS_OLD",
+		"uby_ws_password":  "typed-pass",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("credential save: status %d, want 303 loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	if got := openAlerts(); len(got) != 0 {
+		t.Fatalf("typed password must lift the pause, still open: %v", got)
 	}
 }
 

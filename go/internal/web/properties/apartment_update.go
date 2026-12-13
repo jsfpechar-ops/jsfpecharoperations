@@ -557,8 +557,10 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 		s.refuseGuestFeeSave(w, r, q, a, *guestRef)
 		return
 	}
-	// AR-18: only new credentials lift the refused-login pause.
-	credentialsChanged := pay.password != "" || pay.text["uby_ws_user"] != a.UbyWSUser
+	// AR-18: only new credentials lift the refused-login pause. A focused
+	// sub-page does not post uby_ws_user; treating the missing field as ""
+	// would look like a login change and unpause filing with the old password.
+	credentialsChanged := apartmentCredentialsChanged(r, pay, a)
 	lockSet, lockProvider := false, ""
 	if editsLock {
 		if has(r, "door_code_buffer_hours") {
@@ -635,8 +637,13 @@ func (s *server) apartmentUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	name := pay.text["internal_name"]
-	if err := s.afterApartmentWrite(ctx, q, a, credentialsChanged, name, name); err != nil {
+	name := a.InternalName
+	payloadName := a.InternalName
+	if has(r, "internal_name") {
+		name = pay.text["internal_name"]
+		payloadName = name
+	}
+	if err := s.afterApartmentWrite(ctx, q, a, credentialsChanged, payloadName, name); err != nil {
 		fail(w, err)
 		return
 	}
@@ -668,6 +675,18 @@ func (s *server) withPassword(cols []column, password string) ([]column, error) 
 		return nil, err
 	}
 	return setColumn(cols, "uby_ws_password_enc", enc), nil
+}
+
+// apartmentCredentialsChanged is AR-18: a typed password, or a posted UBY-WS
+// login that differs from the stored one. An omitted uby_ws_user is not a change.
+func apartmentCredentialsChanged(r *http.Request, pay apartmentPayload, a *detailApt) bool {
+	if pay.password != "" {
+		return true
+	}
+	if !has(r, "uby_ws_user") {
+		return false
+	}
+	return pay.text["uby_ws_user"] != a.UbyWSUser
 }
 
 // afterApartmentWrite is what _save_apartment_form does after db.update: AR-18
