@@ -27,7 +27,7 @@ func simulateDeps(mode string, sim GuestSimulator) (InboxDeps, *fakeStore) {
 	st.threads[7] = Thread{ID: 7, Provider: "channex", ExternalID: "mock-th-prop-1-1"}
 	st.owners[7] = ownerID
 	deps := testDeps(st, nil, "ultra")
-	env := map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_CHANNEX_MODE": mode, "UBYHOST_DEPLOYMENT": "staging"}
+	env := map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1", "UBYHOST_CHANNEX_MODE": mode, "UBYHOST_DEPLOYMENT": "staging"}
 	deps.Getenv = func(k string) string { return env[k] }
 	deps.Simulator = sim
 	return deps, st

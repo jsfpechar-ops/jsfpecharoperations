@@ -178,7 +178,7 @@ func TestLoadShellPopulatesLiveInboxBadge(t *testing.T) {
 	}
 	pmsEnv := func(k string) string {
 		switch k {
-		case "UBYHOST_PMS_ENABLED":
+		case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 			return "1"
 		case "UBYHOST_SECRET_KEY":
 			return "test-secret-key-for-layout-badge-render"

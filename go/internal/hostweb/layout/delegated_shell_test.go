@@ -17,7 +17,7 @@ func TestDelegatedShellBrandAndNoOwnerTrialPill(t *testing.T) {
 	}{{"owner", false}, {"delegated", true}}
 	shellEnv := func(k string) string {
 		switch k {
-		case "UBYHOST_PMS_ENABLED":
+		case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 			return "1"
 		case "UBYHOST_PMS_EMAILS":
 			return "host@example.com"

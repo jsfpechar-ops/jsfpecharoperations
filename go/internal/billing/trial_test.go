@@ -9,7 +9,7 @@ func trialEnv(vals map[string]string) func(string) string {
 	return func(key string) string { return vals[key] }
 }
 
-var pmsOn = trialEnv(map[string]string{"UBYHOST_PMS_ENABLED": "1"})
+var pmsOn = trialEnv(map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"})
 
 func TestResolveCapabilitiesAtFailsClosed(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)

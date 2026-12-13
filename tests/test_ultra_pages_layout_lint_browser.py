@@ -6,6 +6,7 @@ import hashlib
 import os
 import time
 
+os.environ.setdefault("UBYHOST_ULTRA_ENABLED", "1")
 os.environ.setdefault("UBYHOST_PMS_ENABLED", "1")
 os.environ.setdefault("UBYHOST_PMS_EMAILS", "lint_harness_host")
 os.environ.setdefault("UBYHOST_ULTRA_PUBLIC", "1")

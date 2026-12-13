@@ -39,7 +39,7 @@ var Transitions = map[string][]string{
 }
 
 // Plans is billing.PLANS (Standard/Max), Intervals is billing.INTERVALS.
-// AllPlans includes Ultra for self-serve ordering once UBYHOST_ULTRA_PUBLIC=1.
+// AllPlans lists every plan. Ultra is offered only while UltraEnabled is on (see EligiblePlans).
 var (
 	Plans     = []string{"standard", "max"}
 	AllPlans  = []string{"standard", "max", "ultra"}

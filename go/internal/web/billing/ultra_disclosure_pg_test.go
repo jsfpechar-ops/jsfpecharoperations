@@ -17,7 +17,7 @@ func TestUltraOrderDisclosureAndStartDatePG(t *testing.T) {
 	t.Setenv("UBYHOST_OPERATOR_ICO", "27082440")
 	t.Setenv("UBYHOST_BILLING_IBAN", "CZ6508000000192000145399")
 	t.Setenv("UBYHOST_BILLING_BANK_ACCOUNT", "19-2000145399/0800")
-	mux := testMux(pool, testEnvMap(map[string]string{"UBYHOST_ULTRA_PUBLIC": "1", "UBYHOST_PMS_ENABLED": "1"}))
+	mux := testMux(pool, testEnvMap(map[string]string{"UBYHOST_ULTRA_PUBLIC": "1", "UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"}))
 
 	trialText := catalog.T("en", "billing.order.ultra_starts_now_ends_trial", nil)
 	startText := catalog.T("en", "billing.order.ultra_starts_now", nil)

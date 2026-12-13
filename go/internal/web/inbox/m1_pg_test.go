@@ -54,7 +54,7 @@ func pgUltraDeps(pool *pgxpool.Pool, owner int64, sender ThreadSender, broker *B
 		Pool: pool,
 		Getenv: func(k string) string {
 			switch k {
-			case "UBYHOST_PMS_ENABLED":
+			case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 				return "1"
 			case "UBYHOST_PUBLIC_BASE_URL":
 				return "https://ubyhost.example"

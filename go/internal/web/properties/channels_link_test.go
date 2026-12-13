@@ -10,7 +10,7 @@ import (
 func TestHostHasPMSFailsClosedAfterTrial(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	pmsOn := func(key string) string {
-		if key == "UBYHOST_PMS_ENABLED" {
+		if key == "UBYHOST_PMS_ENABLED" || key == "UBYHOST_ULTRA_ENABLED" {
 			return "1"
 		}
 		return ""

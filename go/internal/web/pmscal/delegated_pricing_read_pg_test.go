@@ -83,7 +83,7 @@ func TestDelegatedPricingReadModelScopesRulesPG(t *testing.T) {
 			switch k {
 			case "UBYHOST_SECRET_KEY":
 				return secret
-			case "UBYHOST_PMS_ENABLED":
+			case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 				return "1"
 			case "UBYHOST_TERMS_VERSION":
 				return "t1"

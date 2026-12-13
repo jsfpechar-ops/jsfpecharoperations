@@ -9,7 +9,7 @@ func TestM11UltraCheckoutRequiresPMSEnabledAcrossAllFlagCombos(t *testing.T) {
 	makeEnv := func(pms, pub, emails string) func(string) string {
 		return func(k string) string {
 			switch k {
-			case "UBYHOST_PMS_ENABLED":
+			case "UBYHOST_PMS_ENABLED", "UBYHOST_ULTRA_ENABLED":
 				return pms
 			case "UBYHOST_ULTRA_PUBLIC":
 				return pub

@@ -219,7 +219,7 @@ func TestAdminReplayUnmappedPG(t *testing.T) {
 		t.Fatalf("PMS-off replay without override: status=%d calls=%v, want 409 and 0 calls", recOff.Code, calls)
 	}
 	deps.Getenv = func(k string) string {
-		if k == "UBYHOST_PMS_ENABLED" {
+		if k == "UBYHOST_PMS_ENABLED" || k == "UBYHOST_ULTRA_ENABLED" {
 			return "1"
 		}
 		return ""

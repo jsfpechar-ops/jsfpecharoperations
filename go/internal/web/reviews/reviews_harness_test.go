@@ -29,7 +29,7 @@ func newRvFixture(plan string) *rvFixture {
 		Account:          session.Account{ID: 7, Username: "owner@example.test", Role: "owner"},
 		WorkspaceBilling: &session.BillingInfo{Loaded: true, Plan: plan, Status: "active"},
 	}
-	env := map[string]string{"UBYHOST_PMS_ENABLED": "1"}
+	env := map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1"}
 	fx.deps = Deps{
 		Getenv: func(k string) string { return env[k] },
 		Now:    func() time.Time { return time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC) },

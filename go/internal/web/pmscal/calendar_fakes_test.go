@@ -61,7 +61,7 @@ func fakeCSRF(ok bool) CSRFCheck {
 }
 
 func ultraEnv(key string) string {
-	if key == "UBYHOST_PMS_ENABLED" {
+	if key == "UBYHOST_PMS_ENABLED" || key == "UBYHOST_ULTRA_ENABLED" {
 		return "1"
 	}
 	return ""

@@ -66,7 +66,7 @@ func TestAllFivePricingPOSTRoutesAndProviderPayloadsPG(t *testing.T) {
 	deps := CalendarDeps{
 		Pool: pool,
 		Getenv: func(k string) string {
-			if k == "UBYHOST_PMS_ENABLED" {
+			if k == "UBYHOST_PMS_ENABLED" || k == "UBYHOST_ULTRA_ENABLED" {
 				return "1"
 			}
 			return ""
@@ -260,7 +260,7 @@ func TestTimelineResolvesOTABadgesAndReassignmentChecksBothEndsPG(t *testing.T) 
 	depsScoped := CalendarDeps{
 		Pool: pool,
 		Getenv: func(k string) string {
-			if k == "UBYHOST_PMS_ENABLED" {
+			if k == "UBYHOST_PMS_ENABLED" || k == "UBYHOST_ULTRA_ENABLED" {
 				return "1"
 			}
 			return ""

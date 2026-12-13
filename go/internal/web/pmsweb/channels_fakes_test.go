@@ -132,7 +132,7 @@ func newChFixture(plan, status string) *chFixture {
 		Account:          session.Account{ID: 7, Username: "owner@example.test", Role: "owner"},
 		WorkspaceBilling: &session.BillingInfo{Loaded: true, Plan: plan, Status: status},
 	}
-	env := map[string]string{"UBYHOST_PMS_ENABLED": "1", "CHANNEX_BASE_URL": "https://staging.channex.io"}
+	env := map[string]string{"UBYHOST_PMS_ENABLED": "1", "UBYHOST_ULTRA_ENABLED": "1", "CHANNEX_BASE_URL": "https://staging.channex.io"}
 	fx.deps = ChannelsDeps{
 		Getenv: func(k string) string { return env[k] },
 		Now:    func() time.Time { return time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC) },
