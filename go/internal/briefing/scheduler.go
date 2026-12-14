@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/deadlines"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 const (
@@ -158,28 +158,55 @@ func FormatEmail(b DailyBriefing, lang, appBaseURL string) (subject, textBody, h
 	tb.WriteString(labels["cta"] + ": " + dashboardURL + "\n")
 	textBody = tb.String()
 
-	var hb strings.Builder
-	hb.WriteString("<p>" + html.EscapeString(headline) + "</p>\n")
-	hb.WriteString("<h2>" + html.EscapeString(labels["arrivals"]) + "</h2>\n<ul>\n")
+	mailLang := "cs"
+	catLabel := "Ranní přehled"
+	if en {
+		mailLang = "en"
+		catLabel = "Morning brief"
+	}
+	blocks := []string{
+		mailnotify.BlockHeading(subject),
+		mailnotify.BlockParagraph(headline, false),
+	}
 	if len(b.ArrivalsNext48h) == 0 {
-		hb.WriteString("<li>" + html.EscapeString(labels["none"]) + "</li>\n")
+		blocks = append(blocks, mailnotify.BlockSection(labels["arrivals"], labels["none"]))
+	} else {
+		rows := make([]mailnotify.PanelRow, 0, len(b.ArrivalsNext48h))
+		for _, a := range b.ArrivalsNext48h {
+			rows = append(rows, mailnotify.PanelRow{
+				Label: a.PropertyName,
+				Value: a.DateFrom + " – " + a.DateTo,
+			})
+		}
+		blocks = append(blocks, mailnotify.BlockActionPanel(labels["arrivals"], rows, nil, ""))
 	}
-	for _, a := range b.ArrivalsNext48h {
-		fmt.Fprintf(&hb, "<li>%s (%s - %s)</li>\n",
-			html.EscapeString(a.PropertyName), html.EscapeString(a.DateFrom), html.EscapeString(a.DateTo))
-	}
-	hb.WriteString("</ul>\n<h2>" + html.EscapeString(labels["open"]) + "</h2>\n<ul>\n")
 	if len(b.Exceptions) == 0 {
-		hb.WriteString("<li>" + html.EscapeString(labels["nothing"]) + "</li>\n")
+		blocks = append(blocks, mailnotify.BlockSection(labels["open"], labels["nothing"]))
+	} else {
+		rows := make([]mailnotify.PanelRow, 0, len(b.Exceptions))
+		for _, ex := range b.Exceptions {
+			rows = append(rows, mailnotify.PanelRow{
+				Label: "[" + severityLabel(ex.Severity, en) + "] " + ex.PropertyName,
+				Value: ex.Title,
+			})
+		}
+		blocks = append(blocks, mailnotify.BlockActionPanel(labels["open"], rows, nil, ""))
 	}
-	for _, ex := range b.Exceptions {
-		fmt.Fprintf(&hb, "<li>%s [%s] %s</li>\n", html.EscapeString(ex.Title),
-			html.EscapeString(severityLabel(ex.Severity, en)), html.EscapeString(ex.PropertyName))
-	}
-	hb.WriteString("</ul>\n<h2>" + html.EscapeString(labels["zt"]) + "</h2>\n")
-	hb.WriteString("<p>" + html.EscapeString(zt) + "</p>\n")
-	hb.WriteString(`<p><a href="` + html.EscapeString(dashboardURL) + `">` + html.EscapeString(labels["cta"]) + "</a></p>\n")
-	htmlBody = hb.String()
+	blocks = append(blocks,
+		mailnotify.BlockCallout(labels["zt"], zt, "info"),
+		mailnotify.BlockActionButton(dashboardURL, labels["cta"]),
+	)
+	htmlBody = mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: strings.TrimRight(appBaseURL, "/"),
+		Lang:          mailLang,
+		Title:         subject,
+		Preheader:     headline,
+		CategoryLabel: catLabel,
+		Blocks:        blocks,
+		FooterLines:   []any{"UbyHost"},
+		FallbackURL:   dashboardURL,
+		FallbackLabel: mailnotify.HostLinkFallback(mailLang),
+	})
 	return subject, textBody, htmlBody
 }
 

@@ -247,8 +247,7 @@ func (c Config) BuildLifecycleForApartmentLang(kind, unsubscribeURL, lang string
 	}, nil
 }
 
-// BuildLifecycle keeps Python golden parity for the existing English-only
-// callers/tests; new localized callers should use BuildLifecycleLang.
+// BuildLifecycle renders the English onboarding tip through mailnotify.RenderShell.
 func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, error) {
 	cp, ok := copiesByLang["en"][kind]
 	if !ok {
@@ -270,18 +269,19 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 	fc := footerByLang["en"]
 	actionURL := c.appBaseURL() + actions[kind]
 	signoff := strings.NewReplacer("%(support)s", c.OperatorEmail).Replace(fc.signoff)
-	footer := legacyFooterSentence{
-		text: strings.NewReplacer(
+	footerSentence := &mailnotify.FooterSentence{
+		Text: strings.NewReplacer(
 			"%(name)s", c.OperatorName,
 			"%(ico)s", c.OperatorICO,
 			"%(address)s", c.OperatorAddress,
 		).Replace(fc.footer),
-		links: map[string]legacyLink{
-			"unsubscribe": {fc.unsubscribe, unsubscribeURL},
-			"privacy":     {"", c.PublicBaseURL + "/privacy?lang=" + lang},
+		Links: map[string]mailnotify.FooterLinkRef{
+			"unsubscribe": {Label: fc.unsubscribe, Href: unsubscribeURL},
+			"privacy":     {Label: "", Href: c.PublicBaseURL + "/privacy?lang=" + lang},
 		},
 	}
-	text := strings.Join([]string{
+	footerLines := []any{"UbyHost", footerSentence}
+	text := strings.Join(append([]string{
 		cp.intro,
 		"",
 		cp.next,
@@ -291,20 +291,26 @@ func (c Config) BuildLifecycle(kind, unsubscribeURL, lang string) (Content, erro
 		signoff,
 		"",
 		"--",
-		"UbyHost",
-		footer.plain(),
-	}, "\n")
+	}, mailnotify.FooterText(footerLines)...), "\n")
 	blocks := []string{
-		legacyBlockHeading(cp.heading),
-		legacyBlockParagraph(cp.intro, false),
-		legacyBlockParagraph(cp.next, false),
-		legacyBlockButton(actionURL, cp.action),
-		legacyBlockParagraph(signoff, true),
+		mailnotify.BlockHeading(cp.heading),
+		mailnotify.BlockParagraph(cp.intro, false),
+		mailnotify.BlockParagraph(cp.next, false),
+		mailnotify.BlockActionButton(actionURL, cp.action),
+		mailnotify.BlockFinePrint(signoff),
 	}
-	footerHTML := `<div>UbyHost</div><div style="padding:4px 0 0 0;">` + footer.html() + `</div>`
 	return Content{
 		Subject: cp.subject,
 		Text:    text,
-		HTML:    legacyShell(c.PublicBaseURL, lang, cp.heading, cp.intro, blocks, footerHTML),
+		HTML: mailnotify.RenderShell(mailnotify.RenderShellParams{
+			PublicBaseURL: c.PublicBaseURL,
+			Lang:          lang,
+			Title:         cp.heading,
+			Preheader:     cp.intro,
+			Blocks:        blocks,
+			FooterLines:   footerLines,
+			FallbackURL:   actionURL,
+			FallbackLabel: mailnotify.HostLinkFallback(lang),
+		}),
 	}, nil
 }

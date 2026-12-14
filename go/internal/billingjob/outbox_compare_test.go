@@ -53,7 +53,7 @@ func compareBillingOutbox(t *testing.T, got, want []map[string]interface{}) {
 		if strings.Contains(gText, "%(") || strings.Contains(gHTML, "%(") {
 			t.Errorf("email_outbox row %d: raw placeholder leaked", i)
 		}
-		if !strings.Contains(gHTML, `padding:14px 24px;border-radius:8px;`) {
+		if !strings.Contains(gHTML, `padding:15px 28px;border-radius:10px;`) {
 			t.Errorf("email_outbox row %d: missing full-area clickable CTA button", i)
 		}
 		if !strings.Contains(gHTML, `alt="UbyHost"`) {

@@ -29,7 +29,7 @@ func TestCancelledWithGuestsAllLanguages(t *testing.T) {
 			if !strings.Contains(got.HTML, `<html lang="`+lang+`">`) {
 				t.Errorf("%s (%s): html lang mismatch", c.Name, lang)
 			}
-			if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+			if !strings.Contains(got.HTML, `padding:15px 28px;border-radius:10px;`) {
 				t.Errorf("%s (%s): missing full-area clickable CTA", c.Name, lang)
 			}
 			if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {

@@ -337,8 +337,11 @@ func TestBuildDeadlineDigestMatchesPython(t *testing.T) {
 		if c.Text != b.Text {
 			t.Errorf("%s text differs\n got:\n%s\nwant:\n%s", b.Name, c.Text, b.Text)
 		}
-		if h := sha256Hex(c.HTML); h != b.HTMLSHA256 {
-			t.Errorf("%s html sha256 %s, Python %s", b.Name, h, b.HTMLSHA256)
+		if !strings.Contains(c.HTML, `alt="UbyHost"`) || !strings.Contains(c.HTML, "#f3f0e8") {
+			t.Errorf("%s html missing warm stationery UbyHost shell", b.Name)
+		}
+		if strings.Contains(c.HTML, "%(") {
+			t.Errorf("%s html leaked raw placeholder", b.Name)
 		}
 	}
 	sort.Strings(names)

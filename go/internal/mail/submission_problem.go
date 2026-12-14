@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 // Stay is one reservation linked from the mail. PropertyName is the
@@ -42,18 +44,16 @@ type Content struct {
 var ErrLanguage = errors.New("mail: only lang en is ported")
 
 const (
-	colInk          = "#20201e"
-	colInkSecondary = "#50504c"
-	colInkMuted     = "#73736e"
-	colCanvas       = "#f7f7f5"
-	colSurface      = "#ffffff"
-	colLine         = "#e4e4e1"
-	colBrandAction  = "#ad4942"
-	colBrandInk     = "#963e38"
-	colBrandSoft    = "#f9e9e7"
-	fontStack       = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
-	logoPath        = "/static/ubyhost-logo.jpg"
-	logoWidth       = 180
+	colInk          = mailnotify.Ink
+	colInkSecondary = mailnotify.InkSecondary
+	colInkMuted     = mailnotify.InkMuted
+	colCanvas       = mailnotify.Canvas
+	colSurface      = mailnotify.Surface
+	colLine         = mailnotify.Line
+	colBrandAction  = mailnotify.BrandAction
+	colBrandInk     = mailnotify.BrandInk
+	colBrandSoft    = mailnotify.BrandSoft
+	fontStack       = mailnotify.Font
 	maxReasonChars  = 1000
 )
 
@@ -148,11 +148,9 @@ var preheaderSpacer = strings.Repeat("\u2007\ufeff\u034f", 40)
 // isoDateRE is the strptime("%Y-%m-%d") pattern Python uses, anchored at both ends.
 var isoDateRE = regexp.MustCompile(`^([0-9]{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12][0-9]|0[1-9]|[1-9]| [1-9])$`)
 
-var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
-
-// esc is Python's html.escape(quote=True).
+// esc is HTML escaping delegated to mailnotify.Esc.
 func esc(s string) string {
-	return escaper.Replace(s)
+	return mailnotify.Esc(s)
 }
 
 // fill is the "%" pass of host_i18n.lookup for the keys that take a property:
@@ -232,54 +230,27 @@ func reasonLine(state, reason string, transport bool) string {
 	return state
 }
 
-func blockHeading(text string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;"><h1 style="margin:0;font:600 22px/1.3 ` +
-		fontStack + `;color:` + colInk + `;">` + esc(text) + `</h1></td></tr>`
-}
+func blockHeading(text string) string           { return mailnotify.BlockHeading(text) }
+func blockParagraph(text string, m bool) string { return mailnotify.BlockParagraph(text, m) }
+func blockSection(label, body string) string    { return mailnotify.BlockSection(label, body) }
+func blockNote(label, body string) string       { return mailnotify.BlockNote(label, body) }
+func button(url, label string) string           { return mailnotify.ActionButton(url, label) }
+func blockButton(url, label string) string      { return mailnotify.BlockActionButton(url, label) }
+func blockQuietLink(url, label string) string   { return mailnotify.BlockQuietLink(url, label) }
 
-func blockParagraph(text string, muted bool) string {
-	colour, size := colInkSecondary, "16"
-	if muted {
-		colour, size = colInkMuted, "14"
+func shell(publicBaseURL, pageTitle, preheader string, blocks, footerLines []string) string {
+	fl := make([]any, len(footerLines))
+	for i, s := range footerLines {
+		fl[i] = s
 	}
-	return `<tr><td style="padding:12px 24px 0 24px;"><p style="margin:0;font:400 ` + size +
-		`px/1.6 ` + fontStack + `;color:` + colour + `;">` + esc(text) + `</p></td></tr>`
-}
-
-func blockSection(label, body string) string {
-	return `<tr><td style="padding:24px 24px 0 24px;"><div style="font:600 14px/1.4 ` + fontStack +
-		`;color:` + colInk + `;padding:0 0 8px 0;">` + esc(label) + `</div>` +
-		`<p style="margin:0;font:400 15px/1.6 ` + fontStack + `;color:` + colInkSecondary + `;">` +
-		esc(body) + `</p></td></tr>`
-}
-
-func blockNote(label, body string) string {
-	return `<tr><td style="padding:24px 24px 0 24px;"><div style="background:` + colBrandSoft +
-		`;border-radius:10px;padding:16px 18px;"><div style="font:600 14px/1.4 ` + fontStack +
-		`;color:` + colBrandInk + `;padding:0 0 8px 0;">` + esc(label) + `</div>` +
-		`<div style="font:400 14px/1.6 ` + fontStack + `;color:` + colInk +
-		`;white-space:pre-wrap;word-break:break-word;">` + esc(body) + `</div></div></td></tr>`
-}
-
-// button is _button.
-func button(url, label string) string {
-	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
-		`style="border-collapse:separate;margin:0 0 8px 0;">` +
-		`<tr><td style="background:` + colBrandAction + `;border-radius:8px;padding:14px 24px;">` +
-		`<a href="` + esc(url) + `" style="display:block;padding:0;font:600 16px/20px ` + fontStack +
-		`;color:` + colSurface + `;text-decoration:none;">` + esc(label) + `</a>` +
-		`</td></tr></table>`
-}
-
-func blockButton(url, label string) string {
-	return `<tr><td style="padding:8px 24px 0 24px;">` + button(url, label) + `</td></tr>`
-}
-
-func blockQuietLink(url, label string) string {
-	return `<tr><td style="padding:14px 24px 0 24px;"><div style="font:400 14px/1.5 ` + fontStack +
-		`;color:` + colInkSecondary + `;"><a href="` + esc(url) +
-		`" style="color:` + colBrandAction + `;text-decoration:underline;">` + esc(label) +
-		`</a></div></td></tr>`
+	return mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: publicBaseURL,
+		Lang:          "en",
+		Title:         pageTitle,
+		Preheader:     preheader,
+		Blocks:        blocks,
+		FooterLines:   fl,
+	})
 }
 
 // msg holds the composed pieces both parts are built from.
@@ -319,99 +290,74 @@ func (m msg) text() string {
 	return strings.Join(lines, "\n")
 }
 
-// shell is _shell in mail_notify.py: the page around the blocks.
-func shell(publicBaseURL, pageTitle, preheader string, blocks, footerLines []string) string {
-	var footerHTML strings.Builder
-	for i, line := range footerLines {
-		if i > 0 {
-			footerHTML.WriteString(`<div style="padding:4px 0 0 0;">` + esc(line) + `</div>`)
-		} else {
-			footerHTML.WriteString(`<div>` + esc(line) + `</div>`)
-		}
-	}
-	preheaderHTML := ""
-	if preheader != "" {
-		preheaderHTML = `<div style="display:none;font-size:1px;line-height:1px;max-height:0;` +
-			`max-width:0;opacity:0;overflow:hidden;mso-hide:all;">` + esc(preheader) + preheaderSpacer + `</div>`
-	}
-	logoURL := publicBaseURL + logoPath
-	width := strconv.Itoa(logoWidth)
-
-	var b strings.Builder
-	b.WriteString(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>` + esc(pageTitle) + `</title>
-</head>
-<body style="margin:0;padding:0;background:` + colCanvas + `;">
-` + preheaderHTML + `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:` + colCanvas + `;border-collapse:collapse;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + colSurface + `;border:1px solid ` + colLine + `;border-radius:14px;border-collapse:separate;">
-<tr><td style="padding:28px 24px 0 24px;">
-<img src="` + esc(logoURL) + `" width="` + width + `" alt="UbyHost" style="display:block;border:0;outline:none;text-decoration:none;width:` + width + `px;max-width:100%;height:auto;">
-</td></tr>
-` + strings.Join(blocks, "") + `
-<tr><td style="padding:28px 24px 28px 24px;">
-<div style="border-top:1px solid ` + colLine + `;padding:16px 0 0 0;font:400 13px/1.6 ` + fontStack + `;color:` + colInkMuted + `;">
-` + footerHTML.String() + `
-</div>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-`)
-	return b.String()
-}
-
-// html is _build_html.
+// html renders the submission-problem mail using the unified mailnotify.RenderShell.
 func (m msg) html() string {
 	oneStay := len(m.stays) == 1 && !m.transport
 	var rows strings.Builder
 	for i, s := range m.stays {
 		stayLink := ""
 		if !oneStay {
-			stayLink = `<div style="padding:6px 0 0 0;"><a href="` + esc(m.stayURLs[i]) +
-				`" style="font:600 14px/1.4 ` + fontStack + `;color:` + colBrandAction +
-				`;text-decoration:underline;">` + esc(strActionStay) + `</a></div>`
+			stayLink = `<div style="padding:4px 0 0 0;"><a href="` + mailnotify.Esc(m.stayURLs[i]) +
+				`" style="font:600 14px/1.4 ` + mailnotify.Font + `;color:` + mailnotify.BrandAction +
+				`;text-decoration:underline;">` + mailnotify.Esc(strActionStay) + `</a></div>`
 		}
-		rows.WriteString(`<tr><td style="padding:0 0 10px 0;border-bottom:1px solid ` + colLine + `;">` +
-			`<div style="font:600 15px/1.4 ` + fontStack + `;color:` + colInk + `;">` + esc(stayLabel(s)) + `</div>` +
-			`<div style="font:400 14px/1.5 ` + fontStack + `;color:` + colInkSecondary + `;">` + esc(s.PropertyName) + `</div>` +
-			stayLink + `</td></tr>` +
-			`<tr><td style="height:10px;line-height:10px;font-size:0;">&nbsp;</td></tr>`)
+		border := `border-bottom:1px solid ` + mailnotify.LineSoft + `;`
+		if i == len(m.stays)-1 {
+			border = ``
+		}
+		rows.WriteString(`<tr><td style="padding:10px 0;` + border + `">` +
+			`<div style="font:700 15.5px/1.35 ` + mailnotify.Font + `;color:` + mailnotify.Ink + `;">` + mailnotify.Esc(stayLabel(s)) + `</div>` +
+			`<div style="font:400 14px/1.45 ` + mailnotify.Font + `;color:` + mailnotify.InkSecondary + `;padding:2px 0 0 0;">` + mailnotify.Esc(s.PropertyName) + `</div>` +
+			stayLink + `</td></tr>`)
+	}
+
+	tone := "urgent"
+	pillLabel := "Action needed"
+	if m.transport {
+		tone = "warning"
+		pillLabel = "Retrying automatically"
 	}
 
 	blocks := []string{
-		blockHeading(strHeading),
-		blockParagraph(m.intro, false),
-		blockNote(m.reasonLabel, m.reasonText),
-		blockSection(m.nextLabel, m.nextSteps),
-		blockParagraph(m.nextTransient, true),
+		mailnotify.BlockStatusPill(pillLabel, tone),
+		mailnotify.BlockHeading(strHeading),
+		mailnotify.BlockParagraph(m.intro, false),
+		mailnotify.BlockCallout(m.reasonLabel, m.reasonText, tone),
+		mailnotify.BlockSection(m.nextLabel, m.nextSteps),
+	}
+	if strings.TrimSpace(m.nextTransient) != "" {
+		blocks = append(blocks, mailnotify.BlockFinePrint(m.nextTransient))
 	}
 	if len(m.stays) > 0 {
 		blocks = append(blocks,
-			`<tr><td style="padding:24px 24px 0 24px;"><div style="font:600 14px/1.4 `+fontStack+
-				`;color:`+colInk+`;padding:0 0 10px 0;">`+esc(m.staysLabel)+`</div>`+
-				`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" `+
-				`border="0" style="border-collapse:collapse;">`+rows.String()+`</table>`+
+			`<tr><td style="padding:18px 28px 0 28px;">`+
+				`<div style="font:700 11.5px/1.3 `+mailnotify.Font+`;color:`+mailnotify.InkMuted+`;text-transform:uppercase;letter-spacing:0.07em;border-bottom:1.5px solid `+mailnotify.Line+`;padding:0 0 6px 0;">`+mailnotify.Esc(m.staysLabel)+`</div>`+
+				`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">`+rows.String()+`</table>`+
 				`</td></tr>`)
 	}
+	fallbackURL := ""
 	if oneStay {
-		blocks = append(blocks, blockButton(m.stayURLs[0], strActionStay))
+		blocks = append(blocks, mailnotify.BlockActionButton(m.stayURLs[0], strActionStay))
+		fallbackURL = m.stayURLs[0]
 		if m.submissionURL != "" {
-			blocks = append(blocks, blockQuietLink(m.submissionURL, m.actionReceipt))
+			blocks = append(blocks, mailnotify.BlockQuietLink(m.submissionURL, m.actionReceipt))
 		}
 	} else if m.submissionURL != "" {
-		blocks = append(blocks, blockButton(m.submissionURL, m.actionReceipt))
+		blocks = append(blocks, mailnotify.BlockActionButton(m.submissionURL, m.actionReceipt))
+		fallbackURL = m.submissionURL
 	}
 
-	return shell(m.publicBaseURL, m.propertyName, m.preheader, blocks, []string{m.footer, m.footerSupport})
+	return mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: m.publicBaseURL,
+		Lang:          "en",
+		Title:         m.propertyName,
+		Preheader:     m.preheader,
+		CategoryLabel: "UbyPort",
+		Blocks:        blocks,
+		FooterLines:   []any{m.footer, m.footerSupport},
+		FallbackURL:   fallbackURL,
+		FallbackLabel: mailnotify.HostLinkFallback("en"),
+	})
 }
 
 // BuildSubmissionProblem composes the subject, text and HTML of one report.

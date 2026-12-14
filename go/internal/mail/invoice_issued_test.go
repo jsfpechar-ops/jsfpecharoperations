@@ -50,7 +50,7 @@ func TestBuildInvoiceIssuedGolden(t *testing.T) {
 			if !strings.Contains(got.Text, c.Input.Number) || !strings.Contains(got.Text, c.Input.DownloadURL) {
 				t.Errorf("text missing invoice number or download URL")
 			}
-			if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+			if !strings.Contains(got.HTML, `padding:15px 28px;border-radius:10px;`) {
 				t.Errorf("html missing full-area clickable CTA")
 			}
 			if strings.Contains(got.HTML, "%(") || strings.Contains(got.Text, "%(") {

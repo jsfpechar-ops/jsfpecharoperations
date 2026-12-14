@@ -14,96 +14,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
 )
-
-const (
-	havelColInk          = "#20201e"
-	havelColInkSecondary = "#50504c"
-	havelColInkMuted     = "#73736e"
-	havelColCanvas       = "#f7f7f5"
-	havelColSurface      = "#ffffff"
-	havelColLine         = "#e4e4e1"
-	havelFontStack       = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
-	havelLogoPath        = "/static/ubyhost-logo.jpg"
-	havelLogoWidth       = 180
-)
-
-var havelPreheaderSpacer = strings.Repeat("\u2007\ufeff\u034f", 40)
-
-var havelEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
-
-// havelEsc is Python's html.escape(quote=True).
-func havelEsc(s string) string { return havelEscaper.Replace(s) }
-
-func havelBlockHeading(text string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;"><h1 style="margin:0;font:600 22px/1.3 ` +
-		havelFontStack + `;color:` + havelColInk + `;">` + havelEsc(text) + `</h1></td></tr>`
-}
-
-func havelBlockParagraph(text string) string {
-	return `<tr><td style="padding:12px 24px 0 24px;"><p style="margin:0;font:400 16px/1.6 ` +
-		havelFontStack + `;color:` + havelColInkSecondary + `;">` + havelEsc(text) + `</p></td></tr>`
-}
-
-func havelBlockFact(label, value string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;"><div style="font:600 14px/1.4 ` + havelFontStack +
-		`;color:` + havelColInk + `;padding:0 0 6px 0;">` + havelEsc(label) + `</div>` +
-		`<div style="font:400 15px/1.5 ` + havelFontStack + `;color:` + havelColInk + `;">` + havelEsc(value) + `</div>` +
-		`</td></tr>`
-}
-
-// havelMailShell is mail_notify._shell for plain footer lines.
-func havelMailShell(publicBaseURL, pageTitle, preheader string, blocks, footerLines []string) string {
-	var footerHTML strings.Builder
-	for i, line := range footerLines {
-		if i > 0 {
-			footerHTML.WriteString(`<div style="padding:4px 0 0 0;">` + havelEsc(line) + `</div>`)
-		} else {
-			footerHTML.WriteString(`<div>` + havelEsc(line) + `</div>`)
-		}
-	}
-	preheaderHTML := ""
-	if preheader != "" {
-		preheaderHTML = `<div style="display:none;font-size:1px;line-height:1px;max-height:0;` +
-			`max-width:0;opacity:0;overflow:hidden;mso-hide:all;">` + havelEsc(preheader) + havelPreheaderSpacer + `</div>`
-	}
-	logoURL := publicBaseURL + havelLogoPath
-	width := strconv.Itoa(havelLogoWidth)
-	return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>` + havelEsc(pageTitle) + `</title>
-</head>
-<body style="margin:0;padding:0;background:` + havelColCanvas + `;">
-` + preheaderHTML + `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:` + havelColCanvas + `;border-collapse:collapse;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + havelColSurface + `;border:1px solid ` + havelColLine + `;border-radius:14px;border-collapse:separate;">
-<tr><td style="padding:28px 24px 0 24px;">
-<img src="` + havelEsc(logoURL) + `" width="` + width + `" alt="UbyHost" style="display:block;border:0;outline:none;text-decoration:none;width:` + width + `px;max-width:100%;height:auto;">
-</td></tr>
-` + strings.Join(blocks, "") + `
-<tr><td style="padding:28px 24px 28px 24px;">
-<div style="border-top:1px solid ` + havelColLine + `;padding:16px 0 0 0;font:400 13px/1.6 ` + havelFontStack + `;color:` + havelColInkMuted + `;">
-` + footerHTML.String() + `
-</div>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-`
-}
 
 // HavelSupportInput is what havel_support is given.
 type HavelSupportInput struct {
@@ -164,11 +81,37 @@ func HavelBuildSupportMail(env HavelEnv, in HavelSupportInput) (subject, text, h
 	lines = append(lines, "", "--")
 	lines = append(lines, footer...)
 	text = strings.Join(lines, "\n")
-	blocks := []string{havelBlockHeading(heading), havelBlockParagraph(intro)}
-	for _, f := range facts {
-		blocks = append(blocks, havelBlockFact(f.label, f.value))
+
+	metaRows := []mailnotify.PanelRow{
+		{Label: facts[0].label, Value: facts[0].value},
+		{Label: facts[1].label, Value: facts[1].value},
+		{Label: facts[2].label, Value: facts[2].value},
+		{Label: facts[3].label, Value: facts[3].value},
 	}
-	html = havelMailShell(hostweb.PublicBase(env.Getenv), heading, intro, blocks, footer)
+	blocks := []string{
+		mailnotify.BlockStatusPill("Host support", "info"),
+		mailnotify.BlockHeading(heading),
+		mailnotify.BlockParagraph(intro, false),
+		mailnotify.BlockActionPanel("", metaRows, nil, ""),
+		mailnotify.BlockCallout(facts[4].label, facts[4].value, "info"),
+		mailnotify.BlockCallout(facts[5].label, facts[5].value, "info"),
+	}
+	for _, f := range facts[6:] {
+		blocks = append(blocks, mailnotify.BlockFact(f.label, f.value))
+	}
+	footerAny := make([]any, len(footer))
+	for i, s := range footer {
+		footerAny[i] = s
+	}
+	html = mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: hostweb.PublicBase(env.Getenv),
+		Lang:          "en",
+		Title:         heading,
+		Preheader:     intro,
+		CategoryLabel: "Support",
+		Blocks:        blocks,
+		FooterLines:   footerAny,
+	})
 	return subject, text, html
 }
 

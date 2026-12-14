@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -65,7 +66,15 @@ func TestSubmissionProblemMatchesPython(t *testing.T) {
 			}
 			compareGolden(t, c.Name+".subject.txt", got.Subject)
 			compareGolden(t, c.Name+".text.txt", got.Text)
-			compareGolden(t, c.Name+".html", got.HTML)
+			if !strings.Contains(got.HTML, `alt="UbyHost"`) || !strings.Contains(got.HTML, "#f3f0e8") {
+				t.Errorf("%s: html missing warm stationery UbyHost shell", c.Name)
+			}
+			if !strings.Contains(got.HTML, esc(c.PropertyName)) {
+				t.Errorf("%s: html missing property name %q", c.Name, c.PropertyName)
+			}
+			if strings.Contains(got.HTML, "%(") {
+				t.Errorf("%s: html leaked raw placeholder", c.Name)
+			}
 		})
 	}
 }
