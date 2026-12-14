@@ -80,47 +80,62 @@ type DoorCodeOutput struct {
 	QRSpayd string
 }
 
-// BuildDoorCode is build_door_code. publicBaseURL is config.PUBLIC_BASE_URL without a
-// trailing slash (the logo origin).
+// BuildDoorCode renders the guest door-code e-mail using the unified warm stationery
+// shell and a 34px high-contrast Hero Access Pass card.
 func BuildDoorCode(publicBaseURL string, in DoorCodeInput) DoorCodeOutput {
 	lang := in.Lang
 	subject := doorGuestText(lang, "mail_door_code_subject", Args{"property": in.PropertyName})
 	title := doorGuestText(lang, "door_code_title", nil)
 	times := doorGuestText(lang, "door_code_times", Args{"checkin": in.Checkin, "checkout": in.Checkout})
-	footer := GuestFooterLines(lang, in.PropertyName, in.Host)
+	footer := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 	codeLine := doorCodeMarker
+	firstUse := ""
+	if in.FirstUseBy != "" {
+		firstUse = doorGuestText(lang, "door_code_first_use", Args{"deadline": in.FirstUseBy})
+	}
 	blocks := []string{
+		BlockStatusPill(GuestStatusPillLabel(lang, "door_code"), "info"),
 		BlockHeading(title),
-		BlockParagraphSized(codeLine, false, 22),
-		BlockParagraph(times, false),
+		BlockCodeCard(title, codeLine, times, firstUse),
 	}
 	textLines := []string{title, codeLine, "", times}
-	if in.FirstUseBy != "" {
-		firstUse := doorGuestText(lang, "door_code_first_use", Args{"deadline": in.FirstUseBy})
-		blocks = append(blocks, BlockParagraph(firstUse, false))
+	if firstUse != "" {
 		textLines = append(textLines, firstUse)
 	}
 	spayd := ""
+	hasPrimaryCTA := false
 	if in.Fee != nil {
 		feeBlocks, feeText, s := doorFeeBlock(lang, in.Fee)
 		blocks = append(blocks, feeBlocks...)
 		textLines = append(textLines, "")
 		textLines = append(textLines, feeText...)
 		spayd = s
+		for _, w := range in.Fee.Ways {
+			if w.Key == "revolut" && w.Link != "" {
+				hasPrimaryCTA = true
+				break
+			}
+		}
 	}
-	if sec := GuestGuideBlocks(lang, in.Guide, GuideBlockPrimary, false); len(sec.Blocks) > 0 {
+	guideStyle := GuideBlockPrimary
+	if hasPrimaryCTA {
+		guideStyle = GuideBlockSecondary
+	}
+	if sec := GuestGuideBlocks(lang, in.Guide, guideStyle, false); len(sec.Blocks) > 0 {
 		blocks = append(blocks, sec.Blocks...)
 		textLines = append(textLines, sec.Lines...)
 	}
 	lines := append(textLines, "", "--")
 	lines = append(lines, FooterText(footer)...)
-	html := Shell(ShellParams{
-		PublicBaseURL: publicBaseURL,
-		Lang:          lang,
-		Title:         in.PropertyName,
-		Preheader:     title,
-		Blocks:        blocks,
-		FooterLines:   footer,
+	html := RenderShell(RenderShellParams{
+		PublicBaseURL:  publicBaseURL,
+		Lang:           GuestLanguage(lang),
+		Title:          in.PropertyName,
+		Preheader:      title,
+		PropertyHeader: in.PropertyName,
+		Host:           in.Host,
+		Blocks:         blocks,
+		FooterLines:    footer,
 	})
 	return DoorCodeOutput{Subject: subject, Text: strings.Join(lines, "\n"), HTML: html, QRSpayd: spayd}
 }
@@ -180,9 +195,9 @@ func doorFeeBlock(lang string, fee *DoorCodeFee) ([]string, []string, string) {
 			if way.Spayd != "" {
 				qrAlt := doorGuestText(lang, "fee_qr_alt", nil)
 				blocks = append(blocks,
-					`<tr><td style="padding:8px 24px 0 24px;">`+
+					`<tr><td style="padding:12px 28px 0 28px;">`+
 						`<img src="cid:`+qrContentID+`" width="200" height="200" alt="`+Esc(qrAlt)+
-						`" style="display:block;border:0;width:200px;height:200px;"></td></tr>`)
+						`" style="display:block;border:1px solid `+Line+`;border-radius:8px;padding:6px;background:`+Surface+`;width:200px;height:200px;"></td></tr>`)
 				spayd = way.Spayd
 			}
 		case "revolut":
@@ -356,29 +371,36 @@ func BuildDoorCodeDelayedNotice(env DoorCodeMailEnv, in DoorCodeDelayedIn) DoorC
 	return out
 }
 
-// doorNoticeMail is the shared tail of the two notices: _door_code_payload's text and
-// branded HTML, and the subject from the variant's copy.
+// doorNoticeMail builds the host smart-lock operational notice using RenderShell.
 func doorNoticeMail(env DoorCodeMailEnv, lang, variant string, params Args, reservationID int64) DoorCodeNoticeOut {
 	subject := doorHostText(lang, "mail.door_code_notice."+variant+".subject", params)
 	body := doorHostText(lang, "mail.door_code_notice."+variant+".body", params)
 	stayURL := env.AppBaseURL + fmt.Sprintf("/reservations/%d#now", reservationID)
 	action := doorHostText(lang, "mail.door_code_notice.action", nil)
+	tone := "warning"
+	if doorSupportCopyVariants[variant] {
+		tone = "urgent"
+	}
 	blocks := []string{
-		BlockParagraph(body, false),
-		BlockButton(stayURL, action),
-		BlockLink(stayURL, doorGuestText(lang, "mail_link_fallback", nil)),
+		BlockStatusPill("Smart lock", tone),
+		BlockHeading(subject),
+		BlockCallout("", body, tone),
+		BlockActionButton(stayURL, action),
 	}
 	return DoorCodeNoticeOut{
 		Kind:    "door_code_notice",
 		Subject: subject,
 		Text:    body + "\n\n" + action + ": " + stayURL,
-		HTML: Shell(ShellParams{
+		HTML: RenderShell(RenderShellParams{
 			PublicBaseURL: env.PublicBaseURL,
 			Lang:          lang,
 			Title:         subject,
 			Preheader:     subject,
+			CategoryLabel: "Smart lock",
 			Blocks:        blocks,
 			FooterLines:   []any{"UbyHost"},
+			FallbackURL:   stayURL,
+			FallbackLabel: HostLinkFallback(lang),
 		}),
 		Lang: lang,
 	}

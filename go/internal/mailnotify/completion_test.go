@@ -80,8 +80,11 @@ func TestBuildCompletionGolden(t *testing.T) {
 		if in.HostURL != "" && (strings.Contains(got.HTML, in.HostURL) || strings.Contains(got.Text, in.HostURL)) {
 			t.Errorf("%s: guest completion email must not leak HostURL %q", c.Name, in.HostURL)
 		}
-		if !strings.Contains(got.HTML, `padding:4px 12px;`) {
-			t.Errorf("%s: completion HTML missing green status pill", c.Name)
+		if !strings.Contains(got.HTML, "✓ ") {
+			t.Errorf("%s: completion HTML missing completion status indicator", c.Name)
+		}
+		if !strings.Contains(got.HTML, Canvas) {
+			t.Errorf("%s: completion HTML missing warm stationery canvas", c.Name)
 		}
 		if !strings.Contains(got.HTML, Esc(in.PropertyName)) {
 			t.Errorf("%s: completion HTML missing property-first header", c.Name)

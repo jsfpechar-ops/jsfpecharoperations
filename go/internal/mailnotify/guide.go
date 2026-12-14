@@ -121,20 +121,20 @@ func GuestGuideBlocks(lang string, g *GuestGuide, style GuideBlockStyle, beforeC
 func outlinedButton(url, label string) string {
 	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
 		`style="border-collapse:separate;margin:0;">` +
-		`<tr><td style="background:` + Surface + `;border:2px solid ` + BrandAction + `;border-radius:8px;` +
-		`mso-padding-alt:10px 18px;">` +
-		`<a href="` + Esc(url) + `" style="display:inline-block;padding:10px 18px;border-radius:6px;` +
-		`font:600 14px/18px ` + Font + `;color:` + BrandAction + `;text-decoration:none;">` +
+		`<tr><td style="background:` + Surface + `;border:2px solid ` + BrandAction + `;border-radius:10px;` +
+		`mso-padding-alt:11px 20px;">` +
+		`<a href="` + Esc(url) + `" style="display:inline-block;padding:11px 20px;border-radius:8px;` +
+		`font:700 14.5px/18px ` + Font + `;color:` + BrandAction + `;text-decoration:none;">` +
 		Esc(label) + `</a>` +
 		`</td></tr></table>`
 }
 
-// BlockGuideCallout is a compact bordered highlight box with an outlined guide button (secondary CTA).
+// BlockGuideCallout is a compact warm-stationery highlight box with an outlined guide button (secondary CTA).
 func BlockGuideCallout(title, intro, url, label string) string {
-	return `<tr><td style="padding:18px 24px 0 24px;">` +
-		`<div style="background:` + Canvas + `;border:1px solid ` + Line + `;border-radius:12px;padding:14px 16px;">` +
-		`<div style="font:600 14px/1.4 ` + Font + `;color:` + Ink + `;margin:0 0 4px 0;">` + Esc(title) + `</div>` +
-		`<div style="font:400 13px/1.45 ` + Font + `;color:` + InkSecondary + `;margin:0 0 12px 0;">` + Esc(intro) + `</div>` +
+	return `<tr><td style="padding:18px 28px 0 28px;">` +
+		`<div style="background:` + LetterheadBG + `;border:1.5px solid ` + Line + `;border-radius:10px;padding:16px 18px;">` +
+		`<div style="font:700 15px/1.35 ` + Font + `;color:` + Ink + `;margin:0 0 4px 0;">` + Esc(title) + `</div>` +
+		`<div style="font:400 14px/1.45 ` + Font + `;color:` + InkSecondary + `;margin:0 0 12px 0;">` + Esc(intro) + `</div>` +
 		outlinedButton(url, label) +
 		`</div></td></tr>`
 }

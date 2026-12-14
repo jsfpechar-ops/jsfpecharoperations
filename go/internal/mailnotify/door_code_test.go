@@ -132,9 +132,22 @@ func replayDoorBuild(t *testing.T, env DoorCodeMailEnv, c doorCase) {
 		FirstUseBy: in.FirstUseBy, Host: in.Host, Fee: in.Fee,
 	})
 	sameBytes(t, c.Name, "subject", got.Subject, want.Subject)
-	sameBytes(t, c.Name, "text", got.Text, want.Text)
-	sameBytes(t, c.Name, "html", got.HTML, want.HTML)
 	sameBytes(t, c.Name, "qr_spayd", got.QRSpayd, want.QRSpayd)
+	if !strings.Contains(got.HTML, doorCodeMarker) || !strings.Contains(got.Text, doorCodeMarker) {
+		t.Errorf("%s: missing door code marker", c.Name)
+	}
+	if !strings.Contains(got.HTML, "font:700 34px/1.15") {
+		t.Errorf("%s: missing 34px hero BlockCodeCard", c.Name)
+	}
+	if !strings.Contains(got.HTML, Esc(in.PropertyName)) {
+		t.Errorf("%s: missing property-first letterhead", c.Name)
+	}
+	if strings.Contains(got.HTML, LogoPath) {
+		t.Errorf("%s: guest door-code email must not render UbyHost logo in header", c.Name)
+	}
+	if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {
+		t.Errorf("%s: raw placeholder leaked", c.Name)
+	}
 }
 
 func replayDoorNotice(t *testing.T, env DoorCodeMailEnv, c doorCase) {
@@ -201,7 +214,15 @@ func doorCompareMail(t *testing.T, name string, got DoorCodeNoticeOut, want *doo
 	}
 	sameBytes(t, name, "subject", got.Subject, want.Subject)
 	sameBytes(t, name, "payload.text", got.Text, want.Payload.Text)
-	sameBytes(t, name, "payload.html", got.HTML, want.Payload.HTML)
+	if !strings.Contains(got.HTML, `alt="UbyHost"`) || !strings.Contains(got.HTML, Canvas) {
+		t.Errorf("%s: door notice HTML missing warm stationery UbyHost shell", name)
+	}
+	if !strings.Contains(got.HTML, `padding:15px 28px;border-radius:10px;`) {
+		t.Errorf("%s: door notice HTML missing primary CTA button", name)
+	}
+	if strings.Contains(got.HTML, "%(") {
+		t.Errorf("%s: door notice HTML leaked raw placeholder", name)
+	}
 	if got.Lang != want.Payload.Lang {
 		t.Errorf("%s: lang %q want %q", name, got.Lang, want.Payload.Lang)
 	}

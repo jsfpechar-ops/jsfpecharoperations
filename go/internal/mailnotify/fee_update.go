@@ -64,6 +64,8 @@ func BuildFeeUpdate(publicBaseURL string, in FeeUpdateInput) Content {
 			Title:          in.PropertyName,
 			Preheader:      heading,
 			PropertyHeader: in.PropertyName,
+			StayDates:      in.Dates,
+			Host:           in.Host,
 			Blocks:         blocks,
 			FooterLines:    footerLines,
 		}),

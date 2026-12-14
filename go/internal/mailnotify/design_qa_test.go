@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const primaryButtonMarker = `padding:14px 24px;border-radius:8px;background:` + BrandAction
+const primaryButtonMarker = `padding:15px 28px;border-radius:10px;background:` + BrandAction
 
 func assertEmailDesignQA(t *testing.T, name, lang, subject, text, html string, isGuest bool, expectPrimaryCTA bool) {
 	t.Helper()
@@ -123,10 +123,30 @@ func TestGuestEmailsDesignQAAllLanguages(t *testing.T) {
 				t.Errorf("completion/%s: HostURL leaked into guest email", lang)
 			}
 			if !strings.Contains(c.HTML, Esc(GuestStatusPillLabel(lang, "completed"))) {
-				t.Errorf("completion/%s: missing green completed status pill", lang)
+				t.Errorf("completion/%s: missing completed status line", lang)
 			}
-			if !strings.Contains(c.HTML, "font:700 28px/1.2") {
-				t.Errorf("completion/%s: missing scannable monospace BlockCodeCard", lang)
+			if !strings.Contains(c.HTML, "font:700 34px/1.15") {
+				t.Errorf("completion/%s: missing 34px hero BlockCodeCard", lang)
+			}
+			codeIdx := strings.Index(c.HTML, "font:700 34px/1.15")
+			stayIdx := strings.Index(c.HTML, Esc(completionGuestText(lang, "mail_completion_panel_title", nil)))
+			if codeIdx < 0 || stayIdx < 0 || codeIdx > stayIdx {
+				t.Errorf("completion/%s: access code card must appear before stay ledger", lang)
+			}
+		})
+
+		t.Run("door_code_"+lang, func(t *testing.T) {
+			c := BuildDoorCode("https://ubyhost.com", DoorCodeInput{
+				Lang:         lang,
+				PropertyName: "Old Town Loft",
+				Checkin:      "15:00",
+				Checkout:     "11:00",
+				FirstUseBy:   "23:59",
+				Host:         host,
+			})
+			assertEmailDesignQA(t, "door_code/"+lang, lang, c.Subject, c.Text, c.HTML, true, false)
+			if !strings.Contains(c.HTML, "font:700 34px/1.15") {
+				t.Errorf("door_code/%s: missing 34px hero BlockCodeCard", lang)
 			}
 		})
 
@@ -156,7 +176,7 @@ func TestClaimMailQuietFallbackFooter(t *testing.T) {
 		Link:         link,
 		Host:         &Host{Name: "Prague Stays", Email: "host@example.test"},
 	})
-	marker := `font:400 11px/1.5`
+	marker := `font:400 11px/1.45`
 	if !strings.Contains(c.HTML, marker) {
 		t.Fatal("claim html missing muted fallback footer block")
 	}
@@ -219,5 +239,19 @@ func TestReminderHostDigestDesignQAAllLanguages(t *testing.T) {
 				t.Errorf("reminder_host_digest/vi: leaked English link fallback")
 			}
 		})
+	}
+}
+
+func TestFormatPhone(t *testing.T) {
+	cases := [][2]string{
+		{"+420776596478", "+420 776 596 478"},
+		{"+421905123456", "+421 905 123 456"},
+		{"+420 776 596 478", "+420 776 596 478"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := FormatPhone(tc[0]); got != tc[1] {
+			t.Errorf("FormatPhone(%q) = %q, want %q", tc[0], got, tc[1])
+		}
 	}
 }

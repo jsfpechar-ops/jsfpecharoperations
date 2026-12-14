@@ -57,6 +57,8 @@ func BuildClaim(publicBaseURL string, in ClaimInput) Content {
 		Title:          in.PropertyName,
 		Preheader:      preheader,
 		PropertyHeader: in.PropertyName,
+		StayDates:      in.Dates,
+		Host:           in.Host,
 		Blocks:         blocks,
 		FooterLines:    footer,
 		FallbackURL:    in.Link,
