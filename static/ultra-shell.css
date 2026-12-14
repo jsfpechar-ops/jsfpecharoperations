@@ -63,12 +63,18 @@ body.v2 .ultra-tabbar {
 }
 
 @media (max-width: 1023px) {
+  .ultra-shell .ui-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: var(--space-1);
+  }
+
   body.v2:has(.ultra-tabbar) {
     --tabbar-h: 64px;
   }
 
   body.v2:has(.ultra-tabbar) main {
-    padding-bottom: calc(var(--tabbar-h) + var(--tabbar-safe) + var(--space-12));
+    padding-bottom: calc(var(--tabbar-h) + var(--tabbar-safe) + var(--space-12) + var(--space-10));
   }
 
   body.v2 .ultra-tabbar {

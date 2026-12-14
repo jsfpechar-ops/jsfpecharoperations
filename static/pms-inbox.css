@@ -11,7 +11,7 @@
 .inbox { display: grid; gap: var(--space-3); grid-template-columns: 1fr; color: var(--ink); background: var(--bg); }
 .inbox-list, .inbox-main, .inbox-rail { min-width: 0; border: 1px solid var(--line-1); border-radius: var(--card-radius); background: var(--surface); }
 .inbox-list ul, .inbox-msgs, .inbox-pills, .inbox-sources, .inbox-filters, .inbox-guide-list { margin: 0; padding: 0; list-style: none; }
-.inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); border-bottom: 1px solid var(--line-1); }
+.inbox-list .inbox-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); border-bottom: 1px solid var(--line-1); }
 
 .inbox-chip, .inbox-source, .inbox-pill {
   display: inline-block; border: 1px solid var(--line-1); border-radius: var(--radius-pill); color: var(--ink); text-decoration: none;
