@@ -164,6 +164,20 @@ func TestJourneyRunnerWelcomeReminderIdempotencyAndGatingPG(t *testing.T) {
 	}
 }
 
+func TestJourneyOwnOrPooledSiblingSQLRequiresCanonicalRoomType(t *testing.T) {
+	sql := journeyOwnOrPooledSiblingSQL("src.owner_user_id")
+	for _, want := range []string{
+		"pm.apartment_id = r.apartment_id",
+		"pms_space_category",
+		"external_property_id",
+		"external_room_type_id",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("predicate missing %q", want)
+		}
+	}
+}
+
 func TestJourneyStayWindowsUsePragueLocalDates(t *testing.T) {
 	prague := func(y int, m time.Month, d, h, min int) time.Time {
 		return time.Date(y, m, d, h, min, 0, 0, pragueLoc)
@@ -196,5 +210,99 @@ func TestJourneyStayWindowsUsePragueLocalDates(t *testing.T) {
 		if got := journeyStayWindowOpen(tc.kind, tc.dateFrom, tc.dateTo, tc.registered, tc.local); got != tc.want {
 			t.Errorf("%s: journeyStayWindowOpen = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestTitleOnlyCategoryDoesNotInheritSiblingJourneyPG: calendar grouping
+// categories have no canonical Channex room type. A muted listing in that group
+// must not inherit a sibling's auto-welcome settings.
+func TestTitleOnlyCategoryDoesNotInheritSiblingJourneyPG(t *testing.T) {
+	pool := pmsTestPool(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	nowStr := now.Format(time.RFC3339)
+
+	var ownerID int64
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_account (username, password_hash, role, active, created_at)
+		 VALUES ('journey-group@example.com', 'h', 'host', 1, '2026-01-01T00:00:00Z') RETURNING id`,
+	).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	store := &PGStore{Pool: pool}
+	catID, err := store.CreateSpaceCategory(ctx, SpaceCategory{
+		OwnerUserID: ownerID, Title: "Old Town", CreatedAt: nowStr, UpdatedAt: nowStr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	insertApt := func(name, token string) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx,
+			`INSERT INTO apartment (owner_user_id, internal_name, active, permalink_token, permalink_pin, created_at, space_category_id)
+			 VALUES ($1, $2, 1, $3, '111111', '2026-01-01T00:00:00Z', $4) RETURNING id`,
+			ownerID, name, token, catID,
+		).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	aptOn := insertApt("Karlin Suite", "karlin-group")
+	aptOff := insertApt("Muted Flat", "muted-group")
+
+	if _, err := pool.Exec(ctx, `INSERT INTO pms_property_map (
+		apartment_id, owner_user_id, provider, external_property_id, external_room_type_id, external_rate_plan_id,
+		chat_enabled, auto_welcome_enabled, auto_reminder_enabled, status, created_at, updated_at
+	) VALUES
+		($1, $3, 'channex', 'ext-on', 'rt-on', 'rp-on', true, true, true, 'active', $4, $4),
+		($2, $3, 'channex', 'ext-off', 'rt-off', 'rp-off', true, false, false, 'active', $4, $4)`,
+		aptOn, aptOff, ownerID, nowStr); err != nil {
+		t.Fatal(err)
+	}
+
+	insertRes := func(apt int64, uid, extBk string) {
+		t.Helper()
+		var rid int64
+		if err := pool.QueryRow(ctx, `INSERT INTO reservation (
+			apartment_id, source, uid, date_from, date_to, declared_guests, status, created_at, updated_at
+		) VALUES ($1, 'channex', $2, '2026-12-10', '2026-12-13', 2, 'active', $3, $3) RETURNING id`,
+			apt, uid, nowStr).Scan(&rid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO reservation_external_source (
+			reservation_id, owner_user_id, provider, external_booking_id, ota_name, guest_country_iso, created_at, updated_at
+		) VALUES ($1, $2, 'channex', $3, 'Airbnb', 'CZ', $4, $4)`,
+			rid, ownerID, extBk, nowStr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertRes(aptOn, "bk-group-on", "ext-bk-group-on")
+	insertRes(aptOff, "bk-group-off", "ext-bk-group-off")
+
+	sender := &fakeBookingSender{}
+	runner := &JourneyRunner{
+		Pool:         pool,
+		Sender:       sender,
+		ProviderName: "channex",
+		PublicBase:   "https://ubyhost.com",
+		Now:          func() time.Time { return now },
+	}
+	sent, failed, err := runner.ProcessPendingJourneys(ctx)
+	if err != nil || failed != 0 {
+		t.Fatalf("sweep: sent=%d failed=%d err=%v", sent, failed, err)
+	}
+	var sawOn bool
+	for _, m := range sender.sent {
+		if m.bookingID == "ext-bk-group-off" {
+			t.Fatal("title-only grouping inherited sibling auto-welcome onto a muted listing")
+		}
+		if m.bookingID == "ext-bk-group-on" {
+			sawOn = true
+		}
+	}
+	if !sawOn {
+		t.Fatalf("wanted welcome for the opted-in listing, sent=%d calls=%v", sent, sender.sent)
 	}
 }

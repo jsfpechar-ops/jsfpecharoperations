@@ -80,6 +80,27 @@ type journeyCandidate struct {
 	LinkKey           string
 }
 
+// journeyOwnOrPooledSiblingSQL binds a pms_property_map row to a stay. The stay's
+// own map always matches. A sibling map matches only when the space category is
+// pooled (canonical Channex property and room type), so a title-only calendar
+// group cannot inherit another listing's chat or auto-welcome settings.
+func journeyOwnOrPooledSiblingSQL(ownerExpr string) string {
+	return `(pm.apartment_id = r.apartment_id OR (
+		a.space_category_id IS NOT NULL
+		AND EXISTS (
+			SELECT 1 FROM pms_space_category c
+			WHERE c.id = a.space_category_id AND c.owner_user_id = ` + ownerExpr + `
+			  AND COALESCE(c.external_property_id, '') <> ''
+			  AND COALESCE(c.external_room_type_id, '') <> ''
+		)
+		AND pm.apartment_id IN (
+			SELECT sib.id FROM apartment sib
+			WHERE sib.owner_user_id = ` + ownerExpr + `
+			  AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
+		)
+	))`
+}
+
 // ProcessPendingJourneys sends due welcome and T-24h reminder messages across
 // all opted-in active properties. Each (reservation_id, kind) sends at most once.
 // Stay dates and send windows are evaluated on the Europe/Prague civil calendar.
@@ -211,10 +232,7 @@ func (j *JourneyRunner) queryWelcomeCandidates(ctx context.Context, today string
 	JOIN reservation_external_source src ON src.reservation_id = r.id
 	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
 	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
-	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
-	      SELECT sib.id FROM apartment sib
-	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
-	  )))
+	  AND `+journeyOwnOrPooledSiblingSQL("src.owner_user_id")+`
 	WHERE src.provider = $1
 	  AND r.status = 'active'
 	  AND r.unit_assignment_state = 'assigned'
@@ -249,10 +267,7 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	JOIN reservation_external_source src ON src.reservation_id = r.id
 	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
 	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
-	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
-	      SELECT sib.id FROM apartment sib
-	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
-	  )))
+	  AND `+journeyOwnOrPooledSiblingSQL("src.owner_user_id")+`
 	WHERE src.provider = $1
 	  AND r.status = 'active'
 	  AND r.unit_assignment_state = 'assigned'
@@ -286,7 +301,8 @@ func (j *JourneyRunner) queryReminderCandidates(ctx context.Context, today, tomo
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[journeyCandidate])
 }
 
-const journeyStayCandidatesSQL = `SELECT DISTINCT ON (r.id)
+func journeyStayCandidatesQuery(extraWhere string, limitArg int) string {
+	return fmt.Sprintf(`SELECT DISTINCT ON (r.id)
 		src.owner_user_id, r.id, r.apartment_id, COALESCE(a.internal_name, ''),
 		src.external_booking_id, COALESCE(src.guest_country_iso, ''),
 		COALESCE(NULLIF((SELECT s.slug FROM apartment_slug s WHERE s.apartment_id = a.id ORDER BY s.slug ASC LIMIT 1), ''), COALESCE(a.permalink_token, '')) AS link_key
@@ -294,10 +310,7 @@ const journeyStayCandidatesSQL = `SELECT DISTINCT ON (r.id)
 	JOIN reservation_external_source src ON src.reservation_id = r.id
 	JOIN apartment a ON a.id = r.apartment_id AND a.owner_user_id = src.owner_user_id
 	JOIN pms_property_map pm ON pm.owner_user_id = src.owner_user_id AND pm.provider = src.provider
-	  AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
-	      SELECT sib.id FROM apartment sib
-	      WHERE sib.owner_user_id = src.owner_user_id AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
-	  )))
+	  AND `+journeyOwnOrPooledSiblingSQL("src.owner_user_id")+`
 	WHERE src.provider = $1
 	  AND r.status = 'active'
 	  AND r.unit_assignment_state = 'assigned'
@@ -313,12 +326,13 @@ const journeyStayCandidatesSQL = `SELECT DISTINCT ON (r.id)
 	  )
 	  %s
 	ORDER BY r.id ASC, (pm.apartment_id = r.apartment_id) DESC
-	LIMIT $%d`
+	LIMIT $%d`, extraWhere, limitArg)
+}
 
 func (j *JourneyRunner) queryStayCandidates(ctx context.Context, kind, extraWhere string, extraArgs ...any) ([]journeyCandidate, error) {
 	args := append([]any{j.ProviderName, kind}, extraArgs...)
 	args = append(args, journeySweepLimit)
-	rows, err := j.Pool.Query(ctx, fmt.Sprintf(journeyStayCandidatesSQL, extraWhere, len(args)), args...)
+	rows, err := j.Pool.Query(ctx, journeyStayCandidatesQuery(extraWhere, len(args)), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -367,10 +381,7 @@ func (j *JourneyRunner) revalidateReady(ctx context.Context, c journeyCandidate,
 		      SELECT 1 FROM pms_property_map pm
 		      WHERE pm.owner_user_id = $2 AND pm.provider = $3 AND pm.status = 'active'
 		        AND pm.chat_enabled = true AND pm.auto_welcome_enabled = true
-		        AND (pm.apartment_id = r.apartment_id OR (a.space_category_id IS NOT NULL AND pm.apartment_id IN (
-		            SELECT sib.id FROM apartment sib
-		            WHERE sib.owner_user_id = $2 AND sib.space_category_id = a.space_category_id AND sib.archived_at IS NULL
-		        )))
+		        AND `+journeyOwnOrPooledSiblingSQL("$2")+`
 		  )
 		  AND a.ota_expanded_stages_enabled`+doorCheck,
 		c.ReservationID, c.OwnerUserID, j.ProviderName).Scan(&dateFrom, &dateTo, &registeredAt)
