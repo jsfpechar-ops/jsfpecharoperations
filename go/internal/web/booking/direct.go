@@ -254,6 +254,28 @@ func (d Direct) enqueue(ctx context.Context, kind, key, to, subject, payload str
 	return err
 }
 
+func formatBookingCZK(amount int, lang string) string {
+	s := strconv.Itoa(amount)
+	if len(s) > 3 {
+		var b strings.Builder
+		rem := len(s) % 3
+		if rem > 0 {
+			b.WriteString(s[:rem])
+		}
+		for i := rem; i < len(s); i += 3 {
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(s[i : i+3])
+		}
+		s = b.String()
+	}
+	if lang == "cs" {
+		return s + " Kč"
+	}
+	return s + " CZK"
+}
+
 // notifyHost is booking_direct.notify_request: one short Czech mail to the host.
 func (d Direct) notifyHost(ctx context.Context, in DirectInput, id, owner int64, aptName string, entity *int64) error {
 	host, err := d.hostEmail(ctx, entity)
@@ -269,9 +291,9 @@ func (d Direct) notifyHost(ctx context.Context, in DirectInput, id, owner int64,
 	rows := []mailnotify.PanelRow{
 		{Label: "Ubytování", Value: aptName},
 		{Label: "Termín", Value: fmt.Sprint(f["dates"])},
-		{Label: "Host", Value: fmt.Sprint(f["guest"])},
+		{Label: "Host", Value: fmt.Sprint(f["name"])},
 		{Label: "Hosté", Value: fmt.Sprint(f["guests"])},
-		{Label: "Částka", Value: fmt.Sprint(f["total"])},
+		{Label: "Částka", Value: formatBookingCZK(in.Q.TotalCZK, "cs")},
 	}
 	html := mailnotify.RenderShell(mailnotify.RenderShellParams{
 		PublicBaseURL: publicBase,
@@ -321,7 +343,7 @@ func (d Direct) notifyGuest(ctx context.Context, in DirectInput, id, owner int64
 			payBlocks = append(payBlocks, mailnotify.BlockActionPanel(title, []mailnotify.PanelRow{
 				{Label: lblAcc, Value: r.IBAN, Mono: true},
 				{Label: lblVS, Value: r.VS, Mono: true},
-				{Label: lblAmt, Value: fmt.Sprint(r.Amount)},
+				{Label: lblAmt, Value: formatBookingCZK(r.Amount, lang)},
 			}, nil, ""))
 		case "revolut":
 			lines = append(lines, guestStrings.T(lang, "site_booking.mail.request_guest_revolut", map[string]any{"link": r.Link}))
@@ -377,7 +399,7 @@ func (d Direct) notifyGuest(ctx context.Context, in DirectInput, id, owner int64
 		mailnotify.BlockHeading(subject),
 		mailnotify.BlockActionPanel("", []mailnotify.PanelRow{
 			{Label: lblDates, Value: fmt.Sprint(f["dates"])},
-			{Label: lblTotal, Value: fmt.Sprint(f["total"])},
+			{Label: lblTotal, Value: formatBookingCZK(in.Q.TotalCZK, lang)},
 		}, nil, ""),
 	}
 	blocks = append(blocks, payBlocks...)

@@ -191,8 +191,8 @@ func RenderShell(p RenderShellParams) string {
 		if lineIdx > 0 {
 			pad = "8px"
 		}
-		footer.WriteString(`<div style="padding:` + pad + ` 0 0 0;font:400 11px/1.45 ` + Font + `;color:` + InkMuted + `;word-break:break-all;">` +
-			Esc(lbl) + ` <a href="` + Esc(p.FallbackURL) + `" style="color:` + InkMuted + `;text-decoration:underline;">` + Esc(p.FallbackURL) + `</a></div>`)
+		footer.WriteString(`<div style="padding:` + pad + ` 0 0 0;font:400 11px/1.45 ` + Font + `;color:` + InkMuted + `;overflow-wrap:anywhere;word-break:break-word;">` +
+			Esc(lbl) + ` <a href="` + Esc(p.FallbackURL) + `" style="color:` + InkMuted + `;text-decoration:underline;overflow-wrap:anywhere;">` + Esc(p.FallbackURL) + `</a></div>`)
 	}
 	preheaderHTML := ""
 	if p.Preheader != "" {
@@ -351,7 +351,7 @@ func BlockActionPanel(title string, rows []PanelRow, action *PanelAction, note s
 		}
 		valueStyle := `font:700 16px/1.4 ` + Font + `;color:` + Ink + `;`
 		if row.Mono {
-			valueStyle = `font:700 15px/1.4 ` + MonoFont + `;color:` + Ink + `;word-break:break-all;`
+			valueStyle = `font:700 15px/1.4 ` + MonoFont + `;color:` + Ink + `;overflow-wrap:anywhere;`
 		}
 		rendered = append(rendered, `<tr>`+
 			`<td style="padding:10px 12px 10px 0;`+border+`font:400 14.5px/1.4 `+Font+`;color:`+InkSecondary+`;vertical-align:top;white-space:nowrap;">`+Esc(row.Label)+`</td>`+
