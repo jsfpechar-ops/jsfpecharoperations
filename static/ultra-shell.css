@@ -56,3 +56,208 @@
   color: var(--ink);
   border-bottom-color: var(--ink);
 }
+
+/* V2 Ultra phone tabbar and More sheet (host2.css is not loaded on body.v2). */
+body.v2 .ultra-tabbar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  body.v2:has(.ultra-tabbar) {
+    --tabbar-h: 64px;
+  }
+
+  body.v2:has(.ultra-tabbar) main {
+    padding-bottom: calc(var(--tabbar-h) + var(--tabbar-safe) + var(--space-12));
+  }
+
+  body.v2 .ultra-tabbar {
+    position: fixed;
+    inset: auto 0 0 0;
+    display: flex;
+    align-items: stretch;
+    min-height: calc(var(--tabbar-h) + var(--tabbar-safe));
+    padding: var(--space-1) max(var(--space-1), env(safe-area-inset-right, 0px)) calc(var(--space-2) + var(--tabbar-safe)) max(var(--space-1), env(safe-area-inset-left, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-sizing: border-box;
+    z-index: var(--z-sticky);
+  }
+
+  body.v2 .ultra-tabbar a {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--space-1) / 2);
+    min-height: var(--control-h-phone);
+    padding: var(--space-1) var(--space-1);
+    color: var(--ink-3);
+    text-decoration: none;
+    font-size: var(--size-11);
+    font-weight: 600;
+    line-height: 1.2;
+    position: relative;
+    white-space: nowrap;
+  }
+
+  body.v2 .ultra-tabbar a > span:not(.ui-tabbar-ic):not(.ui-nav-count) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.v2 .ultra-tabbar .ui-tabbar-ic {
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-h-phone);
+    height: calc(var(--space-6) + var(--space-1));
+    border-radius: var(--radius-pill);
+  }
+
+  body.v2 .ultra-tabbar .ui-tabbar-ic .ui-icon,
+  body.v2 .ultra-tabbar .ui-tabbar-ic svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.8;
+  }
+
+  body.v2 .ultra-tabbar a[aria-current="page"] {
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  body.v2 .ultra-tabbar a[aria-current="page"] .ui-tabbar-ic {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  body.v2 .ultra-tabbar a[aria-current="page"] .ui-icon,
+  body.v2 .ultra-tabbar a[aria-current="page"] svg {
+    stroke-width: 2.2;
+  }
+
+  body.v2 .ultra-tabbar .ui-nav-count {
+    position: absolute;
+    top: var(--space-1);
+    left: calc(50% + var(--space-2));
+    min-width: var(--space-4);
+    height: var(--space-4);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--size-11);
+    font-weight: 700;
+    line-height: 1;
+    display: inline-grid;
+    place-items: center;
+  }
+
+  body.v2 #more-sheet.ui-dialog {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    z-index: var(--z-dialog);
+  }
+
+  body.v2 #more-sheet.ui-dialog::backdrop {
+    background: var(--scrim);
+  }
+
+  body.v2 #more-sheet .ui-sheet {
+    background: var(--surface);
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    max-height: 85dvh;
+    overflow: auto;
+    padding: var(--space-2) var(--space-4) calc(var(--space-5) + var(--tabbar-safe));
+    box-shadow: var(--shadow-3);
+    box-sizing: border-box;
+  }
+
+  body.v2 #more-sheet .ui-sheet-handle {
+    display: block;
+    width: var(--space-8);
+    height: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--line-strong);
+    margin: var(--space-1) auto var(--space-3);
+  }
+
+  body.v2 #more-sheet .ui-menu-panel.ui-sheet-list {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 0 var(--space-3);
+    background: transparent;
+  }
+
+  body.v2 #more-sheet .ui-menu-panel.ui-sheet-list form {
+    margin: 0;
+  }
+
+  body.v2 #more-sheet .ui-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--control-h-phone);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-2);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--body-size);
+    font-weight: 500;
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+
+  body.v2 #more-sheet .ui-menu-item svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--ink-3);
+  }
+
+  body.v2 #more-sheet .ui-menu-item:hover,
+  body.v2 #more-sheet .ui-menu-item:active {
+    background: var(--surface-2);
+  }
+
+  body.v2 #more-sheet .ui-btn.ui-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: var(--control-h-phone);
+    padding: 0 var(--control-px);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--control-font);
+    font-weight: var(--control-weight);
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+}
