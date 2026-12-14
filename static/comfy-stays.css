@@ -212,3 +212,11 @@ body.v2 .stays-cleanup-btn {
     border-radius: var(--radius-md, 12px);
   }
 }
+
+body.v2 .host-stay-detail .link-window-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 12px;
+}

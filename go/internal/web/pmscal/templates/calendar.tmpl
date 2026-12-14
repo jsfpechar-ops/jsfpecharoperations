@@ -1,4 +1,4 @@
-{{define "calendar.head"}}<link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261211-6"><link rel="stylesheet" href="/static/pms-calendar.css?v=20261211-6"><script src="/static/pms-calendar.js?v=20261211-6" defer></script>{{end}}
+{{define "calendar.head"}}<link rel="stylesheet" href="/static/dashboard-calendar.css?v=20261214-cal-modal1"><link rel="stylesheet" href="/static/pms-calendar.css?v=20261211-6"><script src="/static/pms-calendar.js?v=20261211-6" defer></script>{{end}}
 {{define "calendar.secondary"}}<span class="pmscal-head-actions"><a class="ui-btn ui-btn-secondary" href="/calendar/pricing">{{t "pmscal.pricing.link"}}</a><a class="ui-btn ui-btn-secondary" href="/?cal_view=auto">{{t "pmscal.form.stays_view"}}</a></span>{{end}}
 {{define "pmscal.chev"}}<svg class="cal-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{{if eq . "prev"}}<path d="m14 7-5 5 5 5"/>{{else}}<path d="m10 7 5 5-5 5"/>{{end}}</svg>{{end}}
 {{define "calendar"}}

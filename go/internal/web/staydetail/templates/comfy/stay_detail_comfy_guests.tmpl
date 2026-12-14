@@ -5,7 +5,7 @@
 <div class="stay-guests-h"><h2 class="sec">{{t "stay.detail.guests.title"}}<span class="sub ph-hide">{{if .Progress.Expected}}{{.Progress.Filled}} / {{deref_int .Progress.Expected}}{{else if .Progress.Guests}}{{len .Progress.Guests}}{{else}}–{{end}}</span></h2>
   <div class="stay-guests-actions ph-hide"><a class="btn ghost" href="#stay-quick-edit" data-open-details>{{t "host.edit_count"}}</a><a class="btn ghost" href="/reservations/{{$id}}/guests/new?return_to={{$selfRet}}">+ {{t "stay.detail.cta.add_guest"}}</a></div>
 </div>
-{{with .LinkWindow}}<p class="sub link-window-line ph-hide" data-link-window="{{.State}}"><span class="link-window{{if eq .State "from"}} is-later{{end}}">{{if eq .State "now"}}{{t "workflow.link.now"}}{{else}}{{t "workflow.link.from" "date" (date_cz .Opens)}}{{end}}</span>{{if eq .State "from"}}{{help_tip "link-window-help" (t "workflow.link.why")}} <button class="btn ghost" type="button" data-copy="stay-link" data-copy-label="{{t "workflow.link.copy_own"}}" data-copied-label="{{t "stay.detail.link_copied"}}" data-copy-own-link>{{t "workflow.link.copy_own"}}</button>{{end}}</p>{{end}}
+{{with .LinkWindow}}<p class="sub link-window-line ph-hide" data-link-window="{{.State}}"><span class="link-window{{if eq .State "from"}} is-later{{end}}">{{if eq .State "now"}}{{t "workflow.link.now"}}{{else}}{{t "workflow.link.from" "date" (date_cz .Opens)}}{{end}}</span>{{if eq .State "from"}}{{help_tip "link-window-help" (t "workflow.link.why")}}{{end}}</p>{{end}}
 
 {{if and .StayClaim.State (or (ne .StayClaim.State "unclaimed") .StayClaim.GuestAccessLockedAt)}}
 <div class="card stay-claim-line ph-hide" data-stay-claim>

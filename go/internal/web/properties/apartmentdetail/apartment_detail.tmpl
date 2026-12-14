@@ -924,17 +924,15 @@
 
 {{define "apartmentdetail.calendars"}}
 {{$a := .A}}
-{{$connectOpen := or (not .Feeds) .JustCreated .AddCalendar}}
 <div class="property-view-head">
   <div class="field-label-row"><h2 class="ui-section-h" id="calendars">{{t "apartments.table.calendars"}}</h2>{{help_tip "calendars-help" (t "apartment.form.calendars.lede")}}</div>
   <div class="actions">
-    {{if .Feeds}}<a class="ui-btn ui-btn-secondary ui-btn-compact" href="{{.Base}}?view=settings&amp;section=calendars&amp;add_calendar=1#calendar-connect" data-calendar-add>{{t "property_nav.add_calendar"}}</a>{{end}}
     {{if not .JustCreated}}<a class="ui-btn ui-btn-quiet ui-btn-compact" href="/reservations?new=1&amp;apartment={{$a.ID}}#add-stay-panel">{{t "property_create.created_manual"}}</a>{{end}}
     {{if .Feeds}}{{sync_calendars_button (print .Base "?view=settings&section=calendars")}}{{end}}
   </div>
 </div>
 
-<div class="property-bookings{{if not $connectOpen}} is-list-only{{end}}">
+<div class="property-bookings">
   <div class="property-feeds">
     {{if .Feeds}}
     <div class="panel tight scroll-x">
@@ -973,7 +971,7 @@
     {{end}}
   </div>
 
-  <div class="calendar-connect{{if not $connectOpen}} is-collapsed{{end}}" id="calendar-connect" data-calendar-connect>
+  <div class="calendar-connect" id="calendar-connect" data-calendar-connect>
   <form method="post" action="{{.Base}}/feeds" class="panel calendar-add-form" id="calendar-add">
     <input type="hidden" name="_csrf" value="{{csrf}}">
     <h2>{{t "apartment.form.calendars.connect_title"}}</h2>
