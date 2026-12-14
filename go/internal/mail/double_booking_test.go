@@ -20,7 +20,7 @@ func TestBuildDoubleBooking(t *testing.T) {
 	if !strings.Contains(c.HTML, "/reservations/42") {
 		t.Fatalf("html missing the stay button")
 	}
-	if !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+	if !strings.Contains(c.HTML, `padding:15px 28px;border-radius:10px;`) {
 		t.Fatalf("html missing full-area clickable CTA")
 	}
 

@@ -52,7 +52,7 @@ func TestGuestGuideBlocksSecondaryCallout(t *testing.T) {
 	g := &GuestGuide{GuideURL: "https://example.com/l/t/1/guide"}
 	sec := GuestGuideBlocks("en", g, GuideBlockSecondary, false)
 	html := strings.Join(sec.Blocks, "")
-	if !strings.Contains(html, "border:1px solid") {
+	if !strings.Contains(html, "border:1.5px solid") {
 		t.Fatal("bordered callout")
 	}
 	if !strings.Contains(html, "border:2px solid "+BrandAction) {
@@ -106,7 +106,7 @@ func TestBuildClaimWithGuideNoSecrets(t *testing.T) {
 			t.Fatalf("leak %q", bad)
 		}
 	}
-	if !strings.Contains(out.HTML, "border:1px solid") {
+	if !strings.Contains(out.HTML, "border:1.5px solid") {
 		t.Fatal("secondary guide callout expected under claim CTA")
 	}
 }

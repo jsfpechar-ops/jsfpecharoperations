@@ -64,7 +64,7 @@ func compareStayFee(t *testing.T, c stayFeeCase, got Content) {
 	if got.Text != c.Text {
 		t.Errorf("%s: text\n got %q\nwant %q", c.Name, got.Text, c.Text)
 	}
-	if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+	if !strings.Contains(got.HTML, `padding:15px 28px;border-radius:10px;`) {
 		t.Errorf("%s: html missing full-area clickable CTA", c.Name)
 	}
 	if !strings.Contains(got.HTML, `alt="UbyHost"`) {

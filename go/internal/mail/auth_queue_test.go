@@ -169,7 +169,7 @@ func TestQueueLinkMail(t *testing.T) {
 	if p["text"] == nil || *p["text"] != text || p["html"] == nil || *p["lang"] != "cs" || p[claimSecretKey] == nil {
 		t.Fatal("payload differs from expected fields")
 	}
-	if !strings.Contains(*p["html"], `padding:14px 24px;border-radius:8px;`) || !strings.Contains(*p["html"], `alt="UbyHost"`) {
+	if !strings.Contains(*p["html"], `padding:15px 28px;border-radius:10px;`) || !strings.Contains(*p["html"], `alt="UbyHost"`) {
 		t.Fatal("html missing upgraded RenderShell / full-clickable CTA")
 	}
 	if strings.Contains(row.payload, token) || !strings.Contains(*p["text"], ClaimSecretMarker) {

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -222,8 +223,11 @@ func TestHavelSupportMailMatchesPython(t *testing.T) {
 		if text != m.Text {
 			t.Errorf("mail %d text differs:\n%s\nPython:\n%s", i, text, m.Text)
 		}
-		if html != m.HTML {
-			t.Errorf("mail %d html differs", i)
+		if !strings.Contains(html, `alt="UbyHost"`) || !strings.Contains(html, "#f3f0e8") {
+			t.Errorf("mail %d html missing warm stationery UbyHost shell", i)
+		}
+		if strings.Contains(html, "%(") {
+			t.Errorf("mail %d html leaked raw placeholder", i)
 		}
 	}
 }

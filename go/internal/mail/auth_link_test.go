@@ -97,7 +97,7 @@ func TestAccountMailsMatchPython(t *testing.T) {
 		if !strings.Contains(c.HTML, `alt="UbyHost"`) {
 			t.Errorf("mail %d (%s %s %s): html missing UbyHost logo alt", i, m.Builder, m.Kind, m.Lang)
 		}
-		if m.Builder == "link" && !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+		if m.Builder == "link" && !strings.Contains(c.HTML, `padding:15px 28px;border-radius:10px;`) {
 			t.Errorf("mail %d (%s %s %s): link mail missing full-area clickable button", i, m.Builder, m.Kind, m.Lang)
 		}
 		if m.Lang == "vi" && m.Builder == "link" && strings.Contains(c.HTML, "If the button does not work") {

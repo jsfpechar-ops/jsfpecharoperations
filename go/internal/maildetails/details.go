@@ -95,11 +95,7 @@ func (r Renderer) ReceiptDetails(ctx context.Context, pool *pgxpool.Pool, reserv
 		return "", nil
 	}
 	if asHTML {
-		out := mailnotify.BlockSection(title, lines[0])
-		for _, l := range lines[1:] {
-			out += mailnotify.BlockParagraph(l, false)
-		}
-		return out, nil
+		return mailnotify.BlockReceiptSummary(title, lines), nil
 	}
 	return strings.Join(append([]string{title}, lines...), "\n"), nil
 }

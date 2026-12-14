@@ -102,7 +102,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	note := completionGuestText(lang, "mail_completion_note", nil)
 	footer := GuestCompactFooterLines(lang, in.PropertyName, in.Host)
 
-	// Slot 1: clear completion badge + heading + intro (scannable for both guest and CC'd host).
+	// Slot 1: clear completion indicator + heading + brief 1-line intro.
 	blocks := []string{
 		BlockStatusPill(GuestStatusPillLabel(lang, "completed"), "success"),
 		BlockHeading(heading),
@@ -110,30 +110,7 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 	}
 	textLines := []string{intro}
 
-	// Slot 2: the stay at a glance (counts and property facts only).
-	var rows []PanelRow
-	if in.Expected != nil && *in.Expected != 0 {
-		rows = append(rows, PanelRow{
-			Label: completionGuestText(lang, "mail_completion_guests_label", nil),
-			Value: completionGuestText(lang, "mail_completion_guests_value",
-				Args{"filled": in.Filled, "expected": *in.Expected}),
-		})
-	}
-	if in.Checkin != "" {
-		rows = append(rows, PanelRow{Label: completionGuestText(lang, "mail_completion_checkin_label", nil), Value: in.Checkin})
-	}
-	if in.Checkout != "" {
-		rows = append(rows, PanelRow{Label: completionGuestText(lang, "mail_completion_checkout_label", nil), Value: in.Checkout})
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, BlockActionPanel(completionGuestText(lang, "mail_completion_panel_title", nil), rows, nil, ""))
-		textLines = append(textLines, "")
-		for _, r := range rows {
-			textLines = append(textLines, r.Label+": "+r.Value)
-		}
-	}
-
-	// Slot 3: access codes (door & entry codes) in high-contrast monospace cards.
+	// Slot 2: access codes FIRST (door & entry codes) in 34px high-contrast hero cards.
 	appendEntry := func(ec CompletionEntryCode) {
 		marker := entryCodeMarker(ec.Position)
 		blocks = append(blocks, BlockCodeCard(ec.Label, marker, ec.Instructions, ""))
@@ -172,15 +149,35 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		textLines = append(textLines, "", noteCodes)
 	}
 
+	// Slot 3: stay summary as a clean ruled white ledger.
+	var rows []PanelRow
+	if in.Checkin != "" {
+		rows = append(rows, PanelRow{Label: completionGuestText(lang, "mail_completion_checkin_label", nil), Value: in.Checkin})
+	}
+	if in.Checkout != "" {
+		rows = append(rows, PanelRow{Label: completionGuestText(lang, "mail_completion_checkout_label", nil), Value: in.Checkout})
+	}
+	if in.Expected != nil && *in.Expected != 0 {
+		rows = append(rows, PanelRow{
+			Label: completionGuestText(lang, "mail_completion_guests_label", nil),
+			Value: completionGuestText(lang, "mail_completion_guests_value",
+				Args{"filled": in.Filled, "expected": *in.Expected}),
+		})
+	}
+	if len(rows) > 0 {
+		blocks = append(blocks, BlockActionPanel(completionGuestText(lang, "mail_completion_panel_title", nil), rows, nil, ""))
+		textLines = append(textLines, "")
+		for _, r := range rows {
+			textLines = append(textLines, r.Label+": "+r.Value)
+		}
+	}
+
 	// Slot 4: stay fee (if due). Track whether a primary payment button was emitted
 	// so the guest guide automatically steps down to secondary style (max 1 primary CTA).
 	spayd := ""
 	hasPrimaryCTA := false
 	if in.Fee != nil {
 		feeBlocks, feeText, s := doorFeeBlock(lang, in.Fee)
-		for i, b := range feeBlocks {
-			feeBlocks[i] = upgradeLegacyButton(b)
-		}
 		blocks = append(blocks, feeBlocks...)
 		textLines = append(textLines, "")
 		textLines = append(textLines, feeText...)
@@ -203,13 +200,13 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		textLines = append(textLines, sec.Lines...)
 	}
 
-	// Slot 6: "What you sent" summary, filled in at send time.
+	// Slot 6: "What you sent" summary, filled in at send time in compact quiet fine print.
 	if in.SentDetails {
 		blocks = append(blocks, ReceiptDetailsMarker)
 		textLines = append(textLines, "", ReceiptDetailsMarker)
 	}
 
-	// Slot 7: closing note. (HostURL intentionally omitted from guest-facing completion e-mail.)
+	// Slot 7: brief closing fine print. (HostURL intentionally omitted from guest-facing completion e-mail.)
 	blocks = append(blocks, BlockFinePrint(note))
 	textLines = append(textLines, "", note)
 
@@ -221,6 +218,8 @@ func BuildCompletion(publicBaseURL string, in CompletionInput) CompletionOutput 
 		Title:          in.PropertyName,
 		Preheader:      preheader,
 		PropertyHeader: in.PropertyName,
+		StayDates:      in.Dates,
+		Host:           in.Host,
 		Blocks:         blocks,
 		FooterLines:    footer,
 	})
@@ -259,12 +258,4 @@ func completionMoment(lang, day string, hour *int64, key string) string {
 		return shown
 	}
 	return completionGuestText(lang, key, Args{"date": shown, "time": fmt.Sprintf("%02d:00", *hour)})
-}
-
-func upgradeLegacyButton(block string) string {
-	oldTD := `style="background:` + BrandAction + `;border-radius:8px;padding:14px 24px;"`
-	newTD := `style="background:` + BrandAction + `;border-radius:8px;mso-padding-alt:14px 24px;"`
-	oldA := `style="display:block;padding:0;font:600 16px/20px `
-	newA := `style="display:inline-block;padding:14px 24px;border-radius:8px;background:` + BrandAction + `;font:600 16px/20px `
-	return strings.ReplaceAll(strings.ReplaceAll(block, oldTD, newTD), oldA, newA)
 }

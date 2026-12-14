@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/stayfee"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ubyport"
@@ -253,6 +254,28 @@ func (d Direct) enqueue(ctx context.Context, kind, key, to, subject, payload str
 	return err
 }
 
+func formatBookingCZK(amount int, lang string) string {
+	s := strconv.Itoa(amount)
+	if len(s) > 3 {
+		var b strings.Builder
+		rem := len(s) % 3
+		if rem > 0 {
+			b.WriteString(s[:rem])
+		}
+		for i := rem; i < len(s); i += 3 {
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(s[i : i+3])
+		}
+		s = b.String()
+	}
+	if lang == "cs" {
+		return s + " Kč"
+	}
+	return s + " CZK"
+}
+
 // notifyHost is booking_direct.notify_request: one short Czech mail to the host.
 func (d Direct) notifyHost(ctx context.Context, in DirectInput, id, owner int64, aptName string, entity *int64) error {
 	host, err := d.hostEmail(ctx, entity)
@@ -260,10 +283,37 @@ func (d Direct) notifyHost(ctx context.Context, in DirectInput, id, owner int64,
 		return err
 	}
 	f := facts(in, aptName, "cs")
-	f["link"] = hostweb.PublicBase(d.Getenv) + "/apartments/" + strconv.FormatInt(in.ApartmentID, 10) + "/booking-site"
-	payload := `{"text": ` + ubyport.PyString(guestStrings.T("cs", "site_booking.mail.request_text", f)) + `, "lang": "cs"}`
+	publicBase := hostweb.PublicBase(d.Getenv)
+	link := publicBase + "/apartments/" + strconv.FormatInt(in.ApartmentID, 10) + "/booking-site"
+	f["link"] = link
+	subject := guestStrings.T("cs", "site_booking.mail.request_subject", f)
+	text := guestStrings.T("cs", "site_booking.mail.request_text", f)
+	rows := []mailnotify.PanelRow{
+		{Label: "Ubytování", Value: aptName},
+		{Label: "Termín", Value: fmt.Sprint(f["dates"])},
+		{Label: "Host", Value: fmt.Sprint(f["name"])},
+		{Label: "Hosté", Value: fmt.Sprint(f["guests"])},
+		{Label: "Částka", Value: formatBookingCZK(in.Q.TotalCZK, "cs")},
+	}
+	html := mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL: publicBase,
+		Lang:          "cs",
+		Title:         subject,
+		Preheader:     subject,
+		CategoryLabel: "Přímá rezervace",
+		Blocks: []string{
+			mailnotify.BlockStatusPill("Nová žádost o rezervaci", "info"),
+			mailnotify.BlockHeading(subject),
+			mailnotify.BlockActionPanel("Přehled rezervace", rows, nil, ""),
+			mailnotify.BlockActionButton(link, "Otevřít rezervaci"),
+		},
+		FooterLines:   []any{"UbyHost"},
+		FallbackURL:   link,
+		FallbackLabel: mailnotify.HostLinkFallback("cs"),
+	})
+	payload := `{"text": ` + ubyport.PyString(text) + `, "html": ` + ubyport.PyString(html) + `, "lang": "cs"}`
 	return d.enqueue(ctx, "site_booking_request_host", fmt.Sprintf("site_booking:%d:request_host", id), host,
-		guestStrings.T("cs", "site_booking.mail.request_subject", f), payload, in, owner)
+		subject, payload, in, owner)
 }
 
 // notifyGuest is booking_direct.notify_request_guest: the guest's copy of the
@@ -279,19 +329,40 @@ func (d Direct) notifyGuest(ctx context.Context, in DirectInput, id, owner int64
 	}
 	f := facts(in, aptName, lang)
 	var lines []string
+	var payBlocks []string
 	for _, r := range rails {
 		switch r.Key {
 		case "iban":
 			lines = append(lines, guestStrings.T(lang, "site_booking.mail.request_guest_iban",
 				map[string]any{"iban": r.IBAN, "vs": r.VS, "amount": r.Amount}))
+			title := "Bank transfer"
+			lblAcc, lblVS, lblAmt := "Account (IBAN)", "Variable symbol", "Amount"
+			if lang == "cs" {
+				title, lblAcc, lblVS, lblAmt = "Bankovní převod", "Účet (IBAN)", "Variabilní symbol", "Částka"
+			}
+			payBlocks = append(payBlocks, mailnotify.BlockActionPanel(title, []mailnotify.PanelRow{
+				{Label: lblAcc, Value: r.IBAN, Mono: true},
+				{Label: lblVS, Value: r.VS, Mono: true},
+				{Label: lblAmt, Value: formatBookingCZK(r.Amount, lang)},
+			}, nil, ""))
 		case "revolut":
 			lines = append(lines, guestStrings.T(lang, "site_booking.mail.request_guest_revolut", map[string]any{"link": r.Link}))
-		default:
-			if r.Note != "" {
-				lines = append(lines, r.Note)
-			} else {
-				lines = append(lines, guestStrings.T(lang, "pp.book.req_cash_default", nil))
+			payLabel := "Pay with Revolut"
+			if lang == "cs" {
+				payLabel = "Zaplatit přes Revolut"
 			}
+			payBlocks = append(payBlocks, mailnotify.BlockQuietLink(r.Link, payLabel))
+		default:
+			note := r.Note
+			if note == "" {
+				note = guestStrings.T(lang, "pp.book.req_cash_default", nil)
+			}
+			lines = append(lines, note)
+			cashTitle := "Cash"
+			if lang == "cs" {
+				cashTitle = "Hotovost"
+			}
+			payBlocks = append(payBlocks, mailnotify.BlockCallout(cashTitle, note, "info"))
 		}
 	}
 	f["ways"] = strings.Join(lines, "\n\n")
@@ -299,7 +370,8 @@ func (d Direct) notifyGuest(ctx context.Context, in DirectInput, id, owner int64
 	if err != nil {
 		return err
 	}
-	link, err := ManageURL(ctx, d.Pool, hostweb.PublicBase(d.Getenv), secret, in.ApartmentID, id)
+	publicBase := hostweb.PublicBase(d.Getenv)
+	link, err := ManageURL(ctx, d.Pool, publicBase, secret, in.ApartmentID, id)
 	if err != nil {
 		return err
 	}
@@ -308,9 +380,44 @@ func (d Direct) notifyGuest(ctx context.Context, in DirectInput, id, owner int64
 	if err != nil {
 		return err
 	}
+	subject := guestStrings.T(lang, "site_booking.mail.request_guest_subject", f)
 	text := guestStrings.T(lang, "site_booking.mail.request_guest_text", f) + "\n\n" +
 		guestStrings.T(lang, "site_booking.mail.request_guest_link", map[string]any{"link": link})
-	payload := `{"text": ` + ubyport.PyString(text) + `, "lang": "` + lang + `", "reply_to": ` + ubyport.PyString(host) + `}`
+	ctaLabel := "View your booking"
+	stayTitle, lblDates, lblTotal := "Booking summary", "Dates", "Total"
+	if lang == "cs" {
+		ctaLabel = "Otevřít rezervaci"
+		stayTitle, lblDates, lblTotal = "Přehled rezervace", "Termín", "Celkem"
+	}
+	var hostObj *mailnotify.Host
+	if host != "" {
+		hostObj = &mailnotify.Host{Email: host}
+	}
+	footerLines := mailnotify.GuestCompactFooterLines(lang, aptName, hostObj)
+	blocks := []string{
+		mailnotify.BlockStatusPill(stayTitle, "info"),
+		mailnotify.BlockHeading(subject),
+		mailnotify.BlockActionPanel("", []mailnotify.PanelRow{
+			{Label: lblDates, Value: fmt.Sprint(f["dates"])},
+			{Label: lblTotal, Value: formatBookingCZK(in.Q.TotalCZK, lang)},
+		}, nil, ""),
+	}
+	blocks = append(blocks, payBlocks...)
+	blocks = append(blocks, mailnotify.BlockActionButton(link, ctaLabel))
+	html := mailnotify.RenderShell(mailnotify.RenderShellParams{
+		PublicBaseURL:  publicBase,
+		Lang:           lang,
+		Title:          aptName,
+		Preheader:      subject,
+		PropertyHeader: aptName,
+		StayDates:      fmt.Sprint(f["dates"]),
+		Host:           hostObj,
+		Blocks:         blocks,
+		FooterLines:    footerLines,
+		FallbackURL:    link,
+		FallbackLabel:  mailnotify.GuestText(lang, "mail_link_fallback", nil),
+	})
+	payload := `{"text": ` + ubyport.PyString(text) + `, "html": ` + ubyport.PyString(html) + `, "lang": "` + lang + `", "reply_to": ` + ubyport.PyString(host) + `}`
 	return d.enqueue(ctx, "site_booking_request_guest", fmt.Sprintf("site_booking:%d:request_guest", id), strings.TrimSpace(in.Email),
-		guestStrings.T(lang, "site_booking.mail.request_guest_subject", f), payload, in, owner)
+		subject, payload, in, owner)
 }

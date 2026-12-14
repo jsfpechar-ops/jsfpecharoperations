@@ -104,7 +104,7 @@ func TestReminderGolden(t *testing.T) {
 		if strings.Contains(got.Text, "\u2014") || strings.Contains(got.HTML, "\u2014") {
 			t.Errorf("%s: reminder contains em dash", c.Name)
 		}
-		if !strings.Contains(got.HTML, `padding:14px 24px;border-radius:8px;`) {
+		if !strings.Contains(got.HTML, `padding:15px 28px;border-radius:10px;`) {
 			t.Errorf("%s: reminder missing full-area clickable CTA button", c.Name)
 		}
 		if strings.Contains(got.Text, "%(") || strings.Contains(got.HTML, "%(") {

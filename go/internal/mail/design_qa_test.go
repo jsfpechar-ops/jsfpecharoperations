@@ -7,7 +7,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
-const primaryCTAMarker = `padding:14px 24px;border-radius:8px;background:` + mailnotify.BrandAction
+const primaryCTAMarker = `padding:15px 28px;border-radius:10px;background:` + mailnotify.BrandAction
 
 func assertHostMailQA(t *testing.T, name, lang, subject, text, html string, expectCTA bool) {
 	t.Helper()

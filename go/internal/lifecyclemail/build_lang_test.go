@@ -29,7 +29,7 @@ func TestBuildLifecycleLangAllLocales(t *testing.T) {
 			if !strings.Contains(c.HTML, `<html lang="`+lang+`">`) {
 				t.Errorf("%s %s: wrong html lang", lang, kind)
 			}
-			if !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+			if !strings.Contains(c.HTML, `padding:15px 28px;border-radius:10px;`) {
 				t.Errorf("%s %s: missing full-area clickable button", lang, kind)
 			}
 			if strings.Contains(c.Text, "%(") || strings.Contains(c.HTML, "%(") {

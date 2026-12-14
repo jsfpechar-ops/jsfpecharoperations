@@ -192,6 +192,7 @@ func BuildReminderGuest(publicBaseURL string, in ReminderGuestInput) Content {
 			Title:          in.PropertyName,
 			Preheader:      GuestText(lang, preheaderKey, Args{"hour": hourLabel}),
 			PropertyHeader: in.PropertyName,
+			Host:           in.Host,
 			Blocks:         blocks,
 			FooterLines:    footerLines,
 			FallbackURL:    in.StayURL,

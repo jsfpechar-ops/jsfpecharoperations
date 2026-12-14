@@ -26,19 +26,29 @@ import (
 	"strings"
 )
 
-// Brand tokens, copied from static/tokens.css and App/app/mail_notify.py.
+// Brand tokens for the warm hospitality stationery e-mail system.
 const (
 	LogoPath     = "/static/ubyhost-logo.jpg"
-	LogoWidth    = 180
-	Ink          = "#20201e"
-	InkSecondary = "#50504c"
-	InkMuted     = "#73736e"
-	Canvas       = "#f7f7f5"
+	LogoWidth    = 136
+	Ink          = "#171715"
+	InkSecondary = "#4b4742"
+	InkMuted     = "#6e6962"
+	Canvas       = "#f3f0e8"
 	Surface      = "#ffffff"
-	Line         = "#e4e4e1"
+	LetterheadBG = "#faf8f4"
+	Line         = "#d4cfc5"
+	LineSoft     = "#e6e1d7"
+	CodeBorder   = "#8a857d"
 	BrandAction  = "#ad4942"
-	BrandInk     = "#963e38"
-	BrandSoft    = "#f9e9e7"
+	BrandInk     = "#8b352f"
+	BrandSoft    = "#f9ecea"
+	SuccessInk   = "#1b5e36"
+	WarnBG       = "#fff8e6"
+	WarnBorder   = "#c98a12"
+	WarnInk      = "#5c3900"
+	UrgentBG     = "#fff5f5"
+	UrgentBorder = "#b42318"
+	UrgentInk    = "#7a1b12"
 
 	Font     = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 	MonoFont = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace"
@@ -185,78 +195,36 @@ type ShellParams struct {
 	FooterLines   []any    // see FooterText
 }
 
-// Shell is _shell: the branded light-mode card around the blocks.
+// Shell delegates to RenderShell so legacy callers share the unified warm stationery shell.
 func Shell(p ShellParams) string {
-	var footer strings.Builder
-	for i, line := range p.FooterLines {
-		if i > 0 {
-			footer.WriteString(`<div style="padding:4px 0 0 0;">` + footerLineHTML(line) + `</div>`)
-		} else {
-			footer.WriteString(`<div>` + footerLineHTML(line) + `</div>`)
-		}
-	}
-	preheaderHTML := ""
-	if p.Preheader != "" {
-		preheaderHTML = `<div style="display:none;font-size:1px;line-height:1px;max-height:0;` +
-			`max-width:0;opacity:0;overflow:hidden;mso-hide:all;">` + Esc(p.Preheader) + preheaderSpacer + `</div>`
-	}
-	logo := p.PublicBaseURL + LogoPath
-	width := strconv.Itoa(LogoWidth)
-	return `<!doctype html>
-<html lang="` + Esc(p.Lang) + `">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>` + Esc(p.Title) + `</title>
-</head>
-<body style="margin:0;padding:0;background:` + Canvas + `;">
-` + preheaderHTML + `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:` + Canvas + `;border-collapse:collapse;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:` + Surface + `;border:1px solid ` + Line + `;border-radius:14px;border-collapse:separate;">
-<tr><td style="padding:28px 24px 0 24px;">
-<img src="` + Esc(logo) + `" width="` + width + `" alt="UbyHost" style="display:block;border:0;outline:none;text-decoration:none;width:` + width + `px;max-width:100%;height:auto;">
-</td></tr>
-` + strings.Join(p.Blocks, "") + `
-<tr><td style="padding:28px 24px 28px 24px;">
-<div style="border-top:1px solid ` + Line + `;padding:16px 0 0 0;font:400 13px/1.6 ` + Font + `;color:` + InkMuted + `;">
-` + footer.String() + `
-</div>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-`
+	return RenderShell(RenderShellParams{
+		PublicBaseURL: p.PublicBaseURL,
+		Lang:          p.Lang,
+		Title:         p.Title,
+		Preheader:     p.Preheader,
+		Blocks:        p.Blocks,
+		FooterLines:   p.FooterLines,
+	})
 }
 
-// Button is _button: a bordered-cell button, 48px tall and clickable in Outlook.
+// Button renders the full-area clickable primary terracotta button.
 func Button(url, label string) string {
-	return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
-		`style="border-collapse:separate;margin:0 0 8px 0;">` +
-		`<tr><td style="background:` + BrandAction + `;border-radius:8px;` +
-		`padding:14px 24px;">` +
-		`<a href="` + Esc(url) + `" style="display:block;padding:0;` +
-		`font:600 16px/20px ` + Font + `;color:` + Surface + `;text-decoration:none;">` +
-		Esc(label) + `</a>` +
-		`</td></tr></table>`
+	return ActionButton(url, label)
 }
 
-// BlockHeading is _block_heading (the H1 row).
+// BlockHeading is the primary H1 heading row.
 func BlockHeading(text string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;">` +
-		`<h1 style="margin:0;font:600 22px/1.3 ` + Font + `;color:` + Ink + `;">` +
+	return `<tr><td style="padding:14px 28px 0 28px;">` +
+		`<h1 style="margin:0;font:700 24px/1.25 ` + Font + `;color:` + Ink + `;letter-spacing:-0.015em;">` +
 		Esc(text) + `</h1></td></tr>`
 }
 
-// BlockParagraph is _block_paragraph with the default size (16px, or 14px when muted).
+// BlockParagraph renders body copy (16px normal, 14px muted).
 func BlockParagraph(text string, muted bool) string {
 	return BlockParagraphSized(text, muted, 0)
 }
 
-// BlockParagraphSized is _block_paragraph; size 0 means the default.
+// BlockParagraphSized renders body copy at a specific font size; size 0 uses the default.
 func BlockParagraphSized(text string, muted bool, size int) string {
 	colour := InkSecondary
 	if muted {
@@ -268,105 +236,76 @@ func BlockParagraphSized(text string, muted bool, size int) string {
 			size = 14
 		}
 	}
-	return `<tr><td style="padding:12px 24px 0 24px;">` +
-		`<p style="margin:0;font:400 ` + strconv.Itoa(size) + `px/1.6 ` + Font + `;color:` + colour + `;">` +
+	return `<tr><td style="padding:10px 28px 0 28px;">` +
+		`<p style="margin:0;font:400 ` + strconv.Itoa(size) + `px/1.55 ` + Font + `;color:` + colour + `;">` +
 		Esc(text) + `</p></td></tr>`
 }
 
-// BlockSection is _block_section: a bold label over a body paragraph.
+// BlockSection renders a bold label over a body paragraph.
 func BlockSection(label, body string) string {
-	return `<tr><td style="padding:24px 24px 0 24px;">` +
-		`<div style="font:600 14px/1.4 ` + Font + `;color:` + Ink + `;padding:0 0 8px 0;">` +
+	return `<tr><td style="padding:20px 28px 0 28px;">` +
+		`<div style="font:700 13px/1.35 ` + Font + `;color:` + Ink + `;text-transform:uppercase;letter-spacing:0.05em;padding:0 0 6px 0;">` +
 		Esc(label) + `</div>` +
-		`<p style="margin:0;font:400 15px/1.6 ` + Font + `;color:` + InkSecondary + `;">` +
+		`<p style="margin:0;font:400 15px/1.55 ` + Font + `;color:` + InkSecondary + `;">` +
 		Esc(body) + `</p></td></tr>`
 }
 
-// BlockNote is _block_note: the tinted box with a label and pre-wrapped body.
+// BlockNote renders a warm stationery callout box with a label and pre-wrapped body.
 func BlockNote(label, body string) string {
-	return `<tr><td style="padding:24px 24px 0 24px;">` +
-		`<div style="background:` + BrandSoft + `;border-radius:10px;padding:16px 18px;">` +
-		`<div style="font:600 14px/1.4 ` + Font + `;color:` + BrandInk + `;padding:0 0 8px 0;">` +
+	return `<tr><td style="padding:18px 28px 0 28px;">` +
+		`<div style="background:` + LetterheadBG + `;border:1px solid ` + Line + `;border-left:4px solid ` + BrandAction + `;border-radius:8px;padding:14px 16px;">` +
+		`<div style="font:700 12.5px/1.35 ` + Font + `;color:` + BrandInk + `;text-transform:uppercase;letter-spacing:0.05em;padding:0 0 6px 0;">` +
 		Esc(label) + `</div>` +
-		`<div style="font:400 14px/1.6 ` + Font + `;color:` + Ink + `;` +
+		`<div style="font:400 14.5px/1.55 ` + Font + `;color:` + Ink + `;` +
 		`white-space:pre-wrap;word-break:break-word;">` + Esc(body) + `</div>` +
 		`</div></td></tr>`
 }
 
-// BlockFact is _block_fact: a label and one value.
+// BlockFact renders one labelled fact row.
 func BlockFact(label, value string) string {
-	return `<tr><td style="padding:20px 24px 0 24px;">` +
-		`<div style="font:600 14px/1.4 ` + Font + `;color:` + Ink + `;padding:0 0 6px 0;">` +
+	return `<tr><td style="padding:16px 28px 0 28px;">` +
+		`<div style="font:700 12px/1.35 ` + Font + `;color:` + InkMuted + `;text-transform:uppercase;letter-spacing:0.05em;padding:0 0 4px 0;">` +
 		Esc(label) + `</div>` +
-		`<div style="font:400 15px/1.5 ` + Font + `;color:` + Ink + `;">` + Esc(value) + `</div>` +
+		`<div style="font:600 15.5px/1.45 ` + Font + `;color:` + Ink + `;">` + Esc(value) + `</div>` +
 		`</td></tr>`
 }
 
-// BlockButton is _block_button.
+// BlockButton renders a padded primary button row.
 func BlockButton(url, label string) string {
-	return `<tr><td style="padding:8px 24px 0 24px;">` + Button(url, label) + `</td></tr>`
+	return BlockActionButton(url, label)
 }
 
-// PanelRow is one label/value row of a BlockPanel. Mono prints the value in a
-// monospace face, for values a guest copies by hand (IBAN, VS, reference).
+// PanelRow is one label/value row of a ruled ledger panel. Mono prints the value in
+// monospace for values copied by hand (IBAN, VS, reference).
 type PanelRow struct {
 	Label string
 	Value string
 	Mono  bool
 }
 
-// PanelAction is the optional button inside a BlockPanel.
+// PanelAction is the optional button inside a ledger panel.
 type PanelAction struct {
 	URL   string
 	Label string
 }
 
-// BlockPanel is _block_panel: a bordered sub-card with a title, rows, an optional
-// muted note and at most one button.
+// BlockPanel renders a ruled white ledger (delegating to BlockActionPanel).
 func BlockPanel(title string, rows []PanelRow, action *PanelAction, note string) string {
-	rendered := make([]string, 0, len(rows))
-	for _, row := range rows {
-		valueStyle := `font:600 15px/1.5 ` + Font + `;color:` + Ink + `;`
-		if row.Mono {
-			valueStyle = `font:400 14px/1.5 ` + MonoFont + `;color:` + Ink + `;word-break:break-all;`
-		}
-		rendered = append(rendered, "<tr>"+
-			`<td style="padding:0 12px 8px 0;font:400 13px/1.5 `+Font+`;color:`+InkMuted+
-			`;vertical-align:top;white-space:nowrap;">`+Esc(row.Label)+`</td>`+
-			`<td style="padding:0 0 8px 0;text-align:right;`+valueStyle+
-			`vertical-align:top;">`+Esc(row.Value)+`</td>`+
-			"</tr>")
-	}
-	parts := []string{
-		`<div style="font:600 15px/1.4 ` + Font + `;color:` + Ink + `;padding:0 0 10px 0;">` + Esc(title) + `</div>`,
-		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">` +
-			strings.Join(rendered, "") + `</table>`,
-	}
-	if note != "" {
-		parts = append(parts, `<div style="font:400 13px/1.6 `+Font+`;color:`+InkMuted+
-			`;padding:8px 0 0 0;">`+Esc(note)+`</div>`)
-	}
-	if action != nil {
-		parts = append(parts, `<div style="padding:14px 0 0 0;">`+Button(action.URL, action.Label)+`</div>`)
-	}
-	return `<tr><td style="padding:24px 24px 0 24px;">` +
-		`<div style="background:` + Canvas + `;border:1px solid ` + Line + `;` +
-		`border-radius:12px;padding:18px 20px;">` + strings.Join(parts, "") + `</div></td></tr>`
+	return BlockActionPanel(title, rows, action, note)
 }
 
-// BlockLink is _block_link: the full address under a button, for clients that break it.
+// BlockLink renders a compact fallback address under a button.
 func BlockLink(url, label string) string {
-	return `<tr><td style="padding:14px 24px 0 24px;">` +
-		`<div style="font:400 13px/1.6 ` + Font + `;color:` + InkMuted + `;">` + Esc(label) + `</div>` +
-		`<div style="font:400 13px/1.6 ` + Font + `;color:` + InkSecondary + `;word-break:break-all;">` +
-		`<a href="` + Esc(url) + `" style="color:` + BrandAction + `;text-decoration:underline;">` +
+	return `<tr><td style="padding:10px 28px 0 28px;">` +
+		`<div style="font:400 11.5px/1.45 ` + Font + `;color:` + InkMuted + `;word-break:break-all;">` + Esc(label) + ` ` +
+		`<a href="` + Esc(url) + `" style="color:` + InkMuted + `;text-decoration:underline;">` +
 		Esc(url) + `</a></div></td></tr>`
 }
 
-// BlockQuietLink is _block_quiet_link: a labelled underlined link with no button.
+// BlockQuietLink renders a secondary underlined link with no button.
 func BlockQuietLink(url, label string) string {
-	return `<tr><td style="padding:14px 24px 0 24px;">` +
-		`<div style="font:400 14px/1.5 ` + Font + `;color:` + InkSecondary + `;">` +
+	return `<tr><td style="padding:12px 28px 0 28px;">` +
+		`<div style="font:600 14px/1.5 ` + Font + `;color:` + InkSecondary + `;">` +
 		`<a href="` + Esc(url) + `" style="color:` + BrandAction + `;text-decoration:underline;">` +
 		Esc(label) + `</a></div></td></tr>`
 }

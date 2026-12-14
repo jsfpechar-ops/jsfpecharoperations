@@ -62,11 +62,11 @@ func TestBuildBillingTrialWithStatsLang(t *testing.T) {
 		if !strings.Contains(c.HTML, `<html lang="`+tc.lang+`">`) {
 			t.Errorf("%s: missing html lang", tc.lang)
 		}
-		if !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+		if !strings.Contains(c.HTML, `padding:15px 28px;border-radius:10px;`) {
 			t.Errorf("%s: missing full-area CTA button", tc.lang)
 		}
-		if !strings.Contains(c.HTML, `border-radius:12px;padding:18px 20px;`) {
-			t.Errorf("%s: missing BlockActionPanel card", tc.lang)
+		if !strings.Contains(c.HTML, `border-bottom:1px solid #e6e1d7;`) {
+			t.Errorf("%s: missing ruled ledger BlockActionPanel", tc.lang)
 		}
 		for _, want := range []string{tc.reassure, tc.wantGuests, tc.wantFiled, tc.wantPlan, "12", "9"} {
 			if !strings.Contains(c.HTML, want) {

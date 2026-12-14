@@ -310,7 +310,7 @@ func TestGoldenMails(t *testing.T) {
 		if !strings.Contains(c.HTML, `alt="UbyHost"`) {
 			t.Errorf("mail %d %s %s: html missing UbyHost logo alt", i, m.Kind, m.Lang)
 		}
-		if (m.Kind == "verify" || m.Kind == "exists") && !strings.Contains(c.HTML, `padding:14px 24px;border-radius:8px;`) {
+		if (m.Kind == "verify" || m.Kind == "exists") && !strings.Contains(c.HTML, `padding:15px 28px;border-radius:10px;`) {
 			t.Errorf("mail %d %s %s: html missing full-area clickable CTA", i, m.Kind, m.Lang)
 		}
 		if m.Lang == "vi" && strings.Contains(c.HTML, "If the button does not work") {
