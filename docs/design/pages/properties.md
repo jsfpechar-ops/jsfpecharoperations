@@ -26,6 +26,7 @@ Master version: 2.0.0. Adds only.
 - Canonical slugs: `basics`, `messages`, `police`, `autopilot`, `calendars`, `fee`, `lock`, `guide`. Backward-compatible aliases: `property` -> `basics`, `guests` -> `messages`, `reporting` / `automation` -> `police`, `?view=bookings` -> `calendars`.
 - `section=autopilot` renders the Autopilot trust level radio cards (`.trust-ladder-choices` / `.trust-ladder-card`, `flex-shrink: 0` on radio inputs) with an inline `?` help tip and mobile bottom clearance above the tabbar/help FAB.
 - `section=fee` preserves the 4-step Stay fee flow, "More details" (`ui-details-box`), guest pay rails + QR preview, and host signature dialog without JS.
+- `section=lock` (door access): TTLock connect wizard, manual/entry codes, and two 0–6 h selects (`door_code_early_hours`, `door_code_late_hours`) that set TTLock PIN validity before/after stay times; overlap warning preview uses the same window.
 
 ## Businesses (`/entities`, `entities.html`, brief 0140)
 - nav: `entities`; body_kind: `list` (the businesses table keeps the desktop table at 1280; a `settings` lane would turn it into cards); title `entities.title`; meta `entities.lede`; back link `entities.back` -> `/apartments` (or `common.back` -> `next`)
