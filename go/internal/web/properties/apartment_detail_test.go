@@ -254,8 +254,8 @@ func TestApartmentDetailPage(t *testing.T) {
 		`<form method="post" action="/feeds/1/delete" class="inline"`,
 		`<form method="post" action="/apartments/130201/feeds" class="panel calendar-add-form" id="calendar-add">`,
 		`<option value="other">`,
-		`<div class="calendar-connect is-collapsed" id="calendar-connect"`,
-	}, []string{`<details class="prop-sec"`, `Foreign feed`, `foreign.ics`})
+		`<div class="calendar-connect" id="calendar-connect"`,
+	}, []string{`<details class="prop-sec"`, `Foreign feed`, `foreign.ics`, `data-calendar-add`, `add_calendar=1#calendar-connect"`})
 	autoBody := adGet(mux, "/apartments/130201?view=settings&section=autopilot&trust_saved=1", 130001, 0, "en").Body.String()
 	adCheck(t, "autopilot", autoBody, []string{
 		`data-settings-section="autopilot"`,

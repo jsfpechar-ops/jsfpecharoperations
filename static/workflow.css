@@ -34,7 +34,7 @@
 
 .link-window { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-secondary); font-size: var(--text-xs); }
 .link-window.is-later { color: var(--amber-700); font-weight: 600; }
-.link-window-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; }
+.link-window-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 var(--space-3); }
 .link-window-note { margin: var(--space-2) 0 0; }
 
 

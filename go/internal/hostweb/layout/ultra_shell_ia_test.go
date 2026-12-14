@@ -3,6 +3,8 @@ package layout
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -162,5 +164,27 @@ func TestUltraSectionTabsOnlyWhenRequested(t *testing.T) {
 	body := renderUltraShell(t, "", Page{Title: "Calendar", Nav: "calendar"})
 	if strings.Contains(body, `data-sub-tabs`) {
 		t.Fatalf("a page without Section must render no section tab bar")
+	}
+}
+
+func TestUltraShellCSSStylesV2PhoneTabbarAndMoreSheet(t *testing.T) {
+	cssPath := filepath.Join("..", "..", "..", "..", "static", "ultra-shell.css")
+	raw, err := os.ReadFile(cssPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", cssPath, err)
+	}
+	css := string(raw)
+	for _, want := range []string{
+		"body.v2 .ultra-tabbar",
+		"@media (max-width: 1023px)",
+		"position: fixed;",
+		"flex-direction: column;",
+		"body.v2 #more-sheet.ui-dialog",
+		"body.v2 #more-sheet .ui-sheet",
+		"body.v2 #more-sheet .ui-menu-item",
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("static/ultra-shell.css missing %q (host2.css is not loaded on body.v2)", want)
+		}
 	}
 }
