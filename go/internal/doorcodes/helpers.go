@@ -71,9 +71,21 @@ func stayCheckinLabel(dateValue string, hour int64) (string, error) {
 // apartment_id but must not receive a door code until a unit is assigned.
 const sqlStayAssigned = "COALESCE(r.unit_assignment_state, 'assigned') = 'assigned'"
 
-// sqlStayClosed is a cancelled, archived, or unassigned stay: any issued PIN
-// must come off that unit's lock.
-const sqlStayClosed = "(r.status != 'active' OR r.archived_at IS NOT NULL OR COALESCE(r.unit_assignment_state, 'assigned') <> 'assigned')"
+// sqlStayClosed is a cancelled, archived, unassigned, or unit-moved stay: any
+// issued PIN must come off the lock it was written to. door_code.apartment_id
+// is stamped at EnsureRow; AssignReservationUnitScoped updates only reservation.
+const sqlStayClosed = "(r.status != 'active' OR r.archived_at IS NOT NULL OR COALESCE(r.unit_assignment_state, 'assigned') <> 'assigned' OR dc.apartment_id IS DISTINCT FROM r.apartment_id)"
+
+// codeBelongsToStay is true when the door_code row is bound to the stay's
+// current assigned unit. Overflow (unassigned) and a later unit move leave the
+// PIN on the old lock until reconcile revokes it; View and mail must not
+// expose that PIN in the meantime.
+func codeBelongsToStay(r Reservation, row *doorCode) bool {
+	if row == nil || !stayIsLive(&r) {
+		return false
+	}
+	return row.ApartmentID == r.ApartmentID
+}
 
 // eligibleSQL is _eligible_sql: the WHERE clause for a stay that may hold a code. dateArg is
 // the placeholder for today's Czech date (for example "$2").

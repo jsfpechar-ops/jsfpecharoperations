@@ -483,6 +483,50 @@ func TestLcRevokeDeletesIssuedCodeWhenStayUnassigned(t *testing.T) {
 	}
 }
 
+func TestLcRevokeDeletesIssuedCodeWhenStayMovedToOtherUnit(t *testing.T) {
+	e := newLcEnv(t)
+	e.issued()
+	aptB := e.insertApartment("Unit B", "666")
+	e.exec("UPDATE reservation SET apartment_id = $1 WHERE id = $2", aptB, e.res)
+	e.cancelTick()
+	if got := strings.Join(e.lk.deletes, ","); got != "code-1" {
+		t.Fatalf("deletes=%q, want code-1 from the old lock", got)
+	}
+	if e.rowExists(e.dc) {
+		t.Fatal("issued row for the old unit must be revoked then reset")
+	}
+	if !e.audited("door_code_revoked", fmt.Sprintf("door_code=%d", e.dc)) {
+		t.Fatal("door_code_revoked not audited")
+	}
+	if !e.audited("door_code_reset", fmt.Sprintf("door_code=%d", e.dc)) {
+		t.Fatal("door_code_reset not audited")
+	}
+	id, ok, err := e.svc.EnsureRow(e.ctx, e.res)
+	if err != nil || !ok || id == 0 {
+		t.Fatalf("EnsureRow on the new unit ok=%v id=%d err=%v", ok, id, err)
+	}
+	d, err := e.svc.loadDoorCode(e.ctx, "id = $1", id)
+	if err != nil || d == nil {
+		t.Fatalf("loadDoorCode: %v %v", d, err)
+	}
+	if d.ApartmentID != aptB || d.LockID != "666" {
+		t.Fatalf("new row apartment=%d lock=%s, want apt=%d lock=666", d.ApartmentID, d.LockID, aptB)
+	}
+}
+
+func TestLcPendingBecomesRevokedThenResetWhenStayMovedToOtherUnit(t *testing.T) {
+	e := newLcEnv(t)
+	aptB := e.insertApartment("Unit B", "666")
+	e.exec("UPDATE reservation SET apartment_id = $1 WHERE id = $2", aptB, e.res)
+	e.cancelTick()
+	if e.rowExists(e.dc) {
+		t.Fatal("pending row for the old unit must be revoked then reset")
+	}
+	if len(e.lk.deletes) != 0 {
+		t.Fatal("a row that never had a code deletes nothing")
+	}
+}
+
 func TestLcUnassignedPendingBecomesRevokedThenReset(t *testing.T) {
 	e := newLcEnv(t)
 	e.exec("UPDATE door_code SET state = $1 WHERE id = $2", StatePending, e.dc)
