@@ -98,7 +98,8 @@ func (l *Lifecycle) handleCancellations(ctx context.Context, nowISO string) erro
 	revived, err := l.doorCodeRows(ctx,
 		"SELECT "+lcDCCols+" FROM door_code dc JOIN reservation r ON r.id = dc.reservation_id "+
 			"WHERE dc.state IN ($1, $2) AND r.status = 'active' AND r.archived_at IS NULL "+
-			"AND "+sqlStayAssigned+" AND dc.pin_enc IS NOT NULL",
+			"AND "+sqlStayAssigned+" AND dc.apartment_id IS NOT DISTINCT FROM r.apartment_id "+
+			"AND dc.pin_enc IS NOT NULL",
 		StateRevokePending, StateRevokeFailed)
 	if err != nil {
 		return err

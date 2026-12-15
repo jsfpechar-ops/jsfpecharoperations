@@ -334,7 +334,7 @@ func (l *Lifecycle) setRevokeFailed(ctx context.Context, rowID int64, lastError,
 }
 
 // revokeOne is _revoke_one: claim one due revoke_pending row, delete its lock code and record
-// the outcome. A stay that is live again goes to reviveOne instead.
+// the outcome. A stay that is live again on this same unit goes to reviveOne instead.
 func (l *Lifecycle) revokeOne(ctx context.Context, rowID int64) error {
 	now := l.Clock.Now()
 	nowISO := iso(now)
@@ -361,7 +361,7 @@ func (l *Lifecycle) revokeOne(ctx context.Context, rowID int64) error {
 	if apt == nil || res == nil {
 		return nil
 	}
-	if stayIsLive(res) {
+	if codeBelongsToStay(*res, row) {
 		_, err := l.reviveOne(ctx, row, nowISO, nowISO)
 		return err
 	}

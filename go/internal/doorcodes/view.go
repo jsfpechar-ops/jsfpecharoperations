@@ -148,6 +148,12 @@ func (s *Service) View(ctx context.Context, r Reservation, a Apartment) (*Shown,
 	if row.State != StateIssued {
 		return nil, nil
 	}
+	if !codeBelongsToStay(r, row) {
+		if r.RegistrationCompletedAt != nil {
+			return s.preparing(*r.RegistrationCompletedAt), nil
+		}
+		return &Shown{State: "waiting"}, nil
+	}
 	pin, err := s.decryptField(row.PinEnc)
 	if err != nil {
 		return nil, err

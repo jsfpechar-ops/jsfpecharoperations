@@ -262,6 +262,18 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
+func (f *fixture) insertApartment(name, lockID string) int64 {
+	f.t.Helper()
+	var id int64
+	if err := f.svc.Pool.QueryRow(f.ctx,
+		"INSERT INTO apartment (internal_name, owner_user_id, lock_provider, lock_id, checkin_hour, checkout_hour, created_at) "+
+			"VALUES ($1, 7, 'ttlock', $2, 14, 10, $3) RETURNING id",
+		name, lockID, iso(f.now)).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
 func (f *fixture) insertReservation(dateFrom, dateTo string) int64 {
 	f.t.Helper()
 	var id int64
@@ -657,5 +669,117 @@ func TestEnsureRowSkipsUnassignedStay(t *testing.T) {
 	}
 	if ok {
 		t.Fatalf("EnsureRow created door_code %d for an unassigned stay", id)
+	}
+}
+
+func TestIssueDoesNotWritePinAfterUnitMove(t *testing.T) {
+	f := newFixture(t)
+	creates := 0
+	f.tl.create = func() (string, string, error) {
+		creates++
+		return "123456", "code-1", nil
+	}
+	aptB := f.insertApartment("Unit B", "666")
+	f.exec("UPDATE reservation SET apartment_id = $1 WHERE id = $2", aptB, f.res)
+	if f.issue(false) {
+		t.Fatal("Issue wrote a PIN on the old unit after the stay moved")
+	}
+	if creates != 0 {
+		t.Fatalf("TTLock create called %d times, want 0", creates)
+	}
+	d := f.row(f.dc)
+	if d.State != StatePending {
+		t.Fatalf("state=%s, want pending after not_eligible release", d.State)
+	}
+	if d.ApartmentID == aptB {
+		t.Fatal("pending row must keep the old apartment_id so cancellations can reset it")
+	}
+}
+
+func TestSendCodeMailSkipsUnassignedStay(t *testing.T) {
+	f := newFixture(t)
+	if !f.issue(false) {
+		t.Fatal("issue did not succeed")
+	}
+	f.mail.enqueued = nil
+	f.exec("UPDATE door_code SET notified_at = NULL WHERE id = $1", f.dc)
+	f.exec("UPDATE reservation SET unit_assignment_state = 'unassigned' WHERE id = $1", f.res)
+	f.svc.SendCodeMail(f.ctx, f.dc)
+	if len(f.mail.enqueued) != 0 {
+		t.Fatalf("unassigned stay was emailed a PIN (%d mails)", len(f.mail.enqueued))
+	}
+	d := f.row(f.dc)
+	if d.NotifiedAt != nil {
+		t.Fatal("notified_at must stay null when mail is skipped")
+	}
+}
+
+func TestSendCodeMailSkipsStayMovedToOtherUnit(t *testing.T) {
+	f := newFixture(t)
+	if !f.issue(false) {
+		t.Fatal("issue did not succeed")
+	}
+	f.mail.enqueued = nil
+	f.exec("UPDATE door_code SET notified_at = NULL WHERE id = $1", f.dc)
+	aptB := f.insertApartment("Unit B", "666")
+	f.exec("UPDATE reservation SET apartment_id = $1 WHERE id = $2", aptB, f.res)
+	f.svc.SendCodeMail(f.ctx, f.dc)
+	if len(f.mail.enqueued) != 0 {
+		t.Fatalf("moved stay was emailed the old unit PIN (%d mails)", len(f.mail.enqueued))
+	}
+}
+
+func TestViewHidesIssuedPinWhenStayUnassigned(t *testing.T) {
+	f := newFixture(t)
+	if !f.issue(false) {
+		t.Fatal("issue did not succeed")
+	}
+	res, err := f.svc.loadReservation(f.ctx, f.res)
+	if err != nil || res == nil {
+		t.Fatalf("loadReservation: %v", err)
+	}
+	apt, err := f.svc.loadApartment(f.ctx, f.apt)
+	if err != nil || apt == nil {
+		t.Fatalf("loadApartment: %v", err)
+	}
+	shown, err := f.svc.View(f.ctx, *res, *apt)
+	if err != nil || shown == nil || shown.State != "issued" || shown.PIN == "" {
+		t.Fatalf("want issued PIN before unassign, got %+v err=%v", shown, err)
+	}
+	f.exec("UPDATE reservation SET unit_assignment_state = 'unassigned' WHERE id = $1", f.res)
+	res, err = f.svc.loadReservation(f.ctx, f.res)
+	if err != nil || res == nil {
+		t.Fatalf("loadReservation after unassign: %v", err)
+	}
+	shown, err = f.svc.View(f.ctx, *res, *apt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown == nil || shown.State == "issued" || shown.PIN != "" {
+		t.Fatalf("unassigned stay still shows PIN: %+v", shown)
+	}
+}
+
+func TestViewHidesIssuedPinWhenStayMovedToOtherUnit(t *testing.T) {
+	f := newFixture(t)
+	if !f.issue(false) {
+		t.Fatal("issue did not succeed")
+	}
+	aptB := f.insertApartment("Unit B", "666")
+	f.exec("UPDATE reservation SET apartment_id = $1 WHERE id = $2", aptB, f.res)
+	res, err := f.svc.loadReservation(f.ctx, f.res)
+	if err != nil || res == nil {
+		t.Fatalf("loadReservation: %v", err)
+	}
+	apt, err := f.svc.loadApartment(f.ctx, aptB)
+	if err != nil || apt == nil {
+		t.Fatalf("loadApartment: %v", err)
+	}
+	shown, err := f.svc.View(f.ctx, *res, *apt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown == nil || shown.State == "issued" || shown.PIN != "" {
+		t.Fatalf("moved stay still shows old unit PIN: %+v", shown)
 	}
 }

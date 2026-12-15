@@ -83,6 +83,9 @@ func (s *Service) sendCodeMail(ctx context.Context, doorCodeID int64) error {
 	if err != nil || res == nil {
 		return err
 	}
+	if !codeBelongsToStay(*res, row) {
+		return nil
+	}
 	apt, err := s.loadApartment(ctx, row.ApartmentID)
 	if err != nil || apt == nil {
 		return err
@@ -369,6 +372,9 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 	if err != nil || res == nil {
 		return false, err
 	}
+	if res.ApartmentID != row.ApartmentID {
+		return false, s.releaseIssueClaim(ctx, doorCodeID, true, "not_eligible")
+	}
 	apt, err := s.loadApartment(ctx, row.ApartmentID)
 	if err != nil || apt == nil {
 		return false, err
@@ -586,7 +592,7 @@ func (s *Service) Issue(ctx context.Context, doorCodeID int64, allowGateway bool
 		if err != nil {
 			return false, err
 		}
-		if fresh != nil && fresh.Status == "active" && fresh.ArchivedAt == nil {
+		if fresh != nil && codeBelongsToStay(*fresh, row) {
 			s.SendCodeMail(ctx, doorCodeID)
 		}
 		return true, nil
