@@ -82,6 +82,54 @@ func TestFormatEmailEN(t *testing.T) {
 	assertNoPII(t, html)
 }
 
+// #1865 moved the morning brief onto mailnotify.RenderShell; a regression could
+// fall back to hand-built list HTML without host letterhead or the CTA button.
+func TestFormatEmailHTMLWarmStationery(t *testing.T) {
+	b := sampleBrief()
+	for _, tc := range []struct {
+		lang      string
+		wantLang  string
+		wantPanel string
+	}{
+		{"cs", "cs", "2026-12-05"},
+		{"en", "en", "2026-12-07"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			_, _, html := FormatEmail(b, tc.lang, "https://app.example.test/")
+			if !strings.Contains(html, `<html lang="`+tc.wantLang+`">`) {
+				t.Errorf("html missing lang=%q tag", tc.wantLang)
+			}
+			if !strings.Contains(html, `alt="UbyHost"`) || !strings.Contains(html, "#f3f0e8") {
+				t.Error("html missing warm stationery UbyHost shell")
+			}
+			if !strings.Contains(html, `padding:15px 28px;border-radius:10px;`) {
+				t.Error("html missing full-area dashboard CTA button")
+			}
+			if !strings.Contains(html, tc.wantPanel) {
+				t.Errorf("html missing arrival date panel value %q", tc.wantPanel)
+			}
+			if strings.Contains(html, "%(") {
+				t.Error("html leaked raw placeholder")
+			}
+		})
+	}
+}
+
+func TestFormatEmailHTMLEmptyListsUseSections(t *testing.T) {
+	empty := DailyBriefing{
+		HeadlineCS:      "Vše v pořádku.",
+		HeadlineEN:      "All clear.",
+		ZeroTouchRatePct: 100,
+		TotalStays30d:   3,
+	}
+	_, _, html := FormatEmail(empty, "cs", "https://app.example.test/")
+	for _, want := range []string{"Žádné příjezdy", "Žádné otevřené položky", `alt="UbyHost"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("empty brief html missing %q", want)
+		}
+	}
+}
+
 func assertNoPII(t *testing.T, body string) {
 	t.Helper()
 	if strings.Contains(body, "@") {
