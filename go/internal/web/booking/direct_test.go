@@ -168,3 +168,22 @@ func TestDirectStartMailOffAndRefusals(t *testing.T) {
 		t.Error("a refused request holds nothing")
 	}
 }
+
+func TestFormatBookingCZKThousands(t *testing.T) {
+	cases := []struct {
+		amount int
+		lang   string
+		want   string
+	}{
+		{100, "cs", "100 Kč"},
+		{6500, "cs", "6 500 Kč"},
+		{1234567, "cs", "1 234 567 Kč"},
+		{6500, "en", "6 500 CZK"},
+		{0, "en", "0 CZK"},
+	}
+	for _, c := range cases {
+		if got := formatBookingCZK(c.amount, c.lang); got != c.want {
+			t.Errorf("formatBookingCZK(%d, %q) = %q, want %q", c.amount, c.lang, got, c.want)
+		}
+	}
+}

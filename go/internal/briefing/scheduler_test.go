@@ -82,6 +82,37 @@ func TestFormatEmailEN(t *testing.T) {
 	assertNoPII(t, html)
 }
 
+func TestFormatEmailEmptySectionsUseRenderShell(t *testing.T) {
+	empty := DailyBriefing{
+		HeadlineCS:       "Vše v pořádku.",
+		HeadlineEN:       "All clear.",
+		ZeroTouchRatePct: 100,
+		TotalStays30d:    0,
+	}
+	_, text, html := FormatEmail(empty, "cs", "https://app.example.test/")
+	for _, want := range []string{"Žádné příjezdy.", "Žádné otevřené položky.", "100 % z 0 pobytů"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("cs empty brief text missing %q:\n%s", want, text)
+		}
+	}
+	if !strings.Contains(html, `alt="UbyHost"`) || !strings.Contains(html, `<html lang="cs">`) {
+		t.Errorf("cs empty brief html missing warm stationery shell:\n%s", html)
+	}
+	if strings.Contains(html, "%(") {
+		t.Error("cs empty brief html leaked raw placeholder")
+	}
+
+	_, enText, enHTML := FormatEmail(empty, "en", "https://app.example.test")
+	for _, want := range []string{"No arrivals.", "No open items.", "100 % of 0 stays"} {
+		if !strings.Contains(enText, want) {
+			t.Errorf("en empty brief text missing %q:\n%s", want, enText)
+		}
+	}
+	if !strings.Contains(enHTML, `alt="UbyHost"`) {
+		t.Error("en empty brief html missing UbyHost shell")
+	}
+}
+
 func assertNoPII(t *testing.T, body string) {
 	t.Helper()
 	if strings.Contains(body, "@") {
