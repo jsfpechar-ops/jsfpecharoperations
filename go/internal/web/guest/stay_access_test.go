@@ -16,9 +16,9 @@ func TestAccessBlockTemplateOrder(t *testing.T) {
 		AccessBlock: &stayAccessBlock{
 			ShowTitle: true,
 			Lines: []stayAccessLine{
-				{Label: "Gate", Code: "1111"},
+				{Label: "Gate", Code: "1111", Instructions: "Press the call button"},
 				{Label: "Building entrance", Code: "2222"},
-				{Label: "Your door code", Door: &doorCodeCard{State: "issued", PIN: "4815", Checkin: "14:00", Checkout: "10:00"}},
+				{Label: "Your door code", Instructions: "Lock is on the left", Door: &doorCodeCard{State: "issued", PIN: "4815", Checkin: "14:00", Checkout: "10:00"}},
 				{Label: "Garage", Code: "3333"},
 			},
 		},
@@ -42,6 +42,9 @@ func TestAccessBlockTemplateOrder(t *testing.T) {
 	}
 	if !strings.Contains(html, `id="door-code"`) {
 		t.Fatal("door-code id")
+	}
+	if !strings.Contains(html, "Press the call button") || !strings.Contains(html, "Lock is on the left") {
+		t.Fatal("host instructions should render on entry and door lines")
 	}
 }
 
