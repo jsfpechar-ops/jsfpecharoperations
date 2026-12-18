@@ -1,6 +1,6 @@
 # 2167: Add `ubyhost-web reencrypt-data-key` for PostgreSQL key rotation (K-PG04)
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 88bb5cba2 | Branch: task/2167-go-reencrypt-data-key
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens | Tier: A (crypto & data at rest)
 
