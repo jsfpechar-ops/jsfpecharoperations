@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Snapshot secrets (+ SQLite when not on PostgreSQL) and optional pg_dump into /data/backups.
+# Snapshot secrets and PostgreSQL pg_dump into /data/backups.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,24 +35,20 @@ wait_for_app_container() {
       sleep "${UBYHOST_BACKUP_WAIT_SECONDS}"
     fi
   done
-  echo "Refusing backup: no app container is running after ${UBYHOST_BACKUP_WAIT_TRIES} attempts (ubyhost-go or ubyhost-go-b on the Go-only stack, ubyhost on the Python stack). No backup was taken." >&2
+  echo "Refusing backup: no app container is running after ${UBYHOST_BACKUP_WAIT_TRIES} attempts (ubyhost-go or ubyhost-go-b). No backup was taken." >&2
   return 1
 }
 
 data_sh() {
   if ! ubyhost_app_exec sh -c "$1"; then
     if ! ubyhost_app_service >/dev/null; then
-      echo "Refusing backup: no app container is running (ubyhost-go or ubyhost-go-b on the Go-only stack, ubyhost on the Python stack)." >&2
+      echo "Refusing backup: no app container is running (ubyhost-go or ubyhost-go-b)." >&2
     fi
     return 1
   fi
 }
 
 run_backup_snapshot() {
-  if docker compose config --services 2>/dev/null | grep -x ubyhost >/dev/null; then
-    docker compose exec -T ubyhost bash /app/scripts/backup_data.sh
-    return
-  fi
   # shellcheck source=scripts/backup_snapshot.sh
   # shellcheck disable=SC1091
   source "${ROOT}/scripts/backup_snapshot.sh"

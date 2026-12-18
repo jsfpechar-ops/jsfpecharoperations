@@ -1,6 +1,6 @@
 # 2166: Property Settings Facelift (Phase 4) — Calendars, Door Access & Codes, Cleanup & Design Docs
 
-Status: todo
+Status: replaced — shipped in commit 0753d23b9 (briefs 2163-2166)
 Depends on: 2163, 2164, 2165 | Branch: cursor/2166-property-settings-calendars-lock-cleanup
 Executor: Haiku 5.5
 
