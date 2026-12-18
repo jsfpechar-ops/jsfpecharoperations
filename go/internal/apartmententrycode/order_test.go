@@ -29,6 +29,16 @@ func TestEntryCodeGuestOrder(t *testing.T) {
 	}
 }
 
+func TestEntryCodeGuestOrderCustomIgnoresUnknownKeys(t *testing.T) {
+	rows := []Row{{1, "gate"}, {2, "garage"}}
+	// "9" is not a slot; "door" without lock is ignored; remaining slots keep default tail order.
+	got := slotKinds(EntryCodeGuestOrderCustom(rows, false, "9,door,2,1"))
+	want := []string{"garage", "gate"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
 func TestEntryCodeGuestOrderCustomAndMove(t *testing.T) {
 	rows := []Row{{1, "other"}, {2, "gate"}}
 	// Default: gate (2), DOOR, other (1)
