@@ -13,4 +13,5 @@ Run Go unit/integration tests from `go/`: `go test <pkg> -count=1 2>&1 | tail -3
 | Deploy scripts, Caddyfile, compose | `shellcheck -S error deploy/lightsail/scripts/*.sh scripts/*.sh`; CI job `caddy` checks both Caddyfiles |
 | Merge guard (`scripts/merge-guard-lib.sh`) | `bash scripts/test_merge_guard_lib.sh` |
 | Observability (`go/internal/obs/`, `deploy/lightsail/monitoring/`) | `cd go && go test ./internal/obs/... -count=1 2>&1 \| tail -30` |
+| PMS / Channex (`go/internal/pms/`, `go/internal/web/inbox/`, `go/internal/web/pmsweb/`, `register_pms.go`) | `cd go && go test ./internal/pms/... ./internal/web/inbox/... ./internal/web/pmsweb/... -count=1 2>&1 \| tail -30` |
 | Context docs (`AGENTS.md`, `docs/context/`, `docs/tasks/`) | `python3 scripts/context_lint.py` |

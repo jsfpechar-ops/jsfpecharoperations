@@ -6,7 +6,7 @@ Lightsail **General purpose 8 GB** (Frankfurt) — see [LIGHTSAIL.md](../../docs
 | Environment | Platform | UbyPort |
 |-------------|----------|---------|
 | **Staging** | Render `ubyhost-staging` | `mock` |
-| **Staging (Lightsail)** | This stack on a second instance, `UBYHOST_DEPLOYMENT=staging` | `mock` (service `mock-ubyport`, default) or `test` |
+| **Staging (Lightsail)** | This stack on a second instance, `UBYHOST_DEPLOYMENT=staging` | `mock` or `test` |
 | **Production** | This Lightsail stack | `test` → `prod` |
 
 Production Docker stack with HTTPS. **Guides:**
@@ -23,11 +23,10 @@ chmod +x scripts/*.sh
 ./scripts/deploy.sh
 ```
 
-Useful later: `./scripts/status.sh`, `./scripts/backup.sh`, `./scripts/restore.sh`, `./scripts/smoke-remote.sh`.
+Useful later: `./scripts/status.sh`, `./scripts/backup.sh`, `./scripts/pg-restore.sh`, `./scripts/smoke-remote.sh`.
 
-**App container helpers (`scripts/lib-docker.sh`):** backup, deploy and restore scripts source this file. `ubyhost_app_service` returns the running web slot (`ubyhost-go`, `ubyhost-go-b`, or legacy `ubyhost`). `ubyhost_app_exec` runs a command in that container (Go profile when needed). Prefer these over hard-coded `docker compose exec ubyhost` on Go-only production.
-PostgreSQL cutover (0463, owner runs it once): `./scripts/pg-cutover.sh rehearse`, then `cutover`; `rollback` returns `.env` to SQLite.
-After cutover, `AGE_IDENTITY_FILE=/root/ubyhost-backup.agekey ./scripts/pg-restore.sh <stamp>` restores the PostgreSQL dump (`ubyhost-pg.dump.age`) that each snapshot folder carries; it refuses while `.env` still has `UBYHOST_DB`.
+**App container helpers (`scripts/lib-docker.sh`):** backup, deploy and restore scripts source this file. `ubyhost_app_service` returns the running Go web slot (`ubyhost-go` or `ubyhost-go-b`). `ubyhost_app_exec` runs a command in that container.
+Use `AGE_IDENTITY_FILE=/root/ubyhost-backup.agekey ./scripts/pg-restore.sh <stamp>` to restore the PostgreSQL dump (`ubyhost-pg.dump.age`) that each snapshot folder carries.
 
 
 ## Encrypted backups (OPS-1)
@@ -46,14 +45,13 @@ Before the first production backup:
    Production uses **7**: the daily S3 copy (30 days, bucket lifecycle rule) is
    the long-term copy, and 30 local full copies only fill the disk.
 
-The snapshot folder then holds a single `ubyhost-backup.tar.age`. Restore it
-with the private identity on the host:
+The snapshot folder then holds `ubyhost-backup.tar.age` (secrets) and
+`ubyhost-pg.dump.age` (PostgreSQL dump). Restore with the private identity on
+the host:
 
 ```bash
-AGE_IDENTITY_FILE=/root/ubyhost-backup.agekey ./scripts/restore.sh <stamp>
+AGE_IDENTITY_FILE=/root/ubyhost-backup.agekey ./scripts/pg-restore.sh <stamp>
 ```
-
-Legacy plaintext snapshots still restore without the identity.
 
 ## Daily backup to Google Drive (bare minimum)
 

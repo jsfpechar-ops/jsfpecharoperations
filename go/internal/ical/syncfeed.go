@@ -95,12 +95,14 @@ var sendInFlightFn = sendInFlight
 
 // dateMove is the optional input and output of updateReservationUnlessClaimed.
 // In: the apartment and the new dates to fit the unsent guest windows to.
-// Out: Fitted (windows fitted) and Reason when the move was skipped:
+// Out: Fitted (windows fitted), Reported (already-sent guests alerted in-tx),
+// and Reason when the move was skipped:
 // "claimed" (a live claim covers the stay) or "changed" (the stored dates moved).
 type dateMove struct {
 	ApartmentID    int64
 	NewFrom, NewTo string
 	Fitted         int
+	Reported       int64
 	Reason         string
 }
 
@@ -155,6 +157,25 @@ func updateReservationUnlessClaimed(ctx context.Context, pool *pgxpool.Pool, id 
 			}
 			if details, owner, err = fitUnsentGuestWindows(ctx, tx, id, move.ApartmentID, move.NewFrom, move.NewTo, now); err != nil {
 				return false, err
+			}
+			var reported int64
+			if err := tx.QueryRow(ctx,
+				`SELECT COUNT(*) FROM guest WHERE reservation_id = $1 AND submit_state = $2`,
+				id, guestSent).Scan(&reported); err != nil {
+				return false, err
+			}
+			move.Reported = reported
+			if reported > 0 {
+				// F5 / K-F16: raise moved_after_report in the same transaction as the
+				// date move so a crash after commit can never lose the alert.
+				aid, rid := move.ApartmentID, id
+				if err := ubyport.RaiseAlertTx(ctx, tx, "warning", "moved_after_report",
+					fmt.Sprintf("A stay reported to the police for %s to %s has moved in the calendar to %s to %s.",
+						storedFrom, storedTo, move.NewFrom, move.NewTo),
+					fmt.Sprintf("%d filed guest record(s) still carry the old dates. Check the booking, correct the guest's dates and resend.", reported),
+					fmt.Sprintf("moved_after_report:%d", id), &aid, &rid, nil, nil); err != nil {
+					return false, err
+				}
 			}
 		} else {
 			live, err := liveClaimInTx(ctx, tx, id)
@@ -412,18 +433,30 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 			return stats, err
 		}
 		if !found {
-			if _, err := pool.Exec(ctx,
+			tag, err := pool.Exec(ctx,
 				`INSERT INTO reservation (apartment_id, ical_feed_id, source, uid, date_from, date_to,
 				   summary, reservation_url, phone_last4, guest_email, status, created_at, updated_at)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', $11, $11)`,
+				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', $11, $11)
+				 ON CONFLICT (apartment_id, uid) DO NOTHING`,
 				feed.ApartmentID, feed.ID, platform, ev.UID, ev.DateFrom, ev.DateTo,
 				payload["summary"], payload["reservation_url"], payload["phone_last4"],
-				anyStr(ev.GuestEmail), now); err != nil {
+				anyStr(ev.GuestEmail), now)
+			if err != nil {
 				return stats, err
 			}
-			stats.Created++
-			pmsTouched = append(pmsTouched, [2]string{ev.DateFrom, ev.DateTo})
-			continue
+			if tag.RowsAffected() == 1 {
+				stats.Created++
+				pmsTouched = append(pmsTouched, [2]string{ev.DateFrom, ev.DateTo})
+				continue
+			}
+			// K-F05: a concurrent sync inserted (apartment_id, uid) first; reload and reconcile.
+			ref, found, err = existingReservation(ctx, pool, feed.ApartmentID, ev)
+			if err != nil {
+				return stats, err
+			}
+			if !found {
+				continue
+			}
 		}
 		s, err := loadStay(ctx, pool, ref.ID)
 		if err != nil {
@@ -520,22 +553,9 @@ func applyPreparedFeed(ctx context.Context, pool *pgxpool.Pool, getenv func(stri
 				log.Printf("ical_dates_moved_guests apartment_id=%d reservation_id=%d guests=%d",
 					feed.ApartmentID, s.ID, move.Fitted)
 			}
-			reported, err := countGuests(ctx, pool, s.ID, guestSent)
-			if err != nil {
-				return stats, err
-			}
-			if reported > 0 {
-				// F5: a filed stay keeps its filed dates; only the host can decide.
-				aid, rid := feed.ApartmentID, s.ID
-				if err := ubyport.RaiseAlert(ctx, pool, "warning", "moved_after_report",
-					fmt.Sprintf("A stay reported to the police for %s to %s has moved in the calendar to %s to %s.",
-						s.DateFrom, s.DateTo, ev.DateFrom, ev.DateTo),
-					fmt.Sprintf("%d filed guest record(s) still carry the old dates. Check the booking, correct the guest's dates and resend.", reported),
-					fmt.Sprintf("moved_after_report:%d", s.ID), &aid, &rid, nil, nil); err != nil {
-					return stats, err
-				}
+			if move != nil && move.Reported > 0 {
 				log.Printf("ical_moved_after_report apartment_id=%d reservation_id=%d guests=%d",
-					feed.ApartmentID, s.ID, reported)
+					feed.ApartmentID, s.ID, move.Reported)
 			}
 		}
 		if ev.GuestEmail != nil && *ev.GuestEmail != "" && nz(s.GuestEmail) == "" {

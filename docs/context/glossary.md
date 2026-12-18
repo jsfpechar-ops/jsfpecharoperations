@@ -8,6 +8,8 @@
 - **Severity (síla chyby)**: the police's 0-6 grade per code. 0-2 accepted, 4-6 not accepted.
 - **House book (domovní/ubytovací kniha)**: the legally required guest register (§ 102 zákon 326/1999 Sb.).
 - **Host**: the accommodation provider using UbyHost. **Workspace**: a host's account data.
+- **UbyHost Ultra**: the Channex-backed PMS SKU (`billing` plan `ultra`, `HasPMS` capabilities). Adds inbox, channel ARI calendar, reviews, and OTA journey mail without a second app login. Gated by `UBYHOST_ULTRA_ENABLED` and `UBYHOST_PMS_ENABLED` ([ENVIRONMENT](../ENVIRONMENT.md#white-label-pms-ubyhost-ultra--channex)).
+- **Door code window**: TTLock PIN start/end derived from stay check-in/out plus `door_code_early_hours` / `door_code_late_hours` on the property (0–6 h each).
 - **Property / apartment**: a place the host rents.
 - **Stay / reservation**: one booking, usually imported from an iCal feed (Airbnb, Booking).
 - **Guest link + PIN**: how a guest opens the check-in form. **Claim**: a guest picks their stay and gives email and party size.

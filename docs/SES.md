@@ -209,6 +209,16 @@ app does not send one, so use a long-term `AKIA…` key.
 
 See also [DEPLOYMENT.md](DEPLOYMENT.md) (guest e-mail section).
 
-## Go service (1632)
+## Go mail runtime (2119+)
 
-`ubyhost-go` receives the same four settings as `ubyhost`: `UBYHOST_MAIL_FROM`, `UBYHOST_SES_REGION`, `UBYHOST_AWS_ACCESS_KEY_ID`, `UBYHOST_AWS_SECRET_ACCESS_KEY` (bare keys in `docker-compose.yml`, values from `.env`). Go sends the mails a person waits for (login link, email-change confirm, admin invite) at once through `mail.SendNow`; everything else, and any send that failed, still goes out with the Python mail job. Sign-up verification only queues, in Python and in Go. Check after a deploy: `docker compose exec ubyhost-go sh -c 'tr "\0" "\n" < /proc/1/environ | grep -c "^UBYHOST_AWS_"'` prints 2, and `docker compose logs --tail=50 ubyhost-go | grep send_now` shows no "incomplete" line. Rollback: revert the PR and run `./scripts/deploy.sh`; mail then waits for the 5-minute job again.
+All transactional mail runs in **`ubyhost-go`** (Python mail was retired). Compose forwards four bare keys from `.env`: `UBYHOST_MAIL_FROM`, `UBYHOST_SES_REGION`, `UBYHOST_AWS_ACCESS_KEY_ID`, `UBYHOST_AWS_SECRET_ACCESS_KEY`.
+
+| Path | Behaviour |
+|---|---|
+| Queue | Most kinds insert a row into `email_outbox` (payload JSON, 14-day purge). |
+| Immediate | `go/internal/mail.SendNow` drains one outbox row through SES when the user is blocked on the send (login link, email-change confirm, admin invite, and similar). |
+| Scheduler | The `mail` job (`go/cmd/ubyhost-web/register_job_mail.go`, every 5 minutes when `"mail"` is in `UBYHOST_GO_JOB_KINDS`) runs reminders, lifecycle tips, billing notices, and `mailjob` drains; a failed step fails the run and skips the heartbeat ping. |
+
+HTML bodies share the warm-stationery shell in `go/internal/mailnotify/design.go` (`RenderShell`): property-first letterhead for guests, UbyHost letterhead for hosts; language from `user_account.lang` where applicable (`cs` / `en` / `vi`).
+
+**Post-deploy checks:** `docker compose exec ubyhost-go sh -c 'tr "\0" "\n" < /proc/1/environ | grep -c "^UBYHOST_AWS_"'` should print `2`. With `UBYHOST_MAIL_BACKEND=ses`, watch `docker compose logs --tail=50 ubyhost-go` for SES errors (see the troubleshooting table above). Staging may use `UBYHOST_MAIL_BACKEND=console` instead of SES.

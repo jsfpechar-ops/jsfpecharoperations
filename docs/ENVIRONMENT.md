@@ -171,6 +171,8 @@ Platform admins see full guest data and all downloads while previewing; optional
 | `UBYHOST_HEADCOUNT_LEAD_LIVE` | `0` | `1`, `true` or `yes` lets a lead guest lower the head count (brief 1095). Leave off until the host notice (H3) is live. |
 | `UBYHOST_TTLOCK_MONTHLY_CALLS` | `30000` | Shared monthly API call budget (all hosts). |
 
+**Per-property PIN validity (host UI, not env):** `apartment.door_code_early_hours` and `door_code_late_hours` (0–6 each, default 1; migration `00045`) set how many hours before check-in and after check-out a TTLock code stays active. The legacy `door_code_buffer_hours` (0 or 1) remains for backfill only; saves use the two selects on property settings `section=lock`. Changing either column re-issues upcoming codes via `go/internal/doorcodes/` (`handleMoves`).
+
 On **Render `ubyhost-staging`**, keep `UBYHOST_UBYPORT_ENV=mock`, set
 `UBYHOST_DOOR_CODES=1` and the TTLock client id/secret in the dashboard, leave
 `UBYHOST_DOOR_CODES_LIVE` off, and use console mail for the door-code PIN. See

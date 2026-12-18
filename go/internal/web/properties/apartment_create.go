@@ -73,9 +73,6 @@ var apartmentFeeTexts = []struct {
 
 var apartmentDataboxRE = regexp.MustCompile(`^[a-z0-9]{7}$`)
 
-// apartmentNotPortedFields are form keys whose branch this port does not take.
-var apartmentNotPortedFields []string
-
 // stayFeeRateEpoch is stay_fee_rate.EPOCH: a first rate applies from the beginning.
 const stayFeeRateEpoch = "2000-01-01"
 
@@ -392,13 +389,6 @@ func (s *server) apartmentCreate(w http.ResponseWriter, r *http.Request) {
 	q, ok := s.enterNew(w, r)
 	if !ok {
 		return
-	}
-	for _, key := range apartmentNotPortedFields {
-		if has(r, key) {
-			returnTo := formReturnTo(r, "/apartments/new", false)
-			q.back(w, r, returnTo, hostweb.Flash{}, smallPostsFlash(q, "flash.error.not_saved_here", nil))
-			return
-		}
 	}
 	p, ok := newApartmentPayload(r)
 	if !ok {

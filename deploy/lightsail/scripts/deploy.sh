@@ -25,39 +25,17 @@ case "${UBYHOST_SCHEDULER:-}" in
     ;;
 esac
 
-# PostgreSQL mode: the same test scripts/backup.sh uses.
-PG_MODE=0
-if [ -n "${UBYHOST_DATABASE_URL:-}" ]; then
-  PG_MODE=1
-fi
-
-# 1261: which code applies the PostgreSQL goose files. python (the default,
-# also when unset or empty) runs App/scripts/pg_schema.py in the new ubyhost
-# image; go runs `ubyhost-web migrate apply` in the new ubyhost-go image. Both
-# write the same goose_db_version rows. Go applies goose files only: when the
-# functions or triggers Python re-creates on every apply differ from the app's,
-# Go fails closed and the deploy stops; deploy once with python, then go again.
-# Checked here, before anything touches the stack.
-SCHEMA_APPLY="${UBYHOST_SCHEMA_APPLY:-go}"
-# go-only compose cannot apply schema with Python.
-if [ "${SCHEMA_APPLY}" = "python" ] && ! docker compose config --services 2>/dev/null | grep -x ubyhost >/dev/null; then
-  echo "ERROR: UBYHOST_SCHEMA_APPLY=python with no ubyhost service in compose (Go-only stack)." >&2
+# PostgreSQL is required (SQLite and the Python app are retired).
+if [ -z "${UBYHOST_DATABASE_URL:-}" ]; then
+  echo "ERROR: UBYHOST_DATABASE_URL must be set in deploy/lightsail/.env (PostgreSQL only)." >&2
   exit 1
 fi
 
-case "${SCHEMA_APPLY}" in
-  python) ;;
-  go)
-    if [ "${PG_MODE}" != "1" ]; then
-      echo "UBYHOST_SCHEMA_APPLY=go needs PostgreSQL (UBYHOST_DATABASE_URL); refusing deployment." >&2
-      exit 1
-    fi
-    ;;
-  *)
-    echo "UBYHOST_SCHEMA_APPLY must be python or go (got '${SCHEMA_APPLY}'); refusing deployment." >&2
-    exit 1
-    ;;
-esac
+SCHEMA_APPLY="${UBYHOST_SCHEMA_APPLY:-go}"
+if [ "${SCHEMA_APPLY}" != "go" ]; then
+  echo "ERROR: UBYHOST_SCHEMA_APPLY must be go (got '${SCHEMA_APPLY}'); refusing deployment." >&2
+  exit 1
+fi
 
 # shellcheck source=lib-docker.sh
 # shellcheck disable=SC1091
@@ -83,10 +61,6 @@ go_exec() {
     return 1
   fi
   docker compose --profile go exec -T "${svc}" "$@"
-}
-
-running_python_app() {
-  docker compose config --services 2>/dev/null | grep -x ubyhost >/dev/null     && docker compose ps -q --status running ubyhost 2>/dev/null | grep . >/dev/null
 }
 
 app_data_exec() {
@@ -136,9 +110,6 @@ rollback() {
   fi
   if [ -f caddy/Caddyfile.previous ]; then
     cp caddy/Caddyfile.previous caddy/Caddyfile.active
-  fi
-  if docker image inspect ubyhost:previous >/dev/null 2>&1; then
-    docker tag ubyhost:previous ubyhost:local
   fi
   if docker image inspect ubyhost-go:previous >/dev/null 2>&1; then
     docker tag ubyhost-go:previous ubyhost-go:local
@@ -214,14 +185,10 @@ if ! bash ./scripts/caddy-validate.sh; then
   exit 1
 fi
 
-if [ -z "${UBYHOST_SECRET_KEY:-}" ] && { \
-    { compose_has_go_service \
-        && docker compose --profile go run --rm --no-deps -T --entrypoint sh ubyhost-go \
-          -c 'test -s /data/secret_key' >/dev/null 2>&1; } \
-    || { docker compose config --services 2>/dev/null | grep -x ubyhost >/dev/null \
-        && docker compose run --rm --no-deps -T --entrypoint sh ubyhost \
-          -c 'test -s /data/secret_key' >/dev/null 2>&1; }; \
-  }; then
+if [ -z "${UBYHOST_SECRET_KEY:-}" ] \
+  && compose_has_go_service \
+  && docker compose --profile go run --rm --no-deps -T --entrypoint sh ubyhost-go \
+    -c 'test -s /data/secret_key' >/dev/null 2>&1; then
   # The volume already holds the key the data was encrypted with, and the app
   # reads it when the variable is empty. Minting a new one here would make
   # every encrypted field (TOTP, UbyPort passwords, document numbers) unreadable.
@@ -246,14 +213,10 @@ chmod +x scripts/*.sh
 # without one would be locked out by this release, so refuse to deploy until
 # every active account has one (admin > Users shows them).
 # UBYHOST_ALLOW_MISSING_EMAIL=1 deploys anyway.
-if compose_has_go_service && GO_APP_SVC="$(ubyhost_app_service)" && [ "${GO_APP_SVC}" != ubyhost ]; then
+if compose_has_go_service && GO_APP_SVC="$(ubyhost_app_service)"; then
   MISSING_EMAIL="$(docker compose --profile go exec -T "${GO_APP_SVC}" ubyhost-web list-accounts-without-email 2>/dev/null \
     | awk -F': ' '/active accounts without a login e-mail:/{print $2; exit}' || true)"
   [ -n "${MISSING_EMAIL}" ] || MISSING_EMAIL="?"
-elif running_python_app; then
-  MISSING_EMAIL="$(docker compose exec -T ubyhost python -c \
-    "from app import db; print(db.query_one(\"SELECT COUNT(*) AS n FROM user_account WHERE active = 1 AND (email IS NULL OR email = '')\")['n'])" \
-    2>/dev/null || echo "?")"
   if [ "${MISSING_EMAIL}" != "0" ] && [ "${UBYHOST_ALLOW_MISSING_EMAIL:-0}" != "1" ]; then
     echo "Active accounts without a login e-mail: ${MISSING_EMAIL}. Add one to each in admin > Users, then deploy again." >&2
     exit 1
@@ -277,54 +240,24 @@ if ubyhost_app_service >/dev/null; then
     echo "No backup stamp found after backup — refusing deployment." >&2
     exit 1
   fi
-  # The production snapshot is age-encrypted and cannot be opened here (the
-  # identity is kept off the server). Check that it exists and really is an
-  # age file (or, outside production, a non-empty plaintext copy), then
-  # integrity-check a fresh copy of the live database.
-  if [ "${PG_MODE}" = "1" ]; then
-    # PostgreSQL: backup.sh writes an age-encrypted pg_dump in production or
-    # whenever UBYHOST_BACKUP_AGE_RECIPIENT is set. The SQLite copy and
-    # integrity check below do not apply to it.
-    if [ "${UBYHOST_DEPLOYMENT:-}" = "production" ] || [ -n "${UBYHOST_BACKUP_AGE_RECIPIENT:-}" ]; then
-      PG_DUMP="/data/backups/${BACKUP_STAMP}/ubyhost-pg.dump.age"
-      if ! app_data_exec "[ -s '${PG_DUMP}' ] && head -c 21 '${PG_DUMP}' | grep 'age-encryption.org/v1' >/dev/null"; then
-        echo "PostgreSQL backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
-        exit 1
-      fi
-      echo "PostgreSQL backup ${BACKUP_STAMP} is valid."
-    else
-      echo "WARNING: no UBYHOST_BACKUP_AGE_RECIPIENT outside production; skipping encrypted PostgreSQL backup check." >&2
+  # PostgreSQL: backup.sh writes an age-encrypted pg_dump in production or
+  # whenever UBYHOST_BACKUP_AGE_RECIPIENT is set.
+  if [ "${UBYHOST_DEPLOYMENT:-}" = "production" ] || [ -n "${UBYHOST_BACKUP_AGE_RECIPIENT:-}" ]; then
+    PG_DUMP="/data/backups/${BACKUP_STAMP}/ubyhost-pg.dump.age"
+    if ! app_data_exec "[ -s '${PG_DUMP}' ] && head -c 21 '${PG_DUMP}' | grep 'age-encryption.org/v1' >/dev/null"; then
+      echo "PostgreSQL backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
+      exit 1
     fi
+    echo "PostgreSQL backup ${BACKUP_STAMP} is valid."
   else
-    if ! app_data_exec "f=/data/backups/${BACKUP_STAMP}/ubyhost-backup.tar.age; p=/data/backups/${BACKUP_STAMP}/ubyhost.db; if [ -s \"\$f\" ]; then head -c 21 \"\$f\" | grep 'age-encryption.org/v1' >/dev/null; else [ -s \"\$p\" ]; fi"; then
-      echo "Backup ${BACKUP_STAMP} is missing, empty or not an age file - refusing deployment." >&2
-      exit 1
-    fi
-    PREFLIGHT_DB="/data/.preflight-${BACKUP_STAMP}.db"
-    docker compose exec -T ubyhost sqlite3 /data/ubyhost.db ".backup '${PREFLIGHT_DB}'"
-    BACKUP_OK="$(docker compose exec -T ubyhost sh -c \
-      "[ -s '${PREFLIGHT_DB}' ] && sqlite3 '${PREFLIGHT_DB}' 'PRAGMA integrity_check;'")" || BACKUP_OK="missing"
-    if [ "${BACKUP_OK}" != "ok" ]; then
-      echo "Live database copy failed its integrity check: ${BACKUP_OK}" >&2
-      docker compose exec -T ubyhost rm -f "${PREFLIGHT_DB}"
-      exit 1
-    fi
+    echo "WARNING: no UBYHOST_BACKUP_AGE_RECIPIENT outside production; skipping encrypted PostgreSQL backup check." >&2
   fi
   for table in "${TABLES[@]}"; do
-    if [ "${PG_MODE}" = "1" ]; then
-      BEFORE_COUNTS["${table}"]="$(pg_count "${table}")"
-    else
-      BEFORE_COUNTS["${table}"]="$(docker compose exec -T ubyhost python -c \
-        "from app import db; print(db.query_one('SELECT COUNT(*) AS n FROM ${table}')['n'])")"
-    fi
+    BEFORE_COUNTS["${table}"]="$(pg_count "${table}")"
   done
   echo "Backup ${BACKUP_STAMP} is valid; live row counts recorded."
 fi
 
-if [ "${KEEP_ROLLBACK_COPIES}" != "1" ] && docker image inspect ubyhost:local >/dev/null 2>&1; then
-  docker tag ubyhost:local ubyhost:previous
-  echo "Kept the running image as ubyhost:previous for rollback."
-fi
 if [ "${KEEP_ROLLBACK_COPIES}" != "1" ] && docker image inspect ubyhost-go:local >/dev/null 2>&1; then
   docker tag ubyhost-go:local ubyhost-go:previous
   echo "Kept the running Go image as ubyhost-go:previous for rollback."
@@ -366,66 +299,15 @@ if docker compose --profile go config --services | grep -x 'ubyhost-go' >/dev/nu
   go_ensure_slot_images
 fi
 
-if [ "${PG_MODE}" = "1" ]; then
-  # PostgreSQL: apply pending goose files with the new image, before the stack
-  # starts. A failure exits here, before `up` touches the running stack.
-  if [ "${SCHEMA_APPLY}" = "go" ]; then
-    # 1261: build the new Go image first, so the apply runs the merged code.
-    # --profile go: the service is profile-gated and may not be enabled.
-    # 1263: a Go image pulled above is that code already; never rebuild it.
-    if [ "${GO_IMAGE_PULLED}" = "1" ]; then
-      echo "==> Using the pulled Go image for the schema apply"
-    else
-      echo "==> Building the Go image for the schema apply"
-      if ! docker compose --profile go build ubyhost-go; then
-        echo "Go image build failed." >&2
-        exit 1
-      fi
-      go_alias_built_to_local
-      go_ensure_slot_images
-    fi
-    echo "==> Applying PostgreSQL goose migrations (new Go image)"
-    if ! docker compose --profile go run --rm --no-deps -T ubyhost-go \
-      migrate apply --expect-database ubyhost; then
-      echo "Goose apply failed." >&2
-      exit 1
-    fi
-  elif docker compose config --services 2>/dev/null | grep -x ubyhost >/dev/null; then
-    echo "==> Applying PostgreSQL goose migrations (new image)"
-    if ! docker compose run --rm --no-deps -T --entrypoint python ubyhost \
-      scripts/pg_schema.py apply --expect-database ubyhost; then
-      echo "Goose apply failed." >&2
-      exit 1
-    fi
-  fi
-  echo "Goose migrations applied."
-elif [ -n "${BACKUP_STAMP}" ]; then
-  echo "==> Dry-running database migration against a copy of the live database"
-  if ! docker compose run --rm --no-deps \
-    -e "UBYHOST_DB=${PREFLIGHT_DB}" \
-    --entrypoint python ubyhost -c \
-    "from app import db; db.init_db(); assert db.query_one('PRAGMA integrity_check')[0] == 'ok'; required={'guest_message','passport_photo_policy'}; apartment={r['name'] for r in db.query('PRAGMA table_info(apartment)')}; reservation={r['name'] for r in db.query('PRAGMA table_info(reservation)')}; claim={r['name'] for r in db.query('PRAGMA table_info(reservation_claim)')}; assert required <= apartment; assert 'registration_completed_at' in reservation; assert 'guest_access_reopened_at' in claim"; then
-    docker compose exec -T ubyhost rm -f "${PREFLIGHT_DB}"
-    echo "Migration dry-run failed." >&2
-    exit 1
-  fi
-  docker compose exec -T ubyhost rm -f "${PREFLIGHT_DB}"
-  echo "Migration dry-run passed."
+# PostgreSQL: apply pending goose files with the new Go image before the stack
+# starts. A failure exits here, before `up` touches the running stack.
+echo "==> Applying PostgreSQL goose migrations (new Go image)"
+if ! docker compose --profile go run --rm --no-deps -T ubyhost-go \
+  migrate apply --expect-database ubyhost; then
+  echo "Goose apply failed." >&2
+  exit 1
 fi
-
-if [ "${GO_IMAGE_PULLED}" != "1" ] && [ "${SCHEMA_APPLY}" != "go" ] && docker compose config --services | grep -x 'ubyhost-go' >/dev/null; then
-  # 1171: build on the server only when no Go image was pulled above (manual
-  # deploy, or an old workflow run without UBYHOST_GO_IMAGE). A pulled Go image is never rebuilt.
-  # Rebuild the local Go image so a merged change reaches production.
-  # Runs before "up", so a failed build leaves the running stack untouched.
-  # With UBYHOST_SCHEMA_APPLY=go it was built (or pulled) before the schema apply.
-  if ! docker compose build ubyhost-go; then
-    echo "Go image build failed." >&2
-    exit 1
-  fi
-  go_alias_built_to_local
-  go_ensure_slot_images
-fi
+echo "Goose migrations applied."
 
 echo "==> Starting stack"
 docker compose pull caddy
@@ -525,11 +407,6 @@ for _ in $(seq 1 30); do
   if compose_has_go_service && go_exec wget -qO- --timeout=3 http://127.0.0.1:8081/healthz >/dev/null 2>&1; then
     HEALTHY=1
     break
-  elif running_python_app && docker compose exec -T ubyhost python -c \
-    "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)" \
-    >/dev/null 2>&1; then
-    HEALTHY=1
-    break
   fi
   sleep 2
 done
@@ -559,9 +436,6 @@ echo ""
 echo "Health (internal):"
 if compose_has_go_service; then
   go_exec wget -qO- http://127.0.0.1:8081/healthz
-elif running_python_app; then
-  docker compose exec -T ubyhost python -c \
-    "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080/healthz').read().decode())"
 else
   echo "ERROR: no running app container (expected ubyhost-go on the Go-only stack)." >&2
   exit 1
@@ -585,20 +459,9 @@ if ! go_exec ubyhost-web migrate-encrypt-doc-fields --check; then
 fi
 if [ -n "${BACKUP_STAMP}" ]; then
   echo ""
-  echo "Post-deploy database integrity and row-count checks:"
-  if [ "${PG_MODE}" != "1" ]; then
-    LIVE_OK="$(docker compose exec -T ubyhost sqlite3 /data/ubyhost.db "PRAGMA integrity_check;")"
-    if [ "${LIVE_OK}" != "ok" ]; then
-      fail_after_switch "Live database integrity check failed: ${LIVE_OK}"
-    fi
-  fi
+  echo "Post-deploy database row-count checks:"
   for table in "${TABLES[@]}"; do
-    if [ "${PG_MODE}" = "1" ]; then
-      after="$(pg_count "${table}")"
-    else
-      after="$(docker compose exec -T ubyhost python -c \
-        "from app import db; print(db.query_one('SELECT COUNT(*) AS n FROM ${table}')['n'])")"
-    fi
+    after="$(pg_count "${table}")"
     if [ "${after}" -lt "${BEFORE_COUNTS[${table}]}" ]; then
       fail_after_switch "${table} row count fell from ${BEFORE_COUNTS[${table}]} to ${after}."
     fi

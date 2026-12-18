@@ -43,6 +43,24 @@ func TestBuildCompletionEntryCodeMarkers(t *testing.T) {
 	}
 }
 
+func TestBuildCompletionEntryCodeInstructions(t *testing.T) {
+	hint := "Dial 9 for the building"
+	out := BuildCompletion("https://example.com", CompletionInput{
+		Lang:         "en",
+		PropertyName: "Flat",
+		Dates:        "01.06.2026 – 05.06.2026",
+		EntryCodes: []CompletionEntryCode{
+			{Position: 1, Label: "Gate", Instructions: hint, BeforeDoor: true},
+		},
+	})
+	if !strings.Contains(out.Text, hint) {
+		t.Fatalf("instructions missing from text: %s", out.Text)
+	}
+	if !strings.Contains(out.HTML, hint) {
+		t.Fatalf("instructions missing from html")
+	}
+}
+
 func TestBuildCompletionD5ArrivalOrder(t *testing.T) {
 	out := BuildCompletion("https://example.com", CompletionInput{
 		Lang:         "en",

@@ -246,14 +246,9 @@ func detailDraftField(a *detailApt, name string) *string {
 		"guest_message": &a.GuestMessage, "notes": &a.Notes}[name]
 }
 
-// apartmentUpdateNotPorted names the first posted branch this port leaves to
-// Python, or "".
+// apartmentUpdateNotPorted names the first posted branch this port rejects
+// before writing, or "".
 func apartmentUpdateNotPorted(r *http.Request, id int64) string {
-	for _, key := range apartmentNotPortedFields {
-		if has(r, key) {
-			return "the form field " + key
-		}
-	}
 	for _, key := range []string{"permalink_pin", "checkin_hour", "checkout_hour", "lock_checkin_hour", "lock_checkout_hour"} {
 		if pyDigitUnsure(formStr(r, key)) {
 			return "a non-ASCII digit in " + key
