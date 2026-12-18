@@ -3,7 +3,8 @@
 Updated: 2026-12-18.
 
 ## Done (12-05 to 12-18)
-- Python `App/` retired (#1428, 2120); Lightsail SQLite/Python script paths and dead Go `notported` scaffolding removed.
+- Filing & iCal reliability: fixed concurrent iCal insert race (`K-F05`) and atomic `moved_after_report` alert (`K-F16`); verified/closed `K-F11`, `K-F14`, `K-F15`.
+- Python `App/` retired (#1428, 2120); Lightsail SQLite/Python paths & dead Go `notported` removed (#1879); consolidated formatted regression tests (#1880).
 - Ultra PMS M1–M4 (`2148`–`2156`, #1463, migrations `00040`–`00054`): Channex PMS, Inbox + Leon Matrix, `/calendar` ARI + pricing, Cleaner turnover, Journey, `/team`, `/statements`, standard-only trial, Ultra billing (dark), V2 mobile polish (#1462, #1864).
 - Property Settings 8-row hub & sub-pages (`2163`–`2166`, #1582); TTLock custom early/late hours 0–6 h (#1585), entry-code instructions & order (#1588), unit-move PIN revoke (#1868).
 - Go mail warm stationery facelift & unified `RenderShell` (#1865); Havel recoverable execution (`2147`, #1457); arriving-first Today (#1642); watchdog alert fix (#1490).
@@ -15,7 +16,7 @@ Updated: 2026-12-18.
 
 ## Next
 - White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): Owner staging walkthrough + Channex live certification + confirm final Ultra CZK bands before enabling `UBYHOST_ULTRA_PUBLIC=1`.
-- Open PR backlog: merge green #1866/#1867/#1869 + Dependabot #1870/#1872–#1875; fix `gofmt` on regression PRs #1472/#1598/#1747/#1876–#1878; rerun #1871 deadlock flake.
+- Open PR backlog: merge green #1866/#1867/#1869 + Dependabot #1870/#1872–#1875; rerun #1871 deadlock flake.
 - Remaining verified debt: `K-UX-INK` (`--ink-faint` AA contrast), `K-PG04` (PG key rotation), `K-P04`/`K-P05` (plaintext PII / dead doc columns), `K-O01`/`K-O02`/`K-O05`, `K-STG-WAF`, server SQLite archive delete (S12, 30d after S11).
 
 ## Blocked: needs owner, lawyer or council

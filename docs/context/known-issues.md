@@ -8,16 +8,16 @@
 |---|---|---|---|---|
 | K-DOM01 | Pending | App URLs | CI + phone check | owner |
 | K-F01 | Closed | go/internal/ubyport/backoff.go | Fixed in Go: `http4xx` backed off 10/30/60 min, capped 24/day | P A28-29 |
-| K-F03 | Med open HR | icalsync.py ~1092-1182 | Lone vanished future booking stays "suspect" forever | P A19 |
-| K-F04 | Med open | icalsync.py | Duplicate feeds: two stays, one overdue forever | P A22 |
-| K-F05 | Med open | icalsync.py, routes/admin.py | Manual and scheduled sync clash on UNIQUE; loser marked error | P A23 |
-| K-F06 | Med open | validation.py country_codes() | Some police country codes missing; Kosovo XKX unconfirmed | P A27 |
-| K-F11 | Med open | reporting.py:829-845 | Surplus blank guest form blocks automatic filing | F |
+| K-F03 | Med open HR | go/internal/ical/syncfeed.go | Lone vanished future booking stays "suspect" forever (`len(candidates)==1`) | P A19 |
+| K-F04 | Med mitigated | go/internal/ical/doublebooking.go | Duplicate URL blocked (`feedAlreadyAdded`); overlapping stays across feeds alert host (1172) | P A22 |
+| K-F05 | Closed | go/internal/ical/syncfeed.go | Fixed: `ON CONFLICT (apartment_id, uid) DO NOTHING` + reload on concurrent syncs | P A23 |
+| K-F06 | Low open | go/internal/countries/countries.json | Kosovo is `XXK`; validation still reads static JSON rather than live police `codelist` | P A27 |
+| K-F11 | Closed | go/internal/ubyport/collect.go | Fixed (1070): per-guest `CollectSendable` + deadline-6h cap files complete co-guests | F |
 | K-F12 | Med accepted | reporting.py | ID check dropped (PR #331); host verifies documents | F |
 | K-F13 | Med open | production | 112 = accepted late; never resend. `reconcile_accepted_codes.py` dry run, then `--apply`. | F |
-| K-F14 | Med unverified | reporting.py due_for_automatic_send | 48 h send cap not compared with legal deadline | AR-06 |
-| K-F15 | Med unverified | icalsync.py ~750 | Vanished bookings may keep a live guest link | AR-27 |
-| K-F16 | Med unverified | icalsync.py ~549-642 | Date-move reconcile not atomic; re-sign alert can be lost | AR-38 |
+| K-F14 | Closed | go/internal/ubyport/schedule.go | Fixed: `ScheduledSendAt` clamps send time at `ReportingDeadline - 6h` | AR-06 |
+| K-F15 | Closed | go/internal/ical/syncfeed.go | Fixed: vanished bookings call `expireOnCancel` (clears token, locks link, fails queued mail) | AR-27 |
+| K-F16 | Closed | go/internal/ical/syncfeed.go | Fixed: date move, window fit, and `moved_after_report` alert commit atomically via `RaiseAlertTx` | AR-38 |
 | K-F18 | High decision HR | reporting.py:859 signature_dates_stale | Stale signed dates: safety net or re-signing (T48–T50)? | P Q6 |
 | K-L01 | High decision | retention.py:218,237 | Deletion 30+30 days; Terms s19 export wording: lawyer needed | P Q9, G G-D11 |
 | K-L02 | High decision | retention.py ~306 | Termination deletes legal_acceptance rows; G-D7 says keep 3 yrs | F BE-10 |
