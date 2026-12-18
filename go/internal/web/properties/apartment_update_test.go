@@ -812,6 +812,56 @@ func TestApartmentPartialSaveKeepsAuthFailedPauseAndSlug(t *testing.T) {
 	}
 }
 
+// TestApartmentLockSectionSaveKeepsAuthFailedPauseAndSlug: the door-access
+// sub-page posts settings_section=lock and door_code_section without
+// uby_ws_user or internal_name. The same partial-save bug as police timing
+// (#1721) used to resolve ubyport_auth_failed and rewrite the guest slug.
+func TestApartmentLockSectionSaveKeepsAuthFailedPauseAndSlug(t *testing.T) {
+	g := loadApartmentUpdateGolden(t)
+	pool := testPool(t)
+	apartmentCreateSeed(t, pool, apartmentCreateGolden{Seed: g.Seed})
+	mux := http.NewServeMux()
+	RegisterApartmentUpdate(mux, noWrap, pool, apartmentUpdateGetenv, testClock)
+	ctx := context.Background()
+
+	openAlerts := func() []string {
+		t.Helper()
+		return apartmentUpdateRead(t, ctx, pool, g, 201).Alerts
+	}
+	currentSlug := func() string {
+		t.Helper()
+		var slug string
+		if err := pool.QueryRow(ctx, `SELECT slug FROM apartment_slug WHERE apartment_id = 201 AND is_current = 1`).Scan(&slug); err != nil {
+			t.Fatal(err)
+		}
+		return slug
+	}
+	if got := openAlerts(); len(got) != 1 || got[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("seed alerts = %v, want [ubyport_auth_failed:201]", got)
+	}
+	if slug := currentSlug(); slug != "loft-karlin-abc234" {
+		t.Fatalf("seed slug = %q, want loft-karlin-abc234", slug)
+	}
+
+	rec := apartmentFormPost(t, mux, "/apartments/201", g.CSRFNonce, 2, 0, "en", true, map[string]string{
+		"settings_section":       "lock",
+		"return_to":              "/apartments/201?view=settings&section=lock",
+		"door_code_section":      "1",
+		"door_code_early_hours":  "0",
+		"door_code_late_hours":   "0",
+		"door_code_buffer_hours": "0",
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("lock sub-page save: status %d, want 303 loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	if got := openAlerts(); len(got) != 1 || got[0] != "ubyport_auth_failed:201" {
+		t.Fatalf("lock save resolved ubyport_auth_failed: %v", got)
+	}
+	if slug := currentSlug(); slug != "loft-karlin-abc234" {
+		t.Fatalf("lock save rewrote guest slug to %q", slug)
+	}
+}
+
 // TestApartmentUpdateRegisterDoesNotTouchThePool: building the route uses no
 // pool, and only POST is mounted.
 func TestApartmentUpdateRegisterDoesNotTouchThePool(t *testing.T) {
