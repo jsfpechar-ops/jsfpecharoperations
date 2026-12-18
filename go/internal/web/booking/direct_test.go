@@ -35,6 +35,25 @@ func directInput(t *testing.T, d Direct) DirectInput {
 	return DirectInput{ApartmentID: 1, Q: q, Name: "Ada Lovelace", Email: "Ada@Example.test", Lang: "cs"}
 }
 
+func TestFormatBookingCZK(t *testing.T) {
+	cases := []struct {
+		amount int
+		lang   string
+		want   string
+	}{
+		{6500, "cs", "6 500 Kč"},
+		{6500, "en", "6 500 CZK"},
+		{12500, "cs", "12 500 Kč"},
+		{1000000, "en", "1 000 000 CZK"},
+		{500, "cs", "500 Kč"},
+	}
+	for _, tc := range cases {
+		if got := formatBookingCZK(tc.amount, tc.lang); got != tc.want {
+			t.Errorf("formatBookingCZK(%d, %q) = %q, want %q", tc.amount, tc.lang, got, tc.want)
+		}
+	}
+}
+
 func TestGuestRailsOrderAndNumbers(t *testing.T) {
 	d, pool, _ := directFixture(t, "")
 	rails, err := GuestRails(context.Background(), pool, 1, 7, 6500, stubQR)
@@ -119,12 +138,22 @@ func TestDirectStart(t *testing.T) {
 	}
 	type payload struct {
 		Text    string `json:"text"`
+		HTML    string `json:"html"`
 		Lang    string `json:"lang"`
 		ReplyTo string `json:"reply_to"`
 	}
 	var host, guest payload
 	_ = json.Unmarshal([]byte(mails[0].Payload), &host)
 	_ = json.Unmarshal([]byte(mails[1].Payload), &guest)
+	if !strings.Contains(host.HTML, `alt="UbyHost"`) || strings.Contains(host.HTML, "%(") {
+		t.Errorf("host html missing warm stationery: %q", host.HTML[:min(120, len(host.HTML))])
+	}
+	if strings.Contains(guest.HTML, `alt="UbyHost"`) {
+		t.Errorf("guest html must be property-first, not host logo shell")
+	}
+	if !strings.Contains(guest.HTML, "Flat") {
+		t.Errorf("guest html missing property header")
+	}
 	if host.Lang != "cs" || !strings.Contains(host.Text, "6500 Kč") || !strings.Contains(host.Text, "https://book.example.test/apartments/1/booking-site") {
 		t.Errorf("host mail: %q", host.Text)
 	}

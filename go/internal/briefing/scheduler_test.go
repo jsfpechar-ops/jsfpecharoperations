@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/exceptions"
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailnotify"
 )
 
 func TestOptInSettingKey(t *testing.T) {
@@ -62,6 +63,44 @@ func TestFormatEmailCS(t *testing.T) {
 	assertNoPII(t, html)
 	if strings.Contains(html, "<b>x</b>") {
 		t.Error("cs html did not escape exception title")
+	}
+}
+
+func TestFormatEmailEmptyBriefUsesRenderShell(t *testing.T) {
+	empty := DailyBriefing{
+		HeadlineCS:         "Vše v pořádku.",
+		HeadlineEN:         "All clear.",
+		ZeroTouchRatePct:   100,
+		TotalStays30d:      3,
+		ArrivalsNext48h:    nil,
+		OpenExceptionCount: 0,
+		Exceptions:         nil,
+	}
+	subject, text, html := FormatEmail(empty, "cs", "https://app.example.test/")
+	for _, want := range []string{"Žádné příjezdy.", "Žádné otevřené položky.", "100 %"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("cs empty text missing %q:\n%s", want, text)
+		}
+	}
+	if strings.TrimSpace(subject) == "" {
+		t.Fatal("empty brief must still have a subject")
+	}
+	for _, want := range []string{`alt="UbyHost"`, mailnotify.Canvas, "Žádné příjezdy.", "Žádné otevřené položky."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("cs empty html missing %q", want)
+		}
+	}
+	assertNoPII(t, text)
+	assertNoPII(t, html)
+
+	_, enText, enHTML := FormatEmail(empty, "en", "https://app.example.test")
+	for _, want := range []string{"No arrivals.", "No open items."} {
+		if !strings.Contains(enText, want) {
+			t.Errorf("en empty text missing %q:\n%s", want, enText)
+		}
+	}
+	if !strings.Contains(enHTML, `alt="UbyHost"`) || !strings.Contains(enHTML, mailnotify.Canvas) {
+		t.Errorf("en empty html missing warm stationery shell")
 	}
 }
 
