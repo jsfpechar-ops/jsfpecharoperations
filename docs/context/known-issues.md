@@ -75,7 +75,7 @@
 | K-U15 | Med review | Host forms/navigation | Owner review (0084) | [plan](../plans/host-ux-combined-staging.md) |
 | K-T01 | Closed | Python retired (#1428) | Python `App/tests/` suite deleted | 0080 |
 | K-U16 | Review | Host UI | #389 polish; CI pending | 0102 |
-| K-PG04 | Low open | scripts/reencrypt_data_key.py | Refuses on PG (no verified backup source); fix before 1st PG key rotation | 0462 |
+| K-PG04 | Closed | go/internal/ops/reencrypt.go | Fixed in Go: `ubyhost-web reencrypt-data-key` rotates all PG `*_enc` columns, webhook secrets, queued outbox payloads and passport photos | 2167 |
 | K-U17 | Low open | Property page | #sec-messages deep link lands on calendars after late layout shifts; re-scroll. | 0995 |
 
 
