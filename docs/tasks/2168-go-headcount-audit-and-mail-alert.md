@@ -1,6 +1,6 @@
 # 2168: Emit headcount lowered/restored audit rows (K-GO-HCAUDIT) and alert immediately on missing-stay mail (K-GO-MAILMISS)
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 88bb5cba2 | Branch: task/2168-go-headcount-audit-and-mail-alert
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens | Tier: B
 

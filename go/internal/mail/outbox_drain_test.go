@@ -120,6 +120,33 @@ func TestDrainTerminalFailureRaisesAlert(t *testing.T) {
 	}
 }
 
+func TestDrainMissingStayFailsOnFirstAttempt(t *testing.T) {
+	g := obLoadGolden(t)
+	pool := obTestPool(t)
+	cfg := obTestConfig(t, g)
+	cfg.Backend = BackendConsole
+	ctx := context.Background()
+	id := obQueue(t, pool, "k-miss-2168", "completion", "guest@example.test",
+		map[string]any{"text": "{{guest_details}}"}, 0, "2026-11-13T09:00:00Z")
+	sum, err := Drain(ctx, pool, cfg, 8)
+	if err != nil || sum.Failed != 1 {
+		t.Fatalf("%+v %v", sum, err)
+	}
+	state, attempts, lastErr, _, _ := obRowState(t, pool, id)
+	if state != "failed" || attempts != 1 || lastErr == nil {
+		t.Fatalf("missing-stay row: %s %d %v", state, attempts, lastErr)
+	}
+	var kind, key string
+	err = pool.QueryRow(ctx, `SELECT kind, dedupe_key FROM alert WHERE dedupe_key = $1`,
+		fmt.Sprintf("mail_failed:%d", id)).Scan(&kind, &key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind != "mail_failed" || key != fmt.Sprintf("mail_failed:%d", id) {
+		t.Fatalf("alert %q %q", kind, key)
+	}
+}
+
 func TestDrainResetsStaleSending(t *testing.T) {
 	g := obLoadGolden(t)
 	pool := obTestPool(t)

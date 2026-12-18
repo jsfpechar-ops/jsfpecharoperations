@@ -73,6 +73,9 @@ func TestLeadLoweredAndRestoredRunCompletionHooks(t *testing.T) {
 		return
 	}
 	aptID, resID := seedLeadStay(t, pool, 9100000)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM audit WHERE owner_user_id = $1`, aptID)
+	})
 	h := &recordingHooks{}
 	d := leadDeps(pool, true, h)
 	ctx := context.Background()
@@ -88,6 +91,7 @@ func TestLeadLoweredAndRestoredRunCompletionHooks(t *testing.T) {
 	if fmt.Sprint(h.calls) != fmt.Sprint(want) {
 		t.Fatalf("lowered hook calls %v want %v", h.calls, want)
 	}
+	assertLeadAudit(t, pool, aptID, "reservation_headcount_lowered", fmt.Sprintf("id=%d from=2 to=1", resID))
 
 	h.calls = nil
 	code, err = d.changeByLead(ctx, resID, 2, 1)
@@ -97,6 +101,23 @@ func TestLeadLoweredAndRestoredRunCompletionHooks(t *testing.T) {
 	d.afterLeadChange(ctx, aptID, resID)
 	if fmt.Sprint(h.calls) != fmt.Sprint(want) {
 		t.Fatalf("restored hook calls %v want %v", h.calls, want)
+	}
+	assertLeadAudit(t, pool, aptID, "reservation_headcount_restored", fmt.Sprintf("id=%d from=1 to=2", resID))
+}
+
+// assertLeadAudit checks the zero-PII headcount audit row brief 2168 writes.
+func assertLeadAudit(t *testing.T, pool *pgxpool.Pool, ownerID int64, action, wantDetail string) {
+	t.Helper()
+	var actor, detail string
+	var owner int64
+	err := pool.QueryRow(context.Background(),
+		`SELECT actor, detail, owner_user_id FROM audit WHERE action = $1 AND owner_user_id = $2`, action, ownerID).
+		Scan(&actor, &detail, &owner)
+	if err != nil {
+		t.Fatalf("audit %s missing: %v", action, err)
+	}
+	if actor != "guest" || owner != ownerID || detail != wantDetail {
+		t.Fatalf("audit %s: actor %q owner %d detail %q want detail %q", action, actor, owner, detail, wantDetail)
 	}
 }
 

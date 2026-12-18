@@ -97,6 +97,8 @@ func SetDefaultDetails(d DetailsRenderer) { obDefaultDetails = d }
 // failed send: the row goes back to queued without an attempt counted.
 var ErrNoDetailsRenderer = errors.New("mail: no renderer for a send-time guest block")
 
+var errPermanentMailPayload = errors.New("permanent outbox payload error")
+
 // obPayload is the decoded outbox payload JSON object.
 type obPayload map[string]any
 
@@ -232,7 +234,7 @@ func (c Config) withDetails(ctx context.Context, pool *pgxpool.Pool, value, mark
 		return "", err
 	}
 	if !ok {
-		return "", fmt.Errorf("%w: outbox payload has a %s with no stay", ErrDecryption, strings.Trim(marker, "{}"))
+		return "", fmt.Errorf("%w: %w: outbox payload has a %s with no stay", errPermanentMailPayload, ErrDecryption, strings.Trim(marker, "{}"))
 	}
 	details := c.Details
 	if details == nil {

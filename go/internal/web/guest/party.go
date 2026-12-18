@@ -5,6 +5,7 @@ package guest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -390,10 +391,17 @@ func (d partyDeps) changeByLead(ctx context.Context, resID int64, count, shown i
 	if err = tx.Commit(ctx); err != nil {
 		return "", err
 	}
+	action := "reservation_headcount_restored"
+	code := codeRestored
 	if count < current {
-		return codeLowered, nil
+		action = "reservation_headcount_lowered"
+		code = codeLowered
 	}
-	return codeRestored, nil
+	if _, err := d.pool.Exec(ctx, `INSERT INTO audit (at, actor, action, detail, owner_user_id) VALUES ($1, $2, $3, $4, $5)`,
+		d.now().UTC(), "guest", action, fmt.Sprintf("id=%d from=%d to=%d", resID, current, count), s.ownerID); err != nil {
+		log.Printf("lead headcount audit %d: %v", resID, err)
+	}
+	return code, nil
 }
 
 func (d partyDeps) reservationExpected(ctx context.Context, resID int64) (filled int, expected *int, err error) {
