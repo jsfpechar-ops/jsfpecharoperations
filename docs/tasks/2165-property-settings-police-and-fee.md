@@ -1,6 +1,6 @@
 # 2165: Property Settings Facelift (Phase 3) — Foreigner Police (UbyPort) and Stay Fee Sub-Pages
 
-Status: todo
+Status: replaced — shipped in commit 0753d23b9 (briefs 2163-2166)
 Depends on: 2163 | Branch: cursor/2165-property-settings-police-and-fee
 Executor: Haiku 5.5
 

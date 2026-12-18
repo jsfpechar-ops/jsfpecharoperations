@@ -1,6 +1,6 @@
 # 1476: SQLite retirement S11: remove the SQLite rollback scripts
 
-Status: todo — scoped (final brief 2026-11-15). Executable only after its exact-diff pass: sidecars in `docs/tasks/1476-files/`, anchors and sha256 table (§2), written to the rules in [workflow](../context/workflow.md#writing-briefs-for-haiku). Until then the executor must not start it.
+Status: replaced — SQLite rollback paths removed in cursor/tech-debt-cleanup-27b7 (2026-12-18)
 Depends on: S8 live (`UBYHOST_SCHEMA_APPLY=go`, done 2026-11-14), the section 6 proofs of the plan all recorded (brief 1473 checklist), owner decision 3 date given, 1474 | Base commit: current tip of the working branch | Branch: task/1476-end-sqlite-rollback-path
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens (split in two briefs if the exact-diff pass finds more)
 Tier: A (exact diffs only; Opus writes the exact-diff pass; fresh review of the full diff before ready)

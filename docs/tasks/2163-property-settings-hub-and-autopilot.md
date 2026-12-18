@@ -1,6 +1,6 @@
 # 2163: Property Settings Facelift (Phase 1) — Airbnb-Style Hub & Drill-Down Shell + Autopilot Trust Level Sub-Page
 
-Status: todo
+Status: done
 Depends on: 2119 | Branch: cursor/2163-property-settings-hub-and-autopilot
 Executor: Haiku 5.5
 
