@@ -30,11 +30,12 @@ func TestSaveDoorInstructionsLengthAndTrim(t *testing.T) {
 	if err := SaveDoorInstructions(ctx, pool, apt, "   "); err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT door_code_instructions FROM apartment WHERE id = $1`, apt).Scan(&got); err != nil {
+	var cleared *string
+	if err := pool.QueryRow(ctx, `SELECT door_code_instructions FROM apartment WHERE id = $1`, apt).Scan(&cleared); err != nil {
 		t.Fatal(err)
 	}
-	if got != "" {
-		t.Fatalf("cleared instructions should be NULL/empty, got %q", got)
+	if cleared != nil {
+		t.Fatalf("cleared instructions = %q, want NULL", *cleared)
 	}
 	long := strings.Repeat("ž", 301)
 	if err := SaveDoorInstructions(ctx, pool, apt, long); err == nil || err.Error() != "instructions_too_long" {
