@@ -224,6 +224,13 @@ func TestFilingStalledSkipsPropertyWithoutPoliceFields(t *testing.T) {
 func TestStalledPropertiesCountsStalledReadyFromGuestForm(t *testing.T) {
 	ctx := context.Background()
 	pool, _ := stalledSeed(t)
+	if _, err := pool.Exec(ctx,
+		`UPDATE guest SET surname = 'Novak', first_name = 'Jan', birth_date = '1990-01-01',
+		        res_country = 'DEU', purpose = '00', doc_number = 'P123456',
+		        signed_at = '2026-09-10T10:00:00+00:00'
+		  WHERE reservation_id = 201`); err != nil {
+		t.Fatal(err)
+	}
 	at := stalledLimit(t, pool).Add(time.Hour)
 
 	props, err := StalledProperties(ctx, pool, at)
