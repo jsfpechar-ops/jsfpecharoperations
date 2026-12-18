@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | K-DOM01 | Pending | App URLs | CI + phone check | owner |
 | K-F01 | Closed | go/internal/ubyport/backoff.go | Fixed in Go: `http4xx` backed off 10/30/60 min, capped 24/day | P A28-29 |
-| K-F03 | Med open HR | go/internal/ical/syncfeed.go | Lone vanished future booking stays "suspect" forever (`len(candidates)==1`) | P A19 |
+| K-F03 | Med accepted | go/internal/ical/syncfeed.go | Lone vanished future booking stays "suspect" for host review (never auto-cancel; owner 2026-12-18) | P A19 |
 | K-F04 | Med mitigated | go/internal/ical/doublebooking.go | Duplicate URL blocked (`feedAlreadyAdded`); overlapping stays across feeds alert host (1172) | P A22 |
 | K-F05 | Closed | go/internal/ical/syncfeed.go | Fixed: `ON CONFLICT (apartment_id, uid) DO NOTHING` + reload on concurrent syncs | P A23 |
 | K-F06 | Low open | go/internal/countries/countries.json | Kosovo is `XXK`; validation still reads static JSON rather than live police `codelist` | P A27 |
