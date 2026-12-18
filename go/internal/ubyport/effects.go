@@ -136,6 +136,51 @@ func RaiseAlert(ctx context.Context, pool *pgxpool.Pool, level, kind, message, d
 	return err
 }
 
+// RaiseAlertTx records an alert inside an existing transaction, refreshing any
+// open alert with the same dedupe key via ON CONFLICT so a conflict never
+// aborts the caller's transaction.
+func RaiseAlertTx(ctx context.Context, tx pgx.Tx, level, kind, message, detail, dedupeKey string,
+	apartmentID, reservationID, ownerUserID *int64, params AlertParams) error {
+	stored, err := pyJSONParams(params)
+	if err != nil {
+		return err
+	}
+	if ownerUserID == nil && apartmentID != nil && *apartmentID != 0 {
+		var owner *int64
+		err := tx.QueryRow(ctx, `SELECT owner_user_id FROM apartment WHERE id = $1`, *apartmentID).Scan(&owner)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		ownerUserID = owner
+	}
+	if ownerUserID == nil && reservationID != nil && *reservationID != 0 {
+		var owner *int64
+		err := tx.QueryRow(ctx,
+			`SELECT a.owner_user_id FROM reservation r JOIN apartment a ON a.id = r.apartment_id WHERE r.id = $1`,
+			*reservationID).Scan(&owner)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		ownerUserID = owner
+	}
+	key := dedupeKey
+	if key == "" {
+		key = fmt.Sprintf("%s:%s:%s:%s", kind, idOrNone(apartmentID), idOrNone(reservationID), message)
+	}
+	now := UTCNow()
+	_, err = tx.Exec(ctx,
+		`INSERT INTO alert (level, kind, apartment_id, reservation_id, owner_user_id, dedupe_key, message, detail, params, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 ON CONFLICT (dedupe_key) WHERE resolved_at IS NULL DO UPDATE
+		   SET level = EXCLUDED.level,
+		       message = EXCLUDED.message,
+		       detail = EXCLUDED.detail,
+		       params = EXCLUDED.params,
+		       created_at = EXCLUDED.created_at`,
+		level, kind, apartmentID, reservationID, ownerUserID, key, message, detail, stored, now)
+	return err
+}
+
 func updateOpenAlert(ctx context.Context, pool *pgxpool.Pool, key, level, message, detail string,
 	stored *string, now string) error {
 	_, err := pool.Exec(ctx,

@@ -266,3 +266,47 @@ func TestEffectsClearStuckIfRecovered(t *testing.T) {
 		t.Fatalf("recovered: alert must be resolved, open rows = %d", n)
 	}
 }
+
+func TestEffectsRaiseAlertTxAtomic(t *testing.T) {
+	pool := claimTestPool(t)
+	ctx := context.Background()
+	_, apt, res, _ := effectsSeed(t, pool)
+	key := fmt.Sprintf("moved_after_report:%d", res)
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RaiseAlertTx(ctx, tx, "warning", "moved_after_report", "first", "d1", key, &apt, &res, nil, nil); err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := effectsCount(t, pool, `SELECT count(*) FROM alert WHERE dedupe_key = $1`, key); n != 0 {
+		t.Fatalf("rolled back alert still persisted: %d", n)
+	}
+
+	tx2, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RaiseAlertTx(ctx, tx2, "warning", "moved_after_report", "first", "d1", key, &apt, &res, nil, nil); err != nil {
+		_ = tx2.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := RaiseAlertTx(ctx, tx2, "error", "moved_after_report", "second", "d2", key, &apt, &res, nil, nil); err != nil {
+		_ = tx2.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := tx2.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := effectsCount(t, pool, `SELECT count(*) FROM alert WHERE dedupe_key = $1 AND resolved_at IS NULL`, key); n != 1 {
+		t.Fatalf("open alerts: want 1, got %d", n)
+	}
+	if got := effectsText(t, pool, `SELECT message FROM alert WHERE dedupe_key = $1 AND resolved_at IS NULL`, key); got != "second" {
+		t.Fatalf("message: got %q, want second", got)
+	}
+}

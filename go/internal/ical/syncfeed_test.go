@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -732,5 +733,87 @@ func TestSyncFeedOldRunningBatchStillDefersTheDateMove(t *testing.T) {
 	}
 	if n := openAlerts(t, pool, fmt.Sprintf("moved_after_report:%d", stay)); n != 0 {
 		t.Errorf("moved_after_report alerts = %d, want 0", n)
+	}
+}
+
+func TestSyncFeedConcurrentInsertDoesNotError(t *testing.T) {
+	pool := testPool(t)
+	aid := seedApartment(t, pool)
+	feed := newIcalFeed(t, pool, aid, "https://feed.test/concurrent.ics")
+	var events []string
+	for i := 0; i < 8; i++ {
+		events = append(events, icsEvent(fmt.Sprintf("u-race-%d", i), fmt.Sprintf("299904%02d", 1+i*2), fmt.Sprintf("299904%02d", 2+i*2), "Guest"))
+	}
+	doc := icsDoc(events...)
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	stats := make([]SyncStats, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			text := doc
+			stats[idx], errs[idx] = SyncFeed(context.Background(), pool, noEnv, feed, FetchOptions{}, &text)
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent SyncFeed[%d] err = %v", i, err)
+		}
+		if stats[i].Error != "" {
+			t.Fatalf("concurrent SyncFeed[%d] stats.Error = %q", i, stats[i].Error)
+		}
+	}
+	if n := scalarInt(t, pool, `SELECT COUNT(*) FROM reservation WHERE apartment_id = $1`, aid); n != 8 {
+		t.Fatalf("reservation count = %d, want 8", n)
+	}
+	if got := scalarText(t, pool, `SELECT last_status FROM ical_feed WHERE id = $1`, feed.ID); got != "ok" {
+		t.Fatalf("last_status = %q, want ok", got)
+	}
+	if n := openAlerts(t, pool, fmt.Sprintf("feed_error:%d", feed.ID)); n != 0 {
+		t.Fatalf("feed_error alerts = %d, want 0", n)
+	}
+}
+
+func TestDateMoveRaisesMovedAfterReportAtomically(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	aid := seedApartment(t, pool)
+	feed := newIcalFeed(t, pool, aid, "https://feed.test/moved-alert-tx.ics")
+	stay := seedStay(t, pool, aid, feed.ID, "u-moved-tx", "2027-10-01", "2027-10-05")
+	g := seedGuest(t, pool, stay, "sent", "2027-10-01", "2027-10-05")
+
+	// Deferred move under a live claim must not raise moved_after_report.
+	_, err := pool.Exec(ctx, `INSERT INTO submission_claim (guest_id, claim_token, claimed_at) VALUES ($1, 'race', $2)`,
+		g, epochSeconds())
+	must(t, err)
+	cols := map[string]any{"date_from": "2027-10-10", "date_to": "2027-10-14", "updated_at": ubyport.UTCNow()}
+	move := &dateMove{ApartmentID: aid, NewFrom: "2027-10-10", NewTo: "2027-10-14"}
+	ok, err := updateReservationUnlessClaimed(ctx, pool, stay, "2027-10-01", "2027-10-05", cols, move)
+	must(t, err)
+	if ok || move.Reported != 0 {
+		t.Fatalf("claimed move: ok=%v reported=%d, want false and 0", ok, move.Reported)
+	}
+	if n := openAlerts(t, pool, fmt.Sprintf("moved_after_report:%d", stay)); n != 0 {
+		t.Fatalf("deferred move raised alert: %d", n)
+	}
+
+	// Once claim clears, updateReservationUnlessClaimed commits both the move and alert atomically.
+	_, err = pool.Exec(ctx, `DELETE FROM submission_claim WHERE guest_id = $1`, g)
+	must(t, err)
+	move = &dateMove{ApartmentID: aid, NewFrom: "2027-10-10", NewTo: "2027-10-14"}
+	ok, err = updateReservationUnlessClaimed(ctx, pool, stay, "2027-10-01", "2027-10-05", cols, move)
+	must(t, err)
+	if !ok || move.Reported != 1 {
+		t.Fatalf("applied move: ok=%v reported=%d, want true and 1", ok, move.Reported)
+	}
+	if n := openAlerts(t, pool, fmt.Sprintf("moved_after_report:%d", stay)); n != 1 {
+		t.Fatalf("moved_after_report alerts = %d, want 1", n)
 	}
 }
