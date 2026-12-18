@@ -34,8 +34,8 @@ continued here. Same IDs; grep both files. HR (owner decides) applies here too.
 - K-BACKUP-SLOT (fixed 2026-11-23): `backup.sh`, `backup_snapshot.sh` and `deploy.sh` looked only for compose service `ubyhost-go`, so a backup refused with slot B live; now `lib-docker.sh` `ubyhost_app_service` picks the running slot, and `backup.sh` retries 3 x 20 s before it exits non-zero. Caddy keeps both slots as upstreams (stopped-slot health-check noise accepted).
 - K-PY-DOORHOURS (2026-11-24): **closed 2026-12-06 (#1428)** — Python runtime deleted with `App/`.
 - K-STAGING-FEATURES (2026-11-24): staging lacks production's Turnstile, AI/Leon, door codes, guest PIN, guest-language list and stay-fee guest pay, so staging does not exercise those Go paths; covered by the parity gate instead. Owner declined further staging setup.
-- K-GO-HCAUDIT (2026-11-25, follow-up): Go does not write `reservation_headcount_lowered`/`restored` audit rows (non-blocker).
-- K-GO-MAILMISS (2026-11-25, follow-up): Go alerts on a mail whose stay ID is missing after 8 attempts instead of at once as Python does (non-blocker).
+- K-GO-HCAUDIT (2026-11-25, follow-up): **closed 2026-12-18** — fixed in brief 2168 (`go/internal/web/guest/party.go` writes zero-PII `reservation_headcount_lowered`/`restored` audit rows after `changeByLead` commits).
+- K-GO-MAILMISS (2026-11-25, follow-up): **closed 2026-12-18** — fixed in brief 2168 (`errPermanentMailPayload` sentinel in `go/internal/mail/outbox_markers.go`; `go/internal/mail/outbox_drain.go` fails the row and raises `mail_failed` on attempt 1).
 - K-PDF-ZIP (2026-11-30): **closed 2026-12-18** — fixed in brief 2098 (`go/internal/web/stayfees/download.go` validates `pdf_enc` and sets `Cache-Control: no-store` before `WriteHeader(200)`).
 - K-PDF-STAYFEE (2026-11-30): **closed 2026-12-18** — fixed in briefs 2099–2100.
 - K-PDF-INVOICE (2026-11-30): **closed 2026-12-18** — fixed in briefs 2101–2103.

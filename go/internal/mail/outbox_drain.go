@@ -183,7 +183,7 @@ func (c Config) deliver(ctx context.Context, pool *pgxpool.Pool, r obRow) (strin
 		return "", sendErr
 	}
 	attempts := r.Attempts + 1
-	terminal := attempts >= obMaxAttempts
+	terminal := attempts >= obMaxAttempts || errors.Is(sendErr, errPermanentMailPayload)
 	state := "queued"
 	if terminal {
 		state = "failed"
