@@ -168,3 +168,76 @@ func TestDirectStartMailOffAndRefusals(t *testing.T) {
 		t.Error("a refused request holds nothing")
 	}
 }
+
+func TestFormatBookingCZK(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		amount int
+		lang   string
+		want   string
+	}{
+		{0, "cs", "0 Kč"},
+		{42, "en", "42 CZK"},
+		{999, "cs", "999 Kč"},
+		{1000, "cs", "1 000 Kč"},
+		{6500, "cs", "6 500 Kč"},
+		{12500, "en", "12 500 CZK"},
+		{1234567, "cs", "1 234 567 Kč"},
+	}
+	for _, c := range cases {
+		if got := formatBookingCZK(c.amount, c.lang); got != c.want {
+			t.Errorf("formatBookingCZK(%d, %q) = %q, want %q", c.amount, c.lang, got, c.want)
+		}
+	}
+}
+
+// #1865 moved direct-booking request mails onto RenderShell; a regression would
+// enqueue text-only payloads or drop thousand separators from payment panels.
+func TestDirectStartWarmStationeryHTML(t *testing.T) {
+	d, _, _ := directFixture(t, "console")
+	in := directInput(t, d)
+	id, kind, err := d.Start(context.Background(), in)
+	if err != nil || kind != "" || id == 0 {
+		t.Fatalf("start: %d %q %v", id, kind, err)
+	}
+	rows, err := d.Pool.Query(context.Background(), `SELECT kind, payload FROM email_outbox ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	type payload struct {
+		Text string `json:"text"`
+		HTML string `json:"html"`
+		Lang string `json:"lang"`
+	}
+	var host, guest payload
+	n := 0
+	for rows.Next() {
+		var kind, raw string
+		if err := rows.Scan(&kind, &raw); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		switch kind {
+		case "site_booking_request_host":
+			_ = json.Unmarshal([]byte(raw), &host)
+		case "site_booking_request_guest":
+			_ = json.Unmarshal([]byte(raw), &guest)
+		}
+	}
+	if n != 2 || host.HTML == "" || guest.HTML == "" {
+		t.Fatalf("expected host+guest html payloads, got %+v %+v", host, guest)
+	}
+	if !strings.Contains(host.HTML, `alt="UbyHost"`) || !strings.Contains(host.HTML, "6 500 Kč") {
+		t.Errorf("host html missing warm stationery logo or spaced Částka: %q", host.HTML[:min(200, len(host.HTML))])
+	}
+	if strings.Contains(guest.HTML, `alt="UbyHost"`) {
+		t.Error("guest booking mail must be property-first, not host letterhead")
+	}
+	if !strings.Contains(guest.HTML, "6 500 Kč") || !strings.Contains(guest.HTML, "CZ65 0800 0000 1920 0014 5399") {
+		t.Errorf("guest html missing formatted total or IBAN panel")
+	}
+	if guest.Lang != "cs" || host.Lang != "cs" {
+		t.Errorf("lang host=%q guest=%q", host.Lang, guest.Lang)
+	}
+}
