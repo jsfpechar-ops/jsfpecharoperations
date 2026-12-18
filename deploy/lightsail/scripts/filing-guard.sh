@@ -6,8 +6,6 @@
 # While that marker exists, scheduled filing must stay off: UBYHOST_ENABLE_SCHEDULER=0
 # and `submit` in neither UBYHOST_GO_JOB_KINDS nor UBYHOST_JOB_QUEUE_KINDS, in .env
 # and in the caller's environment (Compose prefers the shell over .env).
-# (With `submit` in neither list the Python worker files guests itself, so the
-# lists alone never prove that filing is off.)
 # Apartments in immediate mode still file when a guest or host saves: keep the
 # site on the "we're down" page until the marker is removed.
 # The owner removes the marker once the old server is confirmed off:
@@ -83,7 +81,7 @@ has_submit() {
 reasons=()
 case "${UBYHOST_ENABLE_SCHEDULER:-1}" in
   0|false|no) ;;
-  *) reasons+=("UBYHOST_ENABLE_SCHEDULER is not 0: the Python worker files guests") ;;
+  *) reasons+=("UBYHOST_ENABLE_SCHEDULER is not 0: scheduled jobs can still file guests") ;;
 esac
 if has_submit "${UBYHOST_GO_JOB_KINDS:-}"; then
   reasons+=("submit is in UBYHOST_GO_JOB_KINDS")

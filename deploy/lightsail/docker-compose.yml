@@ -7,10 +7,9 @@
 name: ubyhost
 
 services:
-  # 0463: PostgreSQL 16 for the cutover. No password: the server never listens on
-  # a network (network_mode none, listen_addresses empty), so only containers that
-  # mount the ubyhost-pgsock volume can reach it, the same trust boundary as the
-  # SQLite file. pg-cutover.sh runs the rehearsal and the cutover against it.
+  # PostgreSQL 16. No password: the server never listens on a network
+  # (network_mode none, listen_addresses empty), so only containers that
+  # mount the ubyhost-pgsock volume can reach it.
   postgres:
     image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
     restart: unless-stopped
@@ -331,12 +330,6 @@ services:
       service: ubyhost-go
     image: ubyhost-go:slot-b
     profiles: ["go"]
-
-  # Step 0: the mock UbyPort for the staging server only. Started only when
-  # .env sets COMPOSE_PROFILES=staging; production never runs it. The image
-  # leaves mock_ubyport out (.dockerignore), so the code is mounted from the
-  # checkout. Staging .env points the app at it with
-  # UBYHOST_MOCK_URL=http://mock-ubyport:8081/ws_uby/ws_uby.svc.
 
   caddy:
     image: caddy:2-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b
