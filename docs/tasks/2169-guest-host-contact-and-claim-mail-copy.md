@@ -127,7 +127,7 @@ No other file may change.
    		return "Si vous avez besoin d'aide, n'hésitez pas à contacter votre hôte"
    	case "uk":
    		if name != "" {
-   			return "Якщо вам знадобиться допомога, не соромтеся звернутися до господаря — " + name
+   			return "Якщо вам знадобиться допомога, не соромтеся звернутися до господаря – " + name
    		}
    		return "Якщо вам знадобиться допомога, не соромтеся звернутися до господаря"
    	default:
