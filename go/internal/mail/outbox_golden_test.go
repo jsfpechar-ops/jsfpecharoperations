@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -530,6 +531,20 @@ func TestDetailsMarkers(t *testing.T) {
 	p, _ = obParsePayload(`{"text":"{{guest_details}}"}`)
 	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
 		t.Fatal("a marker with no stay id must be an error")
+	} else if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("guest_details without stay must be permanent payload, got %v", err)
+	}
+	p, _ = obParsePayload(`{"text":"R {{receipt_details}}"}`)
+	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
+		t.Fatal("receipt_details marker with no stay id must be an error")
+	} else if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("receipt_details without stay must be permanent payload, got %v", err)
+	}
+	p, _ = obParsePayload(`{"text":"{{guest_details}}","guest_details_reservation_id":"not-a-number"}`)
+	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
+		t.Fatal("non-numeric stay id must be an error")
+	} else if errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("bad id shape must retry, not permanent payload: %v", err)
 	}
 }
 
