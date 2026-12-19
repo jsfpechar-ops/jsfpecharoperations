@@ -29,11 +29,27 @@ Brief from the orchestrator. Files: see section 3.
 4. Add test coverage for links and the 303 redirect.
 5. Run the properties package tests with Postgres and the context lint.
 
-## 5. Done when
+## 5. Do not touch
 
-- `go test ./internal/web/properties/...` passes with the Postgres URL set.
-- `scripts/context_lint.py` reports OK.
+Anything outside §3. Do not touch the Guest guide editor page itself.
 
-## 6. Not in scope
+## 6. Commands
 
-Guide page itself, push, PR.
+```bash
+cd go && go test ./internal/web/properties/... 2>&1 | tail -30
+python3 scripts/context_lint.py 2>&1 | tail -30
+```
+
+## 7. Acceptance
+
+- [x] Both `data-strip="guide"` and `data-hub-row="guide"` link directly to `/apartments/{id}/guide`.
+- [x] `GET /apartments/{id}?view=settings&section=guide` redirects `303` to `/apartments/{id}/guide`.
+- [x] `go test ./internal/web/properties/...` and `python3 scripts/context_lint.py` pass.
+
+## 8. Stop and ask
+
+Stop if an excerpt is missing, a test fails twice, or a file outside §3 needs a change.
+
+## 9. Report
+
+See `docs/tasks/2172-report.md`.
