@@ -50,3 +50,25 @@ No other file may change.
 
 - Anything outside `go/` and `docs/tasks/` for this brief.
 - Hard rules from AGENTS.md: no guest PII in logs or audit detail, no new dependency, no SQL outside the existing helpers, light mode only.
+
+## 6. Commands
+
+```bash
+cd go && go test ./internal/ubyport/... ./internal/web/exports/... ./internal/web/staydetail/... ./cmd/ubyhost-web -run TestExportRoutesRegistered 2>&1 | tail -30
+python3 scripts/context_lint.py 2>&1 | tail -30
+```
+
+## 7. Acceptance
+
+- [x] `BuildUNL` outputs valid CP1250 CRLF `.unl` with 16-field Record A (`A|2|...`) and 16-field Record U (`U|...`) per non-Czech guest.
+- [x] `GET /reservations/{id}/ubyport.unl` enforces login, workspace ownership, `Cache-Control: no-store`, and logs `unl_exported`.
+- [x] Stay detail page shows the UNL download link in `...` (when `.GuestRows` is non-empty) and in the manual-filing card.
+- [x] `go test` and `python3 scripts/context_lint.py` pass.
+
+## 8. Stop and ask
+
+Stop if an excerpt is missing, a test fails twice, or a file outside §3 needs a change.
+
+## 9. Report
+
+See `docs/tasks/2174-report.md`.
