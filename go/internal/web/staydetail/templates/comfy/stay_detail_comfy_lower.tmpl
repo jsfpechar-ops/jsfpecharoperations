@@ -35,6 +35,7 @@
   <div class="card stay-filing ph-hide" id="filed-by-hand">
     <p><strong>{{t "stay.hand_filing.done" "when" (format_time_iso .HandFiling.FiledAt "02.01.2006 15:04")}}</strong></p>
     {{if .HandFiling.Reference}}<p class="ui-sub">{{t "stay.hand_filing.done_reference" "reference" .HandFiling.Reference}}</p>{{end}}
+    <p class="ui-sub"><a data-turbo="false" href="/reservations/{{$id}}/ubyport.unl">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a></p>
     {{if .HandFiling.CanUndo}}
     <form method="post" action="/reservations/{{$id}}/filed-by-hand/undo" class="inline"
           data-confirm data-confirm-message="{{t "stay.hand_filing.undo_confirm"}}">

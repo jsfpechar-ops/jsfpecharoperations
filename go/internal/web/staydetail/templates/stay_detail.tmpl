@@ -104,6 +104,7 @@
         {{end}}
         {{if and $isReported (any_receipt .Submissions)}}
         <a class="row-menu-item" href="#reports" role="menuitem">{{icon "receipt-text" 16}}{{t "stay.detail.cta.view_reports"}}</a>
+        <a data-turbo="false" class="row-menu-item" href="/reservations/{{$id}}/ubyport.unl" role="menuitem">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a>
         {{end}}
         <a class="row-menu-item" href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "stay.detail.menu.guest_links"}}</a>
         {{if and .SendControls.SendEnabled (eq .Progress.Status "failed")}}
@@ -298,6 +299,7 @@
   <div class="card stay-filing ph-hide" id="filed-by-hand">
     <p><strong>{{t "stay.hand_filing.done" "when" (format_time_iso .HandFiling.FiledAt "02.01.2006 15:04")}}</strong></p>
     {{if .HandFiling.Reference}}<p class="ui-sub">{{t "stay.hand_filing.done_reference" "reference" .HandFiling.Reference}}</p>{{end}}
+    <p class="ui-sub"><a data-turbo="false" href="/reservations/{{$id}}/ubyport.unl">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a></p>
     {{if .HandFiling.CanUndo}}
     <form method="post" action="/reservations/{{$id}}/filed-by-hand/undo" class="inline"
           data-confirm data-confirm-message="{{t "stay.hand_filing.undo_confirm"}}">
