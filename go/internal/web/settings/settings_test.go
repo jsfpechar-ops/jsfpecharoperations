@@ -658,7 +658,7 @@ func TestSettingsTechnicalAdmin(t *testing.T) {
 		`<h2 id="settings-overview">Where reports go`,
 		`<dt>Deployment</dt><dd>Staging</dd>`,
 		`<dt>UbyPort target</dt><dd>TEST</dd>`,
-		`<dd class="ui-mono ui-sub">https://ubyport.pcr.cz/ws_uby_test/ws_uby.svc</dd>`,
+		`<dd class="ui-mono ui-sub">https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc</dd>`,
 		`<dt>Calendar polling</dt><dd>every 15 minutes</dd>`,
 		`<dt>Submission sweep</dt><dd>every 10 minutes</dd>`,
 		`<dd class="ui-mono ui-sub">https://app.example.test</dd>`,
@@ -675,7 +675,7 @@ func TestSettingsTechnicalAdmin(t *testing.T) {
 
 	// Production target, the mock banner, SES, an unknown backend.
 	env["UBYHOST_UBYPORT_ENV"] = "prod"
-	mustContain(t, "prod", get(env, 0), `<dt>UbyPort target</dt><dd>Production</dd>`, `https://ubyport.pcr.cz/ws_uby/ws_uby.svc`)
+	mustContain(t, "prod", get(env, 0), `<dt>UbyPort target</dt><dd>Production</dd>`, `https://ubyport.policie.gov.cz/ws_uby/ws_uby.svc`)
 	env["UBYHOST_UBYPORT_ENV"] = ""
 	env["UBYHOST_MOCK_URL"] = "http://mock.test/uby"
 	bodyM := get(env, 0)

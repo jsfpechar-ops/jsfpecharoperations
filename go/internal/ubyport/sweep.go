@@ -82,9 +82,9 @@ func ubyportEnv(getenv func(string) string) string {
 func EndpointFor(getenv func(string) string) (string, error) {
 	switch env := ubyportEnv(getenv); env {
 	case "test":
-		return "https://ubyport.pcr.cz/ws_uby_test/ws_uby.svc", nil
+		return "https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc", nil
 	case "prod":
-		return "https://ubyport.pcr.cz/ws_uby/ws_uby.svc", nil
+		return "https://ubyport.policie.gov.cz/ws_uby/ws_uby.svc", nil
 	case "mock":
 		if u := getenv("UBYHOST_MOCK_URL"); u != "" {
 			return u, nil
