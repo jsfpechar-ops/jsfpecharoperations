@@ -1,6 +1,6 @@
 # 2170: Prod CSS cache-bust, Property Hub alignment, Confirm dialog order & mobile Undo toast
 
-Status: todo
+Status: in-progress
 Depends on: none | Base commit: 11d4183b0 | Branch: task/2170-prod-css-confirm-undo-polish
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
