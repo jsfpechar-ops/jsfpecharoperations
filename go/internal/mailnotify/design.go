@@ -73,34 +73,34 @@ func guestNeedHelpLabel(lang, hostName string) string {
 	switch code {
 	case "cs":
 		if name != "" {
-			return "Potřebujete pomoc? Kontaktujte " + name
+			return "Pokud budete potřebovat pomoc, neváhejte kontaktovat hostitele – " + name
 		}
-		return "Potřebujete pomoc? Kontaktujte hostitele"
+		return "Pokud budete potřebovat pomoc, neváhejte kontaktovat hostitele"
 	case "de":
 		if name != "" {
-			return "Hilfe benötigt? Kontaktieren Sie " + name
+			return "Wenn Sie Hilfe benötigen, wenden Sie sich gerne an Ihren Gastgeber, " + name
 		}
-		return "Hilfe benötigt? Kontaktieren Sie Ihren Gastgeber"
+		return "Wenn Sie Hilfe benötigen, wenden Sie sich gerne an Ihren Gastgeber"
 	case "es":
 		if name != "" {
-			return "¿Necesita ayuda? Contacte con " + name
+			return "Si necesita ayuda, no dude en contactar con su anfitrión, " + name
 		}
-		return "¿Necesita ayuda? Contacte con su anfitrión"
+		return "Si necesita ayuda, no dude en contactar con su anfitrión"
 	case "fr":
 		if name != "" {
-			return "Besoin d'aide ? Contactez " + name
+			return "Si vous avez besoin d'aide, n'hésitez pas à contacter votre hôte, " + name
 		}
-		return "Besoin d'aide ? Contactez votre hôte"
+		return "Si vous avez besoin d'aide, n'hésitez pas à contacter votre hôte"
 	case "uk":
 		if name != "" {
-			return "Потрібна допомога? Зв'яжіться з " + name
+			return "Якщо вам знадобиться допомога, не соромтеся звернутися до господаря – " + name
 		}
-		return "Потрібна допомога? Зв'яжіться з господарем"
+		return "Якщо вам знадобиться допомога, не соромтеся звернутися до господаря"
 	default:
 		if name != "" {
-			return "Need help? Contact " + name
+			return "If you need any help, please do not hesitate to contact your host, " + name
 		}
-		return "Need help? Contact your host"
+		return "If you need any help, please do not hesitate to contact your host"
 	}
 }
 
