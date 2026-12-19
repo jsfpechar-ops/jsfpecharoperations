@@ -72,6 +72,8 @@
         {{end}}
         {{if and $isReported (any_receipt .Submissions)}}
         <a class="row-menu-item" href="#reports" role="menuitem">{{icon "receipt-text" 16}}{{t "stay.detail.cta.view_reports"}}</a>
+        {{end}}
+        {{if .Guests}}
         <a data-turbo="false" class="row-menu-item" href="/reservations/{{$id}}/ubyport.unl" role="menuitem">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a>
         {{end}}
         <a class="row-menu-item" href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "stay.detail.menu.guest_links"}}</a>

@@ -104,6 +104,8 @@
         {{end}}
         {{if and $isReported (any_receipt .Submissions)}}
         <a class="row-menu-item" href="#reports" role="menuitem">{{icon "receipt-text" 16}}{{t "stay.detail.cta.view_reports"}}</a>
+        {{end}}
+        {{if .Guests}}
         <a data-turbo="false" class="row-menu-item" href="/reservations/{{$id}}/ubyport.unl" role="menuitem">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a>
         {{end}}
         <a class="row-menu-item" href="/apartments/{{.Reservation.ApartmentID}}?view=settings&amp;section=guests#communication" role="menuitem">{{icon "settings" 16}}{{t "stay.detail.menu.guest_links"}}</a>
@@ -280,6 +282,7 @@
   <details class="card stay-filing ph-hide" id="file-by-hand">
     <summary><span class="stay-row-ic" aria-hidden="true">{{icon "check" 18}}</span><span class="stay-row-t"><b>{{t "stay.hand_filing.open"}}</b></span></summary>
     <p class="ui-sub">{{t "stay.hand_filing.lede"}} <a href="/guide#manual-filing">{{t "guide.reporting.manual_filing_title"}}</a></p>
+    <p class="ui-sub"><a data-turbo="false" class="ui-btn ui-btn-secondary ui-btn-compact" href="/reservations/{{$id}}/ubyport.unl">{{icon "download" 16}}{{t "stay.detail.download_unl"}}</a></p>
     <form method="post" action="/reservations/{{$id}}/filed-by-hand" class="settings-grid">
       <div class="ui-field">
         <label for="hand_filed_at">{{t "stay.hand_filing.filed_at"}}</label>
