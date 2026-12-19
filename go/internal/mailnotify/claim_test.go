@@ -31,3 +31,24 @@ func TestClaimMailGolden(t *testing.T) {
 		t.Fatal("completed-stay variation mismatch")
 	}
 }
+
+func TestClaimMailMinimalDatesAndHostContact(t *testing.T) {
+	old := guestEnabled
+	SetGuestLanguages("en,cs,de,es,fr,uk")
+	defer func() { guestEnabled = old }()
+	const dates = "20.06.2026 – 22.06.2026"
+	withHost := BuildClaim("https://example.test", ClaimInput{Lang: "en", PropertyName: "Stay & home", Dates: dates, Link: "https://example.test/l/token/1/claim#c={{claim_secret}}", Host: &Host{Name: "Host", Email: "host@example.test"}})
+	if n := strings.Count(withHost.HTML, dates); n != 1 {
+		t.Fatalf("dates in HTML: got %d, want 1", n)
+	}
+	if n := strings.Count(withHost.Text, dates); n != 1 {
+		t.Fatalf("dates in Text: got %d, want 1", n)
+	}
+	if !strings.Contains(withHost.HTML, "If you need any help, please do not hesitate to contact your host, Host") {
+		t.Fatal("host-labelled contact heading missing")
+	}
+	noName := BuildClaim("https://example.test", ClaimInput{Lang: "en", PropertyName: "Stay & home", Dates: dates, Link: "https://example.test/l/token/1/claim#c={{claim_secret}}", Host: &Host{Email: "host@example.test"}})
+	if !strings.Contains(noName.HTML, "If you need any help, please do not hesitate to contact your host") {
+		t.Fatal("host contact heading missing for empty host name")
+	}
+}
