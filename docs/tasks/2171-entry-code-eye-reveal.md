@@ -48,3 +48,25 @@ No other file may change.
 ## 5. Do not touch
 
 Anything outside the files in section 3. Do not push, do not open a PR, do not merge. Hard rules from AGENTS.md: no new dependency, no new outbound request, no logging of codes, SQL only through the store helpers.
+
+## 6. Commands
+
+```bash
+cd go && go test ./internal/apartmententrycode/... ./internal/web/ai/... ./internal/web/properties/... ./internal/hostweb/layout/... 2>&1 | tail -30
+python3 scripts/context_lint.py 2>&1 | tail -30
+```
+
+## 7. Acceptance
+
+- [x] `GET` HTML stays masked (`••••4`); `TestAccessSaveTypesAndSecrecy` passes.
+- [x] Owner `POST action=reveal` returns `200 application/json` with `Cache-Control: no-store`; strangers/missing slots get `404`.
+- [x] Eye toggle reveals and hides the code at 390 px and 1280 px.
+- [x] `go test` and `python3 scripts/context_lint.py` pass.
+
+## 8. Stop and ask
+
+Stop if an excerpt is missing, a test fails twice, or a file outside §3 needs a change.
+
+## 9. Report
+
+See `docs/tasks/2171-report.md`.
