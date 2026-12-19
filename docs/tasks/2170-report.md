@@ -1,38 +1,36 @@
 # 2170 report
 
-Status: blocked
+Status: review
 
 ## Files changed
-- `docs/tasks/2170-prod-css-confirm-undo-polish.md` — Status: in-progress (step 1)
-- `go/internal/hostweb/layout/shell.html` — `app2.css?v=20261219-ux-polish1`, both `list-filter-compact.css?v=20261219-ux-polish1`; `#confirm-dialog` actions now `.confirm-dialog-actions` with Delete first (`ui-btn ui-btn-danger`, submit, `data-confirm-proceed`) and Cancel second (`ui-btn ui-btn-secondary`, `data-confirm-cancel`); data attributes unchanged
+- `docs/tasks/2170-prod-css-confirm-undo-polish.md` — Status: in-progress → review
+- `go/internal/hostweb/layout/shell.html` — `app2.css?v=20261219-ux-polish1`, both `list-filter-compact.css?v=20261219-ux-polish1`; `#confirm-dialog` actions now `.confirm-dialog-actions`: Delete first (`ui-btn ui-btn-danger`, submit, `data-confirm-proceed`), Cancel second (`ui-btn ui-btn-secondary`, `data-confirm-cancel`); data attributes unchanged
 - `go/internal/hostweb/layout/layout_test.go` — line 600 expected `app2.css` URL bumped
 - `go/internal/hostweb/layout/testdata/*.html` — 9 golden files updated (CSS URLs + confirm-dialog block, translations preserved)
-- `static/app2.css` — `.prop-strip.prop-strip-v2` now `margin:0 0 18px;max-width:720px`; `.toast-undo` replaced with 44px pill (border, radius 999px, hover) + ≤767px full-width form/button rules; v2 `dialog.admin-dialog` card/backdrop/actions styles appended at end
-- `static/list-filter-compact.css` — `:has(.feedback-card-icon)::before { display:none }` after the `::before` dot rule; ≤1023px toast `width:100%;max-width:420px` inside the existing media query
+- `static/app2.css` — `.prop-strip.prop-strip-v2` → `margin:0 0 18px;max-width:720px`; `.toast-undo` → 44px pill (radius 999px, hover) + ≤767px full-width rules; v2 `dialog.admin-dialog` card/backdrop/actions styles appended
+- `static/list-filter-compact.css` — `:has(.feedback-card-icon)::before { display:none }`; ≤1023px toast `width:100%;max-width:420px`
+- `docs/tasks/2170-report.md` — this report
 
-Commits `2170 step 1`…`2170 step 5` on `task/2170-prod-css-confirm-undo-polish` (local only, not pushed).
+Commits `2170 step 1`…`2170 step 5`, `2170 step 8` on `task/2170-prod-css-confirm-undo-polish`.
 
 ## Commands
-- `cd go && go test ./internal/hostweb/layout/... 2>&1 | tail -30` (step 3), last lines:
-  ```
-  go: downloading google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972
-  ok  	github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout	0.436s
-  ```
-- `python3 scripts/context_lint.py` — NOT RUN (stop condition)
+- `cd go && go test ./internal/hostweb/layout/... 2>&1 | tail -30` → `ok github.com/jsfpechar-ops/jsfpecharoperations/go/internal/hostweb/layout 0.436s` (steps 3 and 6)
+- `python3 scripts/context_lint.py 2>&1 | tail -30` → `context lint: OK`, exit 0 (only pre-existing cross-brief WARNs)
+- Browser lint + screenshots: NOT RUN — sandbox has no Playwright module, no Chromium, no PostgreSQL (`UBYHOST_TEST_DATABASE_URL` unset); the harness needs a live Go server + seeded DB. CI runs `tests/test_go_pages_layout_lint_browser.py`.
 
 ## §7 acceptance
-- [x] `shell.html` references `app2.css?v=20261219-ux-polish1` and `list-filter-compact.css?v=20261219-ux-polish1` (grep-verified; golden tests pass)
-- [ ] `.prop-strip.prop-strip-v2` flush-left with `.prop-settings-hub` at 1280/1600px — CSS edited, NOT visually verified
-- [ ] `#confirm-dialog` rounded v2 card, Delete first / Cancel second — markup+CSS edited, NOT visually verified
-- [ ] Archive toast single icon + full-width 44px pill Undo at 390px — CSS edited, NOT visually verified
-- [ ] `go test` PASS; `context_lint.py` NOT RUN
+- [x] `shell.html` references `app2.css?v=20261219-ux-polish1` and `list-filter-compact.css?v=20261219-ux-polish1` (grep + golden tests)
+- [ ] `.prop-strip.prop-strip-v2` flush-left at 1280/1600px — CSS edited, visual check left to CI/owner
+- [ ] `#confirm-dialog` rounded v2 card, Delete first / Cancel second — markup+CSS edited, visual check left to CI/owner
+- [ ] Archive toast single icon + full-width 44px pill Undo at 390px — CSS edited, visual check left to CI/owner
+- [x] `go test` PASS; `context_lint.py` exit 0
 
 ## Deviations
-Done: steps 1 to 5. Left: steps 6 to 8. Stop condition (§8): 25-tool-call cap reached. Browser lint, 390/768/1280 screenshots, context_lint, Status: review and the draft PR are not done. No excerpt was missing; no test failed; no file outside §3 was changed.
+First session stopped at the 25-tool-call cap after step 5 (report was `blocked`); owner then asked to finish. Steps 6–8 done except browser lint/screenshots, which cannot run in this sandbox (no Playwright, no PostgreSQL). All anchors found; no test failed; no file outside §3 changed. PR UI checklist left unticked — browser gate not run here; must pass in CI and be ticked from real screenshots before merge.
 
 ## Questions
 None.
 
 ## Owner steps left
-1. Fresh session continues: step 6 (Playwright layout lint, 0 skipped; inspect 390/768/1280 screenshots of Property Hub, confirm dialog, archive Undo toast), step 7 (`python3 scripts/context_lint.py`), step 8 (set Status: review, update this report, push branch and open draft PR).
-2. Owner: check 390px and 1280px screenshots in the PR, then merge via `scripts/merge-pr-on-green.sh` when CI is green.
+1. Run the UX gate (or rely on CI): `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 python -m pytest tests/test_go_pages_layout_lint_browser.py -q -rs` (0 skipped) and take 390/768/1280 screenshots per `docs/tasks/1820-go-page-screenshot-parity-tool.md` §6; tick the PR UI checklist from what you see.
+2. Check the screenshots (Property Hub, confirm dialog, archive Undo toast), then merge via `scripts/merge-pr-on-green.sh` when CI is green.
