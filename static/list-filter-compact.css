@@ -51,12 +51,16 @@ body.v2 .property-settings-form label[for="checkin_hour"]::after,body.v2 .proper
 body.v2 .toast-stack {
   position: fixed; top: 16px; right: 24px; bottom: auto; z-index: 900; display: flex; flex-direction: column; gap: 10px; width: auto; max-width: min(400px, calc(100vw - 32px)); margin: 0; padding: 0; pointer-events: none;
 }
+body.v2 .toast-stack .toast[data-toast-kind] {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; width: auto; max-width: 400px; min-height: 44px; margin: 0; padding: 10px 14px; border-radius: 14px; border: 1px solid #e4e2dc; border-left-width: 1px; background: #fff; color: var(--ink, #1c1c1a); box-shadow: 0 12px 32px rgba(15, 23, 20, 0.14), 0 2px 6px rgba(15, 23, 20, 0.08); font-size: 13.5px; font-weight: 500; line-height: 1.35; animation: comfy-toast-in 0.2s ease both;
+}
+@media (min-width: 768px) {
+  body.v2 .toast-stack .toast[data-toast-kind] { flex-wrap: nowrap; }
+  body.v2 .toast-stack .toast[data-toast-kind] .grow { flex: 1 1 auto; }
+}
 @media (max-width: 1023px) {
   body.v2 .toast-stack { top: 12px; left: 16px; right: 16px; bottom: auto; max-width: none; align-items: center; }
   body.v2 .toast-stack .toast[data-toast-kind] { width: 100%; max-width: 420px; }
-}
-body.v2 .toast-stack .toast[data-toast-kind] {
-  pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; width: auto; max-width: 400px; min-height: 44px; margin: 0; padding: 10px 14px; border-radius: 14px; border: 1px solid #e4e2dc; border-left-width: 1px; background: #fff; color: var(--ink, #1c1c1a); box-shadow: 0 12px 32px rgba(15, 23, 20, 0.14), 0 2px 6px rgba(15, 23, 20, 0.08); font-size: 13.5px; font-weight: 500; line-height: 1.35; animation: comfy-toast-in 0.2s ease both;
 }
 body.v2 .toast-stack .toast[data-toast-kind]::before {
   content: ""; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #6b6b65;
