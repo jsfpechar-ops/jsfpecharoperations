@@ -1,6 +1,6 @@
 # 2169: Guest host-contact wording and deduplicate date in claim email
 
-Status: todo
+Status: in-progress
 Depends on: none | Base commit: 11d4183b0 | Branch: task/2169-guest-host-contact-copy
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
