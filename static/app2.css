@@ -2988,7 +2988,34 @@ body.v2 :is(.success-notice-next, .toast-stack .toast[data-toast-kind="info"] .t
   padding: 0 8px;
   font-weight: 600;
 }
-body.v2 .toast-stack .toast[data-toast-kind="info"] .toast-undo { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 700; color: var(--brand-ink, var(--ink)); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+body.v2 .toast-stack .toast[data-toast-kind="info"] .toast-undo {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line, #e4e2dc);
+  border-radius: 999px;
+  background: var(--side2, #f4f2ee);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #1c1c1a);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.v2 .toast-stack .toast[data-toast-kind="info"] .toast-undo:hover {
+  background: var(--surface-hover, #ebe8e1);
+}
+@media (max-width: 767px) {
+  body.v2 .toast-stack .toast[data-toast-kind="info"] form {
+    flex: 1 1 100%;
+    order: 3;
+    margin-top: 6px;
+  }
+  body.v2 .toast-stack .toast[data-toast-kind="info"] .toast-undo {
+    width: 100%;
+    justify-content: center;
+  }
+}
 body.v2 :is(.success-notice-close, .toast-stack .toast[data-toast-kind="success"] > [data-toast-close]) {
   flex: 0 0 44px;
   display: inline-grid;
@@ -3789,7 +3816,7 @@ body.v2 .stays-drawer[hidden],body.v2 .stays-drawer-backdrop[hidden]{display:non
       - Hero Guest Link card (single clean header + PIN pill + split Copy link / Copy PIN buttons)
       - Unified calm Apple/Airbnb grouped status list on phone & tablet (<1024px) with 1-2 word pills & chevrons
       - Crisp 5-column horizontal compact tab strip on desktop (>=1024px) */
-body.v2 .prop-strip.prop-strip-v2{display:flex;flex-direction:column;gap:12px;margin:0 auto 18px;max-width:980px}
+body.v2 .prop-strip.prop-strip-v2{display:flex;flex-direction:column;gap:12px;margin:0 0 18px;max-width:720px}
 body.v2 .prop-strip.prop-strip-v2 .sc .sd{width:8px;height:8px;border-radius:50%;background:#d0cec7;flex:none}
 body.v2 .prop-strip.prop-strip-v2 .sc[data-state="ok"] .sd{background:var(--ok)}
 body.v2 .prop-strip.prop-strip-v2 .sc[data-state="warn"] .sd{background:var(--warn)}
@@ -4502,5 +4529,55 @@ body.v2 .trust-ladder-name {
   }
   body.v2:has(.prop-subpage-lane) .havel-fab {
     display: none;
+  }
+}
+
+/* 2170: v2 confirm & unsaved dialogs (warm rounded card; Delete first, Cancel neutral) */
+body.v2 dialog.admin-dialog {
+  width: min(400px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  padding: 20px;
+  border: 1px solid var(--line, #e4e2dc);
+  border-radius: 16px;
+  background: var(--s, #fff);
+  color: var(--ink, #1c1c1a);
+  box-shadow: 0 18px 48px rgba(15, 23, 20, 0.18);
+}
+body.v2 dialog.admin-dialog::backdrop {
+  background: rgba(22, 25, 27, 0.45);
+}
+body.v2 dialog.admin-dialog .admin-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+body.v2 dialog.admin-dialog #confirm-title:empty {
+  display: none;
+}
+body.v2 dialog.admin-dialog #confirm-body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink, #1c1c1a);
+}
+body.v2 dialog.admin-dialog .confirm-dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+body.v2 dialog.admin-dialog .confirm-dialog-actions .ui-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  body.v2 dialog.admin-dialog .confirm-dialog-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  body.v2 dialog.admin-dialog .confirm-dialog-actions .ui-btn {
+    width: auto;
   }
 }
