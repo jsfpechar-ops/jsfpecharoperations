@@ -290,6 +290,10 @@ func (s *Pages) apartmentDetail(w http.ResponseWriter, r *http.Request) {
 		hostweb.NotFoundPage(w, r)
 		return
 	}
+	if normalizeDetailSection(queryLast(r, "section")) == "guide" {
+		http.Redirect(w, r, "/apartments/"+strconv.FormatInt(a.ID, 10)+"/guide", http.StatusSeeOther)
+		return
+	}
 	view := &detailView{Base: "/apartments/" + strconv.FormatInt(a.ID, 10), CopyFromID: copyID, CopyOpen: queryLast(r, "copy") == "choose", HasPMS: hostHasPMS(host, now, s.getenv)}
 	if view.HasPMS {
 		snap, err := pmsweb.ChannelsPropertySnapshot(ctx, s.pool, owner, a.ID, hostweb.Lang(r), now)
