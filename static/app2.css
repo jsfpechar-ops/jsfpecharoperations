@@ -4583,7 +4583,11 @@ body.v2 dialog.admin-dialog .confirm-dialog-actions .ui-btn {
 }
 
 /* Brief 2177: left-align stay-fee month navigator and filters, clean "Fix this first" list */
+body.v2 form.list-filter.list-filter--compact{align-items:flex-start}
+body.v2 form.list-filter.list-filter--compact .filter-fields{align-items:flex-start;justify-content:flex-start}
 body.v2 form.list-filter.list-filter--compact .month-row{justify-content:flex-start}
+body.v2 form.list-filter.list-filter--compact .list-filter-more{text-align:left}
+body.v2 form.list-filter.list-filter--compact .list-filter-more-fields{justify-content:flex-start}
 body.v2 .fee-step-issues{list-style:none;margin:0 0 12px;padding:0}
 body.v2 .fee-step-issues li{position:relative;padding-left:16px;margin:4px 0}
 body.v2 .fee-step-issues li::before{content:"";position:absolute;left:0;top:0.6em;width:6px;height:6px;border-radius:50%;background:var(--ink3)}
