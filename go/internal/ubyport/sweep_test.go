@@ -769,3 +769,24 @@ func TestSweepSetupAlertDropsToWarningWhenNoGuestWaits(t *testing.T) {
 		t.Fatalf("level %q params %q, want a plain warning once no guest waits", level, params)
 	}
 }
+
+func TestEndpointForPolicieGovCZ(t *testing.T) {
+	gotProd, err := EndpointFor(func(k string) string {
+		if k == "UBYHOST_UBYPORT_ENV" {
+			return "prod"
+		}
+		return ""
+	})
+	if err != nil || gotProd != "https://ubyport.policie.gov.cz/ws_uby/ws_uby.svc" {
+		t.Fatalf("prod endpoint = %q, err=%v", gotProd, err)
+	}
+	gotTest, err := EndpointFor(func(k string) string {
+		if k == "UBYHOST_UBYPORT_ENV" {
+			return "test"
+		}
+		return ""
+	})
+	if err != nil || gotTest != "https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc" {
+		t.Fatalf("test endpoint = %q, err=%v", gotTest, err)
+	}
+}

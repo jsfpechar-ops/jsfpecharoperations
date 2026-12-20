@@ -200,8 +200,9 @@ func TestApartmentDetailPage(t *testing.T) {
 		// 8-row Airbnb settings hub
 		`data-hub-row="basics"`, `data-hub-row="messages"`, `data-hub-row="police"`, `data-hub-row="autopilot"`,
 		`data-hub-row="calendars"`, `data-hub-row="fee"`, `data-hub-row="lock"`, `data-hub-row="guide"`,
+		`data-strip="guide" data-state=`, `href="/apartments/130201/guide"`,
 		`action="/apartments/130201/archive"`, `data-confirm-message="This item will move to Archived.">`,
-	}, []string{`Gone Co`, `Other Co`, `Other host`, `Foreign feed`, `foreign.ics`, `class="ready-card"`, `data-leon-card`, `<details class="prop-sec"`})
+	}, []string{`Gone Co`, `Other Co`, `Other host`, `Foreign feed`, `foreign.ics`, `class="ready-card"`, `data-leon-card`, `<details class="prop-sec"`, `?view=settings&amp;section=guide`})
 	if bad := adPostFormsHaveCSRF(adPageBody(body)); len(bad) > 0 {
 		t.Errorf("hub post forms without _csrf: %q", bad)
 	}
@@ -642,4 +643,17 @@ func TestApartmentDetailPoliceFindings(t *testing.T) {
 	mustExec(t, pool, `INSERT INTO submission (id, apartment_id, created_at, state) VALUES (1, $1, $2, 'ok_duplicate')`, adLoft, stamp0)
 	body = adGet(mux, "/apartments/130201?view=settings&section=police", 130001, 0, "en").Body.String()
 	adCheck(t, "accepted", body, nil, []string{`data-police-check-code`})
+}
+
+func TestApartmentDetailGuideSectionRedirects(t *testing.T) {
+	pool := testPool(t)
+	adWorld(t, pool)
+	mux := adMux(pool, nil)
+	rec := adGet(mux, "/apartments/130201?view=settings&section=guide", 130001, 0, "en")
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "/apartments/130201/guide" {
+		t.Fatalf("Location = %q, want /apartments/130201/guide", loc)
+	}
 }
