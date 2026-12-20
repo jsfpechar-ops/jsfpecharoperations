@@ -1,29 +1,36 @@
 {{define "morning_brief_settings"}}
+<div class="airbnb-header">
+  <a class="airbnb-back" href="/settings/account" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <h1 class="airbnb-title">{{t "morning_brief.title"}}</h1>
+</div>
 <section class="ui-section">
-  <p class="ui-sub">{{t "morning_brief.subtitle"}}</p>
+  <div class="ui-section-card">
+    <p class="ui-sub">{{t "morning_brief.subtitle"}}</p>
+  </div>
   {{if .Saved}}
-  <div class="ui-card"><p role="status"><strong>{{t "morning_brief.saved"}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t "morning_brief.saved"}}</strong></p></div>
   {{end}}
-  <div class="ui-card" data-morning-brief-toggle>
+  <div class="ui-section-card" data-morning-brief-toggle>
     <h2>{{t "morning_brief.toggle.heading"}}</h2>
     <p class="ui-sub">{{t "morning_brief.toggle.help"}}</p>
     <form method="post" action="/settings/morning-brief">
       <input type="hidden" name="_csrf" value="{{csrf}}">
-      <p><label><input type="checkbox" name="enabled" value="1"{{if .OptedIn}} checked{{end}}> {{t "morning_brief.toggle.label"}}</label></p>
-      <button class="ui-btn ui-btn-primary" type="submit">{{t "morning_brief.toggle.submit"}}</button>
+      <div class="ui-field"><label><input type="checkbox" name="enabled" value="1"{{if .OptedIn}} checked{{end}}> {{t "morning_brief.toggle.label"}}</label></div>
+      <div class="ui-form-actions">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "morning_brief.toggle.submit"}}</button>
+      </div>
     </form>
   </div>
   {{if .HasPreview}}
-  <div class="ui-card" data-morning-brief-preview>
+  <div class="ui-section-card" data-morning-brief-preview>
     <h2>{{t "morning_brief.preview.heading"}}</h2>
     <p>{{.Headline}}</p>
-    <dl class="ui-dl">
-      <div><dt>{{t "morning_brief.preview.arrivals"}}</dt><dd>{{.ArrivalCount}}</dd></div>
-      <div><dt>{{t "morning_brief.preview.exceptions"}}</dt><dd>{{.OpenCount}}</dd></div>
-      <div><dt>{{t "morning_brief.preview.zero_touch"}}</dt><dd>{{.ZeroTouch}}</dd></div>
+    <dl class="ui-kv">
+      <div class="ui-kv-row"><dt class="ui-kv-label">{{t "morning_brief.preview.arrivals"}}</dt><dd class="ui-kv-value">{{.ArrivalCount}}</dd></div>
+      <div class="ui-kv-row"><dt class="ui-kv-label">{{t "morning_brief.preview.exceptions"}}</dt><dd class="ui-kv-value">{{.OpenCount}}</dd></div>
+      <div class="ui-kv-row"><dt class="ui-kv-label">{{t "morning_brief.preview.zero_touch"}}</dt><dd class="ui-kv-value">{{.ZeroTouch}}</dd></div>
     </dl>
   </div>
   {{end}}
-  <p><a class="ui-btn ui-btn-quiet" href="/settings">{{t "morning_brief.back"}}</a></p>
 </section>
 {{end}}
