@@ -340,7 +340,7 @@ body.sidebar-collapsed .wrap.with-sidebar { margin-left: 0; }
   background: var(--surface);
 }
 .legal-toc-title { margin: 0 0 10px; font-weight: 660; color: var(--ink); }
-.legal-toc ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+.legal-toc ol { margin: 0; padding-left: 0; list-style: none; columns: 2; column-gap: 32px; }
 .legal-toc li { margin: 0 0 6px; font-size: var(--text-sm); }
 .legal-toc a { color: var(--ink-secondary); }
 .legal-toc a:hover { color: var(--brand-ink); }

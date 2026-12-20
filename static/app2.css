@@ -4581,3 +4581,33 @@ body.v2 dialog.admin-dialog .confirm-dialog-actions .ui-btn {
     width: auto;
   }
 }
+
+/* Brief 2177: left-align stay-fee month navigator and filters, clean "Fix this first" list */
+body.v2 form.list-filter.list-filter--compact{align-items:flex-start}
+body.v2 form.list-filter.list-filter--compact .filter-fields{align-items:flex-start;justify-content:flex-start}
+body.v2 form.list-filter.list-filter--compact .month-row{justify-content:flex-start}
+body.v2 form.list-filter.list-filter--compact .list-filter-more{text-align:left}
+body.v2 form.list-filter.list-filter--compact .list-filter-more-fields{justify-content:flex-start}
+body.v2 .fee-step-issues{list-style:none;margin:0 0 12px;padding:0}
+body.v2 .fee-step-issues li{position:relative;padding-left:16px;margin:4px 0}
+body.v2 .fee-step-issues li::before{content:"";position:absolute;left:0;top:0.6em;width:6px;height:6px;border-radius:50%;background:var(--ink3)}
+
+/* Brief 2177: housebook export trigger keeps its button shape */
+body.v2 .housebook-page .row-menu-trigger,body.v2 .housebook-page [popovertarget].ui-btn{border-radius:8px;overflow:visible}
+
+/* Brief 2177: cleaning property form cards share the heading's left edge */
+body.v2 .cl-v2-edit .cleaning-form-page,body.v2 .cleaning-form-page.cl-v2-edit{margin-left:0;margin-right:auto}
+body.v2 .cl-v2-edit .cleaning-form,body.v2 .cl-v2-edit .cleaning-panel{margin-left:0}
+
+/* Brief 2177: cleaning shares property rows get aligned label and checkbox */
+body.v2 .cl-v2-shares .cleaning-share-row{display:flex;align-items:center;gap:12px;min-height:44px}
+body.v2 .cl-v2-shares .cleaning-share-row label{flex:1 1 auto;min-width:0}
+
+/* Brief 2177: login language toggle spacing */
+body.v2 .login-lang-toggle,body.v2 .lang-toggle{display:inline-flex;gap:8px;flex-wrap:wrap}
+
+/* 2177: cleaning calendar scrolls horizontally; the property-name column keeps 180-220 px */
+body.v2 .cleaning-page .cal-body{overflow-x:auto}
+body.v2 .cleaning-page .cal-gantt-header{grid-template-columns:minmax(180px,220px) repeat(var(--days),minmax(32px,1fr))}
+body.v2 .cleaning-page .cal-gantt-row{grid-template-columns:minmax(180px,220px) minmax(0,1fr)}
+body.v2 .cleaning-page .cal-gantt-timeline{min-width:calc(220px + var(--days) * 32px)}
