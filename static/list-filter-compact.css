@@ -296,7 +296,7 @@ body.v2 .entry-order-btn[disabled]{opacity:.35;cursor:default}
   .entry-code-reveal{width:44px;height:44px}
 }
 
-body.v2 .entry-order-actions{display:inline-flex;align-items:center;gap:6px;flex:none}
+body.v2 .entry-order-actions{display:inline-flex;align-items:center;gap:12px;flex:none}
 body.v2 .entry-order-btn{display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--s,#fff);color:var(--ink);font-size:15px;font-weight:700;line-height:1}
 body.v2 .entry-order-btn:hover:not([disabled]){border-color:var(--acc,#d0452d);color:var(--acc-text,#a63421)}
 body.v2 .entry-order-btn:focus-visible{outline:2px solid var(--acc,#d0452d);outline-offset:2px}
