@@ -1,3 +1,4 @@
+{{define "morning_brief_settings.title"}}{{end}}
 {{define "morning_brief_settings"}}
 <div class="airbnb-header">
   <a class="airbnb-back" href="/settings/account" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
@@ -22,7 +23,7 @@
     </form>
   </div>
   {{if .HasPreview}}
-  <div class="ui-section-card" data-morning-brief-preview>
+  <div class="ui-section-card" data-morning-brief-preview style="margin-top:16px">
     <h2>{{t "morning_brief.preview.heading"}}</h2>
     <p>{{.Headline}}</p>
     <dl class="ui-kv">
