@@ -311,8 +311,6 @@ body.v2 .prop-subpage-lane .panel.empty{background:var(--sand-50,#faf9f6);border
   body.v2 .prop-settings-hub{padding-bottom:calc(var(--tabbar-h,64px) + var(--tabbar-safe,0px) + 32px)}
 }
 
-body.v2 .ui-section-card{background:var(--s,#fff);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
-body.v2 .ui-section-card+.ui-section-card{margin-top:12px}
 body.v2 .pp-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 body.v2 .pp-action-row form{display:inline-flex;margin:0}
 
