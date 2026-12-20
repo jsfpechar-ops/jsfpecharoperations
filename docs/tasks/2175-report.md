@@ -13,9 +13,11 @@ Status: review
 - `go test ./internal/web/properties/... ./internal/web/ai/... ./internal/web/booking/... ./internal/web/onboarding/...`: all ok.
 - `python3 scripts/context_lint.py`: OK (exit 0; WARN lines are pre-existing open-brief overlaps).
 
-## Not done in this batch
+## Continuation (items 1-3 of the remaining batch)
 
-- Setup wizard `Save and continue` double-primary and column width (item 4): not changed. The wizard footer has one primary per step on inspection; the golden in `testdata/wizard_golden_pages.json` was not re-checked.
-- Booking page editor and `/booking-sites` layout (item 5): not changed.
-- Guide quick `Not sure` chip active state and Wi-Fi card gap (item 6): not changed. The chip label is an i18n key, so its selector was not located.
-- No browser or 390 px screenshots were taken, so the visual results are unverified.
+- Setup wizard `Save and continue` (`wizardtemplates/property.tmpl`): checked, only one `ui-btn-primary` on that step, so no change. The double primary is in `police.tmpl` (`wait` continue and `test-connection`); not changed here.
+- `booking/templates/property_page_review.tmpl`: the three sections get `ui-section-card`; the action row gets `pp-action-row`. `booking_sites.tmpl`: each property section gets `ui-section-card`.
+- `ai/guide/templates/guide_card.tmpl`: the card action row gets `guide-card-actions`.
+- `static/list-filter-compact.css`: card, action-row and 12px gap rules; active guide quick-answer chips use the UbyHost accent tint instead of solid ink.
+- Not verified: 390/1280 px screenshots and the browser geometry tests. The `tight-stack` class does not exist in the repo, so no rule targets it.
+- Tests: the scoped `go test` run and `context_lint.py` both passed after these edits.

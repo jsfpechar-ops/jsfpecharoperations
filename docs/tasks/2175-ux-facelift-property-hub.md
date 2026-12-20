@@ -44,6 +44,7 @@ python3 scripts/context_lint.py 2>&1 | tail -20
 - Go tests for properties, ai, booking and onboarding pass.
 - `scripts/context_lint.py` exits 0.
 - Police page shows one primary button.
+- Booking page and booking list use `ui-section-card` sections with 12px gaps; guide quick chips use the accent tint. Browser screenshots at 390/1280 px are still outstanding.
 
 ## 8. Stop and ask
 
