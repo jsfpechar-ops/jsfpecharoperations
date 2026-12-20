@@ -72,10 +72,10 @@ func TestBuildUNLGuestRecordFormatting(t *testing.T) {
 	apt := unlTestApartment()
 	res := Reservation{DateFrom: "2026-07-01", DateTo: "2026-07-05"}
 	guests := []Guest{
-		{Surname: "Řehoř", FirstName: "Žižka", BirthDate: "1980-02-03", Nationality: "ukr",
+		{Surname: "Řehoř", FirstName: "Žižka", BirthDate: "03021980", Nationality: "ukr",
 			DocNumber: "AB 12 34", VisaNumber: "C 99 1", ResStreet: "Hlavní 1", ResCity: "Kyjev",
 			ResCountry: "ukr", Purpose: " 7 ", Note: "late"},
-		{Surname: "Novak", FirstName: "Jan", Nationality: "CZE", BirthDate: "1970-01-01"},
+		{Surname: "Novak", FirstName: "Jan", Nationality: "CZE", BirthDate: "01011970"},
 		{Surname: "Smith", FirstName: "Ann", Nationality: "gbr", StayFrom: "2026-07-02", StayTo: "2026-07-03"},
 	}
 	at := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
@@ -185,5 +185,35 @@ func TestBuildUNLFieldLengths(t *testing.T) {
 	}
 	if n := len([]rune(u[15])); n != 255 {
 		t.Errorf("note runes=%d", n)
+	}
+}
+
+func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
+	guests := []Guest{
+		{Surname: "One", FirstName: "A", Nationality: "DEU", BirthDate: "15061980"},
+		{Surname: "Year", FirstName: "Only", Nationality: "DEU", BirthDate: "00002019"},
+		{Surname: "Iso", FirstName: "Left", Nationality: "DEU", BirthDate: "1985-05-12"},
+	}
+	out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := unlLines(t, out)
+	if len(lines) != 4 {
+		t.Fatalf("want A + 3 U, got %d", len(lines))
+	}
+	if got := strings.Split(lines[1], "|")[6]; got != "15.06.1980" {
+		t.Errorf("DDMMYYYY birth = %q", got)
+	}
+	if got := strings.Split(lines[2], "|")[6]; got != "00.00.2019" {
+		t.Errorf("year-only birth = %q", got)
+	}
+	if got := strings.Split(lines[3], "|")[6]; got != "12.05.1985" {
+		t.Errorf("ISO leftover birth = %q", got)
+	}
+	for _, l := range lines[1:] {
+		if strings.Contains(l, "15061980") || strings.Contains(l, "1985-05-12") {
+			t.Errorf("raw stored birth leaked into UNL: %q", l)
+		}
 	}
 }
