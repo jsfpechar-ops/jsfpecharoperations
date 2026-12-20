@@ -1374,3 +1374,8 @@ a .ui-icon { vertical-align: -2px; }
     font-weight: 650;
   }
 }
+
+/* Brief 2177: comparison tables scroll horizontally on 390 px instead of squashing cells */
+.pricing-compare-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pricing-compare{min-width:560px}
+.pricing-compare th,.pricing-compare td{white-space:normal;word-break:normal}
