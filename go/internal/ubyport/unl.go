@@ -23,9 +23,23 @@ func unlField(s string, max int) string {
 	return truncRunes(strings.TrimSpace(s), max)
 }
 
-// unlDate turns a stored YYYY-MM-DD date into the UNL DD.MM.YYYY form; "" when
-// the value is not a date.
+// unlDate turns a stored date into the UNL DD.MM.YYYY form; "" when the value
+// is not a date. Guest birth dates are stored as DDMMYYYY (SOAP cDate), including
+// year-only 00.00.YYYY as 0000YYYY. Stay dates are YYYY-MM-DD.
 func unlDate(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) == 8 {
+		digits := true
+		for i := 0; i < 8; i++ {
+			if s[i] < '0' || s[i] > '9' {
+				digits = false
+				break
+			}
+		}
+		if digits {
+			return s[0:2] + "." + s[2:4] + "." + s[4:8]
+		}
+	}
 	iso := parseISODate(s)
 	if iso == "" {
 		return ""

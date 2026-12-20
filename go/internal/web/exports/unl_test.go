@@ -59,6 +59,12 @@ func TestStayUNLOwnerGetsWindows1250File(t *testing.T) {
 	if !strings.Contains(body, "MÜLLER") {
 		t.Errorf("decrypted guest surname missing from UNL body")
 	}
+	if !strings.Contains(body, "01.01.2020") {
+		t.Errorf("stored DDMMYYYY birth date must appear as DD.MM.YYYY in UNL")
+	}
+	if strings.Contains(body, "|01012020|") {
+		t.Errorf("raw DDMMYYYY birth date must not leak into UNL")
+	}
 	if strings.Contains(body, "Dvořák") || strings.Contains(body, "DVOŘÁK") {
 		t.Errorf("CZE guest must not be exported")
 	}
