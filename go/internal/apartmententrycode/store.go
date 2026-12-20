@@ -375,3 +375,15 @@ func OpenForm(add, edit string, codes []RowView) *SaveForm {
 	}
 	return &SaveForm{Open: true, Position: pos, IsNew: true, Errors: map[string]string{}}
 }
+
+// LoadPlain decrypts one saved code for the owner-only reveal action.
+func LoadPlain(ctx context.Context, pool *pgxpool.Pool, crypto FieldCrypto, apt int64, pos int, at time.Time) (string, error) {
+	if pos < 1 || pos > 3 {
+		return "", pgx.ErrNoRows
+	}
+	var enc string
+	if err := pool.QueryRow(ctx, `SELECT code_enc FROM apartment_entry_code WHERE apartment_id = $1 AND position = $2`, apt, pos).Scan(&enc); err != nil {
+		return "", err
+	}
+	return crypto.DecryptField(enc, at)
+}

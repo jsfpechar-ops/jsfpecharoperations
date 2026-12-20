@@ -240,3 +240,39 @@ func TestAccessLockPreview(t *testing.T) {
 		t.Fatal("missing lock card")
 	}
 }
+
+func TestAccessRevealRequiresOwnerAndCSRF(t *testing.T) {
+	w := newGuideCardWorld(t)
+	if rec := accessPost(t, w, url.Values{"action": {"save"}, "position": {"1"}, "code_type": {"gate"}, "code": {"98765"}}); rec.Code != 303 {
+		t.Fatalf("save: %d", rec.Code)
+	}
+	page := guideTestDo(t, w.mux, http.MethodGet, accessPath(w), w.host, nil).Body.String()
+	if strings.Contains(page, "98765") || !strings.Contains(page, "••••5") {
+		t.Fatal("page must stay masked")
+	}
+	rec := accessPost(t, w, url.Values{"action": {"reveal"}, "position": {"1"}})
+	if rec.Code != 200 {
+		t.Fatalf("owner reveal: %d", rec.Code)
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("reveal must be no-store")
+	}
+	var got map[string]string
+	if err := jsonUnmarshal(rec.Body.Bytes(), &got); err != nil || got["code"] != "98765" {
+		t.Fatalf("reveal body: %q %v", rec.Body.String(), err)
+	}
+	if rec := accessPost(t, w, url.Values{"action": {"reveal"}, "position": {"2"}}); rec.Code != 404 {
+		t.Fatalf("empty slot: %d", rec.Code)
+	}
+	if rec := guideTestDo(t, w.mux, http.MethodPost, accessPath(w), w.stranger, url.Values{"action": {"reveal"}, "position": {"1"}}); rec.Code != 404 {
+		t.Fatalf("stranger reveal: %d", rec.Code)
+	}
+	req := httptest.NewRequest(http.MethodPost, accessPath(w), strings.NewReader("action=reveal&position=1"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: "ubyhost_lang", Value: "en"})
+	noCSRF := httptest.NewRecorder()
+	w.mux.ServeHTTP(noCSRF, req)
+	if noCSRF.Code == 200 {
+		t.Fatal("POST without CSRF must not reveal")
+	}
+}

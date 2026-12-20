@@ -3496,3 +3496,50 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches 
   window.addEventListener("pageshow", releaseSyncButtons);
   document.addEventListener("turbo:before-cache", releaseSyncButtons);
 })();
+
+(function () {
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-entry-code-reveal]") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    var textEl = btn.parentElement && btn.parentElement.querySelector("[data-entry-code-text]");
+    if (!textEl) return;
+    var showing = btn.getAttribute("aria-pressed") === "true";
+    if (showing) {
+      textEl.textContent = btn.dataset.masked || "";
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", btn.dataset.labelShow || "");
+      return;
+    }
+    var reveal = function (code) {
+      textEl.textContent = code;
+      btn.setAttribute("aria-pressed", "true");
+      btn.setAttribute("aria-label", btn.dataset.labelHide || "");
+    };
+    if (btn._revealedCode) {
+      reveal(btn._revealedCode);
+      return;
+    }
+    var body = new URLSearchParams();
+    body.set("_csrf", btn.dataset.csrf || "");
+    body.set("action", "reveal");
+    body.set("position", btn.dataset.position || "");
+    btn.disabled = true;
+    fetch(btn.dataset.url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: body.toString()
+    }).then(function (res) {
+      if (!res.ok) throw new Error("reveal");
+      return res.json();
+    }).then(function (data) {
+      btn._revealedCode = data.code;
+      reveal(data.code);
+    }).catch(function () {
+      btn.setAttribute("aria-pressed", "false");
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  });
+})();

@@ -285,3 +285,13 @@ body.v2 .entry-order-btn[disabled]{opacity:.35;cursor:default}
   body.v2 .feed-table tbody tr:last-child{border-bottom:1px solid var(--line)}
   body.v2 .feed-table td.row-actions{display:flex;justify-content:flex-end;padding-top:4px;border-top:1px solid var(--line)}
 }
+
+.entry-code-value-wrap{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.entry-code-reveal{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit;cursor:pointer}
+.entry-code-reveal:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.entry-code-reveal .icon-eye-off{display:none}
+.entry-code-reveal[aria-pressed="true"] .icon-eye{display:none}
+.entry-code-reveal[aria-pressed="true"] .icon-eye-off{display:inline}
+@media (max-width: 767px){
+  .entry-code-reveal{width:44px;height:44px}
+}

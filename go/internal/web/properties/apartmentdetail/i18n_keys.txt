@@ -234,6 +234,8 @@ property_page.entry_codes.clear
 property_page.entry_codes.empty
 property_page.entry_codes.expired
 property_page.entry_codes.field.code
+property_page.entry_codes.hide
+property_page.entry_codes.show
 property_page.entry_codes.field.instructions
 property_page.entry_codes.field.instructions_help
 property_page.entry_codes.field.name

@@ -5,6 +5,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -284,6 +285,31 @@ func (s *guideServer) accessPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		q.back(w, back(page+"#entry-codes"), q.flash("flash.access_page.saved", nil), hostweb.Flash{})
+		return
+	case "reveal":
+		raw, _ := guideFormValue(r, "position")
+		pos, err := strconv.Atoi(raw)
+		if err != nil || pos < 1 || pos > 3 {
+			http.NotFound(w, r)
+			return
+		}
+		keys, err := s.accessKeys()
+		if err != nil {
+			guideFail(w, err)
+			return
+		}
+		plain, err := apartmententrycode.LoadPlain(r.Context(), s.pool, keys, a.ID, pos, q.at)
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			guideFail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(map[string]string{"code": plain})
 		return
 	case "door_instructions":
 		instr, _ := guideFormValue(r, "door_instructions")
