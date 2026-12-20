@@ -71,9 +71,9 @@
 <section class="settings-group" id="settings-group-account" aria-labelledby="settings-group-account-title"><h2 class="settings-group-title sec" id="settings-group-account-title">{{t "settings.group.account"}}</h2><div class="card settings-card">
     <div class="ui-section" id="settings-account">
       {{if billing_on}}<a class="set-row" href="/predplatne"><span>{{t "billing.plan.title"}}</span><span class="set-row-v">{{t "common.open"}}</span></a>{{end}}
-      <div class="account-identity">
+      {{if ne .Identity .Email}}<div class="account-identity">
         <strong>{{.Identity}}</strong>
-      </div>
+      </div>{{end}}
       <div class="settings-action-list">
         <div class="settings-action-row settings-email-row" id="settings-login-email">
           <div>
@@ -130,7 +130,7 @@
         {{end}}
         <div class="settings-action-row" id="settings-morning-brief">
           <div>
-            <strong>Morning brief / Ranní přehled</strong>
+            <strong>{{t "settings.account.morning_brief"}}</strong>
             <small>{{if .MorningBriefOn}}On · Daily 07:00 Prague{{else}}Off · Daily 07:00 Prague{{end}}</small>
           </div>
           <a class="ui-btn ui-btn-secondary ui-btn-compact" href="/settings/morning-brief">{{t "common.open"}}</a>
@@ -199,6 +199,7 @@
 {{define "settings.group.privacy"}}{{if eq .Group "data"}}{{with .Data -}}
 <section class="settings-group" id="settings-group-privacy" aria-labelledby="settings-group-privacy-title"><h2 class="settings-group-title sec" id="settings-group-privacy-title">{{t "settings.group.privacy"}}</h2><div class="card settings-card">
       {{if or .NoEntity .NoContact}}
+        <div class="ui-section">
         <div class="ui-banner ui-banner-attention">
           <div class="grow">
             <strong>{{t "settings.privacy_incomplete"}}</strong>
@@ -215,6 +216,7 @@
                 <a href="/entities">{{t "settings.privacy.add_contact"}}</a>{{t "settings.privacy.no_contact_suffix"}}</small>
             {{end}}
           </div>
+        </div>
         </div>
       {{end}}
 
@@ -269,6 +271,7 @@
         <dt>{{t "settings.destination.public_url"}}</dt><dd class="ui-mono ui-sub">{{.PublicURL}}</dd>
       </dl>
       {{if .Mock}}
+        <div class="ui-section">
         <div class="ui-banner ui-banner-attention">
           <div class="grow">
             <strong>{{t "env.mock_title"}}</strong>
@@ -276,6 +279,7 @@
               <span class="ui-mono">UBYHOST_UBYPORT_ENV=test</span> or <span class="ui-mono">prod</span>
               {{t "settings.destination.restart"}}</small>
           </div>
+        </div>
         </div>
       {{end}}
 
@@ -329,10 +333,10 @@
       {{end}}
       {{if .IsAdmin}}
       <h2 id="settings-codelists">{{t "settings.codelists.title"}}{{help_tip "settings-codelists-help" (t "settings.codelists.help") "" (t "settings.codelists.title")}}</h2>
-      <dl class="kv">
-        <dt>{{t "settings.codelists.countries"}}</dt><dd>{{if .Countries}}{{datetime_local .Countries true}}{{else}}{{t "settings.codelists.bundled"}}{{end}}</dd>
-        <dt>{{t "settings.codelists.purposes"}}</dt><dd>{{if .Purposes}}{{datetime_local .Purposes true}}{{else}}{{t "settings.codelists.bundled"}}{{end}}</dd>
-        <dt>{{t "settings.codelists.errors"}}</dt><dd>{{if .Errors}}{{datetime_local .Errors true}}{{else}}{{t "settings.codelists.not_fetched"}}{{end}}</dd>
+      <dl class="ui-kv">
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "settings.codelists.countries"}}</dt><dd class="ui-kv-value">{{if .Countries}}{{datetime_local .Countries true}}{{else}}{{t "settings.codelists.bundled"}}{{end}}</dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "settings.codelists.purposes"}}</dt><dd class="ui-kv-value">{{if .Purposes}}{{datetime_local .Purposes true}}{{else}}{{t "settings.codelists.bundled"}}{{end}}</dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "settings.codelists.errors"}}</dt><dd class="ui-kv-value">{{if .Errors}}{{datetime_local .Errors true}}{{else}}{{t "settings.codelists.not_fetched"}}{{end}}</dd></div>
       </dl>
       {{end}}
           </details>
@@ -389,7 +393,7 @@
     <div class="ui-section" id="settings-legal">
       <h2>{{tip_label (t "legal.settings_title") "settings-legal-help" (printf "%s %s" (t "legal.settings_body" "name" .Operator.Name "ico" .Operator.ICO) (t "legal.support_help")) "span"}}</h2>
       <dl class="kv ui-sub">
-        <dt>{{t "legal.operator_address"}}</dt><dd>{{.Operator.Address}}</dd>
+        {{if .Operator.Address}}<dt>{{t "legal.operator_address"}}</dt><dd>{{.Operator.Address}}</dd>{{end}}
         {{if .Operator.Email}}
           <dt>{{t "legal.support_label"}}</dt><dd><a href="mailto:{{.Operator.Email}}">{{.Operator.Email}}</a></dd>
         {{else}}

@@ -1,29 +1,36 @@
+{{define "webhooks_settings.title"}}{{end}}
 {{define "webhooks_settings"}}
+<div class="airbnb-header">
+  <a class="airbnb-back" href="/settings/security" aria-label="{{t "common.back"}}">{{icon "arrow-left" 20}}</a>
+  <h1 class="airbnb-title">{{t "webhooks.title"}}</h1>
+</div>
 <section class="ui-section">
-  <p class="ui-sub">{{t "webhooks.subtitle"}}</p>
+  <div class="ui-section-card">
+    <p class="ui-sub">{{t "webhooks.subtitle"}}</p>
+  </div>
   {{if .Notice}}
-  <div class="ui-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
+  <div class="ui-section-card"><p role="status"><strong>{{t .Notice}}</strong></p></div>
   {{end}}
   {{if .NewSecret}}
-  <div class="ui-card" data-webhook-secret-card>
+  <div class="ui-section-card" data-webhook-secret-card>
     <h2>{{t "webhooks.secret.heading"}}</h2>
     <p role="status"><strong>{{t "webhooks.secret.once_warning"}}</strong></p>
     <p><code id="webhook-new-secret">{{.NewSecret}}</code> {{copy_button "webhook-new-secret"}}</p>
   </div>
   {{end}}
-  <div class="ui-card" data-webhook-list-card>
+  <div class="ui-section-card" data-webhook-list-card>
     <h2>{{t "webhooks.list.heading"}}</h2>
     {{if .Hooks}}
     {{range .Hooks}}
-    <div class="ui-card" data-webhook-row>
-      <dl class="ui-dl">
-        <div><dt>{{t "webhooks.row.url"}}</dt><dd><code>{{.URL}}</code></dd></div>
-        <div><dt>{{t "webhooks.row.events"}}</dt><dd>{{if .Events}}{{range $i, $e := .Events}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}{{else}}{{t "webhooks.row.events_all"}}{{end}}</dd></div>
-        <div><dt>{{t "webhooks.row.secret"}}</dt><dd><code>{{.SecretPrefix}}...</code></dd></div>
-        <div><dt>{{t "webhooks.row.created"}}</dt><dd>{{.CreatedAt}}</dd></div>
-        <div><dt>{{t "webhooks.row.last"}}</dt><dd>{{if .LastDeliveredAt}}{{.LastDeliveredAt}} &middot; {{.LastStatus}}{{if .LastError}} &middot; {{.LastError}}{{end}}{{else}}{{t "webhooks.row.never"}}{{end}}</dd></div>
+    <div class="ui-section-card" data-webhook-row>
+      <dl class="ui-kv">
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "webhooks.row.url"}}</dt><dd class="ui-kv-value"><code>{{.URL}}</code></dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "webhooks.row.events"}}</dt><dd class="ui-kv-value">{{if .Events}}{{range $i, $e := .Events}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}{{else}}{{t "webhooks.row.events_all"}}{{end}}</dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "webhooks.row.secret"}}</dt><dd class="ui-kv-value"><code>{{.SecretPrefix}}...</code></dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "webhooks.row.created"}}</dt><dd class="ui-kv-value">{{.CreatedAt}}</dd></div>
+        <div class="ui-kv-row"><dt class="ui-kv-label">{{t "webhooks.row.last"}}</dt><dd class="ui-kv-value">{{if .LastDeliveredAt}}{{.LastDeliveredAt}} &middot; {{.LastStatus}}{{if .LastError}} &middot; {{.LastError}}{{end}}{{else}}{{t "webhooks.row.never"}}{{end}}</dd></div>
       </dl>
-      <div class="ui-actions">
+      <div class="ui-form-actions">
         <form method="post" action="/settings/webhooks">
           <input type="hidden" name="_csrf" value="{{csrf}}">
           <input type="hidden" name="action" value="test">
@@ -43,18 +50,18 @@
     <p class="ui-sub">{{t "webhooks.list.empty"}}</p>
     {{end}}
   </div>
-  <div class="ui-card" data-webhook-create-card>
+  <div class="ui-section-card" data-webhook-create-card>
     <h2>{{t "webhooks.create.heading"}}</h2>
     <p class="ui-sub">{{t "webhooks.safety.note"}}</p>
     <form method="post" action="/settings/webhooks">
       <input type="hidden" name="_csrf" value="{{csrf}}">
       <input type="hidden" name="action" value="create">
-      <p><label for="webhook-url">{{t "webhooks.field.url"}}</label><br><input id="webhook-url" name="url" type="url" required placeholder="https://"></p>
-      <p><label for="webhook-events">{{t "webhooks.field.events"}}</label><br><input id="webhook-events" name="events" type="text" placeholder="stay.created, stay.updated"></p>
-      <p class="ui-sub">{{t "webhooks.field.events_help"}}</p>
-      <button class="ui-btn ui-btn-primary" type="submit">{{t "webhooks.create.submit"}}</button>
+      <div class="ui-field"><label for="webhook-url">{{t "webhooks.field.url"}}</label><input id="webhook-url" name="url" type="url" required placeholder="https://"></div>
+      <div class="ui-field"><label for="webhook-events">{{t "webhooks.field.events"}}</label><input id="webhook-events" name="events" type="text" placeholder="stay.created, stay.updated" aria-describedby="webhook-events-help"><p class="ui-sub" id="webhook-events-help">{{t "webhooks.field.events_help"}}</p></div>
+      <div class="ui-form-actions">
+        <button class="ui-btn ui-btn-primary" type="submit">{{t "webhooks.create.submit"}}</button>
+      </div>
     </form>
   </div>
-  <p><a class="ui-btn ui-btn-quiet" href="/settings">{{t "webhooks.back"}}</a></p>
 </section>
 {{end}}

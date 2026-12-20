@@ -667,9 +667,9 @@ func TestSettingsTechnicalAdmin(t *testing.T) {
 		`<dd class="ui-mono">disabled</dd>`,
 		`<h2 id="settings-codelists">`,
 		// the newest fetch of each list, in Prague time; the errors list was never fetched
-		`<dt>Countries</dt><dd>2026-11-01 11:00:00</dd>`,
-		`<dt>Purposes of stay</dt><dd>2026-11-02 12:30:15</dd>`,
-		`<dt>Error codes</dt><dd>not fetched yet</dd>`,
+		`<dt class="ui-kv-label">Countries</dt><dd class="ui-kv-value">2026-11-01 11:00:00</dd>`,
+		`<dt class="ui-kv-label">Purposes of stay</dt><dd class="ui-kv-value">2026-11-02 12:30:15</dd>`,
+		`<dt class="ui-kv-label">Error codes</dt><dd class="ui-kv-value">not fetched yet</dd>`,
 	)
 	mustNotContain(t, "admin test env", body, `Nothing is being reported to the police`)
 
