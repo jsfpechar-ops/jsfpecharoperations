@@ -14,6 +14,7 @@ var wantRoutes = []string{
 	"GET /submissions/{id}/errors.pdf",
 	"GET /submissions/{id}/{file}",
 	"GET /reservations/{id}/dorucenka.zip",
+	"GET /reservations/{id}/ubyport.unl",
 	"GET /housebook.csv",
 	"GET /guests/{id}/export.json",
 	"GET /guests/{id}/form.pdf",

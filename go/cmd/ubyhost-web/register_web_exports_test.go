@@ -16,6 +16,7 @@ var exportRoutes = []struct{ method, path, pattern string }{
 	{http.MethodGet, "/submissions/5/errors.pdf", "GET /submissions/{id}/errors.pdf"},
 	{http.MethodGet, "/submissions/5/request.xml", "GET /submissions/{id}/{file}"},
 	{http.MethodGet, "/reservations/5/dorucenka.zip", "GET /reservations/{id}/dorucenka.zip"},
+	{http.MethodGet, "/reservations/5/ubyport.unl", "GET /reservations/{id}/ubyport.unl"},
 	{http.MethodGet, "/housebook.csv", "GET /housebook.csv"},
 	{http.MethodGet, "/guests/5/export.json", "GET /guests/{id}/export.json"},
 	{http.MethodGet, "/guests/5/form.pdf", "GET /guests/{id}/form.pdf"},

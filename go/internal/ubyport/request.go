@@ -190,18 +190,7 @@ func GuestFields(g Guest, r Reservation) map[string]any {
 		cUntil = end + "T00:00:00"
 	}
 
-	code := pyUpper(g.ResCountry)
-	parts := []string{}
-	if g.ResStreet != "" {
-		parts = append(parts, g.ResStreet)
-	}
-	if g.ResCity != "" {
-		parts = append(parts, g.ResCity)
-	}
-	if code != "" {
-		parts = append(parts, code+"-"+CountryName(code, "cs"))
-	}
-	residence := truncRunes(strings.Join(parts, ", "), maxResidence)
+	residence := formatResidence(g)
 
 	return map[string]any{
 		"cFrom":   cFrom,
@@ -218,6 +207,23 @@ func GuestFields(g Guest, r Reservation) map[string]any {
 		"cSpz":    nil,
 		"cNote":   optStr(g.Note),
 	}
+}
+
+// formatResidence is the abroad residence text: street, city, "CODE-Name",
+// joined by ", " and cut to maxResidence characters.
+func formatResidence(g Guest) string {
+	code := pyUpper(g.ResCountry)
+	parts := []string{}
+	if g.ResStreet != "" {
+		parts = append(parts, g.ResStreet)
+	}
+	if g.ResCity != "" {
+		parts = append(parts, g.ResCity)
+	}
+	if code != "" {
+		parts = append(parts, code+"-"+CountryName(code, "cs"))
+	}
+	return truncRunes(strings.Join(parts, ", "), maxResidence)
 }
 
 // sanitize turns XML 1.0 illegal control characters into one space each,

@@ -42,6 +42,7 @@ stay.detail.cta.fix
 stay.detail.cta.send
 stay.detail.cta.send_again
 stay.detail.cta.view_reports
+stay.detail.download_unl
 stay.detail.door_code.delayed
 stay.detail.door_code.failed
 stay.detail.door_code.preparing
