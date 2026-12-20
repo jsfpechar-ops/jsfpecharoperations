@@ -4601,3 +4601,9 @@ body.v2 .cl-v2-shares .cleaning-share-row label{flex:1 1 auto;min-width:0}
 
 /* Brief 2177: login language toggle spacing */
 body.v2 .login-lang-toggle,body.v2 .lang-toggle{display:inline-flex;gap:8px;flex-wrap:wrap}
+
+/* 2177: cleaning calendar scrolls horizontally; the property-name column keeps 180-220 px */
+body.v2 .cleaning-page .cal-body{overflow-x:auto}
+body.v2 .cleaning-page .cal-gantt-header{grid-template-columns:minmax(180px,220px) repeat(var(--days),minmax(32px,1fr))}
+body.v2 .cleaning-page .cal-gantt-row{grid-template-columns:minmax(180px,220px) minmax(0,1fr)}
+body.v2 .cleaning-page .cal-gantt-timeline{min-width:calc(220px + var(--days) * 32px)}

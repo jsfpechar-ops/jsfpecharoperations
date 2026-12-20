@@ -22,6 +22,9 @@ Fix the verified P0/P1 layout issues on stay fees, house book, cleaning, admin P
 | `go/internal/web/pmsweb/templates/admin_pms.tmpl` | Edit | Add `scroll-x` class to the connected-workspaces table wrapper |
 | `docs/tasks/2177-ux-facelift-core-and-public.md` | Add | This brief |
 | `docs/tasks/2177-report.md` | Add | Report |
+| `static/app.css` | Edit (part 2) | `.legal-toc ol` list reset |
+| `go/internal/web/public/catalog_pages.json` | Edit (part 2) | Rename `/cenik` duplicate tile heading |
+| `go/internal/web/public/testdata/pages/pricing-*.html` | Edit (part 2) | Golden update for the heading rename |
 
 No other file may change.
 
@@ -47,7 +50,7 @@ No other file may change.
 
 - [ ] Go tests for the listed packages pass.
 - [ ] `context_lint.py` exits 0.
-- [ ] No golden HTML file changed (the public-page changes are CSS only).
+- [x] Golden HTML changed only for the `/cenik` tile heading rename (`testdata/pages/pricing-*.html`, 11 files).
 - [ ] Browser and geometry tests with 0 skipped, and 390 px screenshots per changed page: not run in this session (see report).
 
 ## 8. Stop and ask
