@@ -56,7 +56,7 @@
 </details>
 
 {{guide_section_open "card-more" (t "guest_guide.more.title") ""}}
-<div class="ui-btn-group">
+<div class="ui-btn-group guide-card-actions">
 <form method="post" action="{{.Base}}/{{.Item.ID}}/skip">
 <input type="hidden" name="_csrf" value="{{csrf}}">
 {{if .FromLeon}}<input type="hidden" name="from" value="leon">{{end}}

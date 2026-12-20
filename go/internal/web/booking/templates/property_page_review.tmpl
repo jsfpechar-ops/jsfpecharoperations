@@ -1,7 +1,7 @@
 {{define "property_page_review"}}
-<div class="ui-section">
+<div class="ui-section ui-section-card">
   <h2>{{t "payments.page.title"}} — {{.ApartmentName}}</h2>
-  <p>
+  <div class="pp-action-row">
     {{if .Published}}
     <span class="ui-badge ui-badge-done" data-tone="green">{{t "payments.page.live"}}</span>
     <code>/p/{{.Slug}}</code>
@@ -19,7 +19,7 @@
     {{end}}
     {{if .Published}}<a class="ui-btn ui-btn-secondary ui-btn-compact" href="/p/{{.Slug}}" target="_blank">{{t "payments.page.preview"}}</a>{{end}}
     <a class="ui-btn ui-btn-secondary ui-btn-compact" href="/apartments/{{.ApartmentID}}/booking-site">{{t "bsite.title"}}</a>
-  </p>
+  </div>
   {{if .Published}}
   <form method="post" action="/apartments/{{.ApartmentID}}/page" class="ui-form">
     <label class="ui-field">
@@ -49,7 +49,7 @@
     <button class="ui-btn ui-btn-primary" type="submit">{{t "common.save"}}</button>
   </div>
 </form>
-<div class="ui-section">
+<div class="ui-section ui-section-card">
   <h3>{{t "payments.page.photos"}}</h3>
   <p class="ui-sub">{{t "payments.page.photos_notice"}}</p>
   {{if .Photos}}

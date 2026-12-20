@@ -635,7 +635,7 @@
       </select>
     </div>
     <div class="prop-subpage-actions">
-      <button class="ui-btn ui-btn-primary" type="submit">{{t "common.save_changes"}}</button>
+      <button class="ui-btn ui-btn-secondary" type="submit">{{t "common.save_changes"}}</button>
       <a class="ui-btn ui-btn-secondary" href="{{.Base}}?view=settings" data-unsaved-reset>{{t "common.cancel"}}</a>
     </div>
   </section>
@@ -1164,7 +1164,7 @@
       <span class="ui-kv-label">{{if .Door}}{{t "property_page.entry_codes.preview.door"}}{{else}}{{.Label}}{{end}}</span>
       <span class="ui-kv-value{{if not .Door}} ui-mono{{end}}">{{if .Door}}{{t "property_page.entry_codes.preview.door_value"}}{{else}}{{.Masked}}{{end}}</span>
       {{if $canReorder}}
-      <span class="entry-order-btns">
+      <span class="entry-order-btns entry-order-actions">
         <form method="post" action="{{$ec.PostURL}}" class="inline"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="action" value="move"><input type="hidden" name="slot" value="{{.Key}}"><input type="hidden" name="dir" value="up"><input type="hidden" name="return_to" value="{{$ec.ReturnTo}}"><button class="ui-btn ui-btn-quiet ui-btn-compact entry-order-btn" type="submit" aria-label="{{t "property_page.entry_codes.move_up"}}"{{if not .CanMoveUp}} disabled{{end}}>&#8593;</button></form>
         <form method="post" action="{{$ec.PostURL}}" class="inline"><input type="hidden" name="_csrf" value="{{csrf}}"><input type="hidden" name="action" value="move"><input type="hidden" name="slot" value="{{.Key}}"><input type="hidden" name="dir" value="down"><input type="hidden" name="return_to" value="{{$ec.ReturnTo}}"><button class="ui-btn ui-btn-quiet ui-btn-compact entry-order-btn" type="submit" aria-label="{{t "property_page.entry_codes.move_down"}}"{{if not .CanMoveDown}} disabled{{end}}>&#8595;</button></form>
       </span>
