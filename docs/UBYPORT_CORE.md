@@ -63,7 +63,8 @@ or missing police data:
 
 | Area | Code / behaviour | If it breaks |
 |------|------------------|--------------|
-| SOAP client | `App/app/ubyport/soap.py`, `client.py` | Requests rejected or PDF flag dropped |
+| SOAP client | `go/internal/ubyport/client.go`, `request.go`, `parse.go` | Requests rejected or PDF flag dropped |
+| UNL manual upload | `GET /reservations/{id}/ubyport.unl`, `go/internal/ubyport/unl.go` | Host cannot file by hand when SOAP is down |
 | Auto-submit & scheduler | `worker`, reservation automation | Stays never filed or filed twice |
 | Resend after interrupt | WP31 / submission retry rules | Duplicate or missing filings |
 | Doručenka storage & download | `receipt_pdf`, report routes, WP30 | Host has no legal proof of filing |

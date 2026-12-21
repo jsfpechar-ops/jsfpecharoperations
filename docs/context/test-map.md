@@ -7,6 +7,8 @@ Run Go unit/integration tests from `go/`: `go test <pkg> -count=1 2>&1 | tail -3
 | Any Go package (`go/...`) | `cd go && gofmt -l . && go vet ./... && go test ./internal/<pkg>/... -count=1 2>&1 \| tail -30` |
 | Web server wiring (`go/cmd/ubyhost-web/...`) | `cd go && go test ./cmd/ubyhost-web/... -count=1 2>&1 \| tail -30` |
 | Filing, UbyPort, claim | `cd go && go test ./internal/{ubyport,calendar,mail,hostweb}/... -count=1 2>&1 \| tail -30` |
+| Stay UNL export (`ubyport.unl`) | `cd go && go test ./internal/web/exports/... ./internal/ubyport/... -run 'UNL|BuildUNL' -count=1 2>&1 \| tail -30` |
+| Fernet key rotation (`reencrypt-data-key`) | `cd go && go test ./internal/ops/... -run Reencrypt -count=1 2>&1 \| tail -30` |
 | Host or guest UI, templates, `static/` | `PYTHONPATH=. UBYHOST_REQUIRE_BROWSER=1 python -m pytest tests/test_go_pages_layout_lint_browser.py tests/test_phase3_guide_layout_browser.py -q -rs` (0 skipped) |
 | Passkeys client JS (`static/passkeys.js`) | `node --test tests/test_passkeys_client.cjs` |
 | Database migrations (`migrations_pg/`) | `cd go && go test ./internal/schema/... -count=1` and `python3 scripts/migration_guard.py origin/main` |

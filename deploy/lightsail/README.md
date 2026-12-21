@@ -192,7 +192,7 @@ UBYHOST_CADDY_MEM=128m
 
 The police issued a UBY-WS **test** account for the test facility (letter of
 6 October 2026). Their test environment behaves exactly like production (B4)
-and is at `https://ubyport.pcr.cz/ws_uby_test/ws_uby.svc`; `UBYHOST_UBYPORT_ENV=test`
+and is at `https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc`; `UBYHOST_UBYPORT_ENV=test`
 selects it, nothing else to configure.
 
 1. GitHub → Actions → **Deploy staging** → Run workflow, pick the branch,
@@ -220,7 +220,7 @@ branch and the **ubyport_env** input:
 - `mock` (default): the `mock-ubyport` service answers. Use it for everything
   that does not need the police server.
 - `test`: the real UbyPort test environment
-  (`https://ubyport.pcr.cz/ws_uby_test/ws_uby.svc`). Submissions use the test
+  (`https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc`). Submissions use the test
   web-service credentials saved on the staging property, so set those first.
   Test data only, as everywhere on staging.
 
