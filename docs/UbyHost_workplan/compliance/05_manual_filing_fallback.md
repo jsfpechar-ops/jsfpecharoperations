@@ -21,8 +21,9 @@ Hlášení cizinců je vaše zákonná povinnost: do **3 pracovních dnů od za�
 
 ### Postup
 1. Otevřete **https://ubyport.pcr.cz/UbyPort/Home/Login** a přihlaste se svým přihlašovacím jménem a heslem.
-2. Zvolte zadání údajů do webového formuláře (modul pro ruční zápis).
-3. Údaje hosta najdete v UbyHost: **Pobyty** > pobyt > host, nebo stáhněte PDF formuláře hosta. Vyplňte:
+2. Vyberte způsob zápisu:
+   - **Soubor UNL (doporučeno, pokud máte hosty v UbyHost):** v UbyHost **Pobyty** → pobyt → menu `…` → stáhněte **Soubor UbyPort UNL** (`ubyport.unl`). V UbyPort zvolte modul pro nahrání souboru (UbyPortUpLoad) a nahrajte stažený soubor.
+   - **Webový formulář:** modul pro ruční zápis (UbyPortForm). Údaje hosta najdete v UbyHost: **Pobyty** > pobyt > host, nebo stáhněte PDF formuláře hosta. Vyplňte:
    - **Pobyt od, do**: příjezd a předpokládaný odjezd;
    - **Příjmení**, **Jméno**: jen písmena latinky, bez čísel a poznámek;
    - **Datum narození**: DD.MM.RRRR (je-li v pasu jen rok: 00.00.RRRR);
@@ -59,8 +60,9 @@ Reporting foreign guests is your legal duty: within **3 working days from the st
 
 ### Steps
 1. Open **https://ubyport.pcr.cz/UbyPort/Home/Login** and sign in with your user name and password.
-2. Choose entering data in the web form (the manual entry module).
-3. Find the guest's data in UbyHost: **Stays** > the stay > the guest, or download the guest's form PDF. Fill in:
+2. Choose how to submit:
+   - **UNL file (recommended when guests are in UbyHost):** in UbyHost **Stays** → stay → `…` menu → download **UbyPort UNL file** (`ubyport.unl`). In UbyPort choose the file-upload module (UbyPortUpLoad) and upload the file.
+   - **Web form:** manual entry module (UbyPortForm). Find the guest's data in UbyHost: **Stays** > the stay > the guest, or download the guest's form PDF. Fill in:
    - **Stay from, until**: arrival and expected departure;
    - **Surname**, **First name**: Latin letters only, no numbers or remarks;
    - **Date of birth**: DD.MM.YYYY (if the passport shows only the year: 00.00.YYYY);

@@ -7,25 +7,25 @@ lookups. The critical path for legal compliance. Read first:
 
 | Item | Value | Source |
 |---|---|---|
-| Base URL (test) | `https://ubyport.pcr.cz/ws_uby_test/ws_uby.svc` | `App/app/config.py:135` |
-| Base URL (prod) | `https://ubyport.pcr.cz/ws_uby/ws_uby.svc` | `App/app/config.py:136` |
-| Base URL (mock) | `UBYHOST_MOCK_URL`, default `http://127.0.0.1:8081/ws_uby/ws_uby.svc` | `App/app/config.py:137` |
-| Environment selector | `UBYHOST_UBYPORT_ENV` = `mock` (default) \| `test` \| `prod` | `App/app/config.py:129` |
-| Protocol | SOAP 1.1 hand-built XML; namespace `http://UBY.pcr.cz/WS_UBY`; SOAPAction prefix `http://UBY.pcr.cz/WS_UBY/IWS_UBY/` | `App/app/ubyport/soap.py` |
-| Methods used | `TestDostupnosti`, `MaximalniDelkaSeznamu`, `DejMiCiselnik` (Staty, UcelyPobytu, Chyby), `ZapisUbytovane` | `App/app/ubyport/client.py:174-246` |
-| WS-Addressing header | opt-in, `UBYHOST_SOAP_WSA_HEADER`, default off | `App/app/ubyport/client.py:23-30` |
-| Auth | NTLM via `requests_ntlm.HttpNtlmAuth`; username forced to `DOMAIN\user` | `App/app/ubyport/client.py:112-122` |
-| NTLM domain | `UBYHOST_UBYPORT_DOMAIN`, default `EXRESORTMV` | `App/app/config.py:141` |
-| Credentials source | per-apartment WS username and password, stored **Fernet-encrypted** (`uby_ws_password_enc`) | `App/app/reporting.py:1095`, `App/app/db.py:154` |
-| Batch size | `UBYHOST_MAX_BATCH`, default 32 | `App/app/config.py:144` |
-| Timeout | `UBYHOST_UBYPORT_TIMEOUT`, default 60 s | `App/app/config.py:146`, `reporting.py:1093-1103` |
-| TLS | verify on; redirects disallowed | `App/app/ubyport/client.py:131-138` |
-| Sandbox | **Yes**: the `test` environment (`ws_uby_test`). Mock server: `App/mock_ubyport/server.py` (FastAPI, no NTLM check, state in `mock_state.json`) | `config.py:135`, `server.py:261-262` |
+| Base URL (test) | `https://ubyport.policie.gov.cz/ws_uby_test/ws_uby.svc` | `go/internal/ubyport/sweep.go` (`EndpointFor`) |
+| Base URL (prod) | `https://ubyport.policie.gov.cz/ws_uby/ws_uby.svc` | `go/internal/ubyport/sweep.go` |
+| Base URL (mock) | `UBYHOST_MOCK_URL`, default `http://127.0.0.1:8081/ws_uby/ws_uby.svc` | `go/internal/ubyport/sweep.go` |
+| Environment selector | `UBYHOST_UBYPORT_ENV` = `mock` (default) \| `test` \| `prod` | `go/internal/ubyport/sweep.go` (`ubyportEnv`) |
+| Protocol | SOAP 1.1 hand-built XML; namespace `http://UBY.pcr.cz/WS_UBY`; SOAPAction prefix `http://UBY.pcr.cz/WS_UBY/IWS_UBY/` (unchanged on the wire) | `go/internal/ubyport/client.go`, `request.go` |
+| Methods used | `TestDostupnosti`, `MaximalniDelkaSeznamu`, `DejMiCiselnik` (Staty, UcelyPobytu, Chyby), `ZapisUbytovane` | `go/internal/ubyport/client.go`, `readonly.go` |
+| Auth | NTLM (`github.com/Azure/go-ntlmssp`); username `DOMAIN\user` | `go/internal/ubyport/client.go` |
+| NTLM domain | `UBYHOST_UBYPORT_DOMAIN`, default `EXRESORTMV` | `go/internal/ubyport/client.go` |
+| Credentials source | per-apartment WS username and password, Fernet-encrypted (`uby_ws_password_enc`) | `go/internal/ubyport/sweep.go` (`clientFor`) |
+| Batch size | `UBYHOST_MAX_BATCH`, default 32 | `go/internal/ubyport/collect.go` |
+| Timeout | `UBYHOST_UBYPORT_TIMEOUT`, default 60 s per call | `go/internal/ubyport/sweep.go` |
+| TLS | verify on; redirects disallowed | `go/internal/ubyport/client.go` |
+| Sandbox | **Yes**: police `test` endpoint; local mock when `mock` | `go/mock_ubyport/`, compose profile `mock-ubyport` |
 
 ## Official references (fetched 2026-10-31; re-check, content can change)
 
 - Overview, published by Policie ČR: https://policie.gov.cz/reditelstvi-sluzby-cizinecke-policie/co-to-je-ubyport — describes UbyPort as the web application for electronic reporting of accommodated foreigners, with the app at https://ubyport.pcr.cz/ubyport, over HTTPS.
-- Submission channels: https://policie.gov.cz/reditelstvi-sluzby-cizinecke-policie/jake-jsou-moznosti-zasilani-dat-aplikaci-ubyport — three modules: UbyPortForm (manual web form), UbyPortUpLoad (UNL file), UbyPortWs (web service, "requires the programmer of your system"). UbyHost uses UbyPortWs.
+- Submission channels: https://policie.gov.cz/reditelstvi-sluzby-cizinecke-policie/jake-jsou-moznosti-zasilani-dat-aplikaci-ubyport — three modules: UbyPortForm (manual web form), UbyPortUpLoad (UNL file), UbyPortWs (web service, "requires the programmer of your system"). UbyHost uses UbyPortWs for automatic filing; see [UNL export](#unl-file-export-manual-upload) for the upload fallback.
+- SOAP hostnames moved to `ubyport.policie.gov.cz` (December 2026, PR #1889). The XML namespace and SOAPAction strings still use `http://UBY.pcr.cz/WS_UBY`.
 - **Fit question:** the same page recommends the manual form for small accommodation (a few guests a week, no electronic register) and the web service for large facilities (tens to hundreds of guests a week, with an evidence programme). UbyHost targets short-term rental hosts. The owner should confirm that the web-service use is accepted for this profile. See [gap report](../gap-report.md) Q41.
 - Technical contract: the code cites two appendices of the UbyPort operating rules: appendix 3 (UNL format, "Popis položek ubytovacího zařízení, cizince a formát UNL souboru") and appendix 5 (web-service description, section 10.5 on checks at first save). See `App/app/validation.py:1-10`. Neither appendix is in the repo or on the public page. See Q42.
 
@@ -75,11 +75,33 @@ failure leaves the guest `pending` and sets submission state `transport_error`
 (`reporting.py` ~1483–1540). `⚠️ UNKNOWN`: whether every transition in
 `docs/OPERATIONS.md` matches code (only constants and the transport path were checked).
 
-## Where in code
-- Client: `App/app/ubyport/client.py`; SOAP: `App/app/ubyport/soap.py`; errors: `App/app/ubyport/errors.py`.
-- Orchestration: `App/app/reporting.py` (`sweep` at `:1993`, `client_for` at `:1093-1103`).
-- Watchdog (read-only; never files): `App/app/filing_watchdog.py`.
-- Environment guard: `App/app/env_guard.py:95-132` (prod requires `UBYHOST_DEPLOYMENT=production`; prod refused on Render; prod + mock warned).
+## UNL file export (manual upload)
+
+When SOAP filing is blocked, a host can download one stay as a **Příloha č. 3**
+UNL file and upload it in the UbyPort web app (module UbyPortUpLoad).
+
+| Item | Value | Source |
+|---|---|---|
+| Route | `GET /reservations/{id}/ubyport.unl` | `go/internal/web/exports/unl.go` |
+| Format | Windows-1250, CRLF, Record A (facility) + Record U per non-Czech guest | `go/internal/ubyport/unl.go` (`BuildUNL`) |
+| Auth | Host session; workspace must own the stay | `StayUNLHandler` |
+| Audit | `unl_exported` row | `go/internal/web/exports/unl.go` |
+| UI | Stay detail `...` menu and manual-filing card when guests exist | `go/internal/web/staydetail/` |
+
+Birth dates stored as `DDMMYYYY` are written as `DD.MM.YYYY` in the UNL (same
+rule as SOAP `formatResidence` sharing in `request.go`). See
+[manual filing fallback](../UbyHost_workplan/compliance/05_manual_filing_fallback.md).
+
+## Where in code (Go)
+
+- SOAP client and envelopes: `go/internal/ubyport/client.go`, `request.go`, `parse.go`.
+- Error severities and codes: `go/internal/ubyport/errors.go`, `ciselnik.go`.
+- Sweep, batching, outcome-unknown retry: `go/internal/ubyport/sweep.go`, `collect.go`, `submit.go`.
+- Job worker entry: `go/internal/jobs/submit/` (poller kind `submit`).
+- Environment guard: `go/internal/config/ubyport.go` (prod requires `UBYHOST_DEPLOYMENT=production`).
+
+Sections above that still cite `App/app/ubyport/` describe the same behaviour;
+the runtime implementation is Go-only after the SQLite cutover.
 
 ## Known risks (for the migration)
 - The real police service has **not** been characterised in tests; only the mock is exercised. NTLM acceptance, TLS chain, and WS-Addressing necessity are `⚠️ UNKNOWN` until tested against `test`.

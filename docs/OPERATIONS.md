@@ -545,6 +545,18 @@ Recovery:
 Rotating deliberately is the same procedure, done in a maintenance window, with
 step 1 skipped. Do not rotate without allocating time for steps 3 and 4.
 
+### Rotating `UBYHOST_DATA_KEYS` (Fernet, PostgreSQL)
+
+When adding a new Fernet key without changing `UBYHOST_SECRET_KEY`, prepend the
+new key to `UBYHOST_DATA_KEYS` (newest first) and re-wrap ciphertext in place:
+
+1. Take a verified backup (`deploy/lightsail/scripts/backup.sh` or WAL-G PITR).
+2. On the server (or a copy with the same DB): `ubyhost-web reencrypt-data-key --dry-run`, then `--apply --backup-verified`, then `--check` with only the new key in `UBYHOST_DATA_KEYS`.
+3. Remove the retired key from `UBYHOST_DATA_KEYS`; set `UBYHOST_DATA_KEY_LEGACY=0` only after `--check` passes with the legacy-derived key no longer listed.
+
+The command rotates every PostgreSQL `*_enc` column, webhook secrets, queued
+outbox payloads and `passport_photos/*.enc` files (`go/internal/ops/reencrypt.go`).
+
 ## Retention and what is actually deleted
 
 Automatic:

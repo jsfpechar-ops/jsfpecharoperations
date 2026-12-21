@@ -15,7 +15,7 @@ flowchart LR
   Web --- DB[(SQLite ubyhost.db<br/>WAL, DATA_DIR volume)]
   Worker --- DB
   WalG[walg<br/>ship WAL files] -->|S3| S3[(S3 bucket)]
-  Worker -->|SOAP/NTLM HTTPS| UbyPort[(UbyPort ubyport.pcr.cz<br/>ws_uby / ws_uby_test)]
+  Worker -->|SOAP/NTLM HTTPS| UbyPort[(UbyPort ubyport.policie.gov.cz<br/>ws_uby / ws_uby_test)]
   Worker -->|iCal HTTPS| Feeds[(Airbnb / Booking / other feed URLs)]
   Web -->|SMTP-less SES API via boto3| SES[(Amazon SES eu-central-1)]
   Worker -->|SES API| SES
