@@ -87,6 +87,25 @@ func TestStayDetailFiledByHand(t *testing.T) {
 	}
 }
 
+func TestStayDetailUnlDownloadLink(t *testing.T) {
+	const unl = `/reservations/7/ubyport.unl`
+	v := fixedView()
+	out := renderStay(t, v)
+	if !strings.Contains(out, unl) {
+		t.Fatal("stay with guests: UNL download link missing")
+	}
+	v.GuestRows = nil
+	v.Progress.Guests = nil
+	if out := renderStay(t, v); strings.Contains(out, unl) {
+		t.Error("stay without guests: UNL link must not appear")
+	}
+	v = fixedView()
+	v.HandFiling.Candidates = 1
+	if out := renderStay(t, v); !strings.Contains(out, `id="file-by-hand"`) || !strings.Contains(out, unl) {
+		t.Error("pre-filing hand panel must link UNL download")
+	}
+}
+
 func TestStayDetailTemplateAddsNoScript(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/stay_detail.tmpl")
 	if err != nil {
