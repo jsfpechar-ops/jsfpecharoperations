@@ -188,6 +188,32 @@ func TestBuildUNLFieldLengths(t *testing.T) {
 	}
 }
 
+func TestUnlDateInvalidStoredBirthLeavesFieldEmpty(t *testing.T) {
+	cases := []struct {
+		birth string
+	}{
+		{birth: ""},
+		{birth: "not-a-date"},
+		{birth: "1506198X"},
+		{birth: "150619"},
+		{birth: "150619801"},
+	}
+	for _, tc := range cases {
+		guests := []Guest{{Surname: "X", FirstName: "Y", Nationality: "DEU", BirthDate: tc.birth}}
+		out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+		if err != nil {
+			t.Fatalf("birth %q: %v", tc.birth, err)
+		}
+		lines := unlLines(t, out)
+		if len(lines) != 2 {
+			t.Fatalf("birth %q: lines %d", tc.birth, len(lines))
+		}
+		if got := strings.Split(lines[1], "|")[6]; got != "" {
+			t.Errorf("birth %q: field 7 = %q, want empty", tc.birth, got)
+		}
+	}
+}
+
 func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 	guests := []Guest{
 		{Surname: "One", FirstName: "A", Nationality: "DEU", BirthDate: "15061980"},
