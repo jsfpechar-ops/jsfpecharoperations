@@ -7,7 +7,7 @@ RUN go mod download
 COPY go/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${GIT_SHA}" -o /out/ubyhost-web ./cmd/ubyhost-web
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-eng \
     && adduser -D -u 10001 ubyhost
 COPY --from=builder /out/ubyhost-web /usr/local/bin/ubyhost-web
