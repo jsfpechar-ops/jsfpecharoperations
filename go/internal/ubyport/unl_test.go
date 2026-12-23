@@ -217,3 +217,26 @@ func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildUNLInvalidEightCharBirthStaysEmpty(t *testing.T) {
+	guests := []Guest{
+		{Surname: "Bad", FirstName: "Date", Nationality: "DEU", BirthDate: "abcd1980"},
+		{Surname: "Iso", FirstName: "Bad", Nationality: "DEU", BirthDate: "not-a-date"},
+	}
+	out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := unlLines(t, out)
+	if len(lines) != 3 {
+		t.Fatalf("want A + 2 U, got %d", len(lines))
+	}
+	for i, line := range lines[1:] {
+		if got := strings.Split(line, "|")[6]; got != "" {
+			t.Errorf("guest %d birth field = %q, want empty", i+1, got)
+		}
+		if strings.Contains(line, "abcd1980") || strings.Contains(line, "not-a-date") {
+			t.Errorf("raw invalid birth leaked into UNL: %q", line)
+		}
+	}
+}
