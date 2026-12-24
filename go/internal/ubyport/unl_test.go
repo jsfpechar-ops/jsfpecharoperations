@@ -217,3 +217,39 @@ func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 		}
 	}
 }
+
+func TestUnlDate(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"2026-07-01", "01.07.2026"},
+		{" 2026-07-01 ", "01.07.2026"},
+		{"15061980", "15.06.1980"},
+		{"00002019", "00.00.2019"},
+		{"", ""},
+		{"not-a-date", ""},
+		{"1506198X", ""},
+		{"31021999", "31.02.1999"}, // stored DDMMYYYY is taken literally (police cDate)
+		{"2026-13-40", ""},
+	} {
+		if got := unlDate(tc.in); got != tc.want {
+			t.Errorf("unlDate(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestBuildUNLInvalidStoredBirthLeavesFieldEmpty(t *testing.T) {
+	guests := []Guest{{Surname: "Bad", FirstName: "Birth", Nationality: "DEU", BirthDate: "1506198X"}}
+	out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := unlLines(t, out)
+	birth := strings.Split(lines[1], "|")[6]
+	if birth != "" {
+		t.Fatalf("invalid stored birth must be empty in UNL, got %q", birth)
+	}
+	if strings.Contains(lines[1], "1506198X") {
+		t.Fatalf("raw invalid birth leaked: %q", lines[1])
+	}
+}
