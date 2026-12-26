@@ -781,6 +781,41 @@ func TestSyncFeedConcurrentInsertDoesNotError(t *testing.T) {
 	}
 }
 
+func TestSyncFeedConcurrentInsertSameUID(t *testing.T) {
+	pool := testPool(t)
+	aid := seedApartment(t, pool)
+	feed := newIcalFeed(t, pool, aid, "https://feed.test/concurrent-same-uid.ics")
+	const uid = "u-race-same"
+	doc := icsDoc(icsEvent(uid, "29990501", "29990504", "Same guest"))
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			text := doc
+			_, errs[idx] = SyncFeed(context.Background(), pool, noEnv, feed, FetchOptions{}, &text)
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent same-UID SyncFeed[%d] err = %v", i, err)
+		}
+	}
+	if n := scalarInt(t, pool, `SELECT COUNT(*) FROM reservation WHERE apartment_id = $1 AND uid = $2`, aid, uid); n != 1 {
+		t.Fatalf("duplicate reservations for one UID: count = %d, want 1", n)
+	}
+	if got := scalarText(t, pool, `SELECT last_status FROM ical_feed WHERE id = $1`, feed.ID); got != "ok" {
+		t.Fatalf("last_status = %q, want ok", got)
+	}
+}
+
 func TestDateMoveRaisesMovedAfterReportAtomically(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
