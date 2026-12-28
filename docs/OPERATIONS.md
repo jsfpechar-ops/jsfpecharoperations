@@ -353,8 +353,12 @@ Behaviour worth knowing:
 
 ## Guest e-mail
 
-Every message a guest receives is composed in `App/app/mail_notify.py`, queued
-through the outbox in `App/app/mail.py`, and sent as **multipart/alternative**:
+**Runtime (Go cutover):** compose, queue, and drain live in `go/internal/mailnotify/`,
+`go/internal/mail/`, and the five-minute `mail` job (`register_job_mail.go`). The
+behaviour below still describes what guests and hosts see; historic `App/app/mail*.py`
+paths are retired.
+
+Every message a guest receives is sent as **multipart/alternative**:
 a plain-text part that stands on its own plus an HTML part built on the same
 card shell as the host notice — the UbyHost logo, the stay details, and one
 button pointing at the link the message is about. The text part is never
@@ -385,8 +389,14 @@ Rules that matter operationally:
   freshly minted link when one is still live. The composer documents this.
 - **The secret is not in the stored payload.** The queued HTML carries
   `{{claim_secret}}`, substituted at delivery time from the encrypted secret.
-  If the secret cannot be decrypted the row stays `QUEUED` and retries rather
-  than going out with a dead link.
+  If the secret cannot be decrypted the row stays `queued` and retries rather
+  than going out with a dead link. A stay-details marker with no reservation id
+  is a **permanent** payload error: the row fails immediately and raises
+  `mail_failed` (brief 2168).
+- **Lead guest headcount changes** write zero-PII audit rows
+  `reservation_headcount_lowered` / `reservation_headcount_restored` (`actor=guest`,
+  detail `id={reservation} from={n} to={n}`) when `UBYHOST_HEADCOUNT_LEAD_LIVE` is on
+  (`go/internal/web/guest/party.go`).
 - **A composer bug must not cost the guest their link.** `claim._guest_mail_content`
   catches every exception, logs `guest_mail_compose_failed`, and falls back to
   the plain-text body it would have sent anyway — with a working link.
@@ -421,7 +431,7 @@ condition, not by time.
 | `cancelled_filing_unconfirmed` | warning | A stay was cancelled in the calendar (or vanished) while a guest of it was in a `running` or `outcome_unknown` filing, so the register may hold guests of a cancelled stay. A `running` filing younger than 30 minutes defers the cancel instead. | Not auto-cleared; the host checks UbyPort. |
 | `guest_incomplete_checkin` | warning | Check-in day arrived with the guest's form still incomplete. | — |
 | `guest_pin_abuse` | warning | Repeated wrong PIN attempts on an apartment's guest link. | — |
-| `mail_failed` | warning | A queued guest e-mail exhausted its attempts. | — |
+| `mail_failed` | warning | A queued guest e-mail exhausted its attempts, or failed immediately on a permanent outbox payload error. | — |
 
 `submission_transport` and `submission_rejected` are the two criticals. Either
 one means a filing did not land.

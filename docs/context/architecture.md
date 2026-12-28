@@ -21,7 +21,7 @@
 | Entrypoint & wiring | `go/cmd/ubyhost-web/` (mux, healthz, metrics, goose `migrate`, jobs, ops subcommands) |
 | Host/guest/public web | `go/internal/web/` (auth, stays, staydetail, properties, invoices, stayfees, cleaning, housebook, guest, public, billing, customers, onboarding, exports, privacy, settings, ai, staticfiles; **Ultra-only:** `inbox/`, `pmsweb/`, `reviews/`, Ultra `Today` in `hostweb/`) |
 | White-label PMS (Ultra) | `go/internal/pms/` + `go/internal/pms/channex/` (ARI outbox, booking ingest, webhooks, provisioning); wired in `go/cmd/ubyhost-web/register_pms.go` (`POST /webhooks/channex`, background `pms_worker` when `UBYHOST_PMS_ENABLED=1`). Product/env: [ENVIRONMENT](../ENVIRONMENT.md#white-label-pms-ubyhost-ultra--channex); plan: [pms-whitelabel-channex](../plans/pms-whitelabel-channex-20261208.md); shipped scope: [pr1463-release-scope](../tasks/pr1463-release-scope.md). |
-| Police filing | `go/internal/ubyport/` (SOAP client, outcome, sweep, claim), `go/internal/deadlines/` |
+| Police filing | `go/internal/ubyport/` (SOAP client, outcome, sweep, claim, UNL `BuildUNL`), `go/internal/deadlines/`, host UNL download `go/internal/web/exports/unl.go` |
 | Stays, locks, iCal | `go/internal/ical/`, `go/internal/doorcodes/`, `go/internal/ttlock/`, `go/internal/calendar/`, `go/internal/apartmententrycode/` |
 | Auth & security | `go/internal/secure/` (Fernet, itsdangerous, digests), `go/internal/session/`, `go/internal/hostweb/`, `go/internal/turnstile/` |
 | Data & retention | `migrations_pg/`, `go/internal/schema/`, `go/internal/retention/`, `go/internal/exports/` |

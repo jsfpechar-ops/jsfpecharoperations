@@ -14,4 +14,7 @@ Run Go unit/integration tests from `go/`: `go test <pkg> -count=1 2>&1 | tail -3
 | Merge guard (`scripts/merge-guard-lib.sh`) | `bash scripts/test_merge_guard_lib.sh` |
 | Observability (`go/internal/obs/`, `deploy/lightsail/monitoring/`) | `cd go && go test ./internal/obs/... -count=1 2>&1 \| tail -30` |
 | PMS / Channex (`go/internal/pms/`, `go/internal/web/inbox/`, `go/internal/web/pmsweb/`, `register_pms.go`) | `cd go && go test ./internal/pms/... ./internal/web/inbox/... ./internal/web/pmsweb/... -count=1 2>&1 \| tail -30` |
+| UbyPort UNL export (`go/internal/ubyport/unl.go`, `go/internal/web/exports/unl.go`) | `cd go && go test ./internal/ubyport/... ./internal/web/exports/... -run 'UNL|Unl' -count=1 2>&1 \| tail -30` |
+| Lead headcount audit + permanent mail outbox (`go/internal/web/guest/party.go`, `go/internal/mail/outbox_*.go`) | `cd go && go test ./internal/web/guest/... ./internal/mail/... -run 'Headcount|MissingStay|Permanent' -count=1 2>&1 \| tail -30` |
+| Property access code reveal (`go/internal/web/ai/guide_access.go`) | `cd go && go test ./internal/web/ai/... -run 'Access|reveal' -count=1 2>&1 \| tail -30` |
 | Context docs (`AGENTS.md`, `docs/context/`, `docs/tasks/`) | `python3 scripts/context_lint.py` |
