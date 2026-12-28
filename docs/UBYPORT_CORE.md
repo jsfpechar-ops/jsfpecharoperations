@@ -69,6 +69,7 @@ or missing police data:
 | Doručenka storage & download | `receipt_pdf`, report routes, WP30 | Host has no legal proof of filing |
 | Filing watchdog & heartbeats | WP23, `UBYHOST_HEARTBEAT_*` | Failures go unnoticed |
 | Manual “filed in UbyPort” mark | WP23 | House book and UI disagree with police |
+| UNL download (manual upload) | `go/internal/ubyport/unl.go`, `GET …/ubyport.unl` | Host cannot file when SOAP is down |
 | Guest data → UbyPort mapping | validation, codelists, encryption at rest | Wrong data sent to police |
 | Transactions | `db.immediate()` — **no UbyPort inside** | Corrupt state or double send |
 

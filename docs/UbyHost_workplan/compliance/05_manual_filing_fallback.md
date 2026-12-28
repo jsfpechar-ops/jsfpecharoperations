@@ -21,8 +21,8 @@ Hlášení cizinců je vaše zákonná povinnost: do **3 pracovních dnů od za�
 
 ### Postup
 1. Otevřete **https://ubyport.pcr.cz/UbyPort/Home/Login** a přihlaste se svým přihlašovacím jménem a heslem.
-2. Zvolte zadání údajů do webového formuláře (modul pro ruční zápis).
-3. Údaje hosta najdete v UbyHost: **Pobyty** > pobyt > host, nebo stáhněte PDF formuláře hosta. Vyplňte:
+2. Zvolte **buď** zadání do webového formuláře (modul UbyPortForm), **nebo** nahrání souboru UNL (modul UbyPortUpLoad). U souboru UNL: v UbyHost otevřete **Pobyty** > pobyt a stáhněte **Soubor UNL pro UbyPort** (`ubyport-stay-{id}.unl`), pak ho v UbyPortu nahrajte.
+3. Při ručním vyplnění formuláře údaje hosta najdete v UbyHost: **Pobyty** > pobyt > host, nebo stáhněte PDF formuláře hosta. Vyplňte:
    - **Pobyt od, do**: příjezd a předpokládaný odjezd;
    - **Příjmení**, **Jméno**: jen písmena latinky, bez čísel a poznámek;
    - **Datum narození**: DD.MM.RRRR (je-li v pasu jen rok: 00.00.RRRR);
@@ -59,8 +59,8 @@ Reporting foreign guests is your legal duty: within **3 working days from the st
 
 ### Steps
 1. Open **https://ubyport.pcr.cz/UbyPort/Home/Login** and sign in with your user name and password.
-2. Choose entering data in the web form (the manual entry module).
-3. Find the guest's data in UbyHost: **Stays** > the stay > the guest, or download the guest's form PDF. Fill in:
+2. Choose **either** entering data in the web form (UbyPortForm), **or** uploading a UNL file (UbyPortUpLoad). For UNL: in UbyHost open **Stays** > the stay and download **UbyPort UNL file** (`ubyport-stay-{id}.unl`), then upload it in UbyPort.
+3. When typing into the web form, find the guest's data in UbyHost: **Stays** > the stay > the guest, or download the guest's form PDF. Fill in:
    - **Stay from, until**: arrival and expected departure;
    - **Surname**, **First name**: Latin letters only, no numbers or remarks;
    - **Date of birth**: DD.MM.YYYY (if the passport shows only the year: 00.00.YYYY);

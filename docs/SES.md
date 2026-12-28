@@ -192,7 +192,10 @@ row was written by the console backend, so check `mail.backend_name()` above
 rather than the `.env` file. Rows stay `queued` and retry with backoff
 (`60 * 2**attempts`, capped at 6 h) until they reach 8 attempts, when they become
 `failed` and raise a `mail_failed` alert; the guest can also use **Resend** on the
-claim/assigned screen. The startup guard checks that the credential variables are
+claim/assigned screen. **Permanent payload errors** (for example an outbox row whose
+`{{guest_details}}` marker has no stay id — `errPermanentMailPayload` in
+`go/internal/mail/outbox_markers.go`) fail on **attempt 1** with no further retries
+(`go/internal/mail/outbox_drain.go`). The startup guard checks that the credential variables are
 present, never that they work — a well-formed deploy can still be unable to send.
 
 | `last_error` | Cause | Fix |
