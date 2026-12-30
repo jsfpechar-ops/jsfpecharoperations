@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"context"
+	"errors"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -528,8 +529,12 @@ func TestDetailsMarkers(t *testing.T) {
 		t.Fatalf("html %q %v", html, err)
 	}
 	p, _ = obParsePayload(`{"text":"{{guest_details}}"}`)
-	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
+	_, err = cfg.deliveryBody(ctx, nil, p)
+	if err == nil {
 		t.Fatal("a marker with no stay id must be an error")
+	}
+	if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("missing stay id must be permanent payload error, got %v", err)
 	}
 }
 

@@ -44,6 +44,16 @@ func renderStay(t *testing.T, v View) string {
 	return w.Body.String()
 }
 
+func TestStayDetailUnlDownloadLink(t *testing.T) {
+	out := renderStay(t, fixedView())
+	if !strings.Contains(out, `href="/reservations/7/ubyport.unl"`) {
+		t.Error("stay detail must link to per-stay UNL export")
+	}
+	if !strings.Contains(out, "Download UNL for UbyPort") {
+		t.Error("EN label for UNL download missing")
+	}
+}
+
 func TestStayDetailAnchors(t *testing.T) {
 	out := renderStay(t, fixedView())
 	for _, want := range []string{`id="now"`, `id="guests"`, `id="reports"`, `id="stay-quick-edit"`, `action="/reservations/7"`} {

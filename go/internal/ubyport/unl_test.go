@@ -188,6 +188,43 @@ func TestBuildUNLFieldLengths(t *testing.T) {
 	}
 }
 
+func TestUnlDate(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"15061980", "15.06.1980"},
+		{"00002019", "00.00.2019"},
+		{"2026-07-01", "01.07.2026"},
+		{" 2026-07-01 ", "01.07.2026"},
+		{"", ""},
+		{"1506198", ""},
+		{"15AB1980", ""},
+		{"not-a-date", ""},
+		{"2026-13-40", ""},
+	}
+	for _, tc := range tests {
+		if got := unlDate(tc.in); got != tc.want {
+			t.Errorf("unlDate(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestBuildUNLInvalidStoredBirthLeavesFieldEmpty(t *testing.T) {
+	guests := []Guest{{Surname: "Bad", FirstName: "Birth", Nationality: "DEU", BirthDate: "15AB1980"}}
+	out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := unlLines(t, out)
+	if len(lines) != 2 {
+		t.Fatalf("want A + 1 U, got %d", len(lines))
+	}
+	if got := strings.Split(lines[1], "|")[6]; got != "" {
+		t.Errorf("invalid stored birth field 7 = %q, want empty", got)
+	}
+	if strings.Contains(lines[1], "15AB1980") {
+		t.Errorf("raw invalid birth leaked into UNL: %q", lines[1])
+	}
+}
+
 func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 	guests := []Guest{
 		{Surname: "One", FirstName: "A", Nationality: "DEU", BirthDate: "15061980"},
