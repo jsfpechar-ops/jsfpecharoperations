@@ -188,6 +188,28 @@ func TestBuildUNLFieldLengths(t *testing.T) {
 	}
 }
 
+func TestUnlDate(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"", ""},
+		{"15061980", "15.06.1980"},
+		{" 15061980 ", "15.06.1980"},
+		{"00002019", "00.00.2019"},
+		{"1985-05-12", "12.05.1985"},
+		{"2020-01-15", "15.01.2020"},
+		{"1506198", ""},
+		{"not-a-date", ""},
+		{"15061980x", ""},
+		{"bad-iso", ""},
+	}
+	for _, tc := range tests {
+		if got := unlDate(tc.in); got != tc.want {
+			t.Errorf("unlDate(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 	guests := []Guest{
 		{Surname: "One", FirstName: "A", Nationality: "DEU", BirthDate: "15061980"},
