@@ -1,7 +1,7 @@
 # Go Simplification Plan (Mid-January 2027 Low Season)
 
 Owner-confirmed: 2026-12-30. Base commit: `da49042f5`.
-Goal: cut unused, zero-traffic, and retired Go features from `main` (archiving everything safely in Git first), shrink background job noise by ~62%, drop ~45 dead Postgres tables after a clean soak period, and right-size hosting while keeping 100% of active host and guest workflows intact.
+Goal: cut unused, zero-traffic, and retired Go features from `main` (archiving everything safely in Git first), shrink background job noise by ~62%, drop ~45 dead Postgres tables after a clean soak period, right-size hosting, rebuild all agent/architecture/ops docs cleanly for the Go-only codebase, and run a clean post-cut design refresh — while keeping 100% of active host and guest workflows intact.
 
 ## 1. Production Audit Baseline (2026-12-30, Read-Only)
 
@@ -49,6 +49,8 @@ Goal: cut unused, zero-traffic, and retired Go features from `main` (archiving e
 | Wave 3 | `2190` *(to draft)* | **Cut Down Cleaning** (shrink `web/cleaning` 3,813 LOC to lightweight read-only checkout view / iCal export; keep TTLock `cleaning_code`) | 339 auto rows, 0 overrides, 0 notes, 1 active share, 1 cleaning code | ~3,200 LOC + stops 6.6M scans |
 | Wave 4 | `2191` *(to draft, Tier A)* | **Postgres `DROP TABLE` migration `00055`** (drop ~45 unused/archived tables after 1–2 weeks green + verified backup) | All tables unreferenced by `main` | 106 → ~60 live tables |
 | Wave 5 | Owner infra | **Right-size server (keeping Grafana)** | Full stack + Grafana = ~450–516 MiB RAM | **Hetzner 4 GB (~$5/mo)** or **Lightsail 2 GB ($10–$12/mo)** |
+| Wave 6 | `2192`–`2193` *(to draft, Tier C)* | **Fresh Docs, `AGENTS.md`, Orchestrator & Context Reset** (rewrite all stale Python/PMS/AI docs from scratch for the clean Go-only app + archive old plans/briefs) | `AGENTS.md`, `architecture.md`, `known-issues.md`, `workflow.md` still reference deleted `App/app/*.py`, SQLite, and archived features | Zero stale agent context |
+| Wave 7 | Post-cut *(to scope after Wave 4)* | **Post-Cut Design & UI Refresh** (`docs/design/design-system.md`, `MASTER.md`, `docs/design/pages/` + host/guest UI polish) | Only touches surviving pages after all cuts land (no wasted UX work on archived features) | Clean, cohesive UI |
 
 ## 4. Wave 0 — Owner Pre-Flight (Run Before Any Brief Merges in Mid-Jan)
 
@@ -66,3 +68,26 @@ Goal: cut unused, zero-traffic, and retired Go features from `main` (archiving e
 ## 5. Production `.env` Changes Paired With Wave 1
 
 When deploying Wave 1 (`2180` + `2182`), remove `meta_capi` and `push` from BOTH `UBYHOST_GO_JOB_KINDS` and `UBYHOST_JOB_QUEUE_KINDS` in `/opt/ubyhost/deploy/lightsail/.env` right before `./scripts/deploy.sh` (the scheduler startup check validates both lists against the active Go job map). Remove `UBYHOST_LIFECYCLE_MAIL` and `UBYHOST_WEB_PUSH` if set.
+
+## 6. Wave 6 — Fresh Docs, `AGENTS.md`, Orchestrator & Context Reset (After Wave 4)
+
+Once Waves 1–4 are merged and soaked, rewrite the repository's markdown docs from scratch for the clean Go-only app so every future orchestrator and executor session starts with accurate, zero-bloat instructions:
+
+- **Agent entry points & workflow:**
+  - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/agents.mdc` — remove all dead `App/app/*.py`, `App/migrations_pg/`, SQLite, and Python pytest references; point straight to `go/`, `migrations_pg/`, `static/`, `tests/`, and Go test commands.
+  - `docs/context/workflow.md`, `docs/context/executor.md`, `docs/context/rules.md`, `docs/context/prompts.md` — streamline orchestrator/executor rules and retire obsolete Python-port rules (`docs/context/go-first.md`).
+- **Live context & problem trackers:**
+  - `docs/context/architecture.md` — brand-new Go-only code map of the surviving packages, routes, jobs, and Postgres schema.
+  - `docs/context/known-issues.md` — audit every open row; close or delete issues belonging to Python or archived modules (PMS, Leon, passport photos, Web Push, Meta CAPI, etc.) so only real live issues remain.
+  - `docs/context/test-map.md`, `docs/context/status.md`, `docs/context/decisions.md`, `docs/context/glossary.md` — clean rebuild + compact old entries into `docs/archive/`.
+- **Ops, environment, privacy & archive cleanup:**
+  - `docs/ENVIRONMENT.md`, `docs/OPERATIONS.md`, `docs/LIGHTSAIL.md` (or Hetzner guide), `README.md` — match the slimmed `.env` (~40–50 vars) and hosting setup.
+  - `docs/privacy/ROPA.md`, `docs/privacy/RETENTION.md` — remove archived personal-data tables/processors (passport photos, Web Push, Meta CAPI, PMS/Channex, Leon) so privacy docs match live reality.
+  - Move superseded `docs/plans/*.md` and `done` `docs/tasks/` briefs older than 60 days into `docs/archive/` so `docs/` stays clean and `scripts/context_lint.py` stays warning-free.
+
+## 7. Wave 7 — Post-Cut Design & UI Refresh (After Wave 6)
+
+Deliberately scheduled **last**, after all feature cuts and doc resets are finished, so zero design effort is wasted on deleted screens:
+
+- Refresh `docs/design/design-system.md`, `docs/design/MASTER.md`, and `docs/design/pages/` to cover only the surviving core product (Dashboard/Calendar, Property Hub, Stays & Filing, Guest Check-in, TTLock/Entry Codes + External Guide Link, Stay Fees, Invoices, Billing, Settings, Havel drawer, Public SEO/Signup).
+- Audit navigation chrome (remove leftover tabs, dead settings links, or empty cards left behind by archived features) and run the full Chromium UX gate (`test_go_pages_layout_lint_browser.py` + 390/768/1280 screenshots) on every refreshed page.
