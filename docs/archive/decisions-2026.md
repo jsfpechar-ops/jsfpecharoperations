@@ -100,3 +100,11 @@ Moved from docs/context/decisions.md during compaction.
 - 2026-10-30 [workflow/db/deps] PostgreSQL kit, psycopg3 + pgBackRest approved; manual cutover | 0455–0456
 - 2026-10-31 Postgres (#592), then Go G1-G6, per-feature rollback, no load test; Haiku implements | owner | [plan v4](../plans/postgresql/migration-plan-v4.md)
 - 2026-10-31 Postgres/Go migration gates waived; bar unchanged (backup, rehearsal, hashes, both DBs green, rollback); D1-D4 = 0463-0465. [workflow] Pre-merge diff vs brief Files | owner | 0463, #606
+- 2026-10-31 Every change lean: no dead code or extras; dead code in its own commit | owner | plan v4
+- 2026-11-01 Host: vendored Turbo (MIT) for body swaps; owner OKs mockups | owner | #614
+- 2026-11-02 Signup box: unticked marketing opt-in; lawyer to confirm | owner | 0836
+- 2026-11-02/03 RÚIAN autofill server-side; Try it optional | owner | 0884
+- 2026-11-04 [dashboard] No per-property unused-link card; "You are ready" 1-prop only (0949); 6-card strip (0948) | owner
+- 2026-11-04/05 [ui] Smart lock: `#sec-lock` (0952), `door_code.state` drives status (0954); sticky save/preview (0957); 4 wizard steps (0950-fix-1)
+- 2026-11-04 [wizard] Red star mandatory; no operator e-mail purpose text (0953).
+- 2026-11-06 [owner] Property: header + tile grid, full-width setup card (0986); connected lock off shows "Turn on" (0987).
