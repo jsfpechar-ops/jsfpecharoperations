@@ -274,11 +274,13 @@ func (r *Runner) recoverUnsentInvoices(ctx context.Context, day time.Time) error
 	if !MailEnabled() {
 		return nil
 	}
-	cutoff := day.UTC().AddDate(0, 0, -7).Format("2006-01-02T15:04:05") + "+00:00"
+	cutoff := day.UTC().AddDate(0, 0, -7).Format(isoDate)
+	until := day.UTC().Format(isoDate)
 	rows, err := r.Pool.Query(ctx, `SELECT pi.id FROM platform_invoice pi
-		WHERE pi.kind = 'invoice' AND pi.voided = 0 AND pi.owner_user_id IS NOT NULL AND pi.created_at >= $1
+		WHERE pi.kind = 'invoice' AND pi.voided = 0 AND pi.owner_user_id IS NOT NULL
+		  AND pi.issue_date >= $1 AND pi.issue_date <= $2
 		  AND NOT EXISTS (SELECT 1 FROM email_outbox e WHERE e.idempotency_key = 'billing-invoice-' || pi.id::text)
-		ORDER BY pi.id`, cutoff)
+		ORDER BY pi.id`, cutoff, until)
 	if err != nil {
 		return err
 	}

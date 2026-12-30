@@ -188,9 +188,11 @@ def _seed_ultra_world(go_web: dict) -> tuple[int, int, str]:
                )""",
             (apt_id,),
         )
-        # Checkout must not fall on today: the cleaner-card seed adds today's turnover
-        # for this apartment, and a checkout today would make reconcile add a second one.
-        dir_to = datetime.date.today() - datetime.timedelta(days=1)
+        # Keep the direct reservation inside the 2026-12-09 Gantt window (same as ABB/BDC)
+        # and ensure its checkout never falls on today (cleaner-card seed adds today's turnover).
+        dir_to = datetime.date(2026, 12, 14)
+        if datetime.date.today() == dir_to:
+            dir_to = datetime.date(2026, 12, 15)
         cur.execute(
             """INSERT INTO reservation (
                    apartment_id, source, uid, date_from, date_to, summary, status, created_at, updated_at
