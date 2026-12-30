@@ -146,13 +146,13 @@ func cloneDatabase(ctx context.Context, base, name, tpl string) error {
 	}
 	defer admin.Close(ctx)
 	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; attempt < 20; attempt++ {
 		_, lastErr = admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+tpl)
 		var pgErr *pgconn.PgError
 		if lastErr == nil || !errors.As(lastErr, &pgErr) || pgErr.Code != "55006" {
 			return lastErr
 		}
-		time.Sleep(time.Duration(attempt+1) * 50 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
 	}
 	return lastErr
 }
@@ -162,6 +162,9 @@ func migrationFiles() ([]string, error) {
 	files, err := filepath.Glob(filepath.Join(filepath.Dir(self), "..", "..", "..", "migrations_pg", "*.sql"))
 	if err != nil {
 		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, errors.New("no migrations_pg/*.sql files found")
 	}
 	sort.Strings(files)
 	return files, nil

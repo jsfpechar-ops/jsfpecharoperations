@@ -13,16 +13,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pgtestdb"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/session"
 )
@@ -84,64 +82,7 @@ func goldenEnv(g goldenFile) func(string) string {
 // the goose Up sections of migrations_pg and drops it at the end.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	base := os.Getenv("UBYHOST_TEST_DATABASE_URL")
-	if base == "" {
-		t.Skip("UBYHOST_TEST_DATABASE_URL is not set")
-	}
-	ctx := context.Background()
-	name := "ubyhost_go_cleaning_" + strings.ReplaceAll(time.Now().Format("150405.000000000"), ".", "")
-	admin, err := pgx.Connect(ctx, base)
-	if err != nil {
-		t.Fatal("admin connect failed")
-	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		admin.Close(ctx)
-		t.Fatal(err)
-	}
-	admin.Close(ctx)
-	t.Cleanup(func() {
-		c, err := pgx.Connect(context.Background(), base)
-		if err != nil {
-			t.Errorf("admin connect for cleanup failed")
-			return
-		}
-		defer c.Close(context.Background())
-		if _, err := c.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database: %v", err)
-		}
-	})
-	cfg, err := pgxpool.ParseConfig(base)
-	if err != nil {
-		t.Fatal("bad UBYHOST_TEST_DATABASE_URL")
-	}
-	cfg.ConnConfig.Database = name
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	files, _ := filepath.Glob("../../../../migrations_pg/*.sql")
-	if len(files) == 0 {
-		t.Fatal("no migrations_pg files found")
-	}
-	sort.Strings(files)
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		up := string(raw)
-		if i := strings.Index(up, "-- +goose Up"); i >= 0 {
-			up = up[i+len("-- +goose Up"):]
-		}
-		if i := strings.Index(up, "-- +goose Down"); i >= 0 {
-			up = up[:i]
-		}
-		if _, err := pool.Exec(ctx, up); err != nil {
-			t.Fatalf("%s: %v", filepath.Base(f), err)
-		}
-	}
-	return pool
+	return pgtestdb.Open(t)
 }
 
 // seedValue turns a decoded JSON value into a query argument.
