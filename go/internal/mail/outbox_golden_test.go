@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image/png"
 	"io"
@@ -530,6 +531,14 @@ func TestDetailsMarkers(t *testing.T) {
 	p, _ = obParsePayload(`{"text":"{{guest_details}}"}`)
 	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
 		t.Fatal("a marker with no stay id must be an error")
+	} else if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("missing stay id must be permanent payload error, got %v", err)
+	}
+	p, _ = obParsePayload(`{"text":"R {{receipt_details}}","receipt_details_reservation_id":0}`)
+	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
+		t.Fatal("receipt marker with zero stay id must be an error")
+	} else if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("zero stay id must be permanent payload error, got %v", err)
 	}
 }
 
