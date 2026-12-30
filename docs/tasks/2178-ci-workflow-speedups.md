@@ -1,6 +1,6 @@
 # 2178: CI workflow speedups (Postgres tmpfs, Go/Playwright caches, sharded Go & layout-lint)
 
-Status: todo
+Status: review
 Depends on: none | Base commit: 3286e4839 | Branch: task/2178-ci-workflow-speedups
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
