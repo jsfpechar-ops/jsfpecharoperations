@@ -87,9 +87,9 @@ func TestRecoverUnsentInvoicesPG(t *testing.T) {
 		if err := pool.QueryRow(ctx,
 			`INSERT INTO platform_invoice (owner_user_id, kind, seq_year, seq_no, number, vs, issue_date, due_date,
 			   period_from, period_to, total_haler, voided, snapshot_json, created_at)
-			 VALUES ($1, 'invoice', 2026, $2, $3, $4, $5, '2026-12-15', $5, $6, 29900, 0, '{}', $7)
+			 VALUES ($1, 'invoice', 2026, $2, $3, $4, $5, '2026-12-15', $6, $7, 29900, 0, '{}', $8)
 			 RETURNING id`,
-			owner, seq, fmt.Sprintf("UH-2026-%04d", seq), fmt.Sprintf("2026%04d", seq), periodFrom, periodTo, stamp(at),
+			owner, seq, fmt.Sprintf("UH-2026-%04d", seq), fmt.Sprintf("2026%04d", seq), at.UTC().Format(isoDate), periodFrom, periodTo, stamp(at),
 		).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
