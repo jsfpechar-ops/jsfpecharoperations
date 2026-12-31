@@ -66,6 +66,22 @@ func TestStayDetailSendForm(t *testing.T) {
 	}
 }
 
+func TestStayDetailUnlDownloadLink(t *testing.T) {
+	withGuests := renderStay(t, fixedView())
+	for _, want := range []string{`/reservations/7/ubyport.unl`, "Download UNL for UbyPort"} {
+		if !strings.Contains(withGuests, want) {
+			t.Errorf("with guests: missing %q", want)
+		}
+	}
+	v := fixedView()
+	v.GuestRows = nil
+	v.Progress.Guests = nil
+	without := renderStay(t, v)
+	if strings.Contains(without, `/reservations/7/ubyport.unl`) {
+		t.Error("without guest rows: UNL download link must not appear in row menu")
+	}
+}
+
 func TestStayDetailFileByHand(t *testing.T) {
 	v := fixedView()
 	v.HandFiling.Candidates = 2
