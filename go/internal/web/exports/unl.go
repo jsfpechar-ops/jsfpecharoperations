@@ -16,9 +16,19 @@ const stayUNLGuestsSQL = `SELECT g.* FROM guest g
 	WHERE g.reservation_id = $1 AND g.archived_at IS NULL AND g.restricted_at IS NULL
 	ORDER BY g.id`
 
-// stayUNLReservationSQL reads the reservation dates used as stay fallback.
-const stayUNLReservationSQL = `SELECT COALESCE(date_from, ''), COALESCE(date_to, '')
+// stayUNLReservationSQL reads the reservation dates used as stay fallback and
+// the CollectSendable stay gates (active, not archived, assigned, not demo).
+const stayUNLReservationSQL = `SELECT COALESCE(date_from, ''), COALESCE(date_to, ''),
+	COALESCE(status, ''), COALESCE(archived_at::text, ''),
+	COALESCE(unit_assignment_state, 'assigned'), COALESCE(source, '')
 	FROM reservation WHERE id = $1`
+
+// unlStaySendable is the stay filter CollectSendable uses before building a
+// ZapisUbytovane payload. The UNL file is a manual-upload fallback, so a stay
+// SOAP would never file must not be downloadable for upload either.
+func unlStaySendable(status, archivedAt, assignment, source string) bool {
+	return status == "active" && archivedAt == "" && assignment == "assigned" && source != "demo"
+}
 
 // StayUNLHandler serves GET /reservations/{id}/ubyport.unl: the UbyPort UNL
 // file for one stay, for manual upload when the filing is done by hand.
@@ -57,8 +67,14 @@ func StayUNLHandler(pool *pgxpool.Pool, getenv func(string) string, now func() t
 			return
 		}
 		var res ubyport.Reservation
-		if err := pool.QueryRow(ctx, stayUNLReservationSQL, id).Scan(&res.DateFrom, &res.DateTo); err != nil {
+		var status, archivedAt, assignment, source string
+		if err := pool.QueryRow(ctx, stayUNLReservationSQL, id).Scan(
+			&res.DateFrom, &res.DateTo, &status, &archivedAt, &assignment, &source); err != nil {
 			serverError(w, err)
+			return
+		}
+		if !unlStaySendable(status, archivedAt, assignment, source) {
+			http.NotFound(w, r)
 			return
 		}
 		rows, _, err := queryRows(ctx, pool, stayUNLGuestsSQL, id)
