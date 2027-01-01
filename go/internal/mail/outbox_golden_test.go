@@ -534,6 +534,12 @@ func TestDetailsMarkers(t *testing.T) {
 	} else if !errors.Is(err, errPermanentMailPayload) {
 		t.Fatalf("missing stay id must be permanent payload error, got %v", err)
 	}
+	p, _ = obParsePayload(`{"text":"{{receipt_details}}"}`)
+	if _, err := cfg.deliveryBody(ctx, nil, p); err == nil {
+		t.Fatal("receipt marker with no stay id must be an error")
+	} else if !errors.Is(err, errPermanentMailPayload) {
+		t.Fatalf("missing receipt stay id must be permanent payload error, got %v", err)
+	}
 }
 
 func TestRawMessageNonASCIIAddressName(t *testing.T) {
