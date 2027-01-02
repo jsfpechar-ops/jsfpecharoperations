@@ -268,6 +268,21 @@ jobs:
           path: ${{ runner.temp }}/go-shots
           if-no-files-found: warn
 
+  go-layout-lint:
+    runs-on: ubuntu-latest
+    needs: [changes, go-layout-lint-shard]
+    if: always() && needs.changes.outputs.code == 'true'
+    timeout-minutes: 5
+    steps:
+      - name: Check all Go layout-lint shards passed
+        env:
+          LINT_RESULT: ${{ needs.go-layout-lint-shard.result }}
+        run: |
+          if [ "${LINT_RESULT}" != "success" ]; then
+            echo "go-layout-lint shards failed (${LINT_RESULT})" >&2
+            exit 1
+          fi
+
   shellcheck:
     runs-on: ubuntu-latest
     needs: changes
