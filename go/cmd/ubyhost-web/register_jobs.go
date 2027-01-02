@@ -21,14 +21,13 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/payments"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/posthog"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pushsend"
 )
 
 const paymentsRetiredSkipMsg = "job skipped: payments retired"
 
 // drainedJobKinds are unscheduled jobs kept as no-op handlers for one release so
 // existing .env files stay rollback-compatible while queued rows drain to done_at.
-var drainedJobKinds = map[string]bool{}
+var drainedJobKinds = map[string]bool{"push": true}
 
 // paymentJobKinds are not enqueued or run when UBYHOST_PAYMENTS_RETIRED is set.
 var paymentJobKinds = map[string]bool{"stripe_sweep": true}
@@ -73,14 +72,7 @@ func jobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {
 			}
 			return totals.Feeds, err
 		},
-		"push": func(ctx context.Context) (int, error) {
-			counts, err := (&pushsend.Sender{Pool: pool, Getenv: os.Getenv, Now: time.Now}).Drain(ctx, 50)
-			total := 0
-			for _, n := range counts {
-				total += n
-			}
-			return total, err
-		},
+		"push": func(context.Context) (int, error) { return 0, nil },
 		"posthog": func(ctx context.Context) (int, error) {
 			counts, err := posthog.Sync(ctx, pool, posthog.ConfigFromEnv(os.LookupEnv), nil, time.Now())
 			if counts.Sent > 0 || counts.Failed > 0 {

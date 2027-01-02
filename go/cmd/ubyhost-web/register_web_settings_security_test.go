@@ -16,7 +16,6 @@ func TestSettingsSecurityPhoneRoutesRegistered(t *testing.T) {
 		{http.MethodGet, "/settings/phone", "GET /settings/phone"},
 		{http.MethodPost, "/account/passkeys/7/delete", "POST /account/passkeys/{id}/delete"},
 		{http.MethodPost, "/account/passkeys/7/rename", "POST /account/passkeys/{id}/rename"},
-		{http.MethodPost, "/account/push/devices/7/delete", "POST /account/push/devices/{id}/delete"},
 	} {
 		_, pattern := mux.Handler(httptest.NewRequest(c.method, c.path, nil))
 		if pattern != c.pattern {

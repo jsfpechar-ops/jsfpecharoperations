@@ -9,7 +9,6 @@ package settings
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -228,8 +227,8 @@ func TestSettingsSecurityLanguages(t *testing.T) {
 		`Đăng xuất khỏi mọi thiết bị</button>`, `<strong class="settings-value">Đã bật</strong>`, `Tắt ứng dụng xác thực`)
 }
 
-// TestSettingsPhone is host 2 with web push on: the install row, the push row
-// with the public key, and the two devices of host 2 in created order.
+// TestSettingsPhone: web push is retired, so host 2 sees the install row and
+// no push row, no key and no device list.
 func TestSettingsPhone(t *testing.T) {
 	pool := testPool(t)
 	seed(t, pool)
@@ -247,34 +246,11 @@ func TestSettingsPhone(t *testing.T) {
 		`<p class="ui-sub" data-pwa-ios hidden>`,
 		// Passkeys are available, so the second iOS hint exists.
 		`<p class="ui-sub" data-pwa-ios hidden>Add a passkey first (under Security).`,
-		`id="settings-alerts" data-push-row data-push-key="`,
-		`data-push-on hidden>`, `data-push-state-on hidden>`, `data-push-controls hidden>`, `data-push-test>`, `data-push-off>`,
-		`<p class="ui-sub" data-push-unsupported>`, `data-push-ios-first hidden>`, `data-push-denied role="status" hidden>`,
-		`data-push-status role="status" hidden></p>`, `data-push-error data-generic="`,
-		`<p class="ui-sub"><strong>Devices with alerts on</strong></p>`,
-		`<strong>Device</strong>
-                <small>Added 2026-01-15 08:00</small>`,
-		`<form method="post" action="/account/push/devices/2/delete"
-                    data-confirm data-confirm-message="Stop alerts on Device?">`,
-		`<strong>iPhone</strong>
-                <small>Added 2026-02-01 12:00</small>`,
-		`<form method="post" action="/account/push/devices/1/delete"
-                    data-confirm data-confirm-message="Stop alerts on iPhone?">`,
 	)
-	inOrder(t, "phone order", page, `id="settings-install"`, `id="settings-alerts"`, `/account/push/devices/2/delete`, `/account/push/devices/1/delete`)
-	mustNotContain(t, "phone", page, `Foreign Phone`, `/account/push/devices/3/`, `id="settings-group-security"`, `id="settings-passkeys"`)
-	everyPostFormHasCSRF(t, "phone", from(t, page, `id="settings-group-phone"`), 2)
-	// The key is the VAPID public key: 65 raw bytes, base64url without padding (87 characters),
-	// and it is the same on the next request (made once, kept in settings).
-	re := regexp.MustCompile(`data-push-key="([A-Za-z0-9_-]{87})"`)
-	m := re.FindStringSubmatch(page)
-	if m == nil {
-		t.Fatalf("no 87 character push key in %.300s", page)
-	}
-	again := body(t, pool, httpsEnv(), "/settings/phone", 3, 0, "en")
-	if m2 := re.FindStringSubmatch(again); m2 == nil || m2[1] != m[1] {
-		t.Errorf("the push key changed between requests")
-	}
+	mustNotContain(t, "phone", page,
+		`Foreign Phone`, `<strong>iPhone</strong>`, `id="settings-alerts"`, `data-push-row`, `data-push-key`,
+		`Devices with alerts on`, `/account/push/devices/`, `id="settings-group-security"`, `id="settings-passkeys"`)
+	everyPostFormHasCSRF(t, "phone", from(t, page, `id="settings-group-phone"`), 0)
 }
 
 // TestSettingsPhoneNoPasskeys is the default http installation: no passkey hint
@@ -284,44 +260,43 @@ func TestSettingsPhoneNoPasskeys(t *testing.T) {
 	seed(t, pool)
 	seedDevices(t, pool)
 	page := body(t, pool, baseEnv(), "/settings/phone", 2, 0, "en")
-	mustContain(t, "phone http", page, `id="settings-install"`, `id="settings-alerts"`)
+	mustContain(t, "phone http", page, `id="settings-install"`)
 	if n := strings.Count(page, `data-pwa-ios hidden`); n != 1 {
 		t.Errorf("data-pwa-ios paragraphs = %d, want 1", n)
 	}
-	mustNotContain(t, "phone http", page, `Add a passkey first`)
+	mustNotContain(t, "phone http", page, `Add a passkey first`, `id="settings-alerts"`)
 }
 
-// TestSettingsPhonePushOff: UBYHOST_WEB_PUSH=0 removes the push row and its devices.
-func TestSettingsPhonePushOff(t *testing.T) {
+// TestSettingsPhonePushRetired: the push row, its key and its devices never
+// render, whatever UBYHOST_WEB_PUSH says.
+func TestSettingsPhonePushRetired(t *testing.T) {
 	pool := testPool(t)
 	seed(t, pool)
 	seedDevices(t, pool)
-	for _, off := range []string{"0", "false", "no"} {
+	for _, flag := range []string{"", "0", "1", "true"} {
 		env := httpsEnv()
-		env["UBYHOST_WEB_PUSH"] = off
+		env["UBYHOST_WEB_PUSH"] = flag
 		page := body(t, pool, env, "/settings/phone", 2, 0, "en")
-		mustContain(t, "push off "+off, page, `id="settings-install"`)
-		mustNotContain(t, "push off "+off, page, `settings-alerts`, `data-push-key`, `<strong>iPhone</strong>`, `/account/push/devices/`)
-		everyPostFormHasCSRF(t, "push off "+off, from(t, page, `id="settings-group-phone"`), 0)
+		mustContain(t, "push flag "+flag, page, `id="settings-install"`)
+		mustNotContain(t, "push flag "+flag, page, `settings-alerts`, `data-push-key`, `<strong>iPhone</strong>`, `/account/push/devices/`)
+		everyPostFormHasCSRF(t, "push flag "+flag, from(t, page, `id="settings-group-phone"`), 0)
 	}
 }
 
-// TestSettingsPhoneOwnerScope: host 3 sees only its device; an admin previewing
-// host 2 gets no push row at all (alerts are per person).
+// TestSettingsPhoneOwnerScope: no host sees a push row or device list, and an
+// admin previewing host 2 gets the install row only.
 func TestSettingsPhoneOwnerScope(t *testing.T) {
 	pool := testPool(t)
 	seed(t, pool)
 	seedDevices(t, pool)
 	own := body(t, pool, httpsEnv(), "/settings/phone", 3, 0, "en")
-	mustContain(t, "host 3", own, `<strong>Foreign Phone</strong>`, `/account/push/devices/3/delete`)
-	mustNotContain(t, "host 3", own, `<strong>iPhone</strong>`, `/account/push/devices/1/`, `/account/push/devices/2/`)
+	mustContain(t, "host 3", own, `id="settings-install"`)
+	mustNotContain(t, "host 3", own, `Foreign Phone`, `<strong>iPhone</strong>`, `/account/push/devices/`, `id="settings-alerts"`)
 	preview := body(t, pool, httpsEnv(), "/settings/phone", 1, 2, "en")
 	mustContain(t, "preview", preview, `id="settings-install"`)
 	mustNotContain(t, "preview", preview, `settings-alerts`, `data-push-key`, `<strong>iPhone</strong>`, `Foreign Phone`, `/account/push/devices/`)
-	// A host without devices has the push row and no device list.
 	none := body(t, pool, httpsEnv(), "/settings/phone", 1, 0, "en")
-	mustContain(t, "no devices", none, `id="settings-alerts"`)
-	mustNotContain(t, "no devices", none, `Devices with alerts on`, `/account/push/devices/`)
+	mustNotContain(t, "no devices", none, `id="settings-alerts"`, `Devices with alerts on`, `/account/push/devices/`)
 }
 
 func TestSettingsPhoneLanguages(t *testing.T) {
@@ -329,10 +304,11 @@ func TestSettingsPhoneLanguages(t *testing.T) {
 	seed(t, pool)
 	seedDevices(t, pool)
 	cs := body(t, pool, httpsEnv(), "/settings/phone", 2, 0, "cs")
-	mustContain(t, "cs", cs, `<title>Nastavení`, `<h1 class="airbnb-title">Aplikace v telefonu</h1>`,
-		`Zařízení se zapnutými upozorněními`, `Přidáno 2026-01-15 08:00`, `Zastavit upozornění na zařízení iPhone?`, `>Odebrat</button>`)
+	mustContain(t, "cs", cs, `<title>Nastavení`, `<h1 class="airbnb-title">Aplikace v telefonu</h1>`, `id="settings-install"`)
+	mustNotContain(t, "cs", cs, `Zařízení se zapnutými upozorněními`, `Zastavit upozornění`, `/account/push/devices/`)
 	vi := body(t, pool, httpsEnv(), "/settings/phone", 2, 0, "vi")
-	mustContain(t, "vi", vi, `<title>Cài đặt`, `Thiết bị đang bật cảnh báo`, `Đã thêm 2026-02-01 12:00`, `Dừng cảnh báo trên iPhone?`)
+	mustContain(t, "vi", vi, `<title>Cài đặt`, `id="settings-install"`)
+	mustNotContain(t, "vi", vi, `Thiết bị đang bật cảnh báo`, `Dừng cảnh báo`, `/account/push/devices/`)
 }
 
 // TestSettingsIndexHasNoSecurityBody: the index still draws no group body now that
@@ -343,13 +319,4 @@ func TestSettingsIndexHasNoSecurityBody(t *testing.T) {
 	seedDevices(t, pool)
 	page := body(t, pool, httpsEnv(), "/settings", 2, 0, "en")
 	mustNotContain(t, "index", page, `id="settings-group-security"`, `id="settings-group-phone"`, `id="settings-passkeys"`, `id="settings-install"`)
-}
-
-func TestWebPushOn(t *testing.T) {
-	for v, want := range map[string]bool{"": true, "1": true, "yes": true, "0": false, "false": false, "No": false, " FALSE ": false, "off": true} {
-		got := webPushOn(func(string) string { return v })
-		if got != want {
-			t.Errorf("UBYHOST_WEB_PUSH=%q: %v, want %v", v, got, want)
-		}
-	}
 }

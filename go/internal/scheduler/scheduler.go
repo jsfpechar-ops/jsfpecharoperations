@@ -127,7 +127,6 @@ func Plan(lookup func(string) (string, bool)) ([]Trigger, error) {
 		{Kind: "billing_snapshot", Hour: 6, Minute: 15},
 		{Kind: "door_codes", Every: 5 * m},
 		{Kind: "posthog", Every: 15 * m},
-		{Kind: "push", Every: 1 * m},
 		{Kind: "guide_import", Every: 60 * m},
 	}
 	getenv := func(k string) string {

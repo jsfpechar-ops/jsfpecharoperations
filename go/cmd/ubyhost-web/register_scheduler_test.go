@@ -31,8 +31,8 @@ func TestSchedulerTaskSetup(t *testing.T) {
 	}
 	t.Setenv("UBYHOST_SCHEDULER", "go")
 	t.Setenv("UBYHOST_ENABLE_SCHEDULER", "1")
-	t.Setenv("UBYHOST_JOB_QUEUE_KINDS", strings.Replace(allQueued, ",push", "", 1))
-	if run, err := schedulerTask(nil); run != nil || err == nil || !strings.Contains(err.Error(), "missing: push") {
+	t.Setenv("UBYHOST_JOB_QUEUE_KINDS", strings.Replace(allQueued, ",posthog", "", 1))
+	if run, err := schedulerTask(nil); run != nil || err == nil || !strings.Contains(err.Error(), "missing: posthog") {
 		t.Fatalf("missing kind: %v %v", run != nil, err)
 	}
 	t.Setenv("UBYHOST_JOB_QUEUE_KINDS", allQueued)

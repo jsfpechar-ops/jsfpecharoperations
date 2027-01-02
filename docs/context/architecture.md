@@ -25,7 +25,7 @@
 | Stays, locks, iCal | `go/internal/ical/`, `go/internal/doorcodes/`, `go/internal/ttlock/`, `go/internal/calendar/`, `go/internal/apartmententrycode/` |
 | Auth & security | `go/internal/secure/` (Fernet, itsdangerous, digests), `go/internal/session/`, `go/internal/hostweb/`, `go/internal/turnstile/` |
 | Data & retention | `migrations_pg/`, `go/internal/schema/`, `go/internal/retention/`, `go/internal/exports/` |
-| Mail & notifications | `go/internal/mail/` (outbox + `SendNow`), `go/internal/mailnotify/` (`RenderShell` warm stationery for every HTML mail), `go/internal/mailjob/` (scheduler steps), `go/internal/pushsend/`, `go/internal/webhooks/`; 5-minute `mail` job in `register_job_mail.go` drains `email_outbox` |
+| Mail & notifications | `go/internal/mail/` (outbox + `SendNow`), `go/internal/mailnotify/` (`RenderShell` warm stationery for every HTML mail), `go/internal/mailjob/` (scheduler steps), `go/internal/webhooks/`; 5-minute `mail` job in `register_job_mail.go` drains `email_outbox` |
 | AI & MCP | `go/internal/aigateway/`, `go/internal/web/ai/`, `go/internal/guideimport/`, `go/internal/mcp/` |
 | Observability | `go/internal/obs/` (JSON `slog`, W3C `trace_id`, Prometheus histograms, opt-in OTel) |
 | Static assets | `static/` (`app.js`, `passkeys.js`, host/guest CSS, `vendor/turbo-8.0.13.js`) |
