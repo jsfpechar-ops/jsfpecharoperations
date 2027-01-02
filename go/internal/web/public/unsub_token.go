@@ -3,7 +3,7 @@ package public
 // The unsubscribe link of a lifecycle tip (brief 1624): reading the signed
 // token of lifecycle_mail.read_unsubscribe_token. The token is an
 // itsdangerous URLSafeSerializer (no timestamp) over {"u": account id,
-// "h": address hash}; go/internal/lifecyclemail writes it, this file reads it.
+// "h": address hash}; this file reads it.
 
 import (
 	"bytes"
