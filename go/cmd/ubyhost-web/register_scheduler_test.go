@@ -95,6 +95,9 @@ func TestSchedulerCoversEveryGoKind(t *testing.T) {
 		}
 	}
 	for kind := range goHandlers(nil) {
+		if drainedJobKinds[kind] {
+			continue
+		}
 		m, ok := every[kind]
 		if !ok {
 			t.Errorf("%s runs in Go but is not scheduled", kind)
