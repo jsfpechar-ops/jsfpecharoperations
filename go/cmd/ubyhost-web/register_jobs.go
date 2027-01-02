@@ -28,7 +28,7 @@ const paymentsRetiredSkipMsg = "job skipped: payments retired"
 
 // drainedJobKinds are unscheduled jobs kept as no-op handlers for one release so
 // existing .env files stay rollback-compatible while queued rows drain to done_at.
-var drainedJobKinds = map[string]bool{"meta_capi": true}
+var drainedJobKinds = map[string]bool{}
 
 // paymentJobKinds are not enqueued or run when UBYHOST_PAYMENTS_RETIRED is set.
 var paymentJobKinds = map[string]bool{"stripe_sweep": true}
@@ -42,7 +42,7 @@ func skipPaymentJobIfRetired(getenv func(string) string, kind string) bool {
 }
 
 // jobIntervals are the schedule intervals (minutes) that cap a retry backoff.
-var jobIntervals = map[string]int{"billing_snapshot": 24 * 60, "stripe_sweep": 24 * 60, "ical": 15, "push": 1, "posthog": 15, "meta_capi": 10, "deadlines": 30}
+var jobIntervals = map[string]int{"billing_snapshot": 24 * 60, "stripe_sweep": 24 * 60, "ical": 15, "push": 1, "posthog": 15, "deadlines": 30}
 
 // jobHandlers maps each lane-J job kind to its handler.
 func jobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {
@@ -87,9 +87,6 @@ func jobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {
 				slog.Info("posthog sync", "sent", counts.Sent, "skipped", counts.Skipped, "failed", counts.Failed)
 			}
 			return counts.Sent, err
-		},
-		"meta_capi": func(context.Context) (int, error) {
-			return 0, nil
 		},
 		"deadlines": func(ctx context.Context) (int, error) {
 			sum, err := calendar.RunDeadlinesJob(ctx, pool, os.LookupEnv, time.Now(), func(url string) {

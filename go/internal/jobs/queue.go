@@ -127,7 +127,6 @@ var jobNames = map[string]string{
 	"push":             "urgent alerts",
 	"deadlines":        "deadline watch",
 	"posthog":          "product analytics",
-	"meta_capi":        "Meta conversion sending",
 	"mail":             "e-mail queue",
 	"photo_sweep":      "passport photo cleanup",
 	"retention":        "data retention",

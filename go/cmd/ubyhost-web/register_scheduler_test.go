@@ -8,7 +8,7 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/scheduler"
 )
 
-const allQueued = "ical,submit,deadlines,mail,photo_sweep,meta_capi,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,push,guide_import"
+const allQueued = "ical,submit,deadlines,mail,photo_sweep,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,push,guide_import"
 
 func TestSchedulerIsRegisteredAsBackgroundTask(t *testing.T) {
 	n := 0
