@@ -428,27 +428,21 @@ one means a filing did not land.
 
 ## Schema migrations
 
-There is no migration framework. The schema in `App/app/db.py` is applied with
-`CREATE TABLE IF NOT EXISTS`, which leaves an existing database untouched, so
-**every column added after the first release must also be appended to the
-`ADDED_COLUMNS` tuple** in the same file. `_add_missing_columns` walks that
-tuple on every connection and issues `ALTER TABLE ... ADD COLUMN` for anything
-missing.
+The schema is PostgreSQL 17, managed with Goose. Migration files live in
+`migrations_pg/`. `deploy/lightsail/scripts/deploy.sh` applies them with
+`ubyhost-go migrate apply --expect-database ubyhost` (the Compose service
+`ubyhost-go`, which runs the `ubyhost-web` binary) **before** the new Go slot
+becomes healthy. The old slot keeps serving until then.
 
 Rules that follow from this:
 
-- `ADDED_COLUMNS` is append-only. Never reorder it, never remove an entry — an
-  older database restored from backup still needs every step.
-- Add the column to the `SCHEMA` literal **and** to `ADDED_COLUMNS`. A fresh
-  database gets it from the first; an existing one from the second.
-- `NOT NULL` needs a `DEFAULT`, because SQLite cannot add a `NOT NULL` column
-  to a populated table without one.
-- A `REFERENCES` clause in an added column is recorded but not enforced against
-  rows that already exist.
-- Renames, type changes and drops are not supported by this mechanism at all.
-  They need a hand-written table rebuild, which nothing here does today.
-- There is no downgrade path. A rollback to an earlier image leaves the extra
-  columns in place, which is harmless, but the reverse is not.
+- **Add-only for standard deploys.** Because the old slot serves during the
+  blue/green switch and during rollback, a normal deploy may only add objects:
+  new tables, columns and indexes. Destructive changes (`DROP TABLE`,
+  `DROP COLUMN`, breaking type changes) must not ride a standard blue/green
+  deploy. They need a separate maintenance window, a verified backup restore
+  drill, and code that no longer references the dropped object.
+- A schema change is a new file in `migrations_pg/` (AGENTS.md hard rule 5).
 
 One change could not be made by adding a column alone. `guest.doc_number` and
 `guest.visa_number` are now stored encrypted in `doc_number_enc` and
@@ -663,6 +657,25 @@ tell you:
 - **Litestream is retired (2026-11-07).** The database is PostgreSQL; recovery is the pg_dump in the age-encrypted snapshot (daily and before each deploy), the daily Drive copy and the daily S3 copy. The old SQLite replica in S3 is kept untouched as an archive until the owner deletes it.
 
 - **PostgreSQL dump (0464).** `backup.sh` writes `ubyhost-pg.dump.age` (`pg_dump -Fc`, age-encrypted, never plaintext) into the newest snapshot folder when the `postgres` service runs. Restore with `pg-restore.sh <stamp>`; the rehearsal (`pg-cutover.sh rehearse`) dumps, restores into `ubyhost_restoretest` and verifies it against SQLite.
+
+### Rollback image + env pinning and post-restore UbyPort reconciliation
+
+- **Pin the image and `.env` together.** A Git tag preserves source only. Before
+  any risky cut, record the deployed commit SHA (`.deployed-sha`), the GHCR image
+  tag `ghcr.io/jsfpechar-ops/jsfpecharoperations-go:<sha>`, and an encrypted
+  off-host copy of `/opt/ubyhost/deploy/lightsail/.env`. `scripts/rollback-prod.sh`
+  sources the **current** `.env` and does not roll it back, nor destructive
+  migrations. An `.env` change that breaks the previous binary's startup checks
+  (`validateJobConfig`, `scheduler.Setup`) therefore breaks rollback too. Roll
+  `.env` back in lockstep, or avoid the break with expand/contract releases.
+- **Post-restore UbyPort reconciliation.** Restoring a Postgres dump taken before
+  recent production UbyPort filings rolls back local `submission` and `guest`
+  rows, while the police register still holds those accepted filings. Before you
+  re-enable `UBYHOST_UBYPORT_ENV=prod` or live `submit` after a restore:
+  1. Keep `UBYHOST_UBYPORT_ENV=test`, or set `UBYHOST_ENABLE_SCHEDULER=0`.
+  2. Inspect the archived Doručenka PDFs, logs and police records for any stay filed after the backup timestamp.
+  3. Mark already-accepted guests as manually filed. Never resend an accepted batch.
+  4. Only then restore `UBYHOST_UBYPORT_ENV=prod`.
 
 ### Proofs before the SQLite rollback path ends (plan S10)
 
