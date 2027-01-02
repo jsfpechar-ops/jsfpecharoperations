@@ -96,3 +96,20 @@ func schedGoGetenv(k string) string {
 	}
 	return ""
 }
+
+func TestValidateJobConfigDrainedMetaCapi(t *testing.T) {
+	for _, kinds := range []string{allQueued, strings.Replace(allQueued, ",meta_capi", "", 1)} {
+		t.Setenv("UBYHOST_GO_JOB_KINDS", kinds)
+		t.Setenv("UBYHOST_JOB_QUEUE_KINDS", kinds)
+		t.Setenv("UBYHOST_SCHEDULER", "go")
+		t.Setenv("UBYHOST_ENABLE_SCHEDULER", "1")
+		t.Setenv("UBYHOST_SUBMIT_SWEEP_MINUTES", "10")
+		goKinds, err := parseGoKinds(kinds)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validateJobConfig(goKinds, os.Getenv, os.LookupEnv); err != nil {
+			t.Fatalf("config %q: %v", kinds, err)
+		}
+	}
+}

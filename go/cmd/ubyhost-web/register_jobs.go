@@ -19,13 +19,16 @@ import (
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/calendar"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/ical"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/metacapi"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/payments"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/posthog"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pushsend"
 )
 
 const paymentsRetiredSkipMsg = "job skipped: payments retired"
+
+// drainedJobKinds are unscheduled jobs kept as no-op handlers for one release so
+// existing .env files stay rollback-compatible while queued rows drain to done_at.
+var drainedJobKinds = map[string]bool{"meta_capi": true}
 
 // paymentJobKinds are not enqueued or run when UBYHOST_PAYMENTS_RETIRED is set.
 var paymentJobKinds = map[string]bool{"stripe_sweep": true}
@@ -85,12 +88,8 @@ func jobHandlers(pool *pgxpool.Pool) map[string]jobs.Handler {
 			}
 			return counts.Sent, err
 		},
-		"meta_capi": func(ctx context.Context) (int, error) {
-			sum, err := metacapi.Send(ctx, pool, metacapi.ConfigFromEnv(os.LookupEnv), nil, time.Now())
-			if sum != (metacapi.Summary{}) {
-				slog.Info("meta conversions", "sent", sum.Sent, "retry", sum.Retry, "failed", sum.Failed, "expired", sum.Expired)
-			}
-			return sum.Sent, err
+		"meta_capi": func(context.Context) (int, error) {
+			return 0, nil
 		},
 		"deadlines": func(ctx context.Context) (int, error) {
 			sum, err := calendar.RunDeadlinesJob(ctx, pool, os.LookupEnv, time.Now(), func(url string) {

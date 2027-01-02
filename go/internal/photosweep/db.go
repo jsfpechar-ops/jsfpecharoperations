@@ -111,8 +111,7 @@ type SignupCounts struct {
 }
 
 // expireUnsendableMeta duplicates meta_capi.expire_unsendable
-// (App/app/meta_capi.py), which go/internal/metacapi/send.go also ports as the
-// unexported expireUnsendable. Keep the three in step.
+// (App/app/meta_capi.py). Keep it in step with that Python original.
 func expireUnsendableMeta(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
 	tag, err := pool.Exec(ctx,
 		`UPDATE ad_click SET send_state = $1, last_error = $2
