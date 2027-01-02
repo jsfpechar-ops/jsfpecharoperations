@@ -217,3 +217,46 @@ func TestBuildUNLBirthDateFromStoredDDMMYYYY(t *testing.T) {
 		}
 	}
 }
+
+func TestUnlDate(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"2026-03-15", "15.03.2026"},
+		{" 2026-03-15 ", "15.03.2026"},
+		{"15061980", "15.06.1980"},
+		{"00002019", "00.00.2019"},
+		{"", ""},
+		{"garbage", ""},
+		{"1234567", ""},
+		{"abcd1234", ""},
+		{"2026-13-40", ""},
+	} {
+		if got := unlDate(tc.in); got != tc.want {
+			t.Errorf("unlDate(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestBuildUNLGarbageBirthDateLeavesFieldEmpty(t *testing.T) {
+	guests := []Guest{{Surname: "Bad", FirstName: "Birth", Nationality: "DEU", BirthDate: "not-a-date"}}
+	out, err := BuildUNL(unlTestApartment(), Reservation{}, guests, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := unlLines(t, out)
+	if len(lines) != 2 {
+		t.Fatalf("want A + 1 U, got %d", len(lines))
+	}
+	fields := strings.Split(lines[1], "|")
+	if len(fields) < 7 {
+		t.Fatalf("U record fields: %v", fields)
+	}
+	if fields[6] != "" {
+		t.Errorf("garbage stored birth must not appear in UNL field 6, got %q", fields[6])
+	}
+	if strings.Contains(lines[1], "not-a-date") {
+		t.Errorf("raw garbage birth leaked into UNL line: %q", lines[1])
+	}
+}

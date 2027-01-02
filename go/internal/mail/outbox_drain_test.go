@@ -147,6 +147,27 @@ func TestDrainMissingStayFailsOnFirstAttempt(t *testing.T) {
 	}
 }
 
+func TestDrainMissingReceiptDetailsFailsOnFirstAttempt(t *testing.T) {
+	g := obLoadGolden(t)
+	pool := obTestPool(t)
+	cfg := obTestConfig(t, g)
+	cfg.Backend = BackendConsole
+	ctx := context.Background()
+	id := obQueue(t, pool, "k-miss-receipt-2168", "stay_fee", "host@example.test",
+		map[string]any{"text": "{{receipt_details}}"}, 0, "2026-11-13T09:00:00Z")
+	sum, err := Drain(ctx, pool, cfg, 8)
+	if err != nil || sum.Failed != 1 {
+		t.Fatalf("%+v %v", sum, err)
+	}
+	state, attempts, lastErr, _, _ := obRowState(t, pool, id)
+	if state != "failed" || attempts != 1 || lastErr == nil {
+		t.Fatalf("missing receipt_details row: %s %d %v", state, attempts, lastErr)
+	}
+	if !strings.Contains(*lastErr, "receipt_details") {
+		t.Fatalf("last_err %q", *lastErr)
+	}
+}
+
 func TestDrainResetsStaleSending(t *testing.T) {
 	g := obLoadGolden(t)
 	pool := obTestPool(t)
