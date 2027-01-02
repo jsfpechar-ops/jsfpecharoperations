@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-30.
+Updated: 2027-01-02.
 
 ## Done (12-05 to 12-18)
 - Filing & iCal reliability: fixed concurrent iCal insert race (`K-F05`) and atomic `moved_after_report` alert (`K-F16`); verified/closed `K-F11`, `K-F14`, `K-F15`.
@@ -15,8 +15,8 @@ Updated: 2026-12-30.
 - AI: `havel,leon,guide_import` (`guide_translate` off); Go AI Gateway + Havel Copilot (`00030`).
 
 ## Next
-- Mid-Jan Go simplification ([plan](../plans/go-simplification-jan2027.md)): Wave 0 owner tag `archive/v1-full-monolith`, then Wave 1 briefs **2180** (Meta CAPI), **2181** (lifecyclemail), **2182** (Web Push); Waves 2–4 (`2183`–`2191`) next.
-- White-label PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): archived out of `main` in Wave 2 (`2186`) per 2026-12-30 owner decision.
+- Jan 2027 simplification ([plan](../plans/go-simplification-jan2027.md), rev 2027-01-02): Wave 0 **2183** (CI `go-layout-lint` gate), **2184** (Go recovery docs) + owner drill; Wave 1 **2181** → **2180**/**2185** → **2182**/**2186** → `2187` (Tier A). `00055`/resize/UI held.
+- PMS ([plan](../plans/pms-whitelabel-channex-20261208.md)): gated Wave 2 sub-briefs after Havel/cleaning/copy scope.
 - Open PR backlog: merge green #1866/#1867/#1869 + Dependabot #1870/#1872–#1875; rerun #1871 deadlock flake.
 - Remaining verified debt: `K-UX-INK` (`--ink-faint` AA contrast), `K-PG04` (PG key rotation), `K-P04`/`K-P05` (plaintext PII / dead doc columns), `K-O01`/`K-O02`/`K-O05`, `K-STG-WAF`, server SQLite archive delete (S12, 30d after S11).
 
