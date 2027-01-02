@@ -378,7 +378,7 @@ func TestUnsubLoadsNothingFromOutside(t *testing.T) {
 	}
 }
 
-// TestUnsubTokenFromGo: a token the Go mail job writes is read back, and
+// TestUnsubTokenFromGo: a token from the shared fixture is read back, and
 // every forgery fails.
 func TestUnsubTokenFromGo(t *testing.T) {
 	f := loadUnsub(t)

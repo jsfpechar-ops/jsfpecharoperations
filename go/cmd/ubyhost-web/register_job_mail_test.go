@@ -46,7 +46,6 @@ func TestMailJobRunsAgainstDatabase(t *testing.T) {
 		"UBYHOST_DEPLOYMENT":         "staging",
 		"UBYHOST_DATA_KEYS":          base64.URLEncoding.EncodeToString(key),
 		"UBYHOST_DATA_KEY_LEGACY":    "0",
-		"UBYHOST_LIFECYCLE_MAIL":     "",
 		"UBYHOST_HEARTBEAT_MAIL_URL": "",
 	}
 	getenv := func(k string) string { return env[k] }

@@ -57,7 +57,6 @@ func hooksTestEnv(t *testing.T) {
 	t.Setenv("UBYHOST_SECRET_KEY", strings.Repeat("c", 32))
 	t.Setenv("UBYHOST_GUEST_PIN", "0")
 	t.Setenv("UBYHOST_STAY_FEE_GUEST_PAY", "on")
-	t.Setenv("UBYHOST_LIFECYCLE_MAIL", "")
 	t.Setenv("UBYHOST_HEARTBEAT_MAIL_URL", "")
 }
 
