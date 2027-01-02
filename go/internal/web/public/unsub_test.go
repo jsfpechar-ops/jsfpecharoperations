@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/lifecyclemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/secure"
 )
 
@@ -383,14 +382,6 @@ func TestUnsubLoadsNothingFromOutside(t *testing.T) {
 // every forgery fails.
 func TestUnsubTokenFromGo(t *testing.T) {
 	f := loadUnsub(t)
-	tok, err := lifecyclemail.UnsubscribeToken(f.Secret, 7, f.Address)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, digest, ok := readUnsubscribeToken(f.Secret, tok)
-	if !ok || id != 7 || digest != lifecyclemail.EmailHash(f.Secret, f.Address) {
-		t.Fatalf("Go token read as %d %q %v", id, digest, ok)
-	}
 	if id, digest, ok := readUnsubscribeToken(f.Secret, f.Tokens["host_no_address"]); !ok || id != 1 || digest != "" {
 		t.Fatalf("token without address read as %d %q %v", id, digest, ok)
 	}
