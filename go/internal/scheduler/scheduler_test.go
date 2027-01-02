@@ -135,7 +135,7 @@ func TestCoalesceAfterAStall(t *testing.T) {
 	s := NewState(plan, prague(t), start)
 	now := start.Add(3*time.Hour + 30*time.Second)
 	got := s.Due(now)
-	if len(got) != 10 { // the ten interval kinds; the five cron times are tomorrow
+	if len(got) != 9 { // the nine interval kinds; the five cron times are tomorrow
 		t.Fatalf("due %v", got)
 	}
 	seen := map[string]int{}
@@ -198,9 +198,9 @@ func TestEnabled(t *testing.T) {
 }
 
 func TestSetupNeedsEveryKindQueued(t *testing.T) {
-	all := "ical,submit,deadlines,mail,photo_sweep,meta_capi,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,push,guide_import"
+	all := "ical,submit,deadlines,mail,photo_sweep,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,push,guide_import"
 	plan, loc, err := Setup(lookup(map[string]string{"UBYHOST_JOB_QUEUE_KINDS": all}))
-	if err != nil || len(plan) != 15 || loc.String() != Timezone {
+	if err != nil || len(plan) != 14 || loc.String() != Timezone {
 		t.Fatalf("%d %v %v", len(plan), loc, err)
 	}
 	_, _, err = Setup(lookup(map[string]string{"UBYHOST_JOB_QUEUE_KINDS": strings.Replace(all, "door_codes,", "", 1)}))

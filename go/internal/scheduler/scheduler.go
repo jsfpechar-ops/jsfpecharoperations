@@ -120,7 +120,6 @@ func Plan(lookup func(string) (string, bool)) ([]Trigger, error) {
 		{Kind: "deadlines", Every: 30 * m},
 		{Kind: "mail", Every: 5 * m},
 		{Kind: "photo_sweep", Every: 12 * 60 * m, FirstAfter: soon},
-		{Kind: "meta_capi", Every: 10 * m},
 		{Kind: "retention", Hour: 3, Minute: 30},
 		{Kind: "stay_fee_mail", Hour: 7, Minute: 0},
 		{Kind: "stripe_sweep", Hour: 4, Minute: 15},
