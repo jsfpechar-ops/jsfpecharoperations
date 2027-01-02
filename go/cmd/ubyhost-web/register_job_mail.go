@@ -19,7 +19,6 @@ import (
 
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/appconfig"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/jobs"
-	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/lifecyclemail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mail"
 	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/mailjob"
 )
@@ -97,16 +96,6 @@ func runMailJob(ctx context.Context, pool *pgxpool.Pool, getenv func(string) str
 		out := make(map[string]int, len(summary))
 		for k, v := range summary {
 			out["fee_updates_"+k] = v
-		}
-		return out, err
-	})
-	step("lifecycle", func() (map[string]int, error) {
-		// RunDaily holds the once-a-day gate (UBYHOST_LIFECYCLE_MAIL, mail on,
-		// 09:00 Europe/Prague), as Python's run_daily does.
-		summary, err := lifecyclemail.RunDaily(ctx, pool, lifecyclemail.ConfigFromEnv(getenv), now)
-		out := make(map[string]int, len(summary))
-		for k, v := range summary {
-			out["lifecycle_"+k] = v
 		}
 		return out, err
 	})
