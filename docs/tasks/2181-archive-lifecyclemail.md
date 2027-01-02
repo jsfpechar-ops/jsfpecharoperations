@@ -1,17 +1,18 @@
 # 2181: Archive Lifecycle Mail (`lifecyclemail` package and mail-job step)
 
 Status: todo
-Depends on: 2180 | Base commit: da49042f5 | Branch: task/2181-archive-lifecyclemail
+Depends on: 2183 | Base commit: ce0437133 | Branch: task/2181-archive-lifecyclemail
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
 
-Remove the unused onboarding lifecycle-mail package (`go/internal/lifecyclemail`), its `"lifecycle"` step in the Go mail job, and `UBYHOST_LIFECYCLE_MAIL` from compose as Wave 1 of [go-simplification-jan2027](../plans/go-simplification-jan2027.md). Existing guest/host unsubscribe links in `go/internal/web/public` stay fully functional.
+Remove the unused onboarding lifecycle-mail package (`go/internal/lifecyclemail`), its `"lifecycle"` step in the Go mail job, and `UBYHOST_LIFECYCLE_MAIL` from compose as Wave 1 Step 1 of [go-simplification-jan2027](../plans/go-simplification-jan2027.md). This cut requires **no `.env` job-kind changes**, rolls back cleanly with zero configuration lock-in, and preserves all existing `/mail/unsubscribe/{token}` links in `go/internal/web/public`.
 
 ## 2. Context
 
 - Production audit (2026-12-30): `UBYHOST_LIFECYCLE_MAIL=0` and `lifecycle_mail_sent` has `0 rows, 0 writes`.
 - `go/internal/lifecyclemail` is imported in only two places: `go/cmd/ubyhost-web/register_job_mail.go` and one test (`TestUnsubTokenFromGo`) in `go/internal/web/public/unsub_test.go`.
+- `go/internal/web/public/unsub_token.go` verifies existing signed unsubscribe tokens independently without importing `lifecyclemail`, so old links in sent emails stay valid.
 - `go/cmd/ubyhost-web/register_job_mail.go` lines 20-25 and 103-112:
   ```go
   	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/appconfig"
@@ -91,7 +92,7 @@ No other file may change.
 
 - `go/internal/mail/` and `go/internal/mailjob/` (transactional SES mail, guest reminders, and stay-fee mail stay untouched)
 - `go/internal/web/public/unsub_token.go` and `unsub_store.go` (existing unsubscribe links stay working)
-- `migrations_pg/` (`lifecycle_mail_sent` table is dropped only in Wave 4 / `00055`)
+- `go/internal/retention/workspace_delete.go` and `migrations_pg/` (`lifecycle_mail_sent` table is not dropped in Wave 1)
 
 ## 6. Commands
 
@@ -154,5 +155,6 @@ Write `docs/tasks/2181-report.md` (600 tokens at most) and set `Status: review`.
 
 ## Owner steps
 
-1. Merge PR on green with `scripts/merge-pr-on-green.sh`.
-2. Optional cleanup: remove `UBYHOST_LIFECYCLE_MAIL=0` from `/opt/ubyhost/deploy/lightsail/.env` on next deploy.
+1. Confirm Wave 0 pre-flight is complete (`archive/v1-full-monolith` tag/branch protected, `2183` merged, staging deploy green).
+2. Merge PR on green via `scripts/merge-pr-on-green.sh`.
+3. Verify automatic staging deploy succeeds and `/mail/unsubscribe/<token>` still renders on staging before deploying to production (no `.env` edit required).

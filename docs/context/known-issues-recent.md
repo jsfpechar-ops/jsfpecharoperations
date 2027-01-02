@@ -39,3 +39,4 @@ continued here. Same IDs; grep both files. HR (owner decides) applies here too.
 - K-PDF-ZIP (2026-11-30): **closed 2026-12-18** — fixed in brief 2098 (`go/internal/web/stayfees/download.go` validates `pdf_enc` and sets `Cache-Control: no-store` before `WriteHeader(200)`).
 - K-PDF-STAYFEE (2026-11-30): **closed 2026-12-18** — fixed in briefs 2099–2100.
 - K-PDF-INVOICE (2026-11-30): **closed 2026-12-18** — fixed in briefs 2101–2103.
+- K-DEPLOY-LINT (2027-01-02): `deploy-lightsail.yml` checks for exact check-run name `go-layout-lint`, which stopped existing after `2178` sharded `go-layout-lint` into 3 matrix jobs; blocks staging/prod deploys. Brief `2183`.

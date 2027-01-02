@@ -1,22 +1,18 @@
-# 2182: Archive Web Push job, routes, and `/settings/phone` push UI
+# 2182: Archive Web Push Phase A — unschedule `push`, remove routes & `/settings/phone` push UI, keep no-op drain handler
 
 Status: todo
-Depends on: 2181 | Base commit: da49042f5 | Branch: task/2182-archive-web-push-job-and-routes
+Depends on: 2185 | Base commit: ce0437133 | Branch: task/2182-archive-web-push-job-and-routes
 Executor: Haiku 5.5 | Fits one session: 30 tool calls, 60k tokens
 
 ## 1. Objective
 
-Remove the Web Push delivery packages (`go/internal/pushweb`, `go/internal/pushsend`, `go/internal/webpush`), the 1-minute `"push"` background job (10,094 wasted runs/week = 56% of all production jobs), the 5 `/account/push/*` routes, and the push UI loader in `/settings/phone` as Wave 1 of [go-simplification-jan2027](../plans/go-simplification-jan2027.md). Tier-A `ubyport.QueuePush` is left untouched here and removed in its own dedicated Tier-A follow-up (`2183`); setting `UBYHOST_WEB_PUSH=0` in `.env` keeps it a strict no-op.
+Stop scheduling `"push"` (10,094 wasted runs/week = 56% of production jobs), delete `go/internal/pushweb`, `go/internal/pushsend`, and `go/internal/webpush`, remove the 5 `/account/push/*` routes and `/settings/phone` push UI, and pin `UBYHOST_WEB_PUSH: "0"` in compose — while keeping a **no-op `"push"` drain handler** in `register_jobs.go` (`drainedJobKinds`) as Wave 1 Step 3A of [go-simplification-jan2027](../plans/go-simplification-jan2027.md). Keeping the no-op handler makes this cut **100% reversible with zero `.env` job-kind edits** and drains any pending/leased `"push"` rows to `done_at`. All SES filing, cancellation, and door-code email alerts stay untouched.
 
 ## 2. Context
 
-- Owner decision (2026-12-30): remove Web Push (we use AWS SES for alerts), keep PWA install card on `/settings/phone`.
-- Production audit (2026-12-30): only 2 stale `push_subscription` rows (last seen 2026-11-04), yet `"push"` runs every 1 minute (10,094 runs in 7 days).
-- Do NOT touch `go/internal/ubyport/` or `go/internal/calendar/` or `go/internal/doorcodes/` in this brief (Tier A separation — handled in `2183`).
-- `go/cmd/ubyhost-web/register_jobs.go` (after `2180`):
-  - import `"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pushsend"`
-  - `"push": 1` in `jobIntervals`
-  - `"push": func(ctx context.Context) (int, error) { ... }` in `jobHandlers`
+- Owner decision (2026-12-30, revised 2027-01-02): retire Web Push in reversible steps; keep AWS SES email alerts and the PWA install card on `/settings/phone`.
+- **Critical push-default guard:** `go/internal/ubyport/notify.go` lines 107–113 treat an unset `UBYHOST_WEB_PUSH` as **enabled**. Pin `UBYHOST_WEB_PUSH: "0"` in `deploy/lightsail/docker-compose.yml` (and keep `UBYHOST_WEB_PUSH=0` in `.env`) until Tier-A brief `2187` removes `ubyport.QueuePush` and its `calendar`/`doorcodes` callers.
+- `go/cmd/ubyhost-web/register_jobs.go`: remove `pushsend` import, add `"push": true` to `drainedJobKinds`, keep `"push": 1` in `jobIntervals`, and replace `"push"` handler body with `func(context.Context) (int, error) { return 0, nil }`.
 - `go/cmd/ubyhost-web/register_web.go` lines 17-18 and 35-39:
   ```go
   	"github.com/jsfpechar-ops/jsfpecharoperations/go/internal/pushsend"
@@ -29,34 +25,21 @@ Remove the Web Push delivery packages (`go/internal/pushweb`, `go/internal/pushs
   	mux.Handle("POST /account/push/devices/{id}/delete", m.wrap("/account/push/devices/{id}/delete", pushweb.DeviceDeleteHandler(pool, os.Getenv, time.Now)))
   	mux.Handle("POST /account/push/test", m.wrap("/account/push/test", pushweb.TestHandler(&pushsend.Sender{Pool: pool, Getenv: os.Getenv, Now: time.Now}, os.Getenv, time.Now)))
   ```
-- `go/internal/scheduler/scheduler.go` line 131:
-  ```go
-  		{Kind: "push", Every: 1 * m},
-  ```
+- `go/internal/scheduler/scheduler.go` line 131: `{Kind: "push", Every: 1 * m},`.
 - `go/internal/scheduler/scheduler_test.go`:
-  - `TestFirstRuns` line 119: `"push": start.Add(time.Minute),`
-  - `TestCoalesceAfterAStall` (after `2180`: `len(got) != 9` → `8`, remove `"push"` from the `seen` slice and the `push := byKind(t, plan, "push")` check, keeping the `"submit"` next-run check!)
-  - `TestSetupNeedsEveryKindQueued` (after `2180`: remove `,push` from `all`, change `len(plan) != 14` → `13`)
-  - `TestRunEnqueuesAndStops` line 218: switch the synthetic test trigger kind from `"push"` to `"mail"` (or keep `"mail"` consistently in lines 218 & 237).
-- `go/cmd/ubyhost-web/register_scheduler_test.go`:
-  - `allQueued`: remove `,push`
-  - `TestSchedulerTaskSetup` lines 34-35: test missing `"posthog"` instead of `"push"`.
+  - `TestFirstRuns` line 119: remove `"push": start.Add(time.Minute),`.
+  - `TestCoalesceAfterAStall` (after `2180`): change `len(got) != 9` → `8`, remove `"push"` from `seen` slice and the `push := byKind(t, plan, "push")` check (keep `"submit"` check).
+  - `TestSetupNeedsEveryKindQueued` (after `2180`): remove `,push` from `all`, change `len(plan) != 14` → `13`.
+  - `TestRunEnqueuesAndStops` lines 218 & 237: switch synthetic kind from `"push"` to `"mail"`.
+- `go/cmd/ubyhost-web/register_scheduler_test.go`: keep `,push` in `allQueued` during Phase A; in `TestSchedulerTaskSetup` lines 34–35, test missing `"posthog"` instead of `"push"` (since `"push"` is no longer in `scheduler.Plan`).
 - `go/cmd/ubyhost-web/job_config_test.go`:
-  - Replace `,push` / `"push"` test cases with `,posthog` / `"posthog"` (same config validation behavior, valid active kind).
-- `go/cmd/ubyhost-web/main_test.go`:
-  - `TestParseGoKindsPush` (lines 111-119): change to test `"posthog"` (interval `15`) or remove the push-specific test.
-  - `TestDuplicateJobKindFails` (line 224): change `registerJob("push", 1, ...)` to `registerJob("mail", 5, ...)`.
-- `go/cmd/ubyhost-web/register_job_workspace_export_test.go`:
-  - Replace `"push"` in test slices (lines 32-33, 44) with `"posthog"`.
-- `go/cmd/ubyhost-web/register_web_settings_security_test.go` line 19:
-  - Remove `{http.MethodPost, "/account/push/devices/7/delete", "POST /account/push/devices/{id}/delete"},`.
-- `go/internal/web/settings/phone.go` lines 1-80:
-  - Remove `pushsend` import, `pushDevicesSQL`, and `webPushOn`; have `loadPhone` simply populate `&PhoneData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}` (`PushAvailable` stays `false`, so the existing `/settings/phone` template keeps the PWA install card and omits `#settings-alerts` cleanly without any template edit).
-- `go/internal/web/settings/security_phone_test.go`:
-  - Update phone tests to assert `#settings-install` renders and `#settings-alerts` / `data-push-key` / `/account/push/devices/` are never rendered (regardless of `UBYHOST_WEB_PUSH`).
-- `go/internal/jobs/queue.go` line 127: `"push": "urgent alerts",`
-- `go/internal/web/customers/ops.go` line 47 & `ops_test.go` line 127 & `go/internal/web/auth/opspage/data.go` line 145: remove `"push"`.
-- `deploy/lightsail/docker-compose.yml` line 290: `UBYHOST_WEB_PUSH:` (keep commented or set `UBYHOST_WEB_PUSH: "0"` until `2183` removes `ubyport.QueuePush` so `QueuePush` stays guaranteed off!).
+  - In `TestValidateJobConfigSchedulerMissingQueued` lines 51–65, test missing `"posthog"` instead of `"push"`.
+  - Add `TestValidateJobConfigDrainedPush` proving `validateJobConfig` succeeds both with `,push` in `UBYHOST_GO_JOB_KINDS`/`UBYHOST_JOB_QUEUE_KINDS` and without it.
+- `go/cmd/ubyhost-web/register_web_settings_security_test.go` line 19: remove `{http.MethodPost, "/account/push/devices/7/delete", "POST /account/push/devices/{id}/delete"},`.
+- `go/internal/web/settings/phone.go`: remove `pushsend` import, `pushDevicesSQL`, and `webPushOn`; have `loadPhone` set `p.Phone = &PhoneData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}` so `/settings/phone` keeps `#settings-install` and hides `#settings-alerts` cleanly without template edits.
+- `go/internal/web/settings/security_phone_test.go`: update phone assertions so `#settings-install` renders and `#settings-alerts` / `data-push-key` / `/account/push/devices/` never render.
+- `go/internal/web/customers/ops.go` line 47, `ops_test.go` line 127, `go/internal/web/auth/opspage/data.go` line 145: remove `"push"`.
+- `go/internal/web/auth/opspage/testdata/admin_operations_golden.json`: remove the 10-line `Urgent alerts` / `Naléhavá upozornění` / `Cảnh báo khẩn` row in all 5 cases. **Note:** in the 3 `full` cases `"push"` is `OK` (so job-problem counts stay `"9"`), while in the 2 `users` (empty) cases `"push"` is `Late` (so both job-problem counts decrement `"13"` → `"12"`).
 
 ## 3. Files
 
@@ -65,45 +48,66 @@ Remove the Web Push delivery packages (`go/internal/pushweb`, `go/internal/pushs
 | `go/internal/pushweb/` | delete | Remove entire package |
 | `go/internal/pushsend/` | delete | Remove entire package |
 | `go/internal/webpush/` | delete | Remove entire package |
-| `go/cmd/ubyhost-web/register_jobs.go` | edit | Remove `pushsend` import, `"push": 1` interval, and `"push"` handler |
+| `go/cmd/ubyhost-web/register_jobs.go` | edit | Remove `pushsend` import; set `drainedJobKinds = map[string]bool{"push": true}`; keep `"push": 1` in `jobIntervals` and replace `"push"` handler with no-op `func(context.Context) (int, error) { return 0, nil }` |
 | `go/cmd/ubyhost-web/register_web.go` | edit | Remove `pushsend`/`pushweb` imports and the 5 `/account/push/*` routes |
-| `go/cmd/ubyhost-web/register_scheduler_test.go` | edit | Remove `,push` from `allQueued`; test missing `"posthog"` |
-| `go/cmd/ubyhost-web/job_config_test.go` | edit | Test config checks with `"posthog"` instead of `"push"` |
-| `go/cmd/ubyhost-web/main_test.go` | edit | Switch `TestParseGoKindsPush` & `TestDuplicateJobKindFails` from `"push"` to `"posthog"`/`"mail"` |
-| `go/cmd/ubyhost-web/register_job_workspace_export_test.go` | edit | Replace `"push"` with `"posthog"` in test slices |
-| `go/cmd/ubyhost-web/register_web_settings_security_test.go` | edit | Remove `/account/push/devices/7/delete` assertion |
+| `go/cmd/ubyhost-web/register_scheduler_test.go` | edit | In `TestSchedulerTaskSetup`, test missing `"posthog"` instead of `"push"` (keep `,push` in `allQueued` for Phase A) |
+| `go/cmd/ubyhost-web/job_config_test.go` | edit | Switch `TestValidateJobConfigSchedulerMissingQueued` to `"posthog"`; add `TestValidateJobConfigDrainedPush` |
+| `go/cmd/ubyhost-web/register_web_settings_security_test.go` | edit | Remove `/account/push/devices/7/delete` route assertion |
 | `go/internal/scheduler/scheduler.go` | edit | Remove `{Kind: "push", Every: 1 * m},` from `Plan` |
-| `go/internal/scheduler/scheduler_test.go` | edit | Update counts (`9` → `8`, `14` → `13`) and remove `"push"` expectations |
-| `go/internal/jobs/queue.go` | edit | Remove `"push"` from `jobNames` |
+| `go/internal/scheduler/scheduler_test.go` | edit | Update counts (`9` → `8`, `14` → `13`), remove `"push"` expectations, switch `TestRunEnqueuesAndStops` to `"mail"` |
 | `go/internal/web/customers/ops.go` | edit | Remove `"push": 1,` from `jobIntervals` |
 | `go/internal/web/customers/ops_test.go` | edit | Remove `"push"` from fresh-jobs seed slice |
 | `go/internal/web/auth/opspage/data.go` | edit | Remove `{"push", 1},` from `jobIntervals` |
-| `go/internal/web/settings/phone.go` | edit | Remove `pushsend` import and DB query; return `&PhoneData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}` |
-| `go/internal/web/settings/security_phone_test.go` | edit | Update `/settings/phone` assertions to expect no push section while keeping PWA install & passkey hint checks |
-| `deploy/lightsail/docker-compose.yml` | edit | Set `UBYHOST_WEB_PUSH: "0"` (pins `ubyport.QueuePush` off until `2183`) |
+| `go/internal/web/auth/opspage/testdata/admin_operations_golden.json` | edit | Remove the 10-line `push` `<tr>` row in all 5 cases; decrement both job-problem counters by 1 **only** in the 2 `users` cases where the row's badge is `ui-badge-attention` (`"13"` → `"12"`) |
+| `go/internal/web/settings/phone.go` | edit | Remove `pushsend` import, `pushDevicesSQL`, and `webPushOn`; populate `&PhoneData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}` |
+| `go/internal/web/settings/security_phone_test.go` | edit | Expect `#settings-install` and never `#settings-alerts`, `data-push-key`, or `/account/push/devices/` |
+| `deploy/lightsail/docker-compose.yml` | edit | Set `UBYHOST_WEB_PUSH: "0"` (pins `ubyport.QueuePush` off until `2187`) |
 
 No other file may change.
 
 ## 4. Steps
 
 1. Delete `go/internal/pushweb/`, `go/internal/pushsend/`, and `go/internal/webpush/` (`git rm -r go/internal/pushweb go/internal/pushsend go/internal/webpush`).
-2. Edit `go/cmd/ubyhost-web/register_jobs.go` and `go/cmd/ubyhost-web/register_web.go` to remove `pushsend`/`pushweb` imports, the `"push"` job interval & handler, and the 5 `/account/push/*` routes.
-3. Edit `go/internal/scheduler/scheduler.go` and `go/internal/scheduler/scheduler_test.go` to remove `{Kind: "push", Every: 1 * m}` and update the test counts (`len(got) != 8`, `len(plan) != 13`, remove `"push"` assertions, use `"mail"` in `TestRunEnqueuesAndStops`).
-4. Edit `go/cmd/ubyhost-web/register_scheduler_test.go`, `job_config_test.go`, `main_test.go`, `register_job_workspace_export_test.go`, and `register_web_settings_security_test.go` as listed in §2–§3.
-5. Edit `go/internal/jobs/queue.go`, `go/internal/web/customers/ops.go`, `go/internal/web/customers/ops_test.go`, and `go/internal/web/auth/opspage/data.go` to remove `"push"`.
-   - Note: if `opspage` golden tests fail expecting `job_last_ok:push`, STOP (§8) and report rather than touching `opspage/testdata/`.
-6. Edit `go/internal/web/settings/phone.go` so `loadPhone` removes `pushsend`, `pushDevicesSQL`, and `webPushOn`, leaving `p.Phone = &PhoneData{PasskeysAvailable: authpage.PasskeysAvailable(d.getenv)}`.
-7. Edit `go/internal/web/settings/security_phone_test.go` to reflect that `/settings/phone` always shows `#settings-install` and never renders `#settings-alerts`, `data-push-key`, or `/account/push/devices/`.
+2. Edit `go/cmd/ubyhost-web/register_jobs.go` and `go/cmd/ubyhost-web/register_web.go`:
+   - In `register_jobs.go`: remove `pushsend` import, set `drainedJobKinds = map[string]bool{"push": true}`, keep `"push": 1` in `jobIntervals`, replace `"push"` handler with `func(context.Context) (int, error) { return 0, nil }`.
+   - In `register_web.go`: remove `pushsend`/`pushweb` imports and the 5 `/account/push/*` handlers.
+3. Edit `go/internal/scheduler/scheduler.go` and `go/internal/scheduler/scheduler_test.go` per §2–§3.
+4. Edit `go/cmd/ubyhost-web/register_scheduler_test.go`, `job_config_test.go`, and `register_web_settings_security_test.go` per §2–§3.
+5. Edit `go/internal/web/customers/ops.go`, `ops_test.go`, and `go/internal/web/auth/opspage/data.go` to remove `"push"`.
+6. Update `go/internal/web/auth/opspage/testdata/admin_operations_golden.json` deterministically with Python:
+   ```bash
+   python3 - <<'PY'
+   import json
+   p = "go/internal/web/auth/opspage/testdata/admin_operations_golden.json"
+   with open(p) as f:
+       data = json.load(f)
+   labels = {"Urgent alerts", "Naléhavá upozornění", "Cảnh báo khẩn"}
+   for c in data["cases"]:
+       lines = c["lines"]
+       idx = next(i for i, l in enumerate(lines) if l in labels)
+       row = lines[idx - 2 : idx + 8]
+       assert row[0] == "<tr class=ui-row>" and lines[idx + 8] == "<tr class=ui-row>"
+       was_late = "<span class=ui-badge ui-badge-attention>" in row
+       del lines[idx - 2 : idx + 8]
+       if was_late:
+           for anchor, offset in (("<a class=ops-health-tile ops-health-tile-danger href=#ops-jobs>", 2), ("<span class=help-tip-body id=ops-jobs-help>", 4)):
+               ai = lines.index(anchor)
+               lines[ai + offset] = str(int(lines[ai + offset]) - 1)
+   with open(p, "w") as f:
+       json.dump(data, f, indent=1, ensure_ascii=False)
+       f.write("\n")
+   PY
+   ```
+7. Edit `go/internal/web/settings/phone.go` and `go/internal/web/settings/security_phone_test.go` per §2–§3.
 8. Edit `deploy/lightsail/docker-compose.yml`: change bare `UBYHOST_WEB_PUSH:` to `UBYHOST_WEB_PUSH: "0"`.
 9. Run §6 commands and commit cleanly.
 
 ## 5. Do not touch
 
-- `go/internal/ubyport/` (Tier A — `QueuePush` removed in dedicated brief `2183`)
-- `go/internal/calendar/` and `go/internal/doorcodes/` (handled in `2183`)
-- `go/internal/retention/` and `migrations_pg/` (`push_outbox`/`push_subscription` tables dropped in Wave 4 / `00055`)
-- `go/internal/web/public/` (legal/subprocessor golden fixtures)
-- `go/internal/web/settings/templates/` (already hides `#settings-alerts` when `PushAvailable == false`)
+- `go/internal/ubyport/`, `go/internal/calendar/`, `go/internal/doorcodes/` (Tier A — SES alerts stay untouched; `QueuePush` removed in `2187`)
+- `go/internal/jobs/queue.go`, `go/cmd/ubyhost-web/main_test.go`, `go/cmd/ubyhost-web/register_job_workspace_export_test.go` (cleaned up in Phase B `2186`)
+- `go/internal/retention/` and `migrations_pg/` (`push_outbox`/`push_subscription` tables are not dropped in Wave 1)
+- `go/internal/web/public/` and `go/internal/web/settings/templates/`
 
 ## 6. Commands
 
@@ -130,18 +134,18 @@ Expected: `context lint: OK`.
 ## 7. Acceptance
 
 - [ ] `go/internal/pushweb/`, `go/internal/pushsend/`, and `go/internal/webpush/` deleted and `go build ./cmd/ubyhost-web` succeeds.
-- [ ] All 6 Go test packages in §6 pass with 0 failures.
-- [ ] `"push"` is no longer scheduled or handled; `/account/push/*` routes are removed.
-- [ ] `/settings/phone` still renders `#settings-install` (PWA install) and never renders `#settings-alerts`.
+- [ ] `"push"` is removed from `scheduler.Plan`, `ops.go`, `opspage/data.go` (+ `admin_operations_golden.json` updated), and `/account/push/*` routes are removed.
+- [ ] No-op `"push"` drain handler remains in `register_jobs.go` (`drainedJobKinds`), and `TestValidateJobConfigDrainedPush` proves startup passes both with and without `push` in `.env`.
+- [ ] `/settings/phone` still renders `#settings-install` and never renders `#settings-alerts`.
 - [ ] `deploy/lightsail/docker-compose.yml` sets `UBYHOST_WEB_PUSH: "0"`.
-- [ ] `python3 scripts/context_lint.py` reports `context lint: OK`.
+- [ ] All 6 Go test packages in §6 pass with 0 failures and `python3 scripts/context_lint.py` reports `context lint: OK`.
 
 ## 8. Stop and ask
 
 Stop, and write the report, if:
 
-- an excerpt is not found;
-- a test fails twice (especially `opspage` golden fixtures or `settings` layout tests);
+- an excerpt or golden-JSON assertion fails;
+- a test fails twice;
 - you reach 25 tool calls or about 50k tokens (write the report as `blocked`);
 - a new dependency seems needed;
 - a file outside §3 needs a change;
@@ -164,13 +168,12 @@ Write `docs/tasks/2182-report.md` (600 tokens at most) and set `Status: review`.
 
 - `go/cmd/ubyhost-web/register_jobs.go`
 - `go/cmd/ubyhost-web/register_web.go`
-- `go/internal/scheduler/scheduler.go`
 - `go/internal/web/settings/phone.go`
 - `deploy/lightsail/docker-compose.yml`
 
 ## Owner steps
 
-1. Merge PR on green with `scripts/merge-pr-on-green.sh`.
-2. Before deploying on Lightsail, edit `/opt/ubyhost/deploy/lightsail/.env` and remove `push` from both `UBYHOST_GO_JOB_KINDS` and `UBYHOST_JOB_QUEUE_KINDS`.
-3. Deploy with `cd /opt/ubyhost/deploy/lightsail && ./scripts/deploy.sh` and confirm `/healthz` is `ok` and `/settings/phone` loads cleanly.
-4. Note: UX gate applies if `/settings/phone` layout changes — confirm `test_go_pages_layout_lint_browser.py` passes in CI.
+1. Merge PR on green via `scripts/merge-pr-on-green.sh` (confirm CI `go` and `go-layout-lint` pass, including `/settings/phone` layout lint).
+2. Confirm `UBYHOST_WEB_PUSH=0` is set in staging and production `.env` (do **not** unset it), deploy with **unchanged `UBYHOST_GO_JOB_KINDS`/`UBYHOST_JOB_QUEUE_KINDS`**, and verify rollback works on staging.
+3. During soak, confirm SES filing, cancellation, and door-code email alerts work and `SELECT count(*) FROM job WHERE kind='push' AND done_at IS NULL AND dead_at IS NULL` is `0`.
+4. Only then remove `push` from `UBYHOST_GO_JOB_KINDS` and `UBYHOST_JOB_QUEUE_KINDS` in staging and production `.env` (keeping `UBYHOST_WEB_PUSH=0`) before running Phase B (`2186`).
