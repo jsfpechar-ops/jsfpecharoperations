@@ -116,7 +116,6 @@ func TestFirstRuns(t *testing.T) {
 		"ical":        start.Add(20 * time.Second),
 		"photo_sweep": start.Add(20 * time.Second),
 		"submit":      start.Add(10 * time.Minute),
-		"push":        start.Add(time.Minute),
 		"billing":     start, // a cron time equal to the start runs at once
 		"retention":   local(t, 2026, 6, 2, 3, 30),
 	}
@@ -135,14 +134,14 @@ func TestCoalesceAfterAStall(t *testing.T) {
 	s := NewState(plan, prague(t), start)
 	now := start.Add(3*time.Hour + 30*time.Second)
 	got := s.Due(now)
-	if len(got) != 9 { // the nine interval kinds; the five cron times are tomorrow
+	if len(got) != 8 { // the eight interval kinds; the five cron times are tomorrow
 		t.Fatalf("due %v", got)
 	}
 	seen := map[string]int{}
 	for _, k := range got {
 		seen[k]++
 	}
-	for _, k := range []string{"push", "submit", "ical", "mail", "deadlines"} {
+	for _, k := range []string{"submit", "ical", "mail", "deadlines"} {
 		if seen[k] != 1 {
 			t.Fatalf("%s due %d times", k, seen[k])
 		}
@@ -152,11 +151,7 @@ func TestCoalesceAfterAStall(t *testing.T) {
 			t.Fatalf("%s due before its time", k)
 		}
 	}
-	push := byKind(t, plan, "push")
 	for i, tr := range s.plan {
-		if tr.Kind == push.Kind && !s.due[i].Equal(start.Add(3*time.Hour+time.Minute)) {
-			t.Fatalf("next push %s", s.due[i])
-		}
 		if tr.Kind == "submit" && !s.due[i].Equal(start.Add(3*time.Hour+10*time.Minute)) {
 			t.Fatalf("next submit %s", s.due[i])
 		}
@@ -198,9 +193,9 @@ func TestEnabled(t *testing.T) {
 }
 
 func TestSetupNeedsEveryKindQueued(t *testing.T) {
-	all := "ical,submit,deadlines,mail,photo_sweep,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,push,guide_import"
+	all := "ical,submit,deadlines,mail,photo_sweep,retention,stay_fee_mail,stripe_sweep,billing,billing_snapshot,door_codes,posthog,guide_import"
 	plan, loc, err := Setup(lookup(map[string]string{"UBYHOST_JOB_QUEUE_KINDS": all}))
-	if err != nil || len(plan) != 14 || loc.String() != Timezone {
+	if err != nil || len(plan) != 13 || loc.String() != Timezone {
 		t.Fatalf("%d %v %v", len(plan), loc, err)
 	}
 	_, _, err = Setup(lookup(map[string]string{"UBYHOST_JOB_QUEUE_KINDS": strings.Replace(all, "door_codes,", "", 1)}))
@@ -215,7 +210,7 @@ func TestSetupNeedsEveryKindQueued(t *testing.T) {
 // Run enqueues on time, keeps going after a failed enqueue and stops with
 // its context.
 func TestRunEnqueuesAndStops(t *testing.T) {
-	plan := []Trigger{{Kind: "push", Every: 20 * time.Millisecond}}
+	plan := []Trigger{{Kind: "mail", Every: 20 * time.Millisecond}}
 	s := NewState(plan, prague(t), time.Now())
 	ctx, cancel := context.WithCancel(context.Background())
 	calls := make(chan string, 10)
@@ -234,7 +229,7 @@ func TestRunEnqueuesAndStops(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		select {
 		case k := <-calls:
-			if k != "push" {
+			if k != "mail" {
 				t.Fatalf("kind %s", k)
 			}
 		case <-time.After(2 * time.Second):

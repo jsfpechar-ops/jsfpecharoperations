@@ -142,7 +142,7 @@ func jobIntervals(getenv func(string) string) []job {
 		{"ical", envInt(getenv, "UBYHOST_ICAL_POLL_MINUTES", 15)},
 		{"submit", envInt(getenv, "UBYHOST_SUBMIT_SWEEP_MINUTES", 10)},
 		{"deadlines", 30}, {"mail", 5}, {"photo_sweep", 12 * 60}, {"retention", 24 * 60},
-		{"door_codes", 5}, {"posthog", 15}, {"push", 1}, {"guide_import", 60}, {"stay_fee_mail", 24 * 60},
+		{"door_codes", 5}, {"posthog", 15}, {"guide_import", 60}, {"stay_fee_mail", 24 * 60},
 	}
 	if !appconfig.PaymentsHidden(getenv) {
 		jobs = append(jobs, job{"stripe_sweep", 24 * 60})

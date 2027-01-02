@@ -49,7 +49,7 @@ func TestValidateJobConfigGoOutsideQueue(t *testing.T) {
 }
 
 func TestValidateJobConfigSchedulerMissingQueued(t *testing.T) {
-	queue := strings.Replace(allQueued, ",push", "", 1)
+	queue := strings.Replace(allQueued, ",posthog", "", 1)
 	kinds, err := parseGoKinds(queue)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestValidateJobConfigSchedulerMissingQueued(t *testing.T) {
 		"UBYHOST_SCHEDULER":            "go",
 		"UBYHOST_SUBMIT_SWEEP_MINUTES": "10",
 	}))
-	if err == nil || !strings.Contains(err.Error(), "missing: push") {
+	if err == nil || !strings.Contains(err.Error(), "missing: posthog") {
 		t.Fatalf("want scheduler queue check, got %v", err)
 	}
 }
@@ -78,6 +78,23 @@ func TestValidateJobConfigPaymentsRetiredPlan(t *testing.T) {
 	})
 	if err := validateJobConfig(kinds, schedGoGetenv, lookup); err != nil {
 		t.Fatalf("payments retired 14-kind plan: %v", err)
+	}
+}
+
+func TestValidateJobConfigDrainedPush(t *testing.T) {
+	for _, queue := range []string{allQueued, strings.Replace(allQueued, ",push", "", 1)} {
+		kinds, err := parseGoKinds(queue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = validateJobConfig(kinds, schedGoGetenv, lookupMap(map[string]string{
+			"UBYHOST_JOB_QUEUE_KINDS":      queue,
+			"UBYHOST_SCHEDULER":            "go",
+			"UBYHOST_SUBMIT_SWEEP_MINUTES": "10",
+		}))
+		if err != nil {
+			t.Fatalf("queue %q: %v", queue, err)
+		}
 	}
 }
 

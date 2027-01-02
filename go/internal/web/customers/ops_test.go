@@ -124,7 +124,7 @@ func TestOpsCounts(t *testing.T) {
 	last := func(job, value string) {
 		mustExec(t, pool, "INSERT INTO settings (key, value) VALUES ($1, $2)", "job_last_ok:"+job, value)
 	}
-	for _, job := range []string{"submit", "door_codes", "posthog", "push", "guide_import", "stay_fee_mail", "stripe_sweep", "billing_snapshot"} {
+	for _, job := range []string{"submit", "door_codes", "posthog", "guide_import", "stay_fee_mail", "stripe_sweep", "billing_snapshot"} {
 		last(job, stampFresh)
 	}
 	last("mail", "2026-11-13T11:30:00+00:00")      // 30 minutes old, threshold 25: late
