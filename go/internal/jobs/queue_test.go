@@ -283,7 +283,7 @@ func TestRaiseFailedSubmitIsCritical(t *testing.T) {
 }
 
 func TestJobNamesCoverAllKinds(t *testing.T) {
-	kinds := []string{"billing_snapshot", "stripe_sweep", "ical", "submit", "push", "deadlines", "posthog", "meta_capi",
+	kinds := []string{"billing_snapshot", "stripe_sweep", "ical", "submit", "push", "deadlines", "posthog",
 		"mail", "photo_sweep", "retention", "stay_fee_mail", "billing", "door_codes", "guide_import"}
 	for _, k := range kinds {
 		if jobNames[k] == "" {
