@@ -157,7 +157,7 @@ jobs:
             exit 1
           fi
 
-  go-layout-lint:
+  go-layout-lint-shard:
     runs-on: ubuntu-latest
     needs: changes
     if: needs.changes.outputs.code == 'true'
